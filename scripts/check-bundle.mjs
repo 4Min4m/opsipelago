@@ -17,6 +17,14 @@ if (total > BUDGET_KB) {
   process.exit(1);
 }
 
+// The status snapshot quotes the first load (docs guard, step 156): keep it within 1 kB of what the build measures.
+const row = /^\|\s*First load\s*\|([^|]*)\|/m.exec(readFileSync('docs/STATUS.md', 'utf8'))?.[1] ?? '';
+const quoted = Number(/([\d.]+)\s*kB/.exec(row)?.[1]);
+if (!(Math.abs(quoted - total) <= 1)) {
+  console.error(`check-bundle: docs/STATUS.md's "First load" row says ${row.trim() || 'nothing'}; the build measures ${total.toFixed(0)} kB. Update the row.`);
+  process.exit(1);
+}
+
 // The component gallery (/dev/components, step 122) is for the dev server only; it must never ship.
 const leaked = readdirSync('dist/assets').filter((f) => /\.(js|css)$/.test(f) && readFileSync(`dist/assets/${f}`, 'utf8').includes('dq-gallery'));
 if (leaked.length) {

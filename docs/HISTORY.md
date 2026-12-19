@@ -6,6 +6,8 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-19** · The first page downloads a little less: the lesson list it carries is packed more tightly (17 kB
+  smaller before compression).
 - **2026-12-18** · [post] The README shows the app at work: the first mission as a GIF, a command changing the
   cluster view, an Argo CD sync, the cloud console and a boss fight.
 - **2026-12-18** · The footer, the home page and the About page now link the author's website.

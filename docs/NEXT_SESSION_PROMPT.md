@@ -10,7 +10,7 @@ git history: this file at step 105.)
 
 ---
 
-Read, in this order: `CLAUDE.md`; the top of `docs/CHECKPOINT.md` (Checkpoint 14); `docs/STATUS.md` (the status snapshot);
+Read, in this order: `CLAUDE.md`; the top of `docs/CHECKPOINT.md` (Checkpoint 15); `docs/STATUS.md` (the status snapshot);
 `docs/LAUNCH-READINESS.md`;
 `docs/prelaunch/05-quality-report.md`; `docs/qa/FRIEND-TEST.md` if I give you friend-test results. Skim
 `docs/prelaunch/PLAN.md` (how the pre-launch steps were done, with notes), `docs/prelaunch/design-gaps.md` and
@@ -22,12 +22,12 @@ network call is the anonymous GoatCounter counter).
 
 How to work (my rules):
 
-- Plan first, then one numbered step at a time, continuing the numbering from **step 150**. After each step: typecheck,
+- Plan first, then one numbered step at a time, continuing the numbering from **step 157**. After each step: typecheck,
   the unit tests, `npm run build`, `node scripts/check-bundle.mjs`, `node scripts/licenses.mjs --check`,
   `npm run contrast` and the e2e suite; commit and push to the session's branch; **no pull requests**; summarize and
   wait for "start step N", unless I say "continue through step N".
 - Verify every UI change in a real browser (Playwright against `npx vite preview --port 4173`) at phone and desktop
-  widths, in both themes. Keep the first-load budget (300 kB; it is at 299.8 kB, so move something out before adding).
+  widths, in both themes. Keep the first-load budget (300 kB; the current figure is the "First load" row of `docs/STATUS.md`).
 - Stop and ask before: deleting or substantially rewriting lesson content, a progress-format change that could lose
   data, a dependency over 50 kB gzipped, any third-party service, or changing a design token value.
 - **Fixed decisions (never revisit):** no accounts; free, nothing asks for money; code FSL-1.1-MIT, content
@@ -41,7 +41,7 @@ How to work (my rules):
 - Follow `CLAUDE.md` "Change history, status and documentation": a plain-language entry in `docs/HISTORY.md` for every
   change a user could notice (`[post]` if worth announcing), `docs/STATUS.md` and `docs/LAUNCH-READINESS.md` kept
   true, no new documentation files when one fits. Never commit or edit my external launch plan.
-- First check: CI on `main` after the merge (the branch runs for steps 143–145 were cancelled by newer pushes).
+- First check: CI, Docs and Drift on `main` after the last merge.
 - Update `docs/CHECKPOINT.md` at the end of the body of work.
 
 What I want this session (edit before pasting):

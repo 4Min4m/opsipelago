@@ -790,6 +790,25 @@ removing a deploy workflow and for every step only they can do (repository renam
   `CLAUDE.md`, the checkpoint and the next-session prompt now say so. The repository topics could not be
   changed from the session (the GitHub proxy refuses that write): the owner fixes them in the web UI
   (`LAUNCH-READINESS.md`, "After the first deploy").
+- [x] **155 · Status documents after the merge of steps 151–154 (2026-12-19).** First check: CI on `main` (`a332c43`,
+  the merge of 4Min4m/opsipelago#32) green; the drift check failed twice on the topic typos, then passed once the
+  owner fixed them, and closed its issue #33 by itself; the monitor green on both hosts. STATUS, LAUNCH-READINESS (merge,
+  topics and CI on `main` ticked), the next-session prompt and Checkpoint 14's open items brought up to date.
+- [x] **156 · First-load headroom and the docs guard (2026-12-19, owner's request).**
+  - **Headroom:** the build-time lesson catalog (`virtual:lesson-index`, 50 kB of the 300 kB first load) went out as
+    objects whose keys repeated 550 times. `scripts/lesson-index.ts` now emits each lesson and mission as an array and
+    rebuilds the same objects in the browser (mission types as an index into a list taken from the content).
+    First load **300 → 283 kB raw** (gzip 94 → 93 kB: the keys compressed well, so the transfer saving is small; the
+    budget is raw, as before, and parsing is smaller too). `catalog.test.ts` already compares the rebuilt catalog with
+    the full lessons field by field. `bundle-report.md` regenerated against `a332c43`.
+  - **Docs guard** (`scripts/lib/docs.ts`, `docs.test.ts`): the unit tests fail when STATUS's heading,
+    LAUNCH-READINESS's status line or the next-session prompt's "numbering from step N" don't follow the newest
+    `- [x] **N ·` entry of this file, when the prompt points at an older checkpoint than the newest, when STATUS or
+    LAUNCH-READINESS say a branch is "not merged" (true only until the merge), or when STATUS's test-file counts are
+    wrong. `scripts/check-bundle.mjs` fails when STATUS's new "First load" row is more than 1 kB off the build. CI runs
+    it on code changes; the new `docs.yml` runs it (with the README and "free" tests) on documentation-only pushes,
+    which CI skips. STATUS's `main` row no longer names a commit (it went stale at every merge); test counts are file
+    counts the guard can check.
 
 ## Dependencies (short)
 
