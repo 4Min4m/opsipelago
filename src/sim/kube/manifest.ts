@@ -765,6 +765,7 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
     warnings.push(...(v.warnings ?? []));
     if (v.deny) {
       const r = infoOf(kind);
+      if (v.deny.reason === 'Webhook') throw new AdmissionError(`Error from server: error when ${before ? 'applying patch to' : 'creating'} "${opts.source}": ${v.deny.message}`);
       if (v.deny.reason === 'Forbidden') throw new AdmissionError(`Error from server (Forbidden): error when ${before ? 'applying patch to' : 'creating'} "${opts.source}": ${r.plural}${r.apiVersion.includes('/') ? '.' + r.apiVersion.split('/')[0] : ''} "${o.metadata.name}" is forbidden: ${v.deny.message}`);
       throw new AdmissionError(`The ${r.plural} "${o.metadata.name}" is invalid: : ${v.deny.message}`);
     }

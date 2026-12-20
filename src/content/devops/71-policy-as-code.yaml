@@ -1,0 +1,786 @@
+id: policy-as-code
+title: Policy as code (Kyverno)
+branch: policy-as-code
+prerequisites: [k8s-security]
+sources: []
+reading:
+  - title: Kyverno documentation
+    url: https://kyverno.io/docs/introduction/
+  - title: Kyverno — policy reports
+    url: https://kyverno.io/docs/guides/reports/
+  - title: Kyverno policy library (examples of validate and mutate rules)
+    url: https://kyverno.io/policies/
+  - title: Kubernetes — dynamic admission control
+    url: https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/
+theory: |
+  **Policy as code** means the rules a cluster enforces are files in Git, reviewed like any change,
+  tested in the pipeline and applied by the cluster to every request. Kubernetes has a built-in tool
+  (ValidatingAdmissionPolicy, with CEL); **Kyverno** and **OPA Gatekeeper** are the two common
+  add-ons. Kyverno writes policies in YAML that looks like the resources it checks, can **change**
+  objects as well as refuse them, and keeps a **report** of what every existing object would fail.
+
+  **How it runs.** Kyverno registers admission webhooks: the API server sends it each create and
+  update, Kyverno answers "allowed", "allowed, but changed" (mutate) or "denied, because …". A
+  background controller also scans what is already in the cluster and writes **PolicyReports**.
+
+  **A ClusterPolicy** (or a namespaced `Policy`) is a list of rules. Each rule has:
+
+  - `match` (and optional `exclude`): `any:` or `all:` of `resources:` filters — `kinds`, `names`,
+    `namespaces`, `selector` (labels), `namespaceSelector`, `operations`. Wildcards (`*`, `?`) work.
+  - one action: `validate` (a `pattern`, an `anyPattern` list, or `deny.conditions`) or `mutate`
+    (`patchStrategicMerge`). Kyverno can also generate objects and verify image signatures.
+
+  ```yaml
+  apiVersion: kyverno.io/v1
+  kind: ClusterPolicy
+  metadata:
+    name: require-team-label
+  spec:
+    validationFailureAction: Audit   # or Enforce
+    background: true                 # also scan existing objects
+    rules:
+    - name: check-team
+      match:
+        any:
+        - resources:
+            kinds: [Pod]
+      validate:
+        message: "label 'team' is required"
+        pattern:
+          metadata:
+            labels:
+              team: "?*"             # present and not empty
+  ```
+
+  **Patterns** mirror the object. A value can be a literal, a wildcard (`"?*"` = any non-empty
+  value, `"*:*"`), a negation (`"!*:latest"`), a comparison (`"<=512Mi"`, `">0"`) or alternatives
+  (`"Always | IfNotPresent"`); `&` joins conditions. A list pattern applies to every element.
+  **Anchors** change what a key means:
+
+  | Anchor | Meaning |
+  |---|---|
+  | `=(key)` | if the field is there, it must match (optional field) |
+  | `(key)` | a condition: check the rest of this map only when it matches |
+  | `X(key)` | the field must not be there |
+  | `^(key)` | at least one element of the list must match |
+  | `+(key)` | mutate only: add the value if the field is missing |
+
+  **Audit or Enforce.** `Audit` lets every request through and records failures in reports; `Enforce`
+  denies the request with the policy's message. (Kyverno 1.13 also accepts `failureAction` on each
+  rule's `validate`.) Roll a new policy out in **Audit**, fix what the reports list, then switch to
+  **Enforce**. An update to an object that already broke a rule before is still allowed
+  (`allowExistingViolations`), so switching on Enforce does not freeze running apps — but their **new
+  pods** are checked, so a rollout or a rescheduled pod can still be refused.
+
+  **Policy reports** (`kubectl get polr -A`, `cpolr` for cluster-scoped objects): one report per
+  resource, named after its UID, with PASS / FAIL / WARN / ERROR / SKIP counts; `-o yaml` lists each
+  rule's result and message. Kyverno also records a `PolicyViolation` event on the resource.
+
+  **Autogen.** A rule written for `Pod` is copied by Kyverno into `autogen-<rule>` (Deployments,
+  StatefulSets, DaemonSets, Jobs, ReplicaSets) and `autogen-cronjob-<rule>`, with the pattern moved
+  under `spec.template`. So a bad Deployment is refused **at `kubectl apply`**, not later when its
+  ReplicaSet fails to create pods. The annotation `pod-policies.kyverno.io/autogen-controllers: none`
+  turns this off; then the Deployment is accepted and its pods are refused — visible only as
+  `FailedCreate` events on the ReplicaSet. `kubectl get cpol NAME -o yaml` shows the generated rules
+  under `status.autogen`.
+
+  **Mutate.** `patchStrategicMerge` merges a partial object into the request. `+(key)` adds a default
+  without overwriting what a team chose; `(name): "*"` in a list element means "every container".
+  Mutations run before validation, so a default can make a resource pass.
+
+  **Where it does not look.** Kyverno's default resource filters skip `kube-system`, `kube-public`,
+  `kube-node-lease` and its own `kyverno` namespace (and some kinds, such as Events and ReplicaSets).
+  To leave out anything else, write an `exclude` block — never delete a policy to unblock one team.
+
+  **Shift left.** The `kyverno` CLI applies the same policies to files, so a pipeline can fail before
+  anything reaches the cluster: `kyverno apply policies/ --resource k8s/` exits 1 on a failure
+  (`--audit-warn` turns Audit failures into warnings).
+learn:
+  concept: |
+    Reviews and wiki pages don't scale: someone always forgets the label, the limits or the image tag.
+    Policy as code moves those rules into the cluster, where every request passes through them —
+    `kubectl` from a laptop, a CI job and Argo CD alike.
+
+    **Validate** answers "may this exist?". Start a new rule in **Audit**: nothing breaks, and the
+    policy reports tell you exactly which objects would fail and why. When the reports are clean (or
+    the owners have been told), switch to **Enforce** and the API server starts refusing.
+
+    **Mutate** answers "what should the default be?". Instead of refusing a Deployment without
+    resource requests, add sensible ones — and use `+(key)` so a team's own values always win.
+
+    **Scope is part of the policy.** Match the kinds you mean (a Pod rule also covers controllers
+    through autogen), exclude the namespaces that legitimately need an exception, and keep the
+    exception in Git next to the rule, where reviewers see it.
+  example:
+    intro: |
+      A policy that requires a `team` label on pods, enforced. Autogen applies it to Deployments too.
+    initialState:
+      kyverno: true
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: shop }
+    setup:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: kyverno.io/v1
+        kind: ClusterPolicy
+        metadata:
+          name: require-team-label
+        spec:
+          validationFailureAction: Enforce
+          rules:
+          - name: check-team
+            match:
+              any:
+              - resources:
+                  kinds: [Pod]
+            validate:
+              message: "label 'team' is required"
+              pattern:
+                metadata:
+                  labels:
+                    team: "?*"
+        EOF
+    steps:
+      - cmd: kubectl get clusterpolicy
+        output: |-
+          NAME                 ADMISSION   BACKGROUND   READY   AGE   MESSAGE
+          require-team-label   true        true         True    1s    Ready
+        note: '`cpol` for short. READY True means the webhooks are in place.'
+      - cmd: kubectl -n shop create deployment web --image=nginx:1.27 || true
+        output: |-
+          error: failed to create deployment: admission webhook "validate.kyverno.svc-fail" denied the request:
+
+          resource Deployment/shop/web was blocked due to the following policies
+
+          require-team-label:
+            autogen-check-team: 'validation error: label ''team'' is required. rule autogen-check-team failed at path /spec/template/metadata/labels/team/'
+        note: Refused at apply time by the generated `autogen-check-team` rule, with the path that failed.
+      - cmd: kubectl -n shop run web --image=nginx:1.27 --labels=team=shop
+        output: |-
+          pod/web created
+        note: A pod with the label passes.
+  cheatsheet:
+    - cmd: kubectl get cpol
+      does: cluster policies, whether they are ready, admission/background
+    - cmd: kubectl get polr -A
+      does: policy reports, one per resource, with pass/fail counts
+    - cmd: kubectl get polr -n NS -o yaml
+      does: each rule's result and message for the resources in NS
+    - cmd: 'validationFailureAction: Audit → Enforce'
+      does: roll a policy out without breaking anyone, then enforce it
+    - cmd: 'team: "?*"'
+      does: pattern — the field is present and not empty
+    - cmd: 'image: "!*:latest"'
+      does: pattern — anything but the latest tag
+    - cmd: '+(memory): 64Mi'
+      does: mutate — add a default only when the field is missing
+    - cmd: 'exclude: {any: [{resources: {namespaces: [logging]}}]}'
+      does: leave a namespace out of one rule
+    - cmd: kyverno apply policies/ --resource k8s/
+      does: test resource files against policies in a pipeline (exit 1 on failure)
+  mistakes:
+    - mistake: Switching a new policy straight to Enforce.
+      fix: Start with Audit, read the reports, fix the offenders, then Enforce.
+    - mistake: Disabling autogen and wondering why a rollout hangs with no error at apply time.
+      fix: Keep autogen; the refusal then comes from kubectl apply, not from FailedCreate events on a ReplicaSet.
+    - mistake: Overwriting a team's values with a mutate policy.
+      fix: Use `+(key)` to add a default only when the field is missing.
+    - mistake: Deleting a policy because one workload needs an exception.
+      fix: Add an `exclude` for that namespace or workload to the rule.
+missions:
+  - id: kyv-audit
+    title: Audit first — who would fail?
+    type: guided
+    prompt: |
+      Kyverno runs in the cluster. Before the platform team enforces anything, it wants to know who
+      would be affected.
+
+      **Create a ClusterPolicy `require-team-label` in Audit mode that requires a non-empty `team`
+      label on Pods (rule name `check-team`), then write the names of the Deployments in namespace
+      `shop` that fail it to `~/violations.txt`, one per line.** Nothing may be blocked.
+    initialState:
+      kyverno: true
+      kubeManifests: &shop |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: shop }
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: cart, namespace: shop }
+        spec:
+          replicas: 1
+          selector: { matchLabels: { app: cart } }
+          template:
+            metadata: { labels: { app: cart, team: shop } }
+            spec: { containers: [{ name: cart, image: "nginx:1.27" }] }
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: payments, namespace: shop }
+        spec:
+          replicas: 1
+          selector: { matchLabels: { app: payments } }
+          template:
+            metadata: { labels: { app: payments } }
+            spec: { containers: [{ name: payments, image: "nginx:1.27" }] }
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: search, namespace: shop }
+        spec:
+          replicas: 1
+          selector: { matchLabels: { app: search } }
+          template:
+            metadata: { labels: { app: search } }
+            spec: { containers: [{ name: search, image: "nginx:1.27" }] }
+    hints:
+      - text: "The pattern is `metadata: {labels: {team: \"?*\"}}` under `validate`, with `validationFailureAction: Audit` in `spec`."
+        cost: 5
+      - text: "`kubectl get polr -n shop` lists one report per resource; the Deployment rows with FAIL 1 are your answer."
+        cost: 5
+      - text: "`printf 'payments\\nsearch\\n' > ~/violations.txt` — if those are the ones that fail."
+        cost: 10
+    validator:
+      checks:
+        - { type: kubeResource, kind: ClusterPolicy, name: require-team-label, path: spec.validationFailureAction, regex: '^([Aa]udit)?$' }
+        - { type: kyvernoResult, kind: Deployment, name: payments, namespace: shop, policy: require-team-label, rule: autogen-check-team, result: fail }
+        - { type: kyvernoResult, kind: Deployment, name: cart, namespace: shop, policy: require-team-label, rule: autogen-check-team, result: pass }
+        - { type: fileContains, path: /home/student/violations.txt, regex: '(^|\n)payments(\n|$)' }
+        - { type: fileContains, path: /home/student/violations.txt, regex: '(^|\n)search(\n|$)' }
+        - type: not
+          check: { type: fileContains, path: /home/student/violations.txt, regex: 'cart' }
+      guards:
+        - type: kubeAdmission
+          namespace: shop
+          allowed: true
+          message: "Audit must not block anything yet."
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: probe }
+            spec: { containers: [{ name: probe, image: "nginx:1.27" }] }
+    xp: 60
+    par: 4
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: kyverno.io/v1
+        kind: ClusterPolicy
+        metadata:
+          name: require-team-label
+        spec:
+          validationFailureAction: Audit
+          background: true
+          rules:
+          - name: check-team
+            match:
+              any:
+              - resources:
+                  kinds: [Pod]
+            validate:
+              message: "label 'team' is required"
+              pattern:
+                metadata:
+                  labels:
+                    team: "?*"
+        EOF
+      - kubectl get polr -n shop
+      - printf 'payments\nsearch\n' > ~/violations.txt
+    explain: |
+      The reports list every Deployment and every pod, because Kyverno generated `autogen-check-team`
+      for the pod controllers. The pods of `payments` and `search` fail too — fixing the Deployment's
+      pod template fixes both. Nothing was refused: in Audit, the policy only reports.
+
+  - id: kyv-enforce
+    title: Fix the offenders, then enforce
+    type: guided
+    prompt: |
+      The Audit report from yesterday is still accurate: `payments` and `search` in `shop` have no
+      `team` label on their pods.
+
+      **Give both Deployments' pods the label `team: shop`, check that the reports turn green, then
+      switch `require-team-label` to Enforce.** Both Deployments must stay rolled out.
+    initialState:
+      kyverno: true
+      kubeManifests: &shopAudit |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: shop }
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: cart, namespace: shop }
+        spec:
+          replicas: 1
+          selector: { matchLabels: { app: cart } }
+          template:
+            metadata: { labels: { app: cart, team: shop } }
+            spec: { containers: [{ name: cart, image: "nginx:1.27" }] }
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: payments, namespace: shop }
+        spec:
+          replicas: 1
+          selector: { matchLabels: { app: payments } }
+          template:
+            metadata: { labels: { app: payments } }
+            spec: { containers: [{ name: payments, image: "nginx:1.27" }] }
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: search, namespace: shop }
+        spec:
+          replicas: 1
+          selector: { matchLabels: { app: search } }
+          template:
+            metadata: { labels: { app: search } }
+            spec: { containers: [{ name: search, image: "nginx:1.27" }] }
+        ---
+        apiVersion: kyverno.io/v1
+        kind: ClusterPolicy
+        metadata:
+          name: require-team-label
+        spec:
+          validationFailureAction: Audit
+          background: true
+          rules:
+          - name: check-team
+            match:
+              any:
+              - resources:
+                  kinds: [Pod]
+            validate:
+              message: "label 'team' is required"
+              pattern:
+                metadata:
+                  labels:
+                    team: "?*"
+    hints:
+      - text: "`kubectl label deployment` changes the Deployment's own labels, not its pods'. Patch the template: `kubectl -n shop patch deployment payments -p '{\"spec\":{\"template\":{\"metadata\":{\"labels\":{\"team\":\"shop\"}}}}}'`."
+        cost: 10
+      - text: "Then `kubectl patch cpol require-team-label --type=merge -p '{\"spec\":{\"validationFailureAction\":\"Enforce\"}}'`."
+        cost: 5
+    validator:
+      checks:
+        - { type: kyvernoResult, kind: Deployment, name: payments, namespace: shop, policy: require-team-label, result: pass }
+        - { type: kyvernoResult, kind: Deployment, name: search, namespace: shop, policy: require-team-label, result: pass }
+        - { type: kubeRollout, name: payments, namespace: shop }
+        - { type: kubeRollout, name: search, namespace: shop }
+        - { type: kubeResource, kind: ClusterPolicy, name: require-team-label, path: spec.validationFailureAction, regex: '^[Ee]nforce$' }
+        - type: kubeAdmission
+          namespace: shop
+          allowed: false
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: anon }
+            spec: { containers: [{ name: anon, image: "nginx:1.27" }] }
+    xp: 60
+    par: 6
+    solution:
+      - kubectl get polr -n shop
+      - "kubectl -n shop patch deployment payments -p '{\"spec\":{\"template\":{\"metadata\":{\"labels\":{\"team\":\"shop\"}}}}}'"
+      - "kubectl -n shop patch deployment search -p '{\"spec\":{\"template\":{\"metadata\":{\"labels\":{\"team\":\"shop\"}}}}}'"
+      - kubectl -n shop rollout status deployment payments
+      - kubectl get polr -n shop
+      - "kubectl patch cpol require-team-label --type=merge -p '{\"spec\":{\"validationFailureAction\":\"Enforce\"}}'"
+    explain: |
+      Changing the pod template rolled out new pods with the label, and the next background scan turned
+      the reports from FAIL to PASS. Only then did Enforce go on, so no team found out about the rule
+      from a refused deploy. A pod without the label is now refused with the policy's message.
+
+  - id: kyv-mutate
+    title: Defaults instead of refusals
+    type: guided
+    prompt: |
+      Many teams forget resource requests, and the scheduler then packs nodes too tightly. Instead of
+      refusing their Deployments, the platform will add defaults.
+
+      **Write a ClusterPolicy `add-default-requests` that gives every container in a Pod a memory
+      request of `64Mi` and a CPU request of `50m` — only where the team set none. Then create the
+      Deployment `worker` in `shop` (`kubectl -n shop create deployment worker --image=nginx:1.27`) and
+      apply `~/batch.yaml`, whose team asked for 1Gi of memory.**
+    initialState:
+      kyverno: true
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: shop }
+      files:
+        /home/student/batch.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: batch
+            namespace: shop
+          spec:
+            replicas: 1
+            selector:
+              matchLabels: {app: batch}
+            template:
+              metadata:
+                labels: {app: batch}
+              spec:
+                containers:
+                - name: batch
+                  image: nginx:1.27
+                  resources:
+                    requests:
+                      memory: 1Gi
+    hints:
+      - text: "Under `mutate.patchStrategicMerge`: `spec: {containers: [{(name): \"*\", resources: {requests: {...}}}]}`."
+        cost: 10
+      - text: "`+(memory): 64Mi` and `+(cpu): 50m` add a value only if it is missing."
+        cost: 5
+    validator:
+      checks:
+        - { type: kubeResource, kind: Deployment, name: worker, namespace: shop, path: spec.template.spec.containers.0.resources.requests.memory, equals: 64Mi }
+        - { type: kubeResource, kind: Deployment, name: worker, namespace: shop, path: spec.template.spec.containers.0.resources.requests.cpu, equals: 50m }
+        - { type: kubeResource, kind: Deployment, name: batch, namespace: shop, path: spec.template.spec.containers.0.resources.requests.memory, equals: 1Gi }
+        - { type: kubeResource, kind: Deployment, name: batch, namespace: shop, path: spec.template.spec.containers.0.resources.requests.cpu, equals: 50m }
+      guards:
+        - { type: fileContains, path: /home/student/batch.yaml, regex: 'memory: 1Gi', message: "Leave the team's 1Gi in batch.yaml — the policy must not overwrite it." }
+    xp: 60
+    par: 4
+    solution:
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: kyverno.io/v1
+        kind: ClusterPolicy
+        metadata:
+          name: add-default-requests
+        spec:
+          rules:
+          - name: default-requests
+            match:
+              any:
+              - resources:
+                  kinds: [Pod]
+            mutate:
+              patchStrategicMerge:
+                spec:
+                  containers:
+                  - (name): "*"
+                    resources:
+                      requests:
+                        +(memory): 64Mi
+                        +(cpu): 50m
+        EOF
+      - kubectl -n shop create deployment worker --image=nginx:1.27
+      - kubectl apply -f ~/batch.yaml
+      - kubectl -n shop get deployment worker batch -o jsonpath='{range .items[*]}{.metadata.name} {.spec.template.spec.containers[0].resources.requests}{"\n"}{end}'
+    explain: |
+      `worker` had no requests and got both defaults. `batch` kept its 1Gi and only gained the CPU
+      request it lacked — `+(key)` never overwrites. Autogen applied the Pod rule to the Deployments'
+      templates, so the defaults are visible in Git-diffable YAML (`kubectl get -o yaml`), not only on
+      the pods.
+
+  - id: kyv-exclude
+    title: An exception without a hole
+    type: free
+    prompt: |
+      The policy `require-non-root` went live last night in Enforce mode. This morning the log
+      collector `fluent-bit` (a DaemonSet in namespace `logging`) has no pods: it reads the nodes' log
+      files and has to run as root.
+
+      **Get `fluent-bit` running again by leaving the `logging` namespace out of the policy — every
+      other namespace must still refuse pods that don't set `runAsNonRoot: true`.** Keep the policy in
+      Enforce.
+    initialState:
+      kyverno: true
+      kubeImages:
+        cr.fluentbit.io/fluent/fluent-bit:3.2:
+          listen: [2020]
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: logging }
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: shop }
+        ---
+        apiVersion: apps/v1
+        kind: DaemonSet
+        metadata: { name: fluent-bit, namespace: logging }
+        spec:
+          selector: { matchLabels: { app: fluent-bit } }
+          template:
+            metadata: { labels: { app: fluent-bit } }
+            spec:
+              securityContext: { runAsUser: 0 }
+              containers: [{ name: fluent-bit, image: "cr.fluentbit.io/fluent/fluent-bit:3.2" }]
+        ---
+        apiVersion: kyverno.io/v1
+        kind: ClusterPolicy
+        metadata:
+          name: require-non-root
+        spec:
+          validationFailureAction: Enforce
+          rules:
+          - name: run-as-non-root
+            match:
+              any:
+              - resources:
+                  kinds: [Pod]
+            validate:
+              message: "set spec.securityContext.runAsNonRoot to true"
+              pattern:
+                spec:
+                  securityContext:
+                    runAsNonRoot: true
+    hints: []
+    validator:
+      checks:
+        - { type: kubePods, selector: app=fluent-bit, namespace: logging, ready: 1 }
+        - type: kubeAdmission
+          namespace: logging
+          allowed: true
+          manifest: &rootpod |
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: rooty }
+            spec:
+              securityContext: { runAsUser: 0 }
+              containers: [{ name: rooty, image: "nginx:1.27" }]
+        - type: kubeAdmission
+          namespace: shop
+          allowed: false
+          manifest: *rootpod
+        - type: kubeAdmission
+          namespace: default
+          allowed: false
+          manifest: *rootpod
+      guards:
+        - { type: kubeResource, kind: ClusterPolicy, name: require-non-root, message: "Don't delete the policy — add an exception." }
+        - { type: kubeResource, kind: ClusterPolicy, name: require-non-root, path: spec.validationFailureAction, regex: '^[Ee]nforce$', message: "Keep the policy in Enforce." }
+    xp: 80
+    par: 4
+    solution:
+      - kubectl -n logging describe daemonset fluent-bit
+      - |
+        kubectl apply -f - <<'EOF'
+        apiVersion: kyverno.io/v1
+        kind: ClusterPolicy
+        metadata:
+          name: require-non-root
+        spec:
+          validationFailureAction: Enforce
+          rules:
+          - name: run-as-non-root
+            match:
+              any:
+              - resources:
+                  kinds: [Pod]
+            exclude:
+              any:
+              - resources:
+                  namespaces: [logging]
+            validate:
+              message: "set spec.securityContext.runAsNonRoot to true"
+              pattern:
+                spec:
+                  securityContext:
+                    runAsNonRoot: true
+        EOF
+      - sleep 30
+      - kubectl -n logging get pods
+    explain: |
+      The DaemonSet itself existed, so `kubectl get ds` looked fine; its events said `FailedCreate`
+      with Kyverno's message for every pod it tried to create. An `exclude` on the rule (rather than
+      deleting the policy, or switching it to Audit for everyone) gives the one namespace that needs
+      root its exception and keeps the rule for all the others. The exception lives in the policy,
+      in Git, where a reviewer sees it.
+
+  - id: kyv-quiz
+    title: Policy as code — knowledge check
+    type: quiz
+    prompt: Five questions on validate, mutate, reports and autogen.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A new ClusterPolicy is in Audit mode. What happens to a Deployment that fails it?
+        options:
+          - It is created, and the failure appears in a PolicyReport (and a PolicyViolation event)
+          - It is refused with the policy's message
+          - It is created and silently ignored
+          - Kyverno deletes it at the next background scan
+        answer: 0
+        explain: Audit only reports; Enforce refuses.
+      - kind: single
+        prompt: 'What does `team: "?*"` mean in a validate pattern?'
+        options:
+          - The field must be present and not empty
+          - The field is optional
+          - The field must be absent
+          - The field must be exactly one character
+        answer: 0
+        explain: "`?` matches one character and `*` any run, so `?*` needs at least one."
+      - kind: single
+        prompt: "A mutate rule has `+(memory): 64Mi`. A container already requests 1Gi of memory. What does it get?"
+        options:
+          - It keeps 1Gi; `+(key)` only adds a missing field
+          - 64Mi
+          - Both values in a list
+          - The request is refused
+        answer: 0
+        explain: The add anchor sets a default without overriding the team's choice.
+      - kind: single
+        prompt: "A Pod rule has `pod-policies.kyverno.io/autogen-controllers: none`. A Deployment that breaks it is applied. What do you see?"
+        options:
+          - The Deployment is created, but its ReplicaSet gets FailedCreate events and no pods appear
+          - kubectl apply refuses the Deployment
+          - The pods start, and the report says fail
+          - Kyverno rewrites the Deployment to pass
+        answer: 0
+        explain: Without autogen, only the pods are checked — when the ReplicaSet creates them.
+      - kind: single
+        prompt: One namespace legitimately needs an exception to a rule. What is the best fix?
+        options:
+          - An `exclude` block for that namespace in the rule
+          - Delete the policy
+          - Switch the policy to Audit for everyone
+          - Give that team cluster-admin
+        answer: 0
+        explain: The exception is narrow, reviewed and kept next to the rule.
+
+  - id: boss-kyv-stuck-rollout
+    title: "Boss: the rollout that never starts"
+    type: boss
+    prompt: |
+      🚨 Release day. `checkout` 2.0 was deployed to `shop` an hour ago — `kubectl` said
+      `deployment.apps/checkout image updated`, no errors — but every pod still runs 1.0 and the
+      rollout is stuck. The platform team swears its policies "let the Deployment through".
+
+      **Get `checkout` running `ghcr.io/acme/checkout:2.0` (2 replicas), and make the cluster's
+      policies refuse a non-compliant Deployment at `kubectl apply` time, not after the fact.** Keep
+      every policy and keep it in Enforce.
+    initialState:
+      kyverno: true
+      kubeImages:
+        ghcr.io/acme/checkout:1.0:
+          listen: [8080]
+          http: { "/": { body: "checkout 1.0\n" } }
+        ghcr.io/acme/checkout:2.0:
+          listen: [8080]
+          http: { "/": { body: "checkout 2.0\n" } }
+      kubeManifests: |
+        apiVersion: v1
+        kind: Namespace
+        metadata: { name: shop }
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: { name: checkout, namespace: shop }
+        spec:
+          replicas: 2
+          selector: { matchLabels: { app: checkout } }
+          template:
+            metadata: { labels: { app: checkout } }
+            spec: { containers: [{ name: checkout, image: "ghcr.io/acme/checkout:1.0" }] }
+      setup:
+        - kubectl -n shop rollout status deployment checkout
+        - |
+          kubectl apply -f - <<'EOF'
+          apiVersion: kyverno.io/v1
+          kind: ClusterPolicy
+          metadata:
+            name: require-team-label
+            annotations:
+              pod-policies.kyverno.io/autogen-controllers: none
+          spec:
+            validationFailureAction: Enforce
+            rules:
+            - name: check-team
+              match:
+                any:
+                - resources:
+                    kinds: [Pod]
+              validate:
+                message: "label 'team' is required"
+                pattern:
+                  metadata:
+                    labels:
+                      team: "?*"
+          ---
+          apiVersion: kyverno.io/v1
+          kind: Policy
+          metadata:
+            name: require-requests
+            namespace: shop
+            annotations:
+              pod-policies.kyverno.io/autogen-controllers: none
+          spec:
+            validationFailureAction: Enforce
+            rules:
+            - name: memory-request
+              match:
+                any:
+                - resources:
+                    kinds: [Pod]
+              validate:
+                message: "every container needs a memory request"
+                pattern:
+                  spec:
+                    containers:
+                    - resources:
+                        requests:
+                          memory: "?*"
+          EOF
+        - kubectl -n shop set image deployment checkout checkout=ghcr.io/acme/checkout:2.0
+        - sleep 60
+    hints: []
+    validator:
+      checks:
+        - { type: kubeRollout, name: checkout, namespace: shop, image: "ghcr.io/acme/checkout:2.0", replicas: 2 }
+        - type: kubeAdmission
+          namespace: shop
+          allowed: false
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: { name: nolabel }
+            spec:
+              replicas: 1
+              selector: { matchLabels: { app: nolabel } }
+              template:
+                metadata: { labels: { app: nolabel } }
+                spec: { containers: [{ name: app, image: "nginx:1.27", resources: { requests: { memory: 64Mi } } }] }
+        - type: kubeAdmission
+          namespace: shop
+          allowed: false
+          manifest: |
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: { name: norequests }
+            spec:
+              replicas: 1
+              selector: { matchLabels: { app: norequests } }
+              template:
+                metadata: { labels: { app: norequests, team: shop } }
+                spec: { containers: [{ name: app, image: "nginx:1.27" }] }
+      guards:
+        - { type: kubeResource, kind: ClusterPolicy, name: require-team-label, path: spec.validationFailureAction, regex: '^[Ee]nforce$', message: "Keep require-team-label, in Enforce." }
+        - { type: kubeResource, kind: Policy, name: require-requests, namespace: shop, path: spec.validationFailureAction, regex: '^[Ee]nforce$', message: "Keep require-requests, in Enforce." }
+    xp: 150
+    par: 7
+    solution:
+      - kubectl -n shop get rs
+      - kubectl -n shop get events
+      - kubectl get cpol require-team-label -o yaml
+      - kubectl annotate cpol require-team-label pod-policies.kyverno.io/autogen-controllers-
+      - kubectl -n shop annotate policy require-requests pod-policies.kyverno.io/autogen-controllers-
+      - "kubectl -n shop patch deployment checkout -p '{\"spec\":{\"template\":{\"metadata\":{\"labels\":{\"team\":\"shop\"}},\"spec\":{\"containers\":[{\"name\":\"checkout\",\"resources\":{\"requests\":{\"memory\":\"128Mi\"}}}]}}}}'"
+      - kubectl -n shop rollout status deployment checkout
+    explain: |
+      The new ReplicaSet's events held the answer: `FailedCreate … admission webhook
+      "validate.kyverno.svc-fail" denied the request`, naming both policies. With autogen turned off,
+      Kyverno only checked pods, so the Deployment update was accepted and the failure surfaced later,
+      where nobody looks. Removing the annotation let Kyverno generate `autogen-check-team` and
+      `autogen-memory-request`, so a bad Deployment is now refused by `kubectl apply` itself. The
+      template then got the `team` label and a memory request, and 2.0 rolled out — the old 1.0 pods
+      kept serving the whole time.

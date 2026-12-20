@@ -95,12 +95,13 @@ const psaWarned = new Map<string, number>();
 /** Pod Security enforcement for pods a controller creates: a FailedCreate event instead of the pod. */
 function podAllowed(ks: KubeState, now: number, owner: KObj, pod: KObj, source: string): boolean {
   const ps = podSecurity(ks, pod.metadata.namespace!, pod.spec);
-  const denied = ps.enforce ? `violates PodSecurity ${ps.enforce}` : runAdmission(ks, { operation: 'CREATE', obj: pod, user: 'system:serviceaccount:kube-system:replicaset-controller' }).deny?.message;
+  const verdict = ps.enforce ? undefined : runAdmission(ks, { operation: 'CREATE', obj: pod, user: 'system:serviceaccount:kube-system:replicaset-controller' }).deny;
+  const denied = ps.enforce ? `violates PodSecurity ${ps.enforce}` : verdict?.message;
   if (!denied) return true;
   const last = psaWarned.get(owner.metadata.uid);
   if (last === undefined || now - last >= 30 * SEC || now < last) {
     psaWarned.set(owner.metadata.uid, now);
-    emit(ks, now, owner, 'Warning', 'FailedCreate', `Error creating: pods "${pod.metadata.name}" is forbidden: ${denied}`, source);
+    emit(ks, now, owner, 'Warning', 'FailedCreate', verdict?.reason === 'Webhook' ? `Error creating: ${denied}` : `Error creating: pods "${pod.metadata.name}" is forbidden: ${denied}`, source);
   }
   return false;
 }

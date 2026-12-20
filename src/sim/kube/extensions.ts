@@ -99,7 +99,8 @@ export interface AdmissionRequest {
 
 /** What an admission plugin decides: deny (with how kubectl reports it) and/or warnings. */
 export interface AdmissionVerdict {
-  deny?: { message: string; reason: 'Invalid' | 'Forbidden' };
+  /** Webhook: an admission webhook's own message (`admission webhook "…" denied the request: …`). */
+  deny?: { message: string; reason: 'Invalid' | 'Forbidden' | 'Webhook' };
   warnings?: string[];
 }
 

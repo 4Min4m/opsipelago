@@ -8,7 +8,7 @@ to look: the change log is
 [HISTORY.md](HISTORY.md) ("Changes (newest first)"), the launch checklist [LAUNCH-READINESS.md](LAUNCH-READINESS.md),
 the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the code is organised `CLAUDE.md`.
 
-## Status snapshot (2026-12-20, after step 165)
+## Status snapshot (2026-12-20, after step 166)
 
 | | |
 |---|---|
@@ -25,7 +25,7 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | App version | `0.1.0` in `package.json`; no `v*` release yet. |
 | Tags | `last-mit-release` on GitHub (with a release); no `v*` release tags. |
 | `main` | This snapshot describes `main` as of step 163 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge: steps 159–160 in [4Min4m/opsipelago#37](https://github.com/4Min4m/opsipelago/pull/37) (2026-12-20). The monitor's outage path is proven both ways (issue #35 opened and closed itself). The commit each host serves: the drift check. |
-| Tests | Vitest: 175 test files; Playwright: 36 spec files (desktop, Pixel 7, component gallery; since step 158 the journeys also on WebKit desktop, an iPhone and Firefox), run in CI. Lighthouse on the live site and the link check: *Actions → Live checks* (by hand). Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
+| Tests | Vitest: 176 test files; Playwright: 36 spec files (desktop, Pixel 7, component gallery; since step 158 the journeys also on WebKit desktop, an iPhone and Firefox), run in CI. Lighthouse on the live site and the link check: *Actions → Live checks* (by hand). Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
 | First load | 286 kB of 300 kB (93 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
 | Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
 
@@ -39,23 +39,23 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | | |
 |---|---|
 | Career paths | 6 |
-| Lessons (one shared library) | 94 |
-| Hands-on missions | 279 |
-| Boss fights (a broken system, no hints) | 74 |
-| Knowledge checks | 100 |
+| Lessons (one shared library) | 95 |
+| Hands-on missions | 283 |
+| Boss fights (a broken system, no hints) | 75 |
+| Knowledge checks | 101 |
 | Capstone projects | 5 |
 | Practice exams | 8 |
 | Exam simulators | 3 |
-| Simulated commands | 237 |
+| Simulated commands | 238 |
 | Simulated web consoles | 7 |
 <!-- /generated:numbers -->
 
 **Career paths** (one shared library; a lesson can be on several paths):
 
 <!-- generated:paths -->
-- **DevOps Engineer**: 70 lessons
+- **DevOps Engineer**: 71 lessons
 - **Site Reliability Engineer**: 29 lessons
-- **Platform Engineer**: 37 lessons
+- **Platform Engineer**: 38 lessons
 - **Cloud Engineer**: 26 lessons
 - **Linux System Administrator**: 19 lessons
 - **ML Engineer**: 14 lessons

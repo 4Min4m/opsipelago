@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-20** · [post] New lesson: **Policy as code with Kyverno**, on the DevOps and Platform Engineer paths. Write
+  a policy in Audit mode and read the policy reports to see who would fail, fix them and switch to Enforce, add
+  default resource requests by mutation, give one namespace an exception without opening a hole, and a boss: a
+  release whose rollout never starts although kubectl said nothing was wrong. The `kyverno` command line tool checks
+  files in a pipeline before they reach the cluster.
+
 - **2026-12-20** · [post] **14 practice interviews** in Interview Mode, two or three for each role: junior DevOps
   (website down, red build, disk full at 2 a.m.), Kubernetes (crash-looping release, pods stuck in Pending, a Service
   with no endpoints), SRE (errors after a deploy, the alert that never fired), platform (a team that can't deploy,

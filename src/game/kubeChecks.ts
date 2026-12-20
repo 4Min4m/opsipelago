@@ -23,7 +23,7 @@ import { KUBE_CHECK_TYPES } from './checkTypes';
 
 export { KUBE_CHECK_TYPES };
 
-export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' | 'kubeToken' }>;
+export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' | 'kubeToken' | 'kyvernoResult' }>;
 
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
@@ -220,6 +220,15 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       if (resourceFor(obj.kind)?.namespaced) obj.metadata.namespace ??= ns(check);
       return !runAdmission(ks, { operation: 'CREATE', obj, user: 'kubernetes-admin' }).deny === check.allowed;
     }
+    case 'kyvernoResult': {
+      const o = getObj(ks, check.kind, ns(check), check.name);
+      if (!o) return false;
+      const reportKind = resourceFor(check.kind)?.namespaced ? 'PolicyReport' : 'ClusterPolicyReport';
+      const report = listObjs(ks, reportKind).find((r) => r.metadata.name === o.metadata.uid);
+      const rows: J[] = (report?.results ?? []).filter((r: J) => r.policy === check.policy && (!check.rule || r.rule === check.rule));
+      if (check.result === 'none') return !rows.length;
+      return rows.length > 0 && rows.every((r) => r.result === check.result);
+    }
     case 'kubeCanI': {
       const [type, sub] = check.resource.split('/');
       const info = resourceFor(type);
@@ -283,6 +292,10 @@ export function describeKube(check: KubeCheck): string {
       return `Secret \`${check.name}\` should be stored ${check.encrypted === false ? 'unencrypted' : `encrypted${check.provider ? ` with ${check.provider}` : ''}`} in etcd`;
     case 'kubeAdmission':
       return `the cluster should ${check.allowed ? 'admit' : 'reject'} this ${/kind:\s*(\w+)/.exec(check.manifest)?.[1] ?? 'object'}${check.namespace ? ` in \`${check.namespace}\`` : ''}: ${/image:\s*(\S+)/.exec(check.manifest)?.[1] ?? ''}`;
+    case 'kyvernoResult':
+      return check.result === 'none'
+        ? `Kyverno's report for ${check.kind} \`${check.name}\` should have no result for policy \`${check.policy}\``
+        : `Kyverno's report for ${check.kind} \`${check.name}\`${check.namespace ? ` in \`${check.namespace}\`` : ''} should say **${check.result}** for policy \`${check.policy}\`${check.rule ? ` (rule ${check.rule})` : ''}`;
     case 'kubeToken':
       return `a valid token for ServiceAccount \`${check.serviceAccount}\` (kubectl create token)`;
     case 'kubeCanI':

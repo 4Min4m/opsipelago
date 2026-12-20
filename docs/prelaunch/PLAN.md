@@ -915,8 +915,21 @@ set. Numbers in posts come from STATUS.md / the README's generated blocks at tha
   without them). The Interview page groups the cards by role (`byRole`, `ROLE_ORDER`); `parseScenario` fills the fake
   secrets like `parseLesson`; `interviews.test.ts` requires two scenarios per path and role. Simulator: apt's
   `Get:` lines show whole kB (they printed `3448.5499999999997 kB`). Similarity check: 3439 passages, 0 overlaps.
-- [ ] **166 · Policy as code** (2.3): Kyverno-style policies on the kube core's admission hook (validate, mutate,
-  audit vs enforce, policy reports) and a lesson with a boss. M.
+- [x] **166 · Policy as code (2026-12-20).** CONTENT_ROADMAP 2.3. Kyverno 1.13 on the kube core, `src/sim/kyverno/`
+  (kube pack, `initialState.kyverno`): ClusterPolicy/Policy (`cpol`/`pol`, policy validation with "not simulated"
+  for generate, verifyImages, foreach, CEL…), `pattern.ts` (validate patterns with the `(key)` `=(key)` `X(key)`
+  `^(key)` `<(key)` anchors, wildcards, `!`, `|`, `&`, quantity comparisons; patchStrategicMerge with `+(key)` and
+  conditions), `policy.ts` (match/exclude, autogen for pod controllers and CronJobs with the
+  `autogen-controllers` annotation, `{{request.object…}}` variables, deny conditions, preconditions, Audit/Enforce
+  and overrides), `index.ts` (mutating and validating webhooks on `registerAdmission`, Kyverno's default resource
+  filters, `allowExistingViolations`, `emitWarning`, policy status, the background scan writing one
+  PolicyReport/ClusterPolicyReport per resource and `PolicyViolation` events), `cli.ts` (`kyverno apply … --resource
+  … [--audit-warn]`, `kyverno version`). The kube core's admission verdict gained `reason: 'Webhook'` (kubectl prints
+  the webhook's own message; `create deployment` wraps it as kubectl does; FailedCreate events on ReplicaSets).
+  Check `kyvernoResult` (a resource's report result for a policy/rule). Lesson 71 `policy-as-code` (DevOps
+  Kubernetes track; Platform branch `pe-policy` and its "Start here"): Audit first and read the reports, fix the
+  offenders then Enforce, defaults by mutation, a namespace exception, quiz, the-rollout-that-never-starts boss
+  (autogen turned off: the Deployment is accepted, its pods are refused). Tests `sim/kyverno/kyverno.test.ts`.
 - [ ] **167 · DevSecOps roadmap** (1.1): the roadmap entry borrowing the security lessons, a *security in CI* lesson
   (secret scanning and image signing as required checks on the forge, signed images enforced at admission), a
   "breach week" boss, its own "Start here". M.

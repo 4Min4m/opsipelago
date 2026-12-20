@@ -21,17 +21,17 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 6 |
-| Lessons in the shared library | 94 |
-| Guided missions | 234 |
-| Free missions | 45 |
-| Boss fights | 74 |
-| Knowledge checks (quizzes) | 100 |
+| Lessons in the shared library | 95 |
+| Guided missions | 237 |
+| Free missions | 46 |
+| Boss fights | 75 |
+| Knowledge checks (quizzes) | 101 |
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 8 |
 | Exam simulators | 3 (49 tasks) |
 | Practice interviews | 14 |
-| Terminal commands | 237 |
-| Kubernetes kinds | 57 |
+| Terminal commands | 238 |
+| Kubernetes kinds | 61 |
 | Terraform resource types | 52 |
 | Installable packages (apt) | 20 |
 
@@ -44,7 +44,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-70 lessons (70 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
+71 lessons (71 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -114,6 +114,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🚪 Gateway API | `gateway-api` | 3 guided, 1 boss, 1 quiz |
 | 🛡️ Workload security | `k8s-security` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔏 Runtime & supply-chain security | `k8s-runtime-security` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📏 Policy as code (Kyverno) | `policy-as-code` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔧 Cluster maintenance | `cluster-maintenance` | 5 guided, 1 free, 1 boss, 1 quiz |
 | 🧩 Kustomize | `kustomize` | 3 guided, 1 free, 1 boss, 1 quiz |
 
@@ -215,7 +216,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-37 lessons (2 from its own folder, 35 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`.
+38 lessons (2 from its own folder, 36 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -283,6 +284,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 |---|---|---|
 | 🏘️ Multi-tenancy — onboard a team onto a shared cluster | `pe-tenancy` | 4 guided, 1 boss, 1 quiz |
 | 🛤️ Golden paths and guardrails | `pe-golden-paths` | 4 guided, 1 boss, 1 quiz |
+| 📏 Policy as code (Kyverno) | `policy-as-code` | 3 guided, 1 free, 1 boss, 1 quiz |
 
 ### ☁️ Cloud Engineer (`cloud`)
 
@@ -677,6 +679,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `kubeadm` | kubeadm on a cluster node: upgrade plan\|apply\|node, token create --print-join-command, certs check-expiration |
 | `kubectl` | control the (simulated) Kubernetes cluster |
 | `kustomize` | build Kubernetes manifests from a kustomization (bases, overlays, patches, generators) |
+| `kyverno` | Kyverno CLI: apply policies to resource files |
 | `node` | Node.js (simulated: --version only) |
 | `npm` | Node.js package manager (simulated: ci, install, test, run) |
 
@@ -877,6 +880,8 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | GatewayClass | `gateway.networking.k8s.io/v1` | gc | cluster (CRD) |
 | HTTPRoute | `gateway.networking.k8s.io/v1` |  | namespaced (CRD) |
 | ReferenceGrant | `gateway.networking.k8s.io/v1beta1` | refgrant | namespaced (CRD) |
+| ClusterPolicy | `kyverno.io/v1` | cpol | cluster (CRD) |
+| Policy | `kyverno.io/v1` | pol | namespaced (CRD) |
 | DestinationRule | `networking.istio.io/v1` | dr | namespaced (CRD) |
 | VirtualService | `networking.istio.io/v1` | vs | namespaced (CRD) |
 | Ingress | `networking.k8s.io/v1` | ing | namespaced |
@@ -907,6 +912,8 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | Secret | `v1` |  | namespaced |
 | Service | `v1` | svc | namespaced |
 | ServiceAccount | `v1` | sa | namespaced |
+| ClusterPolicyReport | `wgpolicyk8s.io/v1alpha2` | cpolr | cluster (CRD) |
+| PolicyReport | `wgpolicyk8s.io/v1alpha2` | polr | namespaced (CRD) |
 
 ### Installable packages (`apt-get install`)
 
@@ -968,7 +975,7 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
 | git | `gitRepo`, `gitBranch`, `gitHead`, `gitClean`, `gitCommit`, `gitFile`, `gitHistory`, `gitTracked`, `gitRemote`, `gitStash` | `gitHosted` |
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
-| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi` |
+| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `logqlMatches`, `alertState`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |

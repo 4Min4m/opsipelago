@@ -57,6 +57,8 @@ paths:
         note: Put it together — onboard a team onto the shared cluster, and handle a noisy neighbour.
       - lesson: pe-golden-paths
         note: A paved road for every team, and guardrails the cluster enforces.
+      - lesson: policy-as-code
+        note: Guardrails as Kyverno policies — audit first, enforce, add defaults, and keep exceptions narrow.
       - capstone: kube-platform
       - exam: cka
       - lesson: ci-github-actions

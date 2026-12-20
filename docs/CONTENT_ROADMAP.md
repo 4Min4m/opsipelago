@@ -7,8 +7,8 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-94 lessons in one library across 6 roadmaps (DevOps 70, SRE 29, Platform 37, Cloud 26, Linux 19, ML 14); 279 hands-on
-missions, 74 boss fights, 100 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
+95 lessons in one library across 6 roadmaps (DevOps 71, SRE 29, Platform 38, Cloud 26, Linux 19, ML 14); 283 hands-on
+missions, 75 boss fights, 101 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
 style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge). Interview Mode offers authored practice interviews (14, steps 164–165) next to a replay of 3 missions you already solved.
 
@@ -20,7 +20,7 @@ Learn prose never reviewed.
 
 | # | Roadmap | Reuses | New content needed | Effort |
 |---|---|---|---|---|
-| 1.1 | **DevSecOps / Security Engineer** | workload security, runtime & supply chain (trivy, cosign, SBOM), Falco, Vault + `vault-ui`, gitleaks, ufw/sshd, IAM least privilege, network policies, RBAC | 2 own lessons: *policy as code* (Kyverno or Gatekeeper on the kube core, like VAP) and *security in CI* (SAST/secret scanning gates on the forge, signed images enforced at admission); a "breach week" boss | M — best reuse of all |
+| 1.1 | **DevSecOps / Security Engineer** | workload security, runtime & supply chain (trivy, cosign, SBOM), Falco, Vault + `vault-ui`, gitleaks, ufw/sshd, IAM least privilege, network policies, RBAC | 2 own lessons: *policy as code* (✅ step 166, `policy-as-code`, Kyverno) and *security in CI* (SAST/secret scanning gates on the forge, signed images enforced at admission); a "breach week" boss | M — best reuse of all |
 | 1.2 | ✅ **Linux System Administrator** (LFCS-style; step 163, the roadmap; its exam simulator is still 3.2) | every Linux, networking, storage/LVM, systemd, cron, users, nginx, DNS, firewall lesson + the build-a-server capstone + LFCS practice exam | an LFCS-style **exam simulator** (3.2) | S |
 | 1.3 | **Database Reliability Engineer** | PostgreSQL, Kafka, RDS, backups, storage, observability, on-call | 2 lessons: *Postgres replication & failover* (a replica on a second machine), *migrations without downtime*; a capstone "the slow database" | M |
 | 1.4 | **Junior / career changer** ("first 90 days") | Base Camp lessons in a gentler order + theory lessons | 1 orientation lesson (how teams ship software, tickets, on-call etiquette), quiz-heavy | S |
@@ -32,7 +32,7 @@ Learn prose never reviewed.
 |---|---|---|---|---|
 | 2.1 | **Distributed tracing** (OpenTelemetry spans, a trace view, latency by span) | SRE, DevOps observability | new `obs/traces.ts` model next to metrics/logs + a Tempo/Jaeger-like page in the browser | M |
 | 2.2 | **`kubectl debug` / `explain` / ephemeral containers** | DevOps, SRE, CKA/CKAD | small: kube core already has pods/exec | S |
-| 2.3 | **Policy as code** (Kyverno or Gatekeeper) | Platform, DevSecOps | reuse the VAP admission hook | M |
+| 2.3 | ✅ **Policy as code** (Kyverno; step 166, lesson `policy-as-code`) | Platform, DevSecOps | `sim/kyverno/` on the VAP admission hook; Gatekeeper not simulated | M |
 | 2.4 | **certbot for nginx** (HTTP-01 against the simulated Let's Encrypt) | DevOps Linux/web | reuse cert-manager's ACME + nginx TLS | S |
 | 2.5 | **Redis** (cache, persistence, eviction) | DevOps, DBRE | new small server like `pg/` | M |
 | 2.6 | **NFS, RAID (mdadm), LUKS** | Linux SysAdmin | extend `storage/` | M |
@@ -110,7 +110,7 @@ What is thinner, in order of impact:
    "incident week" capstone for SRE, and no practice exam drawn from the SRE or Platform lessons.
 4. **Breadth gaps a job may still ask for** (each one lesson or less): observability depth (traces;
    ✅ dashboards: Grafana, step 79), Azure/GCP (only AWS is simulated), Redis/MongoDB, `kubectl debug`/`explain`, RAID/LUKS/NFS,
-   Kyverno/Gatekeeper, certbot for nginx.
+   ~~Kyverno~~ (✅ step 166; Gatekeeper not simulated), certbot for nginx.
 5. **Learn prose is untested.** The examples are replayed by the tests; the explanations are not.
 
 ### 7.2 Open gaps (good first tasks, each small)
@@ -121,7 +121,7 @@ What is thinner, in order of impact:
   `dig` cannot query SOA records. Not simulated: `docker history`, `column`, `kubectl run --overrides`,
   `kubectl get managed`/`crd`, `kubectl api-resources --api-group`; the `alpine` image has no `wget`.
   (The Learn examples work around all of these; fixing them lets the examples show the usual command.)
-- **Kubernetes:** VPA, Kustomize components/remote bases, CRD authoring, Gatekeeper/Kyverno, keyless
+- **Kubernetes:** VPA, Kustomize components/remote bases, CRD authoring, Gatekeeper (✅ Kyverno, step 166; not its generate/verifyImages/CEL rules), keyless
   cosign and signature verification at admission, quota scopes, event aggregation ("x9 over 4m").
 - **Chaos/mesh:** NetworkChaos bandwidth/duplicate/corrupt, IOChaos/TimeChaos/HTTPChaos, Istio native
   sidecars.
