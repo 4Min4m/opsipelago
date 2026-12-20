@@ -79,7 +79,15 @@ export function lessonIndex(): Plugin {
               return { id: e.id, roadmap, file: `./${roadmap}/exams/${f}`, title: e.title, modelledOn: e.modelledOn, summary: e.summary, minutes: e.minutes, passPercent: e.passPercent, xp: e.xp, tasks: (e.tasks ?? []).length };
             }),
         );
-      return `export default ${JSON.stringify(index)};\nexport const capstones = ${JSON.stringify(capstones)};\nexport const examSims = ${JSON.stringify(examSims)};`;
+      // Lessons and missions go out as arrays, not objects, and are rebuilt in the browser: the catalog is on the first
+      // load, and the repeated keys were a third of its size (step 156).
+      const types = [...new Set(index.flatMap((l) => l.missions.map((m) => m.type)))];
+      const rows = index.map((l) => [l.id, l.roadmap, l.file.slice(l.roadmap.length + 3, -5), l.title, l.branch, l.prerequisites, l.missions.map((m) => [m.id, m.title, types.indexOf(m.type), m.xp])]);
+      const lessons =
+        `const T = ${JSON.stringify(types)};\n` +
+        `export default ${JSON.stringify(rows)}.map(([id, roadmap, f, title, branch, prerequisites, ms]) => ` +
+        '({ id, roadmap, file: `./${roadmap}/${f}.yaml`, title, branch, prerequisites, missions: ms.map(([id, title, t, xp]) => ({ id, title, type: T[t], xp })) }));\n';
+      return lessons + `export const capstones = ${JSON.stringify(capstones)};\nexport const examSims = ${JSON.stringify(examSims)};`;
     },
     handleHotUpdate({ file, server }) {
       if (!file.startsWith(root) || !file.endsWith('.yaml')) return;

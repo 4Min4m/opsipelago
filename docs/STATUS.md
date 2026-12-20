@@ -8,7 +8,7 @@ to look: the change log is
 [HISTORY.md](HISTORY.md) ("Changes (newest first)"), the launch checklist [LAUNCH-READINESS.md](LAUNCH-READINESS.md),
 the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the code is organised `CLAUDE.md`.
 
-## Status snapshot (2026-12-18, after steps 152–153)
+## Status snapshot (2026-12-19, after steps 155–156)
 
 | | |
 |---|---|
@@ -24,8 +24,9 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | Reports | "Report a mistake" opens a pre-filled GitHub issue form in the public repository (email as the fallback). |
 | App version | `0.1.0` in `package.json`; no `v*` release yet. |
 | Tags | `last-mit-release` on GitHub (with a release); no `v*` release tags. |
-| `main` | `c8a635a` (2026-12-18: steps 142–150 merged in [4Min4m/opsipelago#25](https://github.com/4Min4m/opsipelago/pull/25), vite 6.4.6 in [4Min4m/opsipelago#29](https://github.com/4Min4m/opsipelago/pull/29)). Steps 151–153 on `claude/practical-ritchie-bom7vx`, not merged (author's website, the drift check, Vitest 5: `npm audit` reports 0 vulnerabilities). |
-| Tests | Vitest 3060 tests in 169 files; Playwright 206 tests in 35 files (desktop, Pixel 7, component gallery), run in CI. |
+| `main` | This snapshot describes `main` as of step 156 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge: steps 151–154 in [4Min4m/opsipelago#32](https://github.com/4Min4m/opsipelago/pull/32) (2026-12-19), CI, the drift check and the monitor green on it. The commit each host serves: the drift check. |
+| Tests | Vitest: 170 test files; Playwright: 35 spec files (desktop, Pixel 7, component gallery), run in CI. Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
+| First load | 283 kB of 300 kB (93 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
 | Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
 
 <!-- generated:try -->

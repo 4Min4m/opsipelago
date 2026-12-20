@@ -1,0 +1,39 @@
+name: Docs
+
+# The docs guard (step 156, scripts/lib/docs.ts): STATUS.md, LAUNCH-READINESS.md and the next-session prompt keep up
+# with the newest step in docs/prelaunch/PLAN.md, say nothing that goes stale at a merge, and quote the repository's
+# own counts. CI runs the same test on every code change; this workflow runs it on the pushes CI skips (documentation
+# only), so a docs-only commit can't leave the status documents behind either.
+on:
+  push:
+    paths:
+      - 'docs/**'
+      - '**/*.md'
+      - 'scripts/lib/docs.ts'
+      - 'scripts/lib/docs.test.ts'
+      - '.github/workflows/docs.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - '**/*.md'
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The guard, the generated README/STATUS blocks and the "free" wording: the documentation tests that need no build.
+      - run: npx vitest run scripts/lib/docs.test.ts scripts/lib/readme.test.ts src/free.test.ts

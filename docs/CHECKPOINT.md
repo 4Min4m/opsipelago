@@ -9,6 +9,38 @@ Change history and step-by-step history: `docs/HISTORY.md` (the README's "Status
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 15 — 2026-12-19, after step 156 (branch `claude/hopeful-bardeen-m0f199`, status sync, headroom, docs guard)
+
+A short body of work while the friend test is out. Steps in `docs/prelaunch/PLAN.md` (155–156).
+
+### 1. What exists
+
+- **Merged and green:** steps up to 154 are on `main` (4Min4m/opsipelago#32); CI, the drift check and the monitor pass
+  on it. Content unchanged (`docs/STATUS.md`).
+- **First load 283 of 300 kB** (was 300): the lesson catalog ships as compact rows (step 156). 17 kB of room for the
+  friend-test fixes; gzip changed only 94 → 93 kB.
+- **The docs guard:** STATUS, LAUNCH-READINESS and the next-session prompt must follow the newest step of PLAN.md, the
+  prompt must point at the newest checkpoint, no "not merged" text in the status documents, STATUS's test-file counts
+  and first-load row checked. Runs with the unit tests, in CI, and on documentation-only pushes (`docs.yml`).
+
+### 2. Known gaps
+
+- The guard checks that the status documents moved with each step, not that every sentence in them is true; facts
+  outside the repository stay the drift check's job, and prose is still a person's (and the session's) job: the
+  CLAUDE.md rule asks for a grep of changed values before each commit.
+- `docs.yml` runs for the first time on this branch's push; watch it once in Actions.
+- Unchanged: the owner's launch steps in `LAUNCH-READINESS.md`; the friend test has not come back.
+
+### 3. Must-haves before going public
+
+As in Checkpoint 14: the owner's steps up to the friend test, its blocking fixes, `v1.0.0`.
+
+### 4. Direction
+
+1. **Next:** merge this branch; then the friend-test results in a new session (`docs/NEXT_SESSION_PROMPT.md`).
+2. Then launch, then `docs/CONTENT_ROADMAP.md` "Recommended order after launch" (SRE + Platform practice exams and
+   the Linux admin roadmap first, then authored interview scenarios).
+
 ## Checkpoint 14 — 2026-12-16, after step 149 (branch `claude/practical-ritchie-bom7vx`, rename and public repository)
 
 The owner renamed the product **DevQuest → Opsipelago** and made the repository public. Steps 142–149
@@ -40,23 +72,23 @@ The owner renamed the product **DevQuest → Opsipelago** and made the repositor
 
 ### 2. Known gaps
 
-- **Owner's manual steps, in order:** merge → rename the repository to `4Min4m/opsipelago` and
+- ✅ (most done 2026-12-18/19: merge, rename, tag, both hosts, GitHub settings, `MIRROR_URL`, monitor green; still open: the 301, the drill, Post Inspector, Lighthouse live, friend test, `v1.0.0`, see `LAUNCH-READINESS.md`) **Owner's manual steps, in order:** merge → rename the repository to `4Min4m/opsipelago` and
   nothing else for a web-UI-only setup (repository-settings §0) → push `last-mit-release` → rename the Netlify site to `opsipelago` (leave `VITE_SITE_URL`
   unset) and create the Cloudflare Pages project `opsipelago` → the GitHub settings checklist
   (`docs/ops/repository-settings.md` §2: security features, Actions permissions, `main` ruleset, labels `content` and
   `lesson-request`, topics, social preview) → `MIRROR_URL` and the monitoring test → enable the 301 → Post Inspector,
   Lighthouse live → friend test → `v1.0.0`.
-- **Between the merge and the repository rename** the app's GitHub links 404.
+- ✅ (renamed 2026-12-18) **Between the merge and the repository rename** the app's GitHub links 404.
 - ✅ **Documentation merges done in step 150** (approved by the owner; PLAN step 150): `AFTER_MERGE.md` into
   `LAUNCH-READINESS.md` + `HISTORY.md`; `ROADMAP.md` §2–6 into `CONTENT_ROADMAP.md`, then `ROADMAP.md` → `STATUS.md`.
 - **Launch-plan decisions** (`06-launch-plan-review.md` §8, now kept by the owner): the 12 January date, the
   simulated sign-in pages, how screenshots and GIFs are made, channel tags.
-- **Marketing assets missing:** hero GIF, README screenshots, the screenshot set, GIFs, recordings, an architecture
+- ✅ (step 152, `npm run media`: hero GIF, README screenshots, GIFs; recordings and an architecture diagram still open) **Marketing assets missing:** hero GIF, README screenshots, the screenshot set, GIFs, recordings, an architecture
   diagram.
-- **Unknown from here:** whether the hosts exist under the new names; the repository's security settings (the token
+- ✅ (step 155: both hosts answer and serve `main`, CI green on `a332c43`) **Unknown from here:** whether the hosts exist under the new names; the repository's security settings (the token
   cannot read them); CI on the latest commits of this branch (runs for 744ad4d–03be303 were cancelled by newer
   pushes; see the next session's first check).
-- First-load headroom is 0.2 kB; content gaps unchanged (`docs/CONTENT_ROADMAP.md`).
+- ✅ (step 156: 17 kB) First-load headroom is 0.2 kB; content gaps unchanged (`docs/CONTENT_ROADMAP.md`).
 
 ### 3. Must-haves before going public
 

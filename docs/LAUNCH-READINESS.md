@@ -4,15 +4,16 @@ The brief's checklist (BRIEF §Phase 6, item 3), each line with its evidence. **
 repository and checked by tests or a report. **Owner** means only the owner can do it, because it needs the live
 site, a GitHub or host setting, a decision, or real people. Launch when every line is ticked.
 
-**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-18, after steps 152–153 (steps 142–150
-merged; steps 151–153 on `claude/practical-ritchie-bom7vx`). Since step 141: the product is renamed Opsipelago
+**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-19, after step 156 (steps up to
+154 merged on 2026-12-19). Since step 141: the product is renamed Opsipelago
 (step 143), the address is decided (`opsipelago.pages.dev`, mirror `opsipelago.netlify.app`, step 144), the repository
 is public and reports open GitHub issues (step 145). The current facts are in [STATUS.md](STATUS.md).
 
 **Overall:** the code side of every line is done. **Done by the owner on 2026-12-18:** the merge, the repository
 rename, `last-mit-release`, the Netlify rename, `MIRROR_URL`, the GitHub settings and one live report. Later the same day: the Cloudflare Pages project, the ruleset *Active* on the default branch, and both sites pass the
-monitor; a real outage (before the Pages project existed) opened issue #31, so the alert path works. **Not
-launch-ready yet:** merge steps 151–153 and fix the repository topics (the drift check, below), the monitoring drill (5: see an outage issue close by itself, one BCP drill), Post Inspector (3), the friend test (10) and the design-QA review (8).
+monitor; a real outage (before the Pages project existed) opened issue #31, so the alert path works. **Done on
+2026-12-19:** steps 151–154 merged, the repository topics fixed, the drift check green on `main` (its issue #33 closed
+by itself). **Not launch-ready yet:** the monitoring drill (5: see an outage issue close by itself, one BCP drill), Post Inspector (3), the friend test (10) and the design-QA review (8).
 
 | # | Brief's line | Status | Evidence / what is left |
 |---|---|---|---|
@@ -64,7 +65,7 @@ The rest of the old after-merge list that still applies. The branch notes and th
 
 ### After the first deploy
 
-- [ ] **After merging steps 151–153 — topics and the drift check:** on the repository page, the ⚙ next to "About" →
+- [x] ✅ (2026-12-19) **After merging steps 151–153 — topics and the drift check:** on the repository page, the ⚙ next to "About" →
       Topics: add `kubernetes`, `platform-engineering` and `ci-cd`; remove `paltform-engineering` and `cicd` (typos
       the drift check found). Then *Actions → Drift → Run workflow*: it should pass once both hosts have built the
       merge (each now serves `/version.json`). From then on it runs weekly and after every push to `main`, and opens
@@ -73,7 +74,7 @@ The rest of the old after-merge list that still applies. The branch notes and th
       `npm run fetch:python && npm run build`, publish `dist`); the file overrides the Netlify UI. To stop previews
       for pull requests: *Site configuration → Build & deploy → Branches and deploy contexts* → Deploy Previews
       *None*, Branch deploys *Deploy only the production branch* (also lowers credit use, [ops/BCP.md](ops/BCP.md)).
-- [ ] **CI on `main`** (Actions tab): two jobs. *test*: typecheck, the unit tests (with Pyodide), build and the
+- [x] ✅ (2026-12-19, green on a332c43) **CI on `main`** (Actions tab): two jobs. *test*: typecheck, the unit tests (with Pyodide), build and the
       first-load budget. *e2e*: the Playwright suite (desktop, a Pixel 7, the component gallery); on a failure its
       report is an artifact. A push that only changes docs runs neither.
 - [ ] **Actions → Monitor** once by hand; the Codeberg mirror if wanted (`RUNBOOK.md` "Codeberg mirror").
