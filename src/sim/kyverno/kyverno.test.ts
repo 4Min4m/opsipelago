@@ -286,3 +286,90 @@ describe('kyverno CLI', () => {
     expect(t.run('kyverno version').out).toBe('Version: 1.13.2\n');
   });
 });
+
+describe('Kyverno verifyImages', () => {
+  const sha = (t: ReturnType<typeof makeShell>, ref: string) => t.run(`cosign triangulate ${ref}`).out.trim().replace(/.*:sha256-/, '').replace(/\.sig$/, '');
+  function signed() {
+    const t = makeShell(
+      buildInitialState({
+        kyverno: true,
+        registryImages: ['ghcr.io/acme/shop:1.0', 'ghcr.io/acme/shop:1.1'],
+        kubeImages: { 'ghcr.io/acme/shop:*': { listen: [8080] } },
+      } as never),
+    );
+    t.setup('kubectl rollout status deployment/kyverno-admission-controller -n kyverno', 'export COSIGN_PASSWORD=x', 'cosign generate-key-pair');
+    t.setup(`cosign sign --key cosign.key -y ghcr.io/acme/shop@sha256:${sha(t, 'ghcr.io/acme/shop:1.0')}`);
+    const key = t.read('/home/student/cosign.pub').trim().split('\n').map((l) => `              ${l}`).join('\n');
+    const policy = (action: string) => `apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-signed
+spec:
+  webhookTimeoutSeconds: 30
+  rules:
+  - name: check-signature
+    match:
+      any:
+      - resources:
+          kinds: [Pod]
+    verifyImages:
+    - imageReferences: ["ghcr.io/acme/*"]
+      failureAction: ${action}
+      attestors:
+      - entries:
+        - keys:
+            publicKeys: |-
+${key}
+`;
+    return { t, policy };
+  }
+
+  it('admits a signed image and pins it to its digest', () => {
+    const { t, policy } = signed();
+    t.setup(write('p.yaml', policy('Enforce')), 'kubectl apply -f p.yaml');
+    expect(t.run('kubectl get cpol verify-signed -o jsonpath={.status.rulecount.verifyimages}').out).toBe('1');
+    expect(t.run('kubectl create deployment shop --image=ghcr.io/acme/shop:1.0').code).toBe(0);
+    expect(t.run('kubectl rollout status deploy/shop').code).toBe(0);
+    const img = t.run('kubectl get deploy shop -o jsonpath={.spec.template.spec.containers[0].image}').out;
+    expect(img).toBe(`ghcr.io/acme/shop:1.0@sha256:${sha(t, 'ghcr.io/acme/shop:1.0')}`);
+  });
+
+  it('Enforce refuses an unsigned image from the mutating webhook', () => {
+    const { t, policy } = signed();
+    t.setup(write('p.yaml', policy('Enforce')), 'kubectl apply -f p.yaml');
+    const r = t.run('kubectl run x --image=ghcr.io/acme/shop:1.1');
+    expect(r.code).toBe(1);
+    expect(r.err).toContain('admission webhook "mutate.kyverno.svc-fail" denied the request');
+    expect(r.err).toContain("check-signature: 'failed to verify image ghcr.io/acme/shop:1.1: .attestors[0].entries[0].keys: no signatures found'");
+    // Pod controllers get the autogen rule: the Deployment itself is refused.
+    const d = t.run('kubectl create deployment shop --image=ghcr.io/acme/shop:1.1');
+    expect(d.code).toBe(1);
+    expect(d.err).toContain('autogen-check-signature');
+    // An image nobody pushed.
+    expect(t.run('kubectl run y --image=ghcr.io/acme/shop:9.9').err).toContain('MANIFEST_UNKNOWN');
+    // Images outside imageReferences are not checked.
+    expect(t.run('kubectl run z --image=nginx:1.27').code).toBe(0);
+  });
+
+  it('Audit admits it and reports the failure', () => {
+    const { t, policy } = signed();
+    t.setup(write('p.yaml', policy('Audit')), 'kubectl apply -f p.yaml');
+    expect(t.run('kubectl run x --image=ghcr.io/acme/shop:1.1').code).toBe(0);
+    t.setup('sleep 5');
+    expect(t.run('kubectl get polr').out).toMatch(/Pod\s+x\s+0\s+1/);
+  });
+
+  it('kyverno apply checks signatures in the registry too', () => {
+    const { t, policy } = signed();
+    t.setup(write('p.yaml', policy('Enforce')), write('pod.yaml', 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: x\nspec:\n  containers:\n  - name: x\n    image: ghcr.io/acme/shop:1.1\n'));
+    const r = t.run('kyverno apply p.yaml --resource pod.yaml');
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('no signatures found');
+  });
+
+  it('rejects keyless attestors as not simulated', () => {
+    const { t } = signed();
+    t.setup(write('k.yaml', 'apiVersion: kyverno.io/v1\nkind: ClusterPolicy\nmetadata:\n  name: k\nspec:\n  rules:\n  - name: r\n    match:\n      any:\n      - resources:\n          kinds: [Pod]\n    verifyImages:\n    - imageReferences: ["*"]\n      attestors:\n      - entries:\n        - keyless:\n            subject: x\n'));
+    expect(t.run('kubectl apply -f k.yaml').err).toContain('keyless attestors is not simulated');
+  });
+});

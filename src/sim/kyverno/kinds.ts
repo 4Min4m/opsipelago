@@ -5,6 +5,7 @@ import { registerKind, type KindExt } from '../kube/extensions';
 import { admit } from '../kube/manifest';
 import type { J, KObj, KubeState } from '../kube/types';
 import { conditionProblems, kindsOf } from './policy';
+import { verifyImagesProblems } from './verify';
 
 export const KYVERNO_VERSION = 'v1.13.2';
 export const KYVERNO_NS = 'kyverno';
@@ -57,7 +58,7 @@ export function validatePolicy(o: J): string[] {
     const types = ['validate', 'mutate', 'generate', 'verifyImages'].filter((t) => r[t] !== undefined);
     if (types.length !== 1) errs.push(`${at}: Invalid value: "${r.name ?? ''}": a rule must have exactly one of validate, mutate, generate or verifyImages`);
     if (r.generate) errs.push(notSim(`${at}.generate`, 'generate'));
-    if (r.verifyImages) errs.push(notSim(`${at}.verifyImages`, 'verifyImages (use cosign in the pipeline)'));
+    if (r.verifyImages) errs.push(...verifyImagesProblems(r.verifyImages, `${at}.verifyImages`));
     if (!r.match) errs.push(`${at}.match: Required value: a rule must have a match block`);
     else if (!kindsOf(r.match).length) errs.push(`${at}.match.resources.kinds: Required value: at least one kind is required`);
     errs.push(...validateFilter(r.match, `${at}.match`), ...validateFilter(r.exclude, `${at}.exclude`));

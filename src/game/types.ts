@@ -287,7 +287,8 @@ export type Check = CheckBase &
     | { type: 'sshdSetting'; key: string; value: string }
     /** A certificate file that is valid for at least minDays more days (and covers san). */
     /** Image `ref` (tag or @digest) in the registry is signed (or, with `attestation`, has an attestation of that --type) by the key whose public half is in file `publicKey`. */
-    | { type: 'imageSigned'; ref: string; publicKey: string; attestation?: string }
+    /** `{sha}` in `ref` = the head commit of `repo` (`branch`, default main), as a pipeline tags its images. */
+    | { type: 'imageSigned'; ref: string; publicKey: string; attestation?: string; repo?: string; branch?: string }
     | { type: 'certFile'; path: string; minDays?: number; san?: string }
     // ---- ML (MLflow, DVC, model serving)
     /** At least `minRuns` (default 1) runs in tracking store `store` ("host:port" of a server, or an mlruns path) match: experiment, a metric within min/max, params. */

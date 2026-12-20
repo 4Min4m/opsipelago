@@ -102,6 +102,13 @@ describe('gitleaks', () => {
     expect(r.err).toContain('WRN leaks found: 1');
     expect(t.run('gitleaks dir .').code).toBe(0);
   });
+
+  it('also scans a detached HEAD, as CI checks out a pull request', () => {
+    const t = makeShell();
+    t.setup('mkdir api', 'cd api', 'git init -q', 'echo ok > README', 'git add .', "git commit -qm init", 'git switch -q -c feature', `printf 'AWS_ACCESS_KEY_ID=${LEAK}\\n' > .env`, 'git add .', "git commit -qm 'add config'");
+    t.setup('git checkout -q $(git rev-parse HEAD)', 'git branch -D feature');
+    expect(t.run('gitleaks git -v').code).toBe(1);
+  });
 });
 
 describe('hardening', () => {

@@ -1,0 +1,819 @@
+id: security-in-ci
+title: Security in CI
+branch: dso-ci
+prerequisites: [policy-as-code]
+sources: []
+reading:
+  - title: GitHub — about protected branches
+    url: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
+  - title: GitHub — using secrets in GitHub Actions
+    url: https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions
+  - title: Gitleaks
+    url: https://github.com/gitleaks/gitleaks
+  - title: Sigstore (cosign) documentation
+    url: https://docs.sigstore.dev/
+  - title: Kyverno — verify images
+    url: https://kyverno.io/docs/policy-types/cluster-policy/verify-images/
+theory: |
+  A pipeline is the only road to production, so it is where security checks belong: every change
+  passes through it, and a check that runs there can't be forgotten. Three controls cover the most
+  common supply-chain failures, and each one only works when something **enforces** it.
+
+  **1. Secret scanning as a required check.** A job runs a scanner such as **gitleaks** on every pull
+  request and every push:
+
+  ```yaml
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0             # the whole history, not just the last commit
+      - run: gitleaks git --redact -v
+  ```
+
+  `gitleaks git` reads **every commit** (`git log`), not just the files as they are now, and exits 1
+  when it finds a leak. `--redact` keeps the secret itself out of the job log. The job turns into a
+  **status check** named after the job (`secrets`); adding that name to the branch rule's **required
+  status checks** is what makes it a gate: a red check then blocks the merge.
+
+  A leaked key is **rotated first** (deactivated, a new one issued): once it reached a remote, assume it
+  was copied. Then the history is cleaned — deleting the line in a new commit leaves the key in the
+  commit before it, so the scanner (and anyone with a clone) still finds it. Rewrite the commits of the
+  branch (`git commit --amend`, an interactive rebase) and force-push the **branch**, never `main`.
+
+  **2. Signing in the pipeline.** The release job signs the image it just pushed, so a signature means
+  "our pipeline built this exact digest":
+
+  ```yaml
+  - name: Sign the image
+    env:
+      COSIGN_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+      COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+    run: |
+      echo "$COSIGN_KEY" > cosign.key
+      cosign sign --key cosign.key -y ghcr.io/acme/shop:${{ github.sha }}
+      rm cosign.key
+  ```
+
+  The private key and its password live only in **Actions secrets** (`gh secret set NAME < file`); the
+  public key is shared with whoever verifies. A signature belongs to a **digest**: pushing the same tag
+  again produces a new, unsigned digest. (Keyless signing with the workflow's OIDC identity removes the
+  key altogether; it isn't simulated here.)
+
+  **3. Verifying at admission.** A Kyverno `verifyImages` rule makes the cluster check every image
+  before a pod is created:
+
+  ```yaml
+  verifyImages:
+  - imageReferences: ["ghcr.io/acme/*"]   # which images must be signed
+    failureAction: Enforce               # Audit only reports
+    attestors:
+    - entries:
+      - keys:
+          publicKeys: |-
+            -----BEGIN PUBLIC KEY-----
+            ...
+  ```
+
+  - The check runs in Kyverno's **mutating** webhook; a refusal reads
+    `failed to verify image …: no signatures found`.
+  - A verified image is **pinned to its digest** (`mutateDigest`, on by default):
+    `shop:1.4` becomes `shop:1.4@sha256:…`, so a tag moved later can't swap the image.
+  - Like other Kyverno rules, a Pod rule also covers Deployments and other controllers (autogen).
+  - Registry lookups take time: set `webhookTimeoutSeconds: 30`.
+  - `imageReferences` that match nothing verify nothing. `ghcr.io/acme/shop` (no tag) matches no real
+    image reference; `ghcr.io/acme/*` covers every image of the organisation.
+
+  Together: nothing with a secret merges, everything released is signed, and nothing unsigned runs. Each
+  control is weak alone — a check that isn't required, a signature nobody verifies, a policy left in
+  Audit — and the gaps are exactly what an attacker looks for.
+learn:
+  concept: |
+    "We scan for secrets" and "we sign our images" are claims; the questions that matter are **what
+    happens when the scan finds something** and **who checks the signature**. A scan that only writes a
+    log line changes nothing. A signature that nothing verifies proves nothing.
+
+    So each control comes with its enforcement point. Secret scanning runs as a job whose name is a
+    **required status check** on `main`: a leak blocks the merge. The release job **signs** the digest it
+    pushed, with a key that exists only in the pipeline's secrets. The cluster **verifies** that
+    signature at admission and refuses anything else — including an image pushed from a laptop with a
+    plausible tag.
+
+    When a control fires, fix the cause, not the control: rotate the leaked key and rewrite the
+    branch; rebuild through the pipeline instead of signing by hand; never switch the policy to Audit to
+    get one deploy through.
+  example:
+    intro: |
+      A cluster with Kyverno, the release public key in `~/release`, `shop:1.4` signed by the pipeline
+      and `shop:1.5` pushed by hand. The policy `verify-release` (Enforce, `ghcr.io/acme/*`) is applied.
+    initialState:
+      kyverno: true
+      registryImages: &images [ghcr.io/acme/shop:1.4, ghcr.io/acme/shop:1.5]
+      kubeImages: &kubeImages
+        "ghcr.io/acme/shop:*":
+          listen: [8080]
+          http: { "/": { body: "shop {tag}\n" } }
+      kubeManifests: &shopDeployment |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: shop
+          labels: { app: shop }
+        spec:
+          replicas: 2
+          selector:
+            matchLabels: { app: shop }
+          template:
+            metadata:
+              labels: { app: shop }
+            spec:
+              containers:
+              - name: shop
+                image: ghcr.io/acme/shop:1.4
+    setup:
+      - mkdir -p ~/release && cd ~/release
+      - export COSIGN_PASSWORD=pipeline-only
+      - cosign generate-key-pair
+      - cosign sign --key cosign.key -y ghcr.io/acme/shop:1.4
+      - rm cosign.key
+      - unset COSIGN_PASSWORD
+      - cd ~
+      - kubectl rollout status deployment/kyverno-admission-controller -n kyverno
+      - |
+        { cat <<'EOF'
+        apiVersion: kyverno.io/v1
+        kind: ClusterPolicy
+        metadata:
+          name: verify-release
+        spec:
+          webhookTimeoutSeconds: 30
+          rules:
+          - name: release-signature
+            match:
+              any:
+              - resources:
+                  kinds: [Pod]
+            verifyImages:
+            - imageReferences: ["ghcr.io/acme/*"]
+              failureAction: Enforce
+              attestors:
+              - entries:
+                - keys:
+                    publicKeys: |-
+        EOF
+        sed 's/^/                  /' release/cosign.pub; } > verify-release.yaml
+      - kubectl apply -f verify-release.yaml
+    steps:
+      - cmd: cosign verify --key release/cosign.pub ghcr.io/acme/shop:1.5 || true
+        output: |-
+          Error: no signatures found
+          main.go:69: error during command execution: no signatures found
+        note: The pipeline never signed 1.5. This is the same check the cluster makes at admission.
+      - cmd: kubectl run probe --image=ghcr.io/acme/shop:1.5 || true
+        output: |-
+          Error from server: admission webhook "mutate.kyverno.svc-fail" denied the request:
+
+          resource Pod/default/probe was blocked due to the following policies
+
+          verify-release:
+            release-signature: 'failed to verify image ghcr.io/acme/shop:1.5: .attestors[0].entries[0].keys: no signatures found'
+        note: Refused by Kyverno's mutating webhook, with the image and the reason.
+      - cmd: kubectl create deployment web --image=ghcr.io/acme/shop:1.4
+        output: |-
+          deployment.apps/web created
+      - cmd: kubectl get deployment web -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+        output: |-
+          ghcr.io/acme/shop:1.4@sha256:fbec0ce387e4628203ea22d9aa25dbb14d148ba2f9c0a8fd040d67ecc9459e75
+        note: Verified and pinned to the digest that was signed (`mutateDigest`).
+  cheatsheet:
+    - cmd: gitleaks git --redact -v
+      does: Scan every commit of the repository for secrets, hiding the values; exit 1 on a leak.
+    - cmd: gitleaks dir .
+      does: Scan the files as they are now (no history).
+    - cmd: 'fetch-depth: 0'
+      does: actions/checkout input that fetches the whole history (the default, 1, fetches one commit).
+    - cmd: gh secret set COSIGN_PRIVATE_KEY < cosign.key
+      does: Store a file's content as an Actions secret of the current repository.
+    - cmd: cosign sign --key cosign.key -y IMAGE
+      does: Sign an image (by digest; a tag is resolved to its digest first).
+    - cmd: cosign verify --key cosign.pub IMAGE
+      does: Check that IMAGE's digest carries a signature from that key.
+    - cmd: 'imageReferences: ["ghcr.io/acme/*"]'
+      does: The images a Kyverno verifyImages rule checks (wildcards allowed).
+    - cmd: kubectl get polr
+      does: Kyverno's reports, including verifyImages results of Audit rules.
+    - cmd: git commit --amend && git push --force
+      does: Replace the last commit of a branch, e.g. to take a secret out of its history.
+  mistakes:
+    - mistake: A scan job that isn't in the branch rule's required status checks.
+      fix: It turns red and the pull request merges anyway. Add the job name (`secrets`) to the required checks.
+    - mistake: Deleting a leaked key in a new commit.
+      fix: The key is still in the commit before; the scanner and every clone see it. Rotate the key, then rewrite the branch and force-push it.
+    - mistake: Committing the signing key, or printing it in a job log.
+      fix: Store it with `gh secret set` (secrets are masked in logs) and delete the file on the runner after use.
+    - mistake: '`imageReferences: ["ghcr.io/acme/shop"]`'
+      fix: Without a tag wildcard it matches no image like `ghcr.io/acme/shop:1.4`, so nothing is verified. Use `ghcr.io/acme/shop:*` or `ghcr.io/acme/*`.
+    - mistake: Leaving verifyImages in Audit "for now".
+      fix: Audit only reports; an unsigned image still runs. Switch to Enforce once the reports show only signed images.
+missions:
+  - id: dsci-secrets
+    title: A secrets check on every change
+    type: guided
+    prompt: |
+      **acme/shop** runs its tests on every pull request, but nothing looks for secrets. You're in a clone
+      of it (`~/shop`).
+
+      1. Add a job **`secrets`** to `.github/workflows/ci.yml` that checks out the **whole history** and runs
+         `gitleaks git --redact -v`.
+      2. Push it to `main` and wait until the run is green.
+      3. Make it a gate: `main`'s branch rule must require the status checks **`test`** and **`secrets`**
+         (use the REST API: `PUT /repos/acme/shop/branches/main/protection`, or the 🌐 Browser's Settings).
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Initial shop
+          files:
+            package.json: &pkg |
+              {
+                "name": "shop",
+                "version": "1.4.0",
+                "scripts": { "test": "jest" }
+              }
+            package-lock.json: &lock |
+              { "name": "shop", "lockfileVersion": 3 }
+            src/cart.js: &cart |
+              export function total(price, discount) {
+                return price - price * discount;
+              }
+            src/cart.test.js: &cartTest |
+              import { total } from './cart';
+              test('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));
+            Dockerfile: &dockerfile |
+              FROM nginx:1.27-alpine
+              COPY src/ /usr/share/nginx/html/
+            .github/workflows/ci.yml: |
+              name: CI
+              on:
+                pull_request:
+                push:
+                  branches: [main]
+              jobs:
+                test:
+                  runs-on: ubuntu-latest
+                  steps:
+                    - uses: actions/checkout@v4
+                    - run: npm ci
+                    - run: npm test
+      projects: &tests
+        shop:
+          tests:
+            - suite: src/cart.test.js
+              name: cart › applies a 10% discount
+              file: src/cart.js
+              regex: 'price - price \* discount'
+              failure: "expect(received).toBe(expected)\n\nExpected: 90\nReceived: 110"
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+      cwd: /home/student/shop
+    hints:
+      - text: "The job sits under `jobs:` next to `test:`, two spaces in: `runs-on: ubuntu-latest`, then the steps `- uses: actions/checkout@v4` (`with: {fetch-depth: 0}`) and `- run: gitleaks git --redact -v`."
+        cost: 5
+      - text: "`git commit -qam ... && git push -q`, then `gh run watch` until the run ends."
+        cost: 5
+      - text: '`curl -s -X PUT -H "Authorization: token $(gh auth token)" https://api.github.com/repos/acme/shop/branches/main/protection -d ''{"required_status_checks":{"strict":false,"contexts":["test","secrets"]},"enforce_admins":false,"required_pull_request_reviews":null,"restrictions":null}''`'
+        cost: 10
+    validator:
+      checks:
+        - { type: ciRun, repo: https://github.com/acme/shop.git, workflow: CI, branch: main, job: secrets, jobStatus: success }
+        - { type: branchProtection, repo: https://github.com/acme/shop.git, branch: main, requiredChecks: [test, secrets] }
+    xp: 60
+    par: 5
+    solution:
+      - |
+        cat >> .github/workflows/ci.yml <<'EOF'
+          secrets:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@v4
+                with:
+                  fetch-depth: 0
+              - run: gitleaks git --redact -v
+        EOF
+      - git commit -qam "Scan every change for secrets" && git push -q
+      - gh run watch --exit-status > /dev/null
+      - 'curl -s -X PUT -H "Authorization: token $(gh auth token)" https://api.github.com/repos/acme/shop/branches/main/protection -d ''{"required_status_checks":{"strict":false,"contexts":["test","secrets"]},"enforce_admins":false,"required_pull_request_reviews":null,"restrictions":null}'' | jq -c .required_status_checks.contexts'
+    explain: |
+      The job's name became a status check, `secrets`, reported on every commit and pull request. Without
+      `fetch-depth: 0` the checkout holds one commit and gitleaks would only see the latest change; with
+      it, `gitleaks git` reads the whole history. Requiring `test` and `secrets` in the branch rule is the
+      step that turns a report into a gate: from now on a pull request with a red `secrets` check can't be
+      merged, whoever opens it.
+
+  - id: dsci-leak
+    title: A key in the pull request
+    type: guided
+    prompt: |
+      alex-dev's pull request **#1** ("Upload receipts to S3") is red: the new `secrets` check failed.
+      Security has already **deactivated** the access key it found, so the urgent part is done.
+
+      Get the pull request ready to merge: the file must create the S3 client **without** credentials in the
+      code (the SDK reads them from the environment or the instance role), and the key must not be anywhere
+      in the **branch's history** — `gitleaks git` scans every commit. The `secrets` and `test` checks on #1
+      must pass.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Initial shop
+          files:
+            package.json: *pkg
+            package-lock.json: *lock
+            src/cart.js: *cart
+            src/cart.test.js: *cartTest
+            Dockerfile: *dockerfile
+            .github/workflows/ci.yml: &ciScanned |
+              name: CI
+              on:
+                pull_request:
+                push:
+                  branches: [main]
+              jobs:
+                test:
+                  runs-on: ubuntu-latest
+                  steps:
+                    - uses: actions/checkout@v4
+                    - run: npm ci
+                    - run: npm test
+                secrets:
+                  runs-on: ubuntu-latest
+                  steps:
+                    - uses: actions/checkout@v4
+                      with:
+                        fetch-depth: 0
+                    - run: gitleaks git --redact -v
+          branches:
+            - name: alex/receipts
+              author: alex-dev
+              message: Upload receipts to S3
+              files:
+                src/receipts.js: |
+                  import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+
+                  const s3 = new S3Client({
+                    region: 'eu-west-1',
+                    credentials: {
+                      accessKeyId: '__LEAKED_AWS_KEY_ID__',
+                      secretAccessKey: '__LEAKED_AWS_SECRET__',
+                    },
+                  });
+
+                  export async function uploadReceipt(id, pdf) {
+                    await s3.send(new PutObjectCommand({ Bucket: 'acme-receipts', Key: `${id}.pdf`, Body: pdf }));
+                  }
+      projects: *tests
+      branchProtection: &protected
+        https://github.com/acme/shop.git:
+          main: { requiredApprovals: 1, requiredChecks: [test, secrets] }
+      pullRequests:
+        https://github.com/acme/shop.git:
+          - title: Upload receipts to S3
+            head: alex/receipts
+            author: alex-dev
+            body: "Receipts go to the acme-receipts bucket.\n\nI used my own access key for now so I could test it."
+            reviewers: [student]
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+        - sleep 120
+      cwd: /home/student/shop
+    hints:
+      - text: "`gh pr checks 1` shows which check failed; `gh pr checkout 1` gets the branch."
+        cost: 5
+      - text: "Delete the whole `credentials: {` … `},` block: `sed -i '/credentials: {/,/^  },/d' src/receipts.js`."
+        cost: 5
+      - text: "A new commit leaves the key in the previous one. Replace the commit instead: `git commit -qa --amend --no-edit`, then `git push -qf` (the branch only), and wait for the new run."
+        cost: 10
+    validator:
+      checks:
+        - { type: pullRequest, repo: https://github.com/acme/shop.git, head: alex/receipts, checks: pass }
+        - { type: gitRemote, url: https://github.com/acme/shop.git, branch: alex/receipts, file: src/receipts.js, regex: "new S3Client" }
+    xp: 70
+    par: 7
+    solution:
+      - gh pr checks 1 || true
+      - gh pr checkout 1
+      - "sed -i '/credentials: {/,/^  },/d' src/receipts.js"
+      - git commit -qa --amend --no-edit
+      - git push -qf
+      - sleep 120
+      - gh pr checks 1
+    explain: |
+      The scanner flagged `aws-access-token` in `src/receipts.js` of commit "Upload receipts to S3". A fix in
+      a second commit would still fail: gitleaks reads every commit of the branch, and the key would stay
+      in the first one for anyone who clones it. Amending the commit and force-pushing the **feature branch**
+      replaced its history; the pull request's checks ran again on the new head and passed.
+
+      The order matters in real life: rotate first (the key was public the moment it was pushed), clean the
+      history second. And the S3 client without `credentials` is the better code anyway: in production it
+      uses the instance's or pod's role, and no long-lived key exists to leak.
+
+  - id: dsci-sign
+    title: Sign what the pipeline ships
+    type: guided
+    prompt: |
+      The **Release** workflow (`.github/workflows/release.yml`) builds `ghcr.io/acme/shop:<commit>` on every
+      push to `main`, but nothing signs it.
+
+      1. Create a cosign key pair in **`~/release`** (`cosign generate-key-pair`; set `COSIGN_PASSWORD` so it
+         doesn't prompt).
+      2. Store the **private key** and its password as the repository's Actions secrets
+         `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD`. The key file must never be committed.
+      3. Add a step to the `publish` job that signs `ghcr.io/acme/shop:${{ github.sha }}` with that key.
+      4. Push to `main`: the image of the new head commit must verify with `~/release/cosign.pub`.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Initial shop
+          files:
+            package.json: *pkg
+            package-lock.json: *lock
+            src/cart.js: *cart
+            src/cart.test.js: *cartTest
+            Dockerfile: *dockerfile
+            .github/workflows/ci.yml: *ciScanned
+            .github/workflows/release.yml: &release |
+              name: Release
+              on:
+                push:
+                  branches: [main]
+              jobs:
+                publish:
+                  runs-on: ubuntu-latest
+                  steps:
+                    - uses: actions/checkout@v4
+                    - uses: docker/login-action@v3
+                      with:
+                        registry: ghcr.io
+                        username: ${{ github.actor }}
+                        password: ${{ secrets.REGISTRY_TOKEN }}
+                    - uses: docker/build-push-action@v6
+                      with:
+                        context: .
+                        push: true
+                        tags: ghcr.io/acme/shop:${{ github.sha }}
+      projects: *tests
+      forge: &forge
+        https://github.com/acme/shop.git:
+          secrets:
+            REGISTRY_TOKEN: ghp_6f1c2a549d3e4b8aa1f07c2d9e4b5a63
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+      cwd: /home/student/shop
+    hints:
+      - text: "`mkdir ~/release && cd ~/release && COSIGN_PASSWORD=... cosign generate-key-pair`, then back to `~/shop`."
+        cost: 5
+      - text: "`gh secret set COSIGN_PRIVATE_KEY < ~/release/cosign.key` and `gh secret set COSIGN_PASSWORD --body ...`."
+        cost: 5
+      - text: "The step (six spaces in, under the build step): `- name: Sign the image`, `env:` with `COSIGN_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}` and `COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}`, and `run: |` writing `$COSIGN_KEY` to `cosign.key`, then `cosign sign --key cosign.key -y ghcr.io/acme/shop:${{ github.sha }}`."
+        cost: 10
+    validator:
+      checks:
+        - { type: imageSigned, ref: "ghcr.io/acme/shop:{sha}", repo: https://github.com/acme/shop.git, publicKey: /home/student/release/cosign.pub }
+      guards:
+        - { type: secretsClean, path: /home/student/shop, history: true, message: "The private key must never be committed: it goes into an Actions secret." }
+    xp: 70
+    par: 8
+    solution:
+      - mkdir ~/release && cd ~/release && COSIGN_PASSWORD=release-only cosign generate-key-pair
+      - cd ~/shop
+      - gh secret set COSIGN_PRIVATE_KEY < ~/release/cosign.key
+      - gh secret set COSIGN_PASSWORD --body release-only
+      - |
+        cat >> .github/workflows/release.yml <<'EOF'
+              - name: Sign the image
+                env:
+                  COSIGN_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+                  COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+                run: |
+                  echo "$COSIGN_KEY" > cosign.key
+                  cosign sign --key cosign.key -y ghcr.io/acme/shop:${{ github.sha }}
+                  rm cosign.key
+        EOF
+      - git commit -qam "Sign every release" && git push -q
+      - sleep 120
+      - cosign verify --key ~/release/cosign.pub "ghcr.io/acme/shop:$(git rev-parse HEAD)" > /dev/null
+    explain: |
+      The private key now exists in two places only: your `~/release` (keep it in a password manager, or
+      delete it once the secret is set) and the repository's encrypted secrets, which GitHub masks in every
+      log. The job writes it to a file for one command and deletes it. `cosign sign` resolved the tag to its
+      digest and stored the signature next to the image in the registry, so `cosign verify --key cosign.pub`
+      — or a cluster — can check that this exact digest came from the pipeline.
+
+      Signing in the pipeline is only half of it: the signature means something once the cluster refuses
+      images without one. That's the next mission.
+
+  - id: dsci-admit
+    title: Only signed images run
+    type: guided
+    prompt: |
+      Production pulls from `ghcr.io/acme`. `shop:1.4` was signed by the release pipeline (public key
+      `~/release/cosign.pub`); `shop:1.5` was pushed by hand and isn't signed.
+
+      Make the cluster refuse unsigned images: create a Kyverno **ClusterPolicy `verify-release`** with a
+      `verifyImages` rule for **every image under `ghcr.io/acme/`**, in **Enforce**, trusting the release
+      public key. A pod with `shop:1.4` must still be admitted; one with `shop:1.5` must be refused. Leave
+      the running `shop` Deployment alone.
+    initialState:
+      kyverno: true
+      registryImages: *images
+      kubeImages: *kubeImages
+      kubeManifests: *shopDeployment
+      setup:
+        - mkdir -p ~/release && cd ~/release
+        - export COSIGN_PASSWORD=pipeline-only
+        - cosign generate-key-pair
+        - cosign sign --key cosign.key -y ghcr.io/acme/shop:1.4
+        - rm cosign.key
+        - unset COSIGN_PASSWORD
+        - cd ~
+        - kubectl rollout status deployment/shop
+        - kubectl rollout status deployment/kyverno-admission-controller -n kyverno
+    hints:
+      - text: "Match `kinds: [Pod]` (autogen covers Deployments). Under the rule: `verifyImages:` → `- imageReferences: [\"ghcr.io/acme/*\"]`, `failureAction: Enforce`, `attestors:` → `- entries:` → `- keys:` → `publicKeys: |-` followed by the key."
+        cost: 10
+      - text: "The key must be indented under `publicKeys: |-`: write the head of the file with a here-document, then append `sed 's/^/                  /' release/cosign.pub`."
+        cost: 10
+    validator:
+      checks:
+        - type: kubeResource
+          kind: ClusterPolicy
+          name: verify-release
+        - type: kubeAdmission
+          allowed: false
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: probe }
+            spec:
+              containers:
+              - { name: shop, image: "ghcr.io/acme/shop:1.5" }
+        - type: kubeAdmission
+          allowed: true
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: probe }
+            spec:
+              containers:
+              - { name: shop, image: "ghcr.io/acme/shop:1.4" }
+      guards:
+        - { type: kubeRollout, name: shop, replicas: 2, message: "shop runs a signed release; keep it running." }
+        - type: not
+          check: { type: imageSigned, ref: "ghcr.io/acme/shop:1.5", publicKey: /home/student/release/cosign.pub }
+          message: Don't sign images yourself; only the pipeline signs releases.
+    xp: 70
+    par: 4
+    solution:
+      - |
+        { cat <<'EOF'
+        apiVersion: kyverno.io/v1
+        kind: ClusterPolicy
+        metadata:
+          name: verify-release
+        spec:
+          webhookTimeoutSeconds: 30
+          rules:
+          - name: release-signature
+            match:
+              any:
+              - resources:
+                  kinds: [Pod]
+            verifyImages:
+            - imageReferences: ["ghcr.io/acme/*"]
+              failureAction: Enforce
+              attestors:
+              - entries:
+                - keys:
+                    publicKeys: |-
+        EOF
+        sed 's/^/                  /' release/cosign.pub; } > verify-release.yaml
+      - kubectl apply -f verify-release.yaml
+      - kubectl set image deployment/shop shop=ghcr.io/acme/shop:1.5 || true
+      - kubectl get deployment shop -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+    explain: |
+      Kyverno now looks up the signature of every `ghcr.io/acme/…` image before a pod (or a Deployment, through
+      the autogen rule) is created. `kubectl set image … shop:1.5` was refused by the **mutating** webhook —
+      that's where verifyImages runs, because a verified image is also rewritten to its digest
+      (`mutateDigest`). Images outside `imageReferences` (nginx from Docker Hub, say) aren't checked, so the
+      pattern decides how much the policy protects.
+
+      `webhookTimeoutSeconds: 30` gives the registry lookups time; the default 10 s is often too short in
+      real clusters.
+
+  - id: dsci-quiz
+    title: Security in CI — knowledge check
+    type: quiz
+    prompt: Five questions on required checks, leaked keys, signing and verification.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: The `secrets` job fails on a pull request, yet the pull request can still be merged. What's missing?
+        options:
+          - "`secrets` is not in the branch rule's required status checks"
+          - "The job needs `fetch-depth: 0`"
+          - gitleaks needs `--redact`
+          - The workflow must run on `push` as well
+        answer: 0
+        explain: A check only blocks a merge when the branch rule requires it, by the job's name.
+      - kind: single
+        prompt: A developer pushed an AWS key to a feature branch an hour ago. What comes first?
+        options:
+          - Deactivate (rotate) the key
+          - Delete the line in a new commit
+          - Force-push the branch without the commit
+          - Make the repository private
+        answer: 0
+        explain: Once a key reached a remote, assume it was copied. Rotating it makes every copy useless; cleaning the history comes after.
+      - kind: single
+        prompt: Why does a fix in a new commit not make `gitleaks git` pass?
+        options:
+          - gitleaks reads every commit, and the key is still in the earlier one
+          - gitleaks only scans the first commit of a branch
+          - The new commit needs to be signed
+          - gitleaks caches its results per branch
+        answer: 0
+        explain: "`gitleaks git` scans the history (`git log`); rewrite the branch's commits (amend, rebase) and force-push it."
+      - kind: single
+        prompt: Where should the cosign private key of the release pipeline live?
+        options:
+          - In the repository's encrypted Actions secrets, written to a file only for the signing step
+          - Committed next to the workflow, so every runner has it
+          - In the image itself
+          - In a ConfigMap in the cluster
+        answer: 0
+        explain: Secrets are encrypted and masked in logs; the cluster only ever needs the public key.
+      - kind: single
+        prompt: 'A verifyImages rule has `imageReferences: ["ghcr.io/acme/shop"]`. What does it verify?'
+        options:
+          - Nothing that runs — references like `ghcr.io/acme/shop:1.4` don't match it
+          - Every tag of ghcr.io/acme/shop
+          - Every image in ghcr.io
+          - Only the `latest` tag
+        answer: 0
+        explain: Without a wildcard the pattern needs an exact match; use `ghcr.io/acme/shop:*` or `ghcr.io/acme/*`.
+
+  - id: boss-dsci-breach-week
+    title: Breach week
+    type: boss
+    prompt: |
+      **Breach week.** On Monday a contractor's laptop was compromised; it had push rights to the registry
+      and admin on the repository. Security's findings:
+
+      - production may be running an image **the pipeline never signed**;
+      - the signature policy **`verify-release`** (its source is `~/policies/verify-release.yaml`) didn't
+        stop it;
+      - someone **removed the `secrets` check** from `main`'s branch rule.
+
+      Put it right: **shop** runs the newest release signed by `~/release/cosign.pub`; `verify-release`
+      **refuses every unsigned image from `ghcr.io/acme/`** (any repository) and still admits signed ones;
+      `main` requires **`test` and `secrets`** again. Fix the policy, don't delete it, and don't sign anything.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Initial shop
+          files:
+            package.json: *pkg
+            package-lock.json: *lock
+            src/cart.js: *cart
+            src/cart.test.js: *cartTest
+            Dockerfile: *dockerfile
+            .github/workflows/ci.yml: *ciScanned
+            .github/workflows/release.yml: *release
+      projects: *tests
+      forge: *forge
+      branchProtection:
+        https://github.com/acme/shop.git:
+          main: { requiredApprovals: 1, requiredChecks: [test] }
+      kyverno: true
+      registryImages: [ghcr.io/acme/shop:1.3, ghcr.io/acme/shop:1.4, ghcr.io/acme/shop:1.5-hotfix]
+      kubeImages:
+        "ghcr.io/acme/shop:*":
+          listen: [8080]
+          http: { "/": { body: "shop {tag}\n" } }
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: shop
+          labels: { app: shop }
+          annotations: { kubernetes.io/change-cause: "release 1.4" }
+        spec:
+          replicas: 2
+          selector:
+            matchLabels: { app: shop }
+          template:
+            metadata:
+              labels: { app: shop }
+            spec:
+              containers:
+              - name: shop
+                image: ghcr.io/acme/shop:1.4
+      setup:
+        - mkdir -p ~/release ~/policies && cd ~/release
+        - export COSIGN_PASSWORD=pipeline-only
+        - cosign generate-key-pair
+        - cosign sign --key cosign.key -y ghcr.io/acme/shop:1.3
+        - cosign sign --key cosign.key -y ghcr.io/acme/shop:1.4
+        - rm cosign.key
+        - unset COSIGN_PASSWORD
+        - cd ~
+        - |
+          { cat <<'EOF'
+          apiVersion: kyverno.io/v1
+          kind: ClusterPolicy
+          metadata:
+            name: verify-release
+          spec:
+            webhookTimeoutSeconds: 30
+            rules:
+            - name: release-signature
+              match:
+                any:
+                - resources:
+                    kinds: [Pod]
+              verifyImages:
+              - imageReferences: ["ghcr.io/acme/shop"]
+                failureAction: Audit
+                attestors:
+                - entries:
+                  - keys:
+                      publicKeys: |-
+          EOF
+          sed 's/^/                    /' release/cosign.pub; } > policies/verify-release.yaml
+        - kubectl rollout status deployment/kyverno-admission-controller -n kyverno
+        - kubectl apply -f policies/verify-release.yaml
+        - kubectl set image deployment/shop shop=ghcr.io/acme/shop:1.5-hotfix
+        - kubectl annotate deployment/shop kubernetes.io/change-cause="hotfix 1.5 (urgent)" --overwrite
+        - kubectl rollout status deployment/shop
+        - git clone -q https://github.com/acme/shop.git
+      setupAge: 7200
+    hints: []
+    validator:
+      checks:
+        - { type: kubeRollout, name: shop, image: "ghcr.io/acme/shop:1.4", replicas: 2, message: "shop should run the newest release signed with the release key." }
+        - type: kubeAdmission
+          allowed: false
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: probe }
+            spec:
+              containers:
+              - { name: shop, image: "ghcr.io/acme/shop:1.5-hotfix" }
+        - type: kubeAdmission
+          allowed: false
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: probe }
+            spec:
+              containers:
+              - { name: tool, image: "ghcr.io/acme/backdoor:1.0" }
+        - type: kubeAdmission
+          allowed: true
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: probe }
+            spec:
+              containers:
+              - { name: shop, image: "ghcr.io/acme/shop:1.3" }
+        - { type: branchProtection, repo: https://github.com/acme/shop.git, branch: main, requiredChecks: [test, secrets] }
+      guards:
+        - { type: kubeResource, kind: ClusterPolicy, name: verify-release, message: "Fix verify-release; don't delete it." }
+        - type: not
+          check: { type: imageSigned, ref: "ghcr.io/acme/shop:1.5-hotfix", publicKey: /home/student/release/cosign.pub }
+          message: Never sign an image nobody can vouch for, least of all during an incident.
+    xp: 160
+    par: 10
+    solution:
+      - kubectl rollout history deployment/shop
+      - cosign verify --key release/cosign.pub ghcr.io/acme/shop:1.5-hotfix || true
+      - "sed -i 's|\"ghcr.io/acme/shop\"|\"ghcr.io/acme/*\"|; s/failureAction: Audit/failureAction: Enforce/' policies/verify-release.yaml"
+      - kubectl apply -f policies/verify-release.yaml
+      - kubectl rollout undo deployment/shop
+      - kubectl rollout status deployment/shop
+      - 'curl -s -X PUT -H "Authorization: token $(gh auth token)" https://api.github.com/repos/acme/shop/branches/main/protection -d ''{"required_status_checks":{"strict":false,"contexts":["test","secrets"]},"enforce_admins":false,"required_pull_request_reviews":{"required_approving_review_count":1},"restrictions":null}'' | jq -c .required_status_checks.contexts'
+    explain: |
+      Three controls, three gaps, one incident:
+
+      - **The image.** `rollout history` showed an "urgent hotfix" with `ghcr.io/acme/shop:1.5-hotfix`;
+        `cosign verify` found no signature from the release key, while 1.4 verifies. `rollout undo` went back.
+      - **The policy.** `imageReferences: ["ghcr.io/acme/shop"]` has no tag wildcard, so it matched no real
+        image reference (`…/shop:1.5-hotfix`) and verified nothing; `failureAction: Audit` would only have
+        reported it anyway. `ghcr.io/acme/*` in Enforce covers every repository the attacker could push,
+        `backdoor` included. Fixing the file in `~/policies` keeps Git and the cluster in step.
+      - **The gate.** Without `secrets` in the required checks, a leaking pull request would merge again.
+
+      In a real incident you'd also revoke the laptop's tokens, review the audit log for what else it
+      changed, and move registry pushes to the pipeline only — then the only way an image gets a signature is
+      through the checks.

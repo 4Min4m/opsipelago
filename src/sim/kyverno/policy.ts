@@ -5,6 +5,7 @@
 import { getObj, matches } from '../kube/cluster';
 import type { J, KObj, KubeState } from '../kube/types';
 import { checkPattern, quantity, strategicMerge, wildcard } from './pattern';
+import { hostOf, verifyRule } from './verify';
 
 export type Result = 'pass' | 'fail' | 'warn' | 'error' | 'skip';
 
@@ -13,11 +14,11 @@ export interface RuleResult {
   /** Namespace of a namespaced Policy. */
   policyNamespace?: string;
   rule: string;
-  type: 'validate' | 'mutate';
+  type: 'validate' | 'mutate' | 'verifyImages';
   result: Result;
   message: string;
   enforce: boolean;
-  /** For mutate rules that changed the resource. */
+  /** For mutate rules (and verifyImages pinning digests) that changed the resource. */
   patched?: J;
 }
 
@@ -27,6 +28,8 @@ export interface EvalContext {
   user?: string;
   /** Namespace labels (namespaceSelector); none outside a cluster (the CLI). */
   ks?: KubeState;
+  /** The machine whose registry holds image signatures (verifyImages); else the cluster's bound host. */
+  host?: import('../state').SimState;
 }
 
 /** Kyverno's default `resourceFilters` (its ConfigMap): kinds and namespaces it never looks at. */
@@ -124,7 +127,7 @@ export function autogenRules(policy: J): J[] {
     const kinds = kindsOf(rule.match);
     if (!kinds.length || !kinds.every((k) => kindName(k) === 'Pod')) continue;
     if (filters(rule.match).list.some((f) => f.resources?.names || f.resources?.name)) continue;
-    if (!rule.validate && !rule.mutate?.patchStrategicMerge) continue;
+    if (!rule.validate && !rule.mutate?.patchStrategicMerge && !rule.verifyImages) continue;
     const ctrl = POD_CONTROLLERS.filter((k) => want.includes(k));
     if (ctrl.length) out.push(retarget(rule, `autogen-${rule.name}`, ctrl, ['spec', 'template'], 'spec.template.spec'));
     if (want.includes('CronJob')) out.push(retarget(rule, `autogen-cronjob-${rule.name}`, ['CronJob'], ['spec', 'jobTemplate', 'spec', 'template'], 'spec.jobTemplate.spec.template.spec'));
@@ -259,12 +262,12 @@ function validateRule(rule: J, obj: J, vars: J): { result: Result; message: stri
 }
 
 /** Every applicable rule of one policy on one resource (mutate rules get the patched object). */
-export function evaluatePolicy(policy: J, obj: J, ctx: EvalContext, only?: 'validate' | 'mutate'): RuleResult[] {
+export function evaluatePolicy(policy: J, obj: J, ctx: EvalContext, only?: 'validate' | 'mutate' | 'verifyImages'): RuleResult[] {
   if (policy.kind === 'Policy' && obj.metadata?.namespace !== policy.metadata?.namespace) return [];
   const out: RuleResult[] = [];
   let cur = obj;
   for (const rule of allRules(policy)) {
-    const type = rule.validate ? 'validate' : rule.mutate ? 'mutate' : undefined;
+    const type = rule.validate ? 'validate' : rule.mutate ? 'mutate' : rule.verifyImages ? 'verifyImages' : undefined;
     if (!type || (only && type !== only) || !ruleApplies(rule, cur, ctx)) continue;
     const base = { policy: policy.metadata.name, ...(policy.kind === 'Policy' ? { policyNamespace: policy.metadata.namespace } : {}), rule: rule.name, type, enforce: type === 'validate' && failureAction(policy, rule, cur.metadata?.namespace) === 'Enforce' } as const;
     try {
@@ -275,6 +278,14 @@ export function evaluatePolicy(policy: J, obj: J, ctx: EvalContext, only?: 'vali
       }
       if (type === 'validate') {
         out.push({ ...base, ...validateRule(rule, cur, vars) });
+        continue;
+      }
+      if (type === 'verifyImages') {
+        const action = /^enforce$/i.test(policy.spec?.validationFailureAction ?? '') ? 'Enforce' : 'Audit';
+        const v = verifyRule(rule, cur, ctx.host ?? hostOf(ctx.ks), action);
+        if (v.result === 'skip') continue;
+        if (v.patched) cur = v.patched;
+        out.push({ ...base, result: v.result, message: v.message, enforce: v.enforce, ...(v.patched ? { patched: v.patched } : {}) });
         continue;
       }
       const patch = rule.mutate.patchStrategicMerge;

@@ -6,7 +6,7 @@
  * lessons instead of copying them. Progress is shared by every role (`src/game/library.ts`).
  */
 
-export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'linux' | 'ml-engineer';
+export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'linux' | 'devsecops' | 'ml-engineer';
 
 export interface Track {
   id: string;
@@ -304,7 +304,45 @@ const LINUX: Roadmap = {
   exams: ['lfcs'],
 };
 
-export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, LINUX, ML_ENGINEER];
+/**
+ * DevSecOps Engineer (step 167, CONTENT_ROADMAP 1.1): the security lessons of the library with the
+ * Linux, Git, container and Kubernetes lessons they build on, plus its own lesson in
+ * `src/content/devsecops/` (security checks in CI, signed images enforced at admission).
+ */
+const DEVSECOPS: Roadmap = {
+  id: 'devsecops',
+  title: 'DevSecOps Engineer',
+  icon: '🛡️',
+  description: 'Security built into delivery: secret and image scanning, secrets management, workload and runtime security, policy as code, signed images and least-privilege cloud access.',
+  tracks: [
+    { id: 'dso-theory', title: 'Theory & interviews', description: 'Knowledge checks on the ideas behind secure delivery. Open any time.' },
+    { id: 'dso-foundations', title: 'Foundations', description: 'The shell, Git and containers every pipeline runs on' },
+    { id: 'dso-k8s', title: 'Kubernetes', description: 'Workloads, traffic and access control' },
+    { id: 'dso-security', title: 'Securing the stack', description: 'Scanning, secrets, workload and runtime security, policy as code' },
+    { id: 'dso-pipeline', title: 'The secure pipeline', description: 'CI/CD with security checks, signed images and cloud identity' },
+  ],
+  branches: [
+    { id: 'dso-concepts', title: 'Core Concepts', icon: '🧭', track: 'dso-theory', lessons: ['foundations', 'networking'] },
+    { id: 'dso-shell', title: 'The Shell', icon: '🐧', track: 'dso-foundations', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
+    { id: 'dso-services', title: 'Services & Networks', icon: '🛠️', track: 'dso-foundations', lessons: ['systemd', 'network-tools'] },
+    { id: 'dso-git', title: 'Git', icon: '🌿', track: 'dso-foundations', lessons: ['git-basics', 'git-branching', 'git-remotes'] },
+    { id: 'dso-containers', title: 'Containers', icon: '📦', track: 'dso-foundations', lessons: ['docker-basics', 'images-dockerfile'] },
+    { id: 'dso-workloads', title: 'Workloads', icon: '🎛️', track: 'dso-k8s', lessons: ['k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting', 'k8s-storage', 'k8s-scheduling'] },
+    { id: 'dso-access', title: 'Traffic & Access', icon: '🔐', track: 'dso-k8s', lessons: ['k8s-ingress-netpol', 'k8s-rbac-helm'] },
+    { id: 'dso-essentials', title: 'Scanning & Incidents', icon: '🛡️', track: 'dso-security', lessons: ['observability', 'security', 'incident-response'] },
+    { id: 'dso-secrets', title: 'Secrets Management', icon: '🔑', track: 'dso-security', lessons: ['secrets-vault', 'vault-ui'] },
+    { id: 'dso-workload-security', title: 'Workload & Runtime Security', icon: '🔒', track: 'dso-security', lessons: ['k8s-security', 'k8s-runtime-security'] },
+    { id: 'dso-policy', title: 'Policy as Code', icon: '📏', track: 'dso-security', lessons: ['policy-as-code'] },
+    { id: 'dso-cicd', title: 'CI/CD', icon: '🔁', track: 'dso-pipeline', lessons: ['ci-github-actions', 'github-ui'] },
+    { id: 'dso-ci', title: 'Security in CI', icon: '✍️', track: 'dso-pipeline', lessons: ['security-in-ci'] },
+    { id: 'dso-cloud', title: 'Cloud Identity', icon: '☁️', track: 'dso-pipeline', lessons: ['aws-fundamentals', 'cl-iam'] },
+  ],
+  capstones: ['ship-the-shop'],
+  exams: ['cks'],
+  examSims: ['cks-sim'],
+};
+
+export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, LINUX, DEVSECOPS, ML_ENGINEER];
 export const DEFAULT_ROADMAP: RoadmapId = 'devops';
 
 export function findRoadmap(id: string | undefined): Roadmap {

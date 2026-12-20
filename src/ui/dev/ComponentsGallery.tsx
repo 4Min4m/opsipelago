@@ -43,7 +43,7 @@ import './gallery.css';
  */
 const VARIANTS: ButtonVariant[] = ['primary', 'secondary', 'ghost', 'text'];
 const SIZES: ButtonSize[] = ['lg', 'md', 'sm'];
-const TONES: Tone[] = ['warning', 'basecamp', 'devops', 'cloud', 'sre', 'platform', 'linux', 'ml'];
+const TONES: Tone[] = ['warning', 'basecamp', 'devops', 'cloud', 'sre', 'platform', 'linux', 'devsecops', 'ml'];
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (

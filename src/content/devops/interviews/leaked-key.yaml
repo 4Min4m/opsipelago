@@ -1,7 +1,7 @@
 id: leaked-key
 title: A cloud key pushed to GitHub
 role: DevSecOps engineer
-roadmaps: [devops, cloud, platform]
+roadmaps: [devops, cloud, platform, devsecops]
 minutes: 20
 xp: 150
 summary: An AWS access key was committed and pushed to the shared repository an hour ago. Contain it in the right order, clean up the code, and make sure the next one is caught before it is pushed.

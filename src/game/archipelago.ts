@@ -11,7 +11,7 @@ import type { LessonMeta } from './types';
 export const BASE_CAMP_SHARED_BY = 4;
 
 export type IslandId = 'basecamp' | RoadmapId;
-export type IslandTone = 'basecamp' | 'devops' | 'cloud' | 'sre' | 'platform' | 'linux' | 'ml';
+export type IslandTone = 'basecamp' | 'devops' | 'cloud' | 'sre' | 'platform' | 'linux' | 'devsecops' | 'ml';
 export type WaypointState = 'locked' | 'available' | 'in-progress' | 'done';
 export type IslandState = 'fog' | 'available' | 'exploring' | 'summit';
 
@@ -22,9 +22,10 @@ export const ISLAND_NAMES: Record<IslandId, string> = {
   platform: 'Platform Isle',
   cloud: 'Cloud Isle',
   linux: 'Linux Isle',
+  devsecops: 'DevSecOps Isle',
   'ml-engineer': 'ML Isle',
 };
-export const ISLAND_TONES: Record<IslandId, IslandTone> = { basecamp: 'basecamp', devops: 'devops', sre: 'sre', platform: 'platform', cloud: 'cloud', linux: 'linux', 'ml-engineer': 'ml' };
+export const ISLAND_TONES: Record<IslandId, IslandTone> = { basecamp: 'basecamp', devops: 'devops', sre: 'sre', platform: 'platform', cloud: 'cloud', linux: 'linux', devsecops: 'devsecops', 'ml-engineer': 'ml' };
 
 export interface Waypoint {
   lessonId: string;

@@ -72,7 +72,7 @@ export function resolve(state: SimState, ref: string): Resolved | string {
 }
 
 function password(ctx: CommandContext): string | undefined {
-  if ('COSIGN_PASSWORD' in ctx.state.vars && ctx.state.exported.includes('COSIGN_PASSWORD')) return ctx.state.vars.COSIGN_PASSWORD;
+  if ('COSIGN_PASSWORD' in ctx.env) return ctx.env.COSIGN_PASSWORD;
   const line = ctx.stdin.split('\n')[0];
   return ctx.stdin ? line : undefined;
 }

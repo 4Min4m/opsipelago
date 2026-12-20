@@ -930,9 +930,23 @@ set. Numbers in posts come from STATUS.md / the README's generated blocks at tha
   Kubernetes track; Platform branch `pe-policy` and its "Start here"): Audit first and read the reports, fix the
   offenders then Enforce, defaults by mutation, a namespace exception, quiz, the-rollout-that-never-starts boss
   (autogen turned off: the Deployment is accepted, its pods are refused). Tests `sim/kyverno/kyverno.test.ts`.
-- [ ] **167 · DevSecOps roadmap** (1.1): the roadmap entry borrowing the security lessons, a *security in CI* lesson
-  (secret scanning and image signing as required checks on the forge, signed images enforced at admission), a
-  "breach week" boss, its own "Start here". M.
+- [x] **167 · DevSecOps roadmap (2026-12-20).** CONTENT_ROADMAP 1.1. Roadmap `devsecops` (DevSecOps Engineer, 33
+  lessons: 32 borrowed — the shell, services, Git, containers, the Kubernetes chain to RBAC, observability, security,
+  incident response, Vault + `vault-ui`, workload and runtime security, `policy-as-code`, GitHub Actions + `github-ui`,
+  AWS fundamentals, `cl-iam` — and its own `security-in-ci` in `src/content/devsecops/`), the ship-the-shop capstone,
+  the CKS practice exam and simulator, its own "Start here", the `leaked-key` and `unsigned-image` interviews. Island
+  **DevSecOps Isle**, emerald tokens `--dq-island-devsecops` (dark #4fd1a5 on #133029, light #0f6b55 on #d3ece4, the
+  owner's choice), middle of the left edge of the sea map; tone `devsecops` in components and the achievement card,
+  share image `paths-devsecops.png`, the lesson-request form. Base Camp (lessons four paths share) grew from 12 to 20:
+  the first five Kubernetes lessons, AWS fundamentals, observability and security. Lesson `security-in-ci`: a
+  gitleaks job made a required check, a pull request that leaks a key (amend and force-push the branch; a fix in a new
+  commit stays red), cosign signing in the Release workflow with the key in Actions secrets, a Kyverno `verifyImages`
+  policy, quiz, "breach week" boss (an unsigned hotfix in production, a policy whose `imageReferences` matched
+  nothing and was in Audit, `secrets` dropped from the branch rule). Simulator: Kyverno `verifyImages` with cosign
+  public keys (`kyverno/verify.ts`: registry signatures of the bound host, refusal from the mutating webhook,
+  `mutateDigest`, autogen, Audit results in reports, `kyverno apply`), the kubelet pulls `repo:tag@sha256:…`,
+  `kubeRollout` accepts a digest-pinned image, `imageSigned` takes `{sha}` + `repo`; gitleaks also scans a detached
+  HEAD (how CI checks out a pull request); cosign reads `COSIGN_PASSWORD` from a `VAR=value` prefix. M.
 - [ ] **168 · Jenkins simulator** (4.7): `ci/jenkins/` runs declarative `Jenkinsfile` pipelines (agents by label,
   stages, `when`, `post`, credentials binding, parameters) on the existing runner machines; CLI and REST API; tests. L.
 - [ ] **169 · Automation Server Console** (simulated Jenkins) in the 🌐 Browser: jobs, build history, console

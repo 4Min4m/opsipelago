@@ -1,0 +1,128 @@
+title: Start here
+intro: |
+  DevSecOps engineers build security into the way software is delivered, instead of checking it at the
+  end: secrets that never reach Git, images scanned and signed in the pipeline, clusters that refuse what
+  they can't trust, access that is just enough. This roadmap takes the security lessons of the DevOps
+  library with the Linux, Git, container and Kubernetes lessons they build on, and ends with a lesson of
+  its own: security checks in CI and signed images enforced at admission.
+
+  **Progress is shared** between roadmaps: every lesson you finished elsewhere is already done here.
+  Everything runs on simulated machines, clusters, pipelines and a mock cloud account; nothing costs money.
+howItWorks: |
+  1. **Theory** opens each lesson; **📖 Learn the topic** explains it from scratch with a worked example,
+     and **📚 Further reading** links to free official documentation.
+  2. **Guided missions** state the goal and offer **hints** (each costs a little XP).
+  3. **Free missions and boss fights** only state the goal: a leaked key, an image nobody signed, a
+     policy that lets everything through. Investigate before you fix.
+  4. **Check** tells you which goal is still unmet; the simulator also checks after every command.
+  5. **Hearts:** three per lesson. **Stuck?** The walkthrough appears after the last hint or two failed
+     checks.
+  6. **Projects** tie a track together on one machine; **Exams** time you without hints.
+
+  Your progress lives in this browser only: **Profile → Export** now and then.
+paths:
+  - id: first-devsecops
+    title: Your first DevSecOps role
+    icon: 🛡️
+    goal: You know your way around a terminal and want the skills a DevSecOps or security-minded platform role asks for.
+    summary: |
+      The shell, Git and containers first, then Kubernetes until you can control access and traffic, then
+      scanning, secrets, workload and runtime security and policy as code, and finally a pipeline whose
+      checks, signatures and admission rules hold each other up. A project and a practice exam check you.
+    steps:
+      - lesson: linux-basics
+      - lesson: files-permissions
+        note: Owners and modes are the first access control you'll meet, and the one most often wrong.
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: foundations
+        note: The ideas behind DevOps, in a few questions. Open any time.
+      - lesson: systemd
+      - lesson: network-tools
+      - lesson: git-basics
+      - lesson: git-branching
+      - lesson: git-remotes
+        note: Everything a pipeline does starts with a push; know what a remote keeps.
+      - lesson: docker-basics
+      - lesson: images-dockerfile
+        note: Small images with fewer packages have fewer vulnerabilities to scan.
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: k8s-storage
+      - lesson: k8s-scheduling
+      - lesson: k8s-ingress-netpol
+        note: Network policies — the cluster's firewall.
+      - lesson: k8s-rbac-helm
+        note: RBAC — who may do what, and how to check it.
+      - lesson: observability
+      - lesson: security
+        note: Scanning images, configs and history for vulnerabilities and secrets, and hardening a host.
+      - lesson: incident-response
+      - lesson: secrets-vault
+      - lesson: vault-ui
+        note: The same Vault in its web UI — and what a policy shows or hides there.
+      - lesson: k8s-security
+      - lesson: k8s-runtime-security
+        note: Seccomp, gVisor, Falco, SBOMs and signatures — the supply chain from build to runtime.
+      - lesson: policy-as-code
+      - exam: cks
+        note: Exam-style practice for the cluster-security half of the path.
+      - lesson: networking
+      - lesson: ci-github-actions
+      - lesson: github-ui
+        note: Pull requests, checks and branch rules from GitHub's side — where security gates live.
+      - lesson: security-in-ci
+        note: Put it together — secret scanning as a required check, signing in the pipeline, verification at admission.
+      - lesson: aws-fundamentals
+      - lesson: cl-iam
+        note: Least privilege in the cloud — roles instead of keys, and a Deny no one can override.
+      - capstone: ship-the-shop
+        note: From a commit to production through the whole pipeline.
+      - examSim: cks-sim
+reading:
+  - track: dso-theory
+    before: |
+      Security is a property of the whole delivery process, not a team at the end of it. Know the common
+      weaknesses and the principles that counter them: least privilege, defence in depth, small trusted
+      inputs.
+    links:
+      - title: OWASP Top 10
+        url: https://owasp.org/www-project-top-ten/
+  - track: dso-foundations
+    before: |
+      Permissions, processes and services on a Linux host, Git history, and container images are what
+      every later control inspects. Learn to read them first.
+    links:
+      - title: The Linux Command Line (free book)
+        url: https://linuxcommand.org/tlcl.php
+      - title: Docker — get started
+        url: https://docs.docker.com/get-started/
+  - track: dso-k8s
+    before: |
+      Kubernetes is where most workloads run: who may change what (RBAC), what may talk to what (network
+      policies) and what a pod may do are the cluster's security levers.
+    links:
+      - title: Kubernetes — securing a cluster
+        url: https://kubernetes.io/docs/tasks/administer-cluster/securing-a-cluster/
+      - title: Kubernetes — RBAC authorization
+        url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+  - track: dso-security
+    before: |
+      Find what's vulnerable or leaked, keep secrets out of code, run workloads with the least they need,
+      watch them at runtime, and write the rules down as policies the cluster enforces.
+    links:
+      - title: Trivy documentation
+        url: https://trivy.dev/
+      - title: Sigstore (cosign) documentation
+        url: https://docs.sigstore.dev/
+  - track: dso-pipeline
+    before: |
+      The pipeline is the only road to production, so it carries the gates: required checks on every pull
+      request, signatures on every release, admission rules that verify them, and cloud access through
+      roles instead of keys.
+    links:
+      - title: GitHub — about protected branches
+        url: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
+      - title: GitHub — using secrets in GitHub Actions
+        url: https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions

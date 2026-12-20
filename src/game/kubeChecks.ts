@@ -18,6 +18,7 @@ import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
 import { parse as parseYaml } from 'yaml';
 import { runAdmission } from '../sim/kube/extensions';
+import { bindHost } from '../sim/kyverno/verify';
 import type { Check } from './types';
 import { KUBE_CHECK_TYPES } from './checkTypes';
 
@@ -72,7 +73,9 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       const done = (s.updatedReplicas ?? 0) === want && (s.replicas ?? 0) === want && (s.availableReplicas ?? 0) === want;
       if (!done) return false;
       if (check.replicas !== undefined && want !== check.replicas) return false;
-      if (check.image !== undefined && d.spec.template.spec.containers[0]?.image !== check.image) return false;
+      // An admission controller may have pinned the tag to its digest (Kyverno's mutateDigest).
+      const image = String(d.spec.template.spec.containers[0]?.image ?? '').replace(/(:[^:/@]+)@sha256:[0-9a-f]+$/, '$1');
+      if (check.image !== undefined && image !== check.image) return false;
       return true;
     }
     case 'meshSplit': {
@@ -218,6 +221,7 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       if (!obj?.kind) return false;
       obj.metadata = { ...(obj.metadata ?? {}) };
       if (resourceFor(obj.kind)?.namespaced) obj.metadata.namespace ??= ns(check);
+      bindHost(state);
       return !runAdmission(ks, { operation: 'CREATE', obj, user: 'kubernetes-admin' }).deny === check.allowed;
     }
     case 'kyvernoResult': {

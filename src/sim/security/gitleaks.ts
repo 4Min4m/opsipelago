@@ -1,5 +1,5 @@
 /** Secret detection rules (shared with trivy) and gitleaks, which scans every commit in a repository's history. */
-import { commitTree, findRepo, revList } from '../git/repo';
+import { commitTree, findRepo, headSha, revList } from '../git/repo';
 import type { CommandDef } from '../shell/types';
 import type { Severity } from './vulndb';
 
@@ -122,7 +122,9 @@ export const gitleaks: CommandDef = {
         ctx.err(`${clock} ERR [git] fatal: not a git repository (or any of the parent directories): .git\n${clock} ERR failed to scan Git repository error="stderr is not empty"\n${clock} WRN partial scan completed in 4.21ms\n${clock} WRN no leaks found in partial scan\n`);
         return 1;
       }
-      const tips = [...Object.values(repo.heads)];
+      // Every branch and HEAD (a pull request's checkout in CI is a detached HEAD), as `git log --all`.
+      const head = headSha(repo);
+      const tips = [...new Set([...Object.values(repo.heads), ...(head ? [head] : [])])];
       const commits = revList(repo, tips);
       for (const sha of [...commits].reverse()) {
         const c = repo.objects.commits[sha];
