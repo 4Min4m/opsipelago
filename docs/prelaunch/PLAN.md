@@ -817,6 +817,17 @@ removing a deploy workflow and for every step only they can do (repository renam
   `CONTENT_ROADMAP.md` §4.7 Jenkins (owner's idea), fourth in the order after launch; LAUNCH-READINESS notes that
   outage issue #31 was closed by hand, so the automatic close is still to be seen.
 
+- [x] **158 · Other browser engines in CI; live checks by a button (2026-12-20).** The friend test may not reach five
+  people or an iPhone, so CI now plays the brief's journeys (`journeys.e2e.ts`: the first mission, backup file, move
+  link, card sizes) on WebKit (Safari's engine) at desktop size and on an iPhone 14, and on Firefox: Playwright projects
+  `webkit`, `iphone`, `firefox`, on only with `E2E_ENGINES=1` (a cloud session has Chromium only), in the new CI job
+  `e2e-engines`. The owner works in the web UI only, so the two checks that need the internet now run in Actions:
+  `live-checks.yml` (*Run workflow*: Lighthouse against the live site, the report on the run's page and as an artifact;
+  `check:links`). `npm run lighthouse` with a non-local `BASE_URL` writes its report to `REPORT` or `.cache/` and says
+  which site it measured; the committed `lighthouse-report.md` stays the local build's. Not run here: WebKit and Firefox
+  (not installed in the session; the first CI run is their test) and the live checks (the session cannot reach the
+  live site or most docs sites); the Lighthouse change was run against a local preview through the live-site path.
+
 ## Dependencies (short)
 
 106 → everything that shows a URL or name. 120 → 118 (theme storage), 129, 130. 121 → 123–133 (routes),

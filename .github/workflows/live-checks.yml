@@ -1,0 +1,78 @@
+name: Live checks
+
+# Checks that need the internet or the live site (step 158), run by a button: Actions → Live checks → Run workflow.
+# - lighthouse: `npm run lighthouse` against the live primary (the address in .env, or the one typed in), mobile, the
+#   brief's budgets; the report is on the run's page (summary) and attached as an artifact.
+# - links: `npm run check:links`, every "Further reading" and guide link; broken ones are listed on the run's page.
+# Nothing is committed and no issue is opened: read the summary, then tell the next session what to fix.
+on:
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Which check
+        type: choice
+        options: [both, lighthouse, links]
+        default: both
+      url:
+        description: Site to measure with Lighthouse (empty = the primary address in .env)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-checks
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    if: inputs.check != 'links'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Lighthouse
+        env:
+          INPUT_URL: ${{ inputs.url }}
+        run: |
+          url=$(printf '%s' "$INPUT_URL" | tr -d '[:space:]')
+          [ -n "$url" ] || url=$(sed -n 's/^VITE_SITE_URL=//p' .env | tr -d '[:space:]"')
+          echo "Measuring $url"
+          status=0
+          BASE_URL="$url" REPORT=lighthouse-report.md npm run lighthouse || status=$?
+          cat lighthouse-report.md >> "$GITHUB_STEP_SUMMARY" || echo "No report was written (see the log)." >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lighthouse-live
+          path: |
+            lighthouse-report.md
+            .cache/lighthouse/
+          retention-days: 30
+
+  links:
+    if: inputs.check != 'lighthouse'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Further reading links
+        run: |
+          set -o pipefail
+          status=0
+          npm run --silent check:links 2>&1 | tee links.txt || status=$?
+          { echo '## Further reading links'; echo; echo '```'; cat links.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status

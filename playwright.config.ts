@@ -6,6 +6,13 @@ import { defineConfig, devices } from '@playwright/test';
  * `components.e2e.ts` plays the dev-only component gallery (`/dev/components`, step 122) on the dev server.
  */
 const GALLERY = '**/components.e2e.ts';
+/**
+ * Other engines (step 158): the brief's journeys (`journeys.e2e.ts`) also run on WebKit (Safari's engine, desktop and
+ * an iPhone) and on Firefox. Only where those browsers are installed: CI's `e2e-engines` job sets `E2E_ENGINES=1`;
+ * a cloud session has Chromium only, so `npm run e2e` there stays on Chromium.
+ */
+const JOURNEYS = '**/journeys.e2e.ts';
+const ENGINES = process.env.E2E_ENGINES === '1';
 const DEV_URL = 'http://localhost:5174';
 export default defineConfig({
   testDir: 'e2e',
@@ -29,6 +36,13 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'] }, grep: /@phone/, testIgnore: GALLERY },
     { name: 'components', use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 900 }, baseURL: DEV_URL }, testMatch: GALLERY },
     { name: 'components-phone', use: { ...devices['Pixel 7'], baseURL: DEV_URL }, testMatch: GALLERY, grep: /@phone/ },
+    ...(ENGINES
+      ? [
+          { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1400, height: 900 } }, testMatch: JOURNEYS },
+          { name: 'iphone', use: { ...devices['iPhone 14'] }, testMatch: JOURNEYS, grep: /@phone/ },
+          { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1400, height: 900 } }, testMatch: JOURNEYS },
+        ]
+      : []),
   ],
   webServer: [
     {

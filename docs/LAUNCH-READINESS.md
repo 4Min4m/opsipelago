@@ -4,7 +4,7 @@ The brief's checklist (BRIEF §Phase 6, item 3), each line with its evidence. **
 repository and checked by tests or a report. **Owner** means only the owner can do it, because it needs the live
 site, a GitHub or host setting, a decision, or real people. Launch when every line is ticked.
 
-**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-20, after step 157 (steps up to
+**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-20, after step 158 (steps up to
 156 merged on 2026-12-19). Since step 141: the product is renamed Opsipelago
 (step 143), the address is decided (`opsipelago.pages.dev`, mirror `opsipelago.netlify.app`, step 144), the repository
 is public and reports open GitHub issues (step 145). The current facts are in [STATUS.md](STATUS.md).
@@ -26,8 +26,8 @@ by itself). **Not launch-ready yet:** the monitoring drill (5: see an outage iss
 | 6 | Export, import and transfer tested | **Done** | `src/storage/roundtrip.test.ts`, `src/storage/*.test.ts`, `src/game/backupFile.test.ts` (backup files and move links); in a browser: `e2e/backup.e2e.ts`, `e2e/journeys.e2e.ts` (a backup file and a move link arrive whole in another browser context), `e2e/storage.e2e.ts`. On real devices: the friend test's Part 3 (line 10). |
 | 7 | Achievement cards tiers 2–4 working | **Done** | `e2e/achievements.e2e.ts` (tier 2 toast after the tenth hands-on mission, tier 3 stage and project cards, tier 4 path results step); cards in three sizes: `e2e/journeys.e2e.ts`; public achievement pages: `e2e/achievement-pages.e2e.ts`. |
 | 8 | Design implemented; `design-gaps.md` and `design-qa.md` reviewed by me | **Implemented; review = Owner** | Steps 118–133 in [prelaunch/PLAN.md](prelaunch/PLAN.md); [design-qa.md](prelaunch/design-qa.md) (screens at 320–1440 px, both themes; `e2e/design-qa.e2e.ts`; side-by-side screenshots: `npm run design:qa`); [design-gaps.md](prelaunch/design-gaps.md). Two behaviour changes to accept: the compact header up to 1279 px, and the footer's links in the Menu on phones ([05-quality-report.md](prelaunch/05-quality-report.md), decision 1). |
-| 9 | Contrast and Lighthouse budgets met | **Done** | [contrast-report.md](prelaunch/contrast-report.md): 365/365 WCAG pairs pass; [lighthouse-report.md](prelaunch/lighthouse-report.md): Performance 93–98 on the landing page (budget 90), Accessibility, Best Practices and SEO 100 on 11 pages (budget 95), measured on the production build locally. Run `npm run lighthouse` once more against the live site. |
-| 10 | Friend test with 5 people done; blocking issues fixed | **Owner** | Script and record sheet: [qa/FRIEND-TEST.md](qa/FRIEND-TEST.md). Send the blocking issues back; each is fixed in a new session. |
+| 9 | Contrast and Lighthouse budgets met | **Done** | [contrast-report.md](prelaunch/contrast-report.md): 365/365 WCAG pairs pass; [lighthouse-report.md](prelaunch/lighthouse-report.md): Performance 93–98 on the landing page (budget 90), Accessibility, Best Practices and SEO 100 on 11 pages (budget 95), measured on the production build locally. Run it once more against the live site: *Actions → Live checks → Run workflow*, `lighthouse` ([ops/monitoring.md](ops/monitoring.md) §4, step 158). |
+| 10 | Friend test with 5 people done; blocking issues fixed | **Owner** | Script and record sheet: [qa/FRIEND-TEST.md](qa/FRIEND-TEST.md). Engines covered by CI since step 158: the journeys (`journeys.e2e.ts`) also run on WebKit (Safari's engine, desktop and an iPhone) and Firefox; real devices and real people are still this line. Send the blocking issues back; each is fixed in a new session. |
 
 ## Launch day, in order
 
@@ -50,7 +50,7 @@ by itself). **Not launch-ready yet:** the monitoring drill (5: see an outage iss
    features, Actions permissions, a ruleset for `main`, labels, topics, social preview, one live report).
 6. **Monitoring**: the uptime monitor and `MIRROR_URL`, the deliberate failure, one drill (line 5). Optional:
    the Codeberg mirror (`CODEBERG_TOKEN`, `CODEBERG_REPO`).
-7. **Checks on the live site**: LinkedIn Post Inspector (line 3), `npm run lighthouse` against it (line 9), and
+7. **Checks on the live site**: LinkedIn Post Inspector (line 3), Lighthouse against it (*Actions → Live checks*, line 9), and
    the GoatCounter dashboard shows your own visit ([ops/analytics.md](ops/analytics.md)).
 8. **Friend test** with 5 people (line 10), then fix what blocks.
 9. **First release**, in the web UI: edit `package.json` on `main` (pencil), set `"version": "1.0.0"` (the app shows it
@@ -107,7 +107,7 @@ The rest of the old after-merge list that still applies. The branch notes and th
 
 | What | Where | Note |
 |---|---|---|
-| Further reading links (about 200 distinct: 192 in lessons, 52 in the guides) | the `reading:` blocks | Written from memory. **Run `npm run check:links`** where the network reaches the docs sites (a default Claude cloud session blocks most of them): it lists every link that doesn't answer, with the file it's in. |
+| Further reading links (about 200 distinct: 192 in lessons, 52 in the guides) | the `reading:` blocks | Written from memory. **Run *Actions → Live checks → Run workflow*, `links`** (step 158; `npm run check:links` where the network reaches the docs sites) (a default Claude cloud session blocks most of them): it lists every link that doesn't answer, with the file it's in. |
 | Reworded quiz prompts | lessons 10–14, 18, 20 | "What do your notes say…" became neutral questions; the answers didn't change. |
 | About page | `src/content/pages/about.md` | The honesty and trademark statements. |
 | SRE roadmap | `src/game/roadmaps.ts` (`SRE`), `src/content/sre/` | Which DevOps lessons it borrows and in what order; the theory and boss fights of the SLO and on-call lessons; the SRE "Start here" path. |
