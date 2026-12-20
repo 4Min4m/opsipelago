@@ -810,6 +810,13 @@ removing a deploy workflow and for every step only they can do (repository renam
     which CI skips. STATUS's `main` row no longer names a commit (it went stale at every merge); test counts are file
     counts the guard can check.
 
+- [x] **157 · The next-session prompt leaves the repository (2026-12-20, owner's request).** The repository is public,
+  and a prompt with working rules read oddly there. `docs/NEXT_SESSION_PROMPT.md` is removed; the session gives the
+  prompt in the chat at the end of each body of work, and the next step number is the newest entry here + 1. The
+  docs guard no longer checks it (STATUS and LAUNCH-READINESS still follow the newest step). Same step:
+  `CONTENT_ROADMAP.md` §4.7 Jenkins (owner's idea), fourth in the order after launch; LAUNCH-READINESS notes that
+  outage issue #31 was closed by hand, so the automatic close is still to be seen.
+
 ## Dependencies (short)
 
 106 → everything that shows a URL or name. 120 → 118 (theme storage), 129, 130. 121 → 123–133 (routes),
