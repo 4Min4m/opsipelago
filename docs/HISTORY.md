@@ -6,6 +6,20 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-20** · A **Jenkins** to practise with, in the Sandbox (*Start with* → Jenkins pipelines): a controller
+  with an agent, a multibranch pipeline that builds every branch and pull request of the shop repository, and a
+  parameterised deploy job. Run builds and read their consoles with the Jenkins CLI (`java -jar jenkins-cli.jar`) or
+  the REST API, check a Jenkinsfile with the linter, and push a branch to watch Jenkins pick it up and report back on
+  the pull request. Declarative pipelines run for real: agents chosen by label, stages with `when` and `post`,
+  credentials masked in the log, parameters, parallel stages, Docker agents. A browser console and a lesson follow.
+- **2026-12-20** · [post] A seventh career path: **DevSecOps Engineer**, a new island on the map (DevSecOps Isle).
+  Scanning, secrets management, workload and runtime security and policy as code, on top of the shell, Git,
+  containers and Kubernetes, with a new lesson of its own: **Security in CI**. Make the secret scan a check no pull
+  request can skip, clean a leaked key out of a pull request's history, sign every release in the pipeline, and make
+  the cluster refuse images nobody signed. Its boss is "breach week": an unsigned hotfix running in production, a
+  signature policy that let it through, and a missing check. Lessons you finished on other paths count here too. On
+  the map, eight lessons four paths now share (the first Kubernetes lessons, AWS fundamentals, observability and
+  security) moved to Base Camp.
 - **2026-12-20** · [post] New lesson: **Policy as code with Kyverno**, on the DevOps and Platform Engineer paths. Write
   a policy in Audit mode and read the policy reports to see who would fail, fix them and switch to Enforce, add
   default resource requests by mutation, give one namespace an exception without opening a hole, and a boss: a

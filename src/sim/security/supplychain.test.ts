@@ -36,6 +36,12 @@ describe('SBOMs', () => {
 });
 
 describe('cosign', () => {
+  it('reads COSIGN_PASSWORD from a VAR=value prefix too', () => {
+    const t = shop();
+    expect(t.run('COSIGN_PASSWORD=x cosign generate-key-pair').code).toBe(0);
+    expect(t.run('cosign generate-key-pair').err).toContain('reading password');
+  });
+
   it('generate-key-pair, sign by digest, verify; a new push of the tag is not signed', () => {
     const t = shop();
     t.setup('export COSIGN_PASSWORD=demo-pass', 'cosign generate-key-pair');

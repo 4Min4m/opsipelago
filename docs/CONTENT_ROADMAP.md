@@ -7,8 +7,8 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-95 lessons in one library across 6 roadmaps (DevOps 71, SRE 29, Platform 38, Cloud 26, Linux 19, ML 14); 283 hands-on
-missions, 75 boss fights, 101 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
+96 lessons in one library across 7 roadmaps (DevOps 71, SRE 29, Platform 38, Cloud 26, Linux 19, DevSecOps 33, ML 14);
+287 hands-on missions, 76 boss fights, 102 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
 style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge). Interview Mode offers authored practice interviews (14, steps 164–165) next to a replay of 3 missions you already solved.
 
@@ -20,7 +20,7 @@ Learn prose never reviewed.
 
 | # | Roadmap | Reuses | New content needed | Effort |
 |---|---|---|---|---|
-| 1.1 | **DevSecOps / Security Engineer** | workload security, runtime & supply chain (trivy, cosign, SBOM), Falco, Vault + `vault-ui`, gitleaks, ufw/sshd, IAM least privilege, network policies, RBAC | 2 own lessons: *policy as code* (✅ step 166, `policy-as-code`, Kyverno) and *security in CI* (SAST/secret scanning gates on the forge, signed images enforced at admission); a "breach week" boss | M — best reuse of all |
+| 1.1 | ✅ **DevSecOps / Security Engineer** (step 167, the roadmap `devsecops`) | workload security, runtime & supply chain (trivy, cosign, SBOM), Falco, Vault + `vault-ui`, gitleaks, ufw/sshd, IAM least privilege, network policies, RBAC | 2 own lessons: *policy as code* (✅ step 166, `policy-as-code`, Kyverno) and *security in CI* (✅ step 167, `security-in-ci`: secret scanning as a required check, signing in the pipeline, `verifyImages` at admission; the "breach week" boss) | M — best reuse of all |
 | 1.2 | ✅ **Linux System Administrator** (LFCS-style; step 163, the roadmap; its exam simulator is still 3.2) | every Linux, networking, storage/LVM, systemd, cron, users, nginx, DNS, firewall lesson + the build-a-server capstone + LFCS practice exam | an LFCS-style **exam simulator** (3.2) | S |
 | 1.3 | **Database Reliability Engineer** | PostgreSQL, Kafka, RDS, backups, storage, observability, on-call | 2 lessons: *Postgres replication & failover* (a replica on a second machine), *migrations without downtime*; a capstone "the slow database" | M |
 | 1.4 | **Junior / career changer** ("first 90 days") | Base Camp lessons in a gentler order + theory lessons | 1 orientation lesson (how teams ship software, tickets, on-call etiquette), quiz-heavy | S |
@@ -59,7 +59,7 @@ Learn prose never reviewed.
 | 4.4 | **Kafka UI** (topics, partitions, consumer lag) | `kafka/` exists | M |
 | 4.5 | **GitLab-like pipelines view** | `ci/` GitLab CI exists; the forge renderer can be reused | M |
 | 4.6 | **Database console** (query, explain, roles) | `pg/` exists | M |
-| 4.7 | **Jenkins** (owner's request, step 157): an automation-server console (jobs, build history, console output, the Blue-Ocean-like stage view, credentials, agents) on a new `ci/jenkins/` simulator that runs declarative `Jenkinsfile` pipelines on the existing runner machines, with a lesson "the pipeline that only fails on Jenkins" (agent labels, credentials binding, `when`, `post`). Still common in enterprise job ads, and nothing in the app covers it today. Labelled "Automation Server Console (simulated Jenkins)", no logo or butler mascot | `ci/` runners, forge, registry | L |
+| 4.7 | **Jenkins** (owner's request, step 157): an automation-server console (jobs, build history, console output, the Blue-Ocean-like stage view, credentials, agents) on a new `ci/jenkins/` simulator that runs declarative `Jenkinsfile` pipelines on the existing runner machines, with a lesson "the pipeline that only fails on Jenkins" (agent labels, credentials binding, `when`, `post`). Still common in enterprise job ads, and nothing in the app covers it today. Labelled "Automation Server Console (simulated Jenkins)", no logo or butler mascot. **Simulator done (step 168)**; console (169) and lesson (170) next | `ci/` runners, forge, registry | L |
 
 All of them use the original "simulated console" language from the redesign, the SIMULATED badge and the
 "Not affiliated with …" footer (brief §1.2).
@@ -121,8 +121,8 @@ What is thinner, in order of impact:
   `dig` cannot query SOA records. Not simulated: `docker history`, `column`, `kubectl run --overrides`,
   `kubectl get managed`/`crd`, `kubectl api-resources --api-group`; the `alpine` image has no `wget`.
   (The Learn examples work around all of these; fixing them lets the examples show the usual command.)
-- **Kubernetes:** VPA, Kustomize components/remote bases, CRD authoring, Gatekeeper (✅ Kyverno, step 166; not its generate/verifyImages/CEL rules), keyless
-  cosign and signature verification at admission, quota scopes, event aggregation ("x9 over 4m").
+- **Kubernetes:** VPA, Kustomize components/remote bases, CRD authoring, Gatekeeper (✅ Kyverno, step 166; ✅ `verifyImages` with public keys, step 167; not its generate/CEL rules or attestations), keyless
+  cosign, quota scopes, event aggregation ("x9 over 4m").
 - **Chaos/mesh:** NetworkChaos bandwidth/duplicate/corrupt, IOChaos/TimeChaos/HTTPChaos, Istio native
   sidecars.
 - **Storage:** RAID (mdadm), LUKS, NFS, filesystem quotas, LVM snapshots, shrinking.

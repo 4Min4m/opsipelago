@@ -20,17 +20,17 @@ Everything the app contains and simulates, listed from the source itself. For ho
 
 | What | Count |
 |---|---|
-| Roadmaps (career paths) | 6 |
-| Lessons in the shared library | 95 |
-| Guided missions | 237 |
+| Roadmaps (career paths) | 7 |
+| Lessons in the shared library | 96 |
+| Guided missions | 241 |
 | Free missions | 46 |
-| Boss fights | 75 |
-| Knowledge checks (quizzes) | 101 |
+| Boss fights | 76 |
+| Knowledge checks (quizzes) | 102 |
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 8 |
 | Exam simulators | 3 (49 tasks) |
 | Practice interviews | 14 |
-| Terminal commands | 238 |
+| Terminal commands | 239 |
 | Kubernetes kinds | 61 |
 | Terraform resource types | 52 |
 | Installable packages (apt) | 20 |
@@ -388,6 +388,70 @@ One Linux server end to end: the shell, services, users and scheduled jobs, disk
 |---|---|---|
 | 📜 Configuration management with Ansible | `ansible` | 3 guided, 1 free, 1 boss, 1 quiz |
 
+### 🛡️ DevSecOps Engineer (`devsecops`)
+
+Security built into delivery: secret and image scanning, secrets management, workload and runtime security, policy as code, signed images and least-privilege cloud access.
+
+33 lessons (1 from its own folder, 32 borrowed from the shared library). Projects: `ship-the-shop`. Practice exams: `cks`. Exam simulators: `cks-sim`.
+
+**Theory & interviews** — Knowledge checks on the ideas behind secure delivery. Open any time.
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🧭 Core concepts & culture | `foundations` | 3 quiz |
+| 🧭 Networking fundamentals | `networking` | 5 quiz |
+
+**Foundations** — The shell, Git and containers every pipeline runs on
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🐧 Finding your way around | `linux-basics` | 2 guided |
+| 🐧 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
+| 🐧 Processes & signals | `processes` | 1 guided, 1 free |
+| 🐧 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
+| 🛠️ Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🛠️ Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
+| 🌿 Git fundamentals | `git-basics` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🌿 Branching & merging | `git-branching` | 4 guided, 1 boss, 1 quiz |
+| 🌿 Remotes & teamwork | `git-remotes` | 4 guided, 1 boss, 1 quiz |
+| 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Building images | `images-dockerfile` | 1 guided, 1 free |
+
+**Kubernetes** — Workloads, traffic and access control
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🎛️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
+| 🎛️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
+| 🔐 Ingress & network policies | `k8s-ingress-netpol` | 3 guided, 1 boss, 1 quiz |
+| 🔐 RBAC & Helm | `k8s-rbac-helm` | 3 guided, 1 boss, 1 quiz |
+
+**Securing the stack** — Scanning, secrets, workload and runtime security, policy as code
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🛡️ Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🛡️ DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🛡️ Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
+| 🔑 Secrets management with HashiCorp Vault | `secrets-vault` | 3 guided, 1 boss, 1 quiz |
+| 🔑 Vault in the browser | `vault-ui` | 4 guided, 1 boss, 1 quiz |
+| 🔒 Workload security | `k8s-security` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔒 Runtime & supply-chain security | `k8s-runtime-security` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📏 Policy as code (Kyverno) | `policy-as-code` | 3 guided, 1 free, 1 boss, 1 quiz |
+
+**The secure pipeline** — CI/CD with security checks, signed images and cloud identity
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🔁 CI pipelines with GitHub Actions | `ci-github-actions` | 3 guided, 1 boss, 1 quiz |
+| 🔁 CI/CD in the browser (GitHub) | `github-ui` | 4 guided, 1 boss, 1 quiz |
+| ✍️ Security in CI | `security-in-ci` | 4 guided, 1 boss, 1 quiz |
+| ☁️ AWS fundamentals | `aws-fundamentals` | 3 guided, 1 free, 1 boss, 1 quiz |
+| ☁️ IAM least privilege | `cl-iam` | 4 guided, 1 boss, 1 quiz |
+
 ### 🧠 ML Engineer (`ml-engineer`)
 
 Python and data foundations, classical machine learning, deep learning concepts, MLOps and LLM applications.
@@ -489,13 +553,13 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 | Disk full at 2 a.m. | `disk-full` | Junior DevOps engineer | devops, linux, sre | 20 | 3 |
 | Drift in production | `drift-in-production` | Platform engineer | platform, devops, sre | 25 | 3 |
 | Errors after a deploy | `errors-after-deploy` | Site reliability engineer | sre, devops, platform | 25 | 3 |
-| A cloud key pushed to GitHub | `leaked-key` | DevSecOps engineer | devops, cloud, platform | 20 | 3 |
+| A cloud key pushed to GitHub | `leaked-key` | DevSecOps engineer | devops, cloud, platform, devsecops | 20 | 3 |
 | The Service with no endpoints | `no-endpoints` | Kubernetes administrator | devops, platform, sre | 20 | 3 |
 | Pods stuck in Pending | `pending-pods` | Kubernetes administrator | devops, platform, sre | 20 | 3 |
 | The private server can't reach the internet | `private-no-internet` | Cloud engineer | cloud, devops | 25 | 3 |
 | The public S3 bucket | `public-bucket` | Cloud engineer | cloud, devops | 20 | 3 |
 | A team can't deploy | `team-cant-deploy` | Platform engineer | platform, devops | 20 | 3 |
-| An unsigned image in production | `unsigned-image` | DevSecOps engineer | devops, platform, sre | 25 | 3 |
+| An unsigned image in production | `unsigned-image` | DevSecOps engineer | devops, platform, sre, devsecops | 25 | 3 |
 | The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud | 20 | 3 |
 
 ## 4. Commands
@@ -676,6 +740,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `glab` | GitLab CLI (simulated: ci, variable, auth) |
 | `helm` | the Kubernetes package manager (simulated) |
 | `istioctl` | configure and debug the (simulated) Istio service mesh |
+| `java` | Java runtime (runs the Jenkins CLI jar) |
 | `kubeadm` | kubeadm on a cluster node: upgrade plan\|apply\|node, token create --print-join-command, certs check-expiration |
 | `kubectl` | control the (simulated) Kubernetes cluster |
 | `kustomize` | build Kubernetes manifests from a kustomization (bases, overlays, patches, generators) |
@@ -975,7 +1040,7 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
 | git | `gitRepo`, `gitBranch`, `gitHead`, `gitClean`, `gitCommit`, `gitFile`, `gitHistory`, `gitTracked`, `gitRemote`, `gitStash` | `gitHosted` |
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
-| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno` |
+| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `logqlMatches`, `alertState`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |

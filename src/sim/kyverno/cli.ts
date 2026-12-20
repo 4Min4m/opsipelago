@@ -96,7 +96,7 @@ function apply(ctx: CommandContext, args: string[]): number {
   for (const p of policies) {
     for (const res of resources) {
       if (!allRules(p).some((r) => ruleApplies(r, res, { operation: 'CREATE' }))) continue;
-      const results = evaluatePolicy(p, res, { operation: 'CREATE' });
+      const results = evaluatePolicy(p, res, { operation: 'CREATE', host: ctx.state.context?.host ?? ctx.state });
       const patched = [...results].reverse().find((r) => r.patched)?.patched;
       if (patched) {
         mutated = true;

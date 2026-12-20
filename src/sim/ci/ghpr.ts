@@ -350,7 +350,7 @@ function checks(ctx: CommandContext, rest: string[]): number {
   }
   if (!list.length) throw new GhError(`no checks reported on the '${pr.head}' branch`);
   list.sort((a, b) => BUCKET_ORDER.indexOf(a.bucket) - BUCKET_ORDER.indexOf(b.bucket) || a.name.localeCompare(b.name));
-  const link = (c: PrCheck) => `${webUrl(t.repo)}/actions/runs/${c.runId}${c.jobId ? `/job/${c.jobId}` : ''}`;
+  const link = (c: PrCheck) => c.targetUrl ?? `${webUrl(t.repo)}/actions/runs/${c.runId}${c.jobId ? `/job/${c.jobId}` : ''}`;
   const took = (c: PrCheck) => (c.startedAt !== undefined && c.completedAt !== undefined ? elapsed(c.completedAt - c.startedAt) : c.bucket === 'pending' ? '' : '0');
   const json = list.map((c) => ({
     name: () => c.name,
@@ -361,19 +361,19 @@ function checks(ctx: CommandContext, rest: string[]): number {
     link: () => link(c),
     startedAt: () => (c.startedAt ? iso(c.startedAt) : '0001-01-01T00:00:00Z'),
     completedAt: () => (c.completedAt ? iso(c.completedAt) : '0001-01-01T00:00:00Z'),
-    description: () => '',
+    description: () => c.description ?? '',
   }));
   const count = (b: string) => list.filter((c) => c.bucket === b).length;
   const code = count('fail') ? 1 : count('pending') ? 8 : 0;
   if (printJson(ctx, p, json, false)) return code;
-  const name = (c: PrCheck) => `${c.workflow}/${c.name} (${c.event})`;
+  const name = (c: PrCheck) => (c.workflow ? `${c.workflow}/${c.name} (${c.event})` : c.name);
   if (!ctx.stdoutIsTTY) {
-    ctx.out(list.map((c) => [name(c), c.bucket, took(c), link(c), ''].join('\t') + '\n').join(''));
+    ctx.out(list.map((c) => [name(c), c.bucket, took(c), link(c), c.description ?? ''].join('\t') + '\n').join(''));
     return code;
   }
   const headline = count('fail') ? 'Some checks were not successful' : count('pending') ? 'Some checks are still pending' : count('cancel') ? 'Some checks were cancelled' : 'All checks were successful';
   let out = `${headline}\n${count('cancel')} cancelled, ${count('fail')} failing, ${count('pass')} successful, ${count('skipping')} skipped, and ${count('pending')} pending checks\n\n`;
-  out += table([['', 'NAME', 'DESCRIPTION', 'ELAPSED', 'URL'], ...list.map((c) => [MARK[c.bucket], name(c), '', took(c), link(c)])]);
+  out += table([['', 'NAME', 'DESCRIPTION', 'ELAPSED', 'URL'], ...list.map((c) => [MARK[c.bucket], name(c), c.description ?? '', took(c), link(c)])]);
   ctx.out(out);
   return code;
 }

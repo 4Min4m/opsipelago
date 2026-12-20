@@ -287,7 +287,8 @@ export type Check = CheckBase &
     | { type: 'sshdSetting'; key: string; value: string }
     /** A certificate file that is valid for at least minDays more days (and covers san). */
     /** Image `ref` (tag or @digest) in the registry is signed (or, with `attestation`, has an attestation of that --type) by the key whose public half is in file `publicKey`. */
-    | { type: 'imageSigned'; ref: string; publicKey: string; attestation?: string }
+    /** `{sha}` in `ref` = the head commit of `repo` (`branch`, default main), as a pipeline tags its images. */
+    | { type: 'imageSigned'; ref: string; publicKey: string; attestation?: string; repo?: string; branch?: string }
     | { type: 'certFile'; path: string; minDays?: number; san?: string }
     // ---- ML (MLflow, DVC, model serving)
     /** At least `minRuns` (default 1) runs in tracking store `store` ("host:port" of a server, or an mlruns path) match: experiment, a metric within min/max, params. */
@@ -472,6 +473,18 @@ export type Check = CheckBase &
     | { type: 'pullRequest'; repo: string; number?: number; head?: string; base?: string; title?: string; author?: string; state?: 'open' | 'closed' | 'merged'; method?: 'merge' | 'squash' | 'rebase'; checks?: 'pass' | 'fail' | 'pending'; review?: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | 'NONE'; reviewedBy?: string; reviewState?: 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED'; draft?: boolean; label?: string }
     /** The branch has a protection rule with at least these settings; `notRequiredChecks` must not be required. */
     | { type: 'branchProtection'; repo: string; branch: string; requirePullRequest?: boolean; requiredApprovals?: number; requiredChecks?: string[]; notRequiredChecks?: string[]; dismissStaleReviews?: boolean; strict?: boolean; enforceAdmins?: boolean }
+    /**
+     * The latest finished build of a Jenkins job (`shop`, or a multibranch child `shop/main`, `shop/PR-1`):
+     * `result` (default SUCCESS), a `stage`'s status, a line in the log (`logContains`, after masking),
+     * `atHead` = it built the current head of its branch, `minBuilds` = at least that many builds.
+     */
+    | { type: 'jenkinsBuild'; job: string; result?: 'SUCCESS' | 'UNSTABLE' | 'FAILURE' | 'ABORTED' | 'NOT_BUILT'; stage?: string; stageStatus?: 'SUCCESS' | 'UNSTABLE' | 'FAILED' | 'ABORTED' | 'SKIPPED' | 'NOT_EXECUTED'; logContains?: string; logLacks?: string; atHead?: boolean; minBuilds?: number }
+    /** A Jenkins job exists (or not, `exists: false`) with these settings; `param` = a parameter it shows (after a build read the Jenkinsfile). */
+    | { type: 'jenkinsJob'; job: string; exists?: boolean; disabled?: boolean; jobType?: 'pipeline' | 'multibranch'; scriptPath?: string; pushTrigger?: boolean; param?: string }
+    /** A credential in Jenkins' system store, of `kind`; `exists: false` = it was removed. */
+    | { type: 'jenkinsCredential'; id: string; exists?: boolean; kind?: 'secretText' | 'usernamePassword' | 'sshKey' | 'file' }
+    /** A Jenkins node: `online`, carries `label`, `executors` (the built-in node is `built-in`). */
+    | { type: 'jenkinsNode'; name: string; online?: boolean; label?: string; executors?: number }
     /** An image in the registry; `{sha}` / `{short}` / `{short8}` in `ref` stand for the head commit of `repo` (`branch`, default main). */
     | { type: 'registryImage'; ref: string; repo?: string; branch?: string; exists?: boolean }
     /** An Argo CD Application's sync / health status; `atHead` = synced to the current head of its repo's branch. */
@@ -580,6 +593,13 @@ export interface InitialStateSpec {
       ageMinutes?: number;
     }[]
   >;
+  /**
+   * A Jenkins controller (kube pack, `src/sim/ci/jenkins/`): users (default `admin` / `lab-password` with an API
+   * token), agents by label (with the Node.js they have, docker), credentials, Node.js tools and jobs (a pipeline
+   * script, a Jenkinsfile from a hosted repo, or multibranch). Set up before `setup`; `builds` and multibranch
+   * indexing run after it. Exports JENKINS_URL/JENKINS_USER_ID/JENKINS_API_TOKEN and puts ~/jenkins-cli.jar there.
+   */
+  jenkins?: import('../sim/ci/jenkins/seed').JenkinsSeed;
   /** GitHub branch protection rules by repo URL and branch (applied after `setup`). */
   branchProtection?: Record<string, Record<string, import('../sim/forge/types').BranchProtection>>;
   /** Hosting-platform settings per hosted repo URL: secrets, variables, environments, runner tags. */

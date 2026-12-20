@@ -79,7 +79,9 @@ function catalogSpec(repository: string): AppSpec {
 export type PullResult = { ok: true; image: ResolvedImage } | { ok: false; message: string };
 
 /** Look an image up the way containerd would, with containerd's error text on failure. */
-export function resolveImage(ks: KubeState, ref: string): PullResult {
+export function resolveImage(ks: KubeState, raw: string): PullResult {
+  // A tag pinned to its digest (`repo:tag@sha256:…`, as admission controllers write it) pulls that tag here.
+  const ref = raw.replace(/(:[^:/@]+)@sha256:[0-9a-f]+$/, '$1');
   const full = fullRef(ref);
   const custom = ks.images[ref] ?? Object.entries(ks.images).find(([k]) => fullRef(k) === full)?.[1] ?? SYSTEM_IMAGES[ref];
   if (custom) return { ok: true, image: { spec: custom, size: 48_211_334 } };

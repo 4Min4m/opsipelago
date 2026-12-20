@@ -10,6 +10,7 @@ import { registerTick } from '../registry';
 import type { SimState } from '../state';
 import { KYVERNO_NS, kyvernoInstalled, registerKyvernoKinds, REPORT_GROUP } from './kinds';
 import { allRules, autogenRules, evaluatePolicy, filtered, kindsOf, type RuleResult } from './policy';
+import { bindHost } from './verify';
 
 export function kyvernoUp(ks: KubeState): boolean {
   return kyvernoInstalled(ks) && (getObj(ks, 'Deployment', KYVERNO_NS, 'kyverno-admission-controller')?.status?.readyReplicas ?? 0) > 0;
@@ -29,13 +30,24 @@ const userOf = (req: AdmissionRequest) => req.user;
 
 function mutateHook(ks: KubeState, req: AdmissionRequest) {
   if (!ks.objects || !kyvernoUp(ks) || filtered(req.obj)) return undefined;
+  const failures: RuleResult[] = [];
+  const warnings: string[] = [];
   for (const p of policiesFor(ks, req.obj.metadata?.namespace)) {
     if (p.spec?.admission === false) continue;
-    const results = evaluatePolicy(p, req.obj, { operation: req.operation, old: req.old, user: userOf(req), ks }, 'mutate');
-    const last = [...results].reverse().find((r) => r.patched);
-    if (last) replaceInPlace(req.obj, last.patched);
+    const ctx = { operation: req.operation, old: req.old, user: userOf(req), ks };
+    for (const only of ['mutate', 'verifyImages'] as const) {
+      const results = evaluatePolicy(p, req.obj, ctx, only);
+      for (const r of results.filter((x) => x.result === 'fail' || x.result === 'error')) {
+        if (r.enforce) failures.push(r);
+        else if (p.spec?.emitWarning) warnings.push(`policy ${p.metadata.name}.${r.rule}: ${r.message}`);
+      }
+      const last = [...results].reverse().find((r) => r.patched);
+      if (last) replaceInPlace(req.obj, last.patched);
+    }
   }
-  return undefined;
+  // Image verification runs in Kyverno's mutating webhook, so that is the webhook that refuses.
+  if (failures.length) return { deny: { message: blockedMessage(req.obj, failures, 'mutate.kyverno.svc-fail'), reason: 'Webhook' as const }, warnings };
+  return warnings.length ? { warnings } : undefined;
 }
 
 /** How a single-quoted YAML scalar looks when Kyverno marshals the failures. */
@@ -90,13 +102,13 @@ const resultOrder = (a: J, b: J) => (a.policy === b.policy ? (a.rule < b.rule ? 
 /** Scan every resource the background-enabled policies match and keep one report per resource. */
 export function scan(ks: KubeState, now: number): void {
   const policies = [...listObjs(ks, 'ClusterPolicy'), ...listObjs(ks, 'Policy')].filter((p) => p.spec?.background !== false);
-  const kinds = new Set(policies.flatMap((p) => allRules(p).filter((r) => r.validate).flatMap((r) => kindsOf(r.match).map((k) => k.split('/').pop()!))));
+  const kinds = new Set(policies.flatMap((p) => allRules(p).filter((r) => r.validate || r.verifyImages).flatMap((r) => kindsOf(r.match).map((k) => k.split('/').pop()!))));
   const wanted = new Set<string>();
   const all = kinds.has('*') ? Object.keys(ks.objects) : [...kinds];
   for (const kind of all) {
     for (const obj of listObjs(ks, kind)) {
       if (filtered(obj) || obj.metadata.deletionTimestamp) continue;
-      const results = policies.flatMap((p) => evaluatePolicy(p, obj, { operation: 'BACKGROUND', ks }, 'validate'));
+      const results = policies.flatMap((p) => [...evaluatePolicy(p, obj, { operation: 'BACKGROUND', ks }, 'validate'), ...evaluatePolicy(p, obj, { operation: 'BACKGROUND', ks }, 'verifyImages')]);
       if (!results.length) continue;
       wanted.add(obj.metadata.uid);
       const reportKind = infoOf(obj.kind).namespaced ? 'PolicyReport' : 'ClusterPolicyReport';
@@ -147,7 +159,8 @@ export function scan(ks: KubeState, now: number): void {
   for (const kind of ['PolicyReport', 'ClusterPolicyReport']) for (const r of listObjs(ks, kind)) if (!wanted.has(r.metadata.name)) removeObj(ks, r);
 }
 
-export function kyvernoController(_host: SimState, ks: KubeState, now: number): void {
+export function kyvernoController(host: SimState, ks: KubeState, now: number): void {
+  bindHost(host);
   if (!kyvernoInstalled(ks) || !kyvernoUp(ks)) return;
   for (const p of [...listObjs(ks, 'ClusterPolicy'), ...listObjs(ks, 'Policy')]) policyStatus(p, now);
   scan(ks, now);
@@ -164,8 +177,10 @@ export function wireKyverno(): void {
   registerController(kyvernoController);
   registerTick((state) => {
     const host = state.context?.host ?? state;
+    bindHost(host);
     if (host.kube && kyvernoInstalled(host.kube)) reconcile(host);
   });
 }
 
 export { installKyverno, kyvernoInstalled, KYVERNO_VERSION } from './kinds';
+export { bindHost } from './verify';

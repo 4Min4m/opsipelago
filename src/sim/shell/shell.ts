@@ -382,6 +382,14 @@ export class Shell {
   /** Exit status of the last command substitution of the command being expanded (`x=$(false)` fails). */
   private subExit: number | null = null;
 
+  /** How deep in `$(...)` the shell is: `set -x` prints one `+` per level, like bash's PS4. */
+  private subDepth = 0;
+
+  /** The `set -x` prefix for the current level. */
+  ps4(): string {
+    return '+'.repeat(this.subDepth + 1) + ' ';
+  }
+
   /** Files made for `<(cmd)` during this line, removed when it ends. */
   private procFiles: string[] = [];
 
@@ -403,7 +411,13 @@ export class Shell {
   private substitute(script: Script, recordExit = true): string {
     const lastExit = this.state.lastExit;
     let text = '';
-    const code = this.withFrame({ out: (t) => (text += t) }, () => this.subshell(() => this.runScript(script)));
+    this.subDepth++;
+    let code: number;
+    try {
+      code = this.withFrame({ out: (t) => (text += t) }, () => this.subshell(() => this.runScript(script)));
+    } finally {
+      this.subDepth--;
+    }
     if (recordExit) this.subExit = code;
     this.state.lastExit = lastExit;
     return text;
@@ -734,13 +748,18 @@ export class Shell {
 
     if (argv.length === 0) {
       for (const a of cmd.assignments) {
+        const traced = this.opts.xtrace && !a.index && !(a.value.parts.length === 1 && a.value.parts[0].array);
+        const before = traced ? this.getVar(a.name) ?? '' : '';
         this.assign(a, ectx);
-        if (this.opts.xtrace && !a.index && !(a.value.parts.length === 1 && a.value.parts[0].array))
-          this.emit('stderr', `+ ${a.name}${a.append ? '+=' : '='}${xtraceWord(expandString(a.value, ectx))}\n`, true);
+        // Trace the value that was assigned: expanding the word again would run a `$(...)` twice.
+        if (traced) {
+          const after = this.getVar(a.name) ?? '';
+          this.emit('stderr', `${this.ps4()}${a.name}${a.append ? '+=' : '='}${xtraceWord(a.append ? after.slice(before.length) : after)}\n`, true);
+        }
       }
       return { code: this.subExit ?? 0, piped: io.piped };
     }
-    if (this.opts.xtrace) this.emit('stderr', `+ ${[...assignments.map((a) => `${a.name}=${xtraceWord(a.value)}`), ...argv.map(xtraceWord)].join(' ')}\n`, true);
+    if (this.opts.xtrace) this.emit('stderr', `${this.ps4()}${[...assignments.map((a) => `${a.name}=${xtraceWord(a.value)}`), ...argv.map(xtraceWord)].join(' ')}\n`, true);
 
     const name = argv[0];
     const fn = state.functions?.[name];

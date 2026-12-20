@@ -267,6 +267,58 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
       cwd: '/home/student/shop',
     },
   },
+  {
+    id: 'jenkins',
+    title: 'Jenkins pipelines',
+    icon: '🏗️',
+    summary: 'A Jenkins controller with one Linux agent, a multibranch pipeline for the shop repository and a parameterised deploy job.',
+    tips: [
+      'The CLI is ready: \x1b[1mjava -jar ~/jenkins-cli.jar list-jobs\x1b[0m, \x1b[1m… console shop/main\x1b[0m, \x1b[1m… build deploy -s -p ENV=prod\x1b[0m.',
+      'Check a Jenkinsfile before pushing it: \x1b[1mjava -jar ~/jenkins-cli.jar declarative-linter < Jenkinsfile\x1b[0m.',
+      'The REST API answers curl: \x1b[1mcurl -s -u $JENKINS_USER_ID:$JENKINS_API_TOKEN ${JENKINS_URL}api/json | jq\x1b[0m. Push a branch from ~/shop and watch shop/<branch> appear.',
+    ],
+    spec: {
+      gitHosted: [
+        {
+          url: 'https://github.com/acme/shop.git',
+          message: 'Initial shop',
+          files: {
+            'package.json': '{\n  "name": "shop",\n  "version": "1.0.0",\n  "scripts": { "test": "jest" }\n}\n',
+            'package-lock.json': '{ "name": "shop", "lockfileVersion": 3 }\n',
+            'src/cart.js': 'export function total(price, discount) {\n  return price - price * discount;\n}\n',
+            'src/cart.test.js': "import { total } from './cart';\ntest('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));\n",
+            'README.md': '# Acme Shop\n\nThe cart and checkout of the Acme shop.\n\nRun the tests with `npm test`.\n',
+            Jenkinsfile:
+              "pipeline {\n  agent { label 'linux' }\n  tools { nodejs 'node-20' }\n  options { timeout(time: 10, unit: 'MINUTES') }\n  stages {\n    stage('Install') {\n      steps { sh 'npm ci' }\n    }\n    stage('Test') {\n      steps { sh 'npm test' }\n    }\n    stage('Publish') {\n      when { branch 'main' }\n      steps { echo \"Would publish shop ${env.GIT_COMMIT.take(7)}\" }\n    }\n  }\n  post {\n    failure { echo 'Tests failed: read the Test stage above.' }\n  }\n}\n",
+          },
+        },
+      ],
+      projects: {
+        shop: {
+          tests: [
+            { suite: 'src/cart.test.js', name: 'cart › applies a 10% discount', file: 'src/cart.js', regex: 'price - price \\* discount', failure: 'expect(received).toBe(expected) // Object.is equality\n\nExpected: 90\nReceived: 110' },
+          ],
+        },
+      },
+      jenkins: {
+        builtInExecutors: 0,
+        agents: [{ name: 'agent-1', labels: ['linux', 'node'], executors: 2, node: '20' }],
+        credentials: [{ kind: 'secretText', id: 'deploy-token', description: 'Deploy API token', secret: 'dpl_7f3a9c2e5b81d046' }],
+        jobs: [
+          { name: 'shop', type: 'multibranch', repo: 'https://github.com/acme/shop.git', description: 'Builds every branch and pull request of acme/shop.' },
+          {
+            name: 'deploy',
+            description: 'Deploys a version of the shop.',
+            script:
+              "pipeline {\n  agent { label 'linux' }\n  parameters {\n    choice(name: 'ENV', choices: ['staging', 'prod'], description: 'Where to deploy')\n    string(name: 'VERSION', defaultValue: 'latest', description: 'Image tag')\n  }\n  environment { TOKEN = credentials('deploy-token') }\n  stages {\n    stage('Deploy') {\n      steps {\n        sh 'echo \"Deploying shop:$VERSION to $ENV with token $TOKEN\"'\n      }\n    }\n  }\n}\n",
+            builds: 1,
+          },
+        ],
+      },
+      setup: ['git clone -q https://github.com/acme/shop.git'],
+      cwd: '/home/student/shop',
+    },
+  },
 ];
 
 export const findPreset = (id: string | undefined): SandboxPreset => SANDBOX_PRESETS.find((p) => p.id === id) ?? SANDBOX_PRESETS[0];

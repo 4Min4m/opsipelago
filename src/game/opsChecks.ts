@@ -158,7 +158,14 @@ export function evaluateOps(check: OpsCheck, state: SimState): boolean {
     case 'sshdSetting':
       return (sshdEffective(state)[check.key.toLowerCase()] ?? '').toLowerCase() === String(check.value).toLowerCase();
     case 'imageSigned': {
-      const img = resolveImage(state, check.ref);
+      let ref = check.ref;
+      if (ref.includes('{sha}')) {
+        // The head commit of `repo` (`branch`, default main): images a pipeline tags with github.sha.
+        const sha = check.repo ? state.git?.remotes[check.repo]?.heads[check.branch ?? 'main'] : undefined;
+        if (!sha) return false;
+        ref = ref.replace('{sha}', sha);
+      }
+      const img = resolveImage(state, ref);
       const pub = read(state, check.publicKey);
       const keyId = pub ? readPublic(pub) : undefined;
       if (typeof img === 'string' || !keyId) return false;
@@ -202,7 +209,7 @@ export function describeOps(check: OpsCheck): string {
     case 'sshdSetting':
       return `the running sshd should use \`${check.key} ${check.value}\``;
     case 'imageSigned':
-      return `\`${check.ref}\` should be ${check.attestation ? `attested (${check.attestation})` : 'signed'} with the key in \`${check.publicKey}\``;
+      return `\`${check.ref.replace('{sha}', '<commit>')}\` should be ${check.attestation ? `attested (${check.attestation})` : 'signed'} with the key in \`${check.publicKey}\``;
     case 'certFile':
       return `\`${check.path}\` should hold a certificate valid for at least ${check.minDays ?? 1} more days${check.san ? ` covering ${check.san}` : ''}`;
   }

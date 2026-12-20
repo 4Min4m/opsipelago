@@ -1,7 +1,7 @@
 id: unsigned-image
 title: An unsigned image in production
 role: DevSecOps engineer
-roadmaps: [devops, platform, sre]
+roadmaps: [devops, platform, sre, devsecops]
 minutes: 25
 xp: 200
 summary: Every release is signed by the pipeline, yet something in production may not have come from it. Find the image nobody signed, put production back on a signed release, and explain how to make this impossible.

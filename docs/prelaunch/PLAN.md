@@ -930,11 +930,41 @@ set. Numbers in posts come from STATUS.md / the README's generated blocks at tha
   Kubernetes track; Platform branch `pe-policy` and its "Start here"): Audit first and read the reports, fix the
   offenders then Enforce, defaults by mutation, a namespace exception, quiz, the-rollout-that-never-starts boss
   (autogen turned off: the Deployment is accepted, its pods are refused). Tests `sim/kyverno/kyverno.test.ts`.
-- [ ] **167 · DevSecOps roadmap** (1.1): the roadmap entry borrowing the security lessons, a *security in CI* lesson
-  (secret scanning and image signing as required checks on the forge, signed images enforced at admission), a
-  "breach week" boss, its own "Start here". M.
-- [ ] **168 · Jenkins simulator** (4.7): `ci/jenkins/` runs declarative `Jenkinsfile` pipelines (agents by label,
-  stages, `when`, `post`, credentials binding, parameters) on the existing runner machines; CLI and REST API; tests. L.
+- [x] **167 · DevSecOps roadmap (2026-12-20).** CONTENT_ROADMAP 1.1. Roadmap `devsecops` (DevSecOps Engineer, 33
+  lessons: 32 borrowed — the shell, services, Git, containers, the Kubernetes chain to RBAC, observability, security,
+  incident response, Vault + `vault-ui`, workload and runtime security, `policy-as-code`, GitHub Actions + `github-ui`,
+  AWS fundamentals, `cl-iam` — and its own `security-in-ci` in `src/content/devsecops/`), the ship-the-shop capstone,
+  the CKS practice exam and simulator, its own "Start here", the `leaked-key` and `unsigned-image` interviews. Island
+  **DevSecOps Isle**, emerald tokens `--dq-island-devsecops` (dark #4fd1a5 on #133029, light #0f6b55 on #d3ece4, the
+  owner's choice), middle of the left edge of the sea map; tone `devsecops` in components and the achievement card,
+  share image `paths-devsecops.png`, the lesson-request form. Base Camp (lessons four paths share) grew from 12 to 20:
+  the first five Kubernetes lessons, AWS fundamentals, observability and security. Lesson `security-in-ci`: a
+  gitleaks job made a required check, a pull request that leaks a key (amend and force-push the branch; a fix in a new
+  commit stays red), cosign signing in the Release workflow with the key in Actions secrets, a Kyverno `verifyImages`
+  policy, quiz, "breach week" boss (an unsigned hotfix in production, a policy whose `imageReferences` matched
+  nothing and was in Audit, `secrets` dropped from the branch rule). Simulator: Kyverno `verifyImages` with cosign
+  public keys (`kyverno/verify.ts`: registry signatures of the bound host, refusal from the mutating webhook,
+  `mutateDigest`, autogen, Audit results in reports, `kyverno apply`), the kubelet pulls `repo:tag@sha256:…`,
+  `kubeRollout` accepts a digest-pinned image, `imageSigned` takes `{sha}` + `repo`; gitleaks also scans a detached
+  HEAD (how CI checks out a pull request); cosign reads `COSIGN_PASSWORD` from a `VAR=value` prefix. M.
+- [x] **168 · Jenkins simulator (2026-12-20).** CONTENT_ROADMAP 4.7. `src/sim/ci/jenkins/` (kube pack, like the other
+  CI): `groovy.ts` (a Groovy subset: GStrings, closures, lists/maps and their common methods, `if`/`for`/`try`,
+  Groovy's own exception texts), `declarative.ts` (the Declarative Pipeline model and its validator's messages,
+  `WorkflowScript: L: … @ line L, column C.` with the caret), `run.ts` (builds on the existing runner machines as user
+  `jenkins`: agents by label expression, `docker` agents, workspaces kept between builds (untracked files survive a
+  checkout), Checkout SCM, `environment` + `credentials()`, `withCredentials`, masking and the Groovy-interpolation
+  warning, `parameters`, `tools`, stages with `when` (incl. `beforeAgent`), nested and `parallel` stages, `options`
+  retry/timeout, `post` conditions, ~35 steps, the `[Pipeline]` log as Jenkins prints it; a build without a free
+  agent waits in the queue with Jenkins' reason and runs once a node fits), `jobs.ts` (queue, GitHub push trigger
+  and `pollSCM`, multibranch indexing of branches and pull requests (`PR-1`), commit statuses
+  `continuous-integration/jenkins/branch`/`pr-head` that `gh pr checks`, the PR page and branch protection read),
+  `api.ts` + `http.ts` (REST API: `api/json`, `config.xml`, `build`/`buildWithParameters`, crumbs for password
+  sessions, API tokens, `consoleText`, `wfapi/describe`, the linter endpoint), `cli.ts` (`java -jar
+  jenkins-cli.jar`: build -s/-v/-p, console, jobs, nodes, credentials, `declarative-linter`), `xml.ts`, `seed.ts`
+  (`initialState.jenkins`; exports `JENKINS_URL`/`JENKINS_USER_ID`/`JENKINS_API_TOKEN`). Checks `jenkinsBuild`,
+  `jenkinsJob`, `jenkinsCredential`, `jenkinsNode`; sandbox preset `jenkins` (`/sandbox/jenkins`). Also: `set -x`
+  traces command substitutions with `++` and no longer runs them twice; curl `--data-urlencode name@file`; GNU grep
+  BRE anchors after `\|`. Tests `ci/jenkins/jenkins.test.ts`, `groovy.test.ts`. L.
 - [ ] **169 · Automation Server Console** (simulated Jenkins) in the 🌐 Browser: jobs, build history, console
   output, stage view, credentials, agents; labelled in `config/consoles.ts`, no logo or mascot. M.
 - [ ] **170 · Jenkins lesson** "the pipeline that only fails on Jenkins", on the DevOps and Platform CI/CD branches. M.
