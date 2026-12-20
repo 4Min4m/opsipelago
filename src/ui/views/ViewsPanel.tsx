@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { bookmarks } from '../../sim/browser';
 import type { SimState } from '../../sim/state';
 import { viewsFor } from '../../sim/views';
@@ -8,8 +8,9 @@ import { SimulatedConsole } from '../SimulatedLabel';
 import './console.css';
 import { Chart } from './Chart';
 import { Topology } from './Topology';
+import { lazyChunk } from '../chunk';
 
-const Browser = lazy(() => import('../browser/Browser'));
+const Browser = lazyChunk(() => import('../browser/Browser'));
 
 interface Props {
   state: SimState;

@@ -1,4 +1,5 @@
 import { ComponentType, lazy } from 'react';
+import { chunk } from './chunk';
 
 /**
  * A page loaded on demand that can also be fetched ahead (step 133b). `preload()` fetches its chunk; once it is in,
@@ -9,7 +10,7 @@ export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>
   let ready: ComponentType<P> | undefined;
   let pending: Promise<ComponentType<P>> | undefined;
   const preload = () =>
-    (pending ??= load().then(
+    (pending ??= chunk(load()).then(
       (c) => (ready = c),
       (e: unknown) => {
         pending = undefined;

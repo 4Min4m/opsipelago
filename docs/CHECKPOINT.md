@@ -37,7 +37,7 @@ As in Checkpoint 14: the owner's steps up to the friend test, its blocking fixes
 
 ### 4. Direction
 
-1. **Next:** merge this branch; then the friend-test results in a new session (`docs/NEXT_SESSION_PROMPT.md`).
+1. ✅ (merged 2026-12-19, 4Min4m/opsipelago#34) **Next:** merge this branch; then the friend-test results in a new session (`docs/NEXT_SESSION_PROMPT.md`; removed in step 157, the prompt now comes in the chat).
 2. Then launch, then `docs/CONTENT_ROADMAP.md` "Recommended order after launch" (SRE + Platform practice exams and
    the Linux admin roadmap first, then authored interview scenarios).
 

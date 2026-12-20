@@ -88,3 +88,32 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # The brief's journeys on the other engines (step 158): WebKit (Safari's engine, desktop and an iPhone) and Firefox.
+  # Separate from e2e so a Chromium failure and an engine failure read apart. Its own browser cache key.
+  e2e-engines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-engines-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps webkit firefox
+      - run: npm run build
+      - run: npx playwright test --project=webkit --project=iphone --project=firefox
+        env:
+          E2E_ENGINES: '1'
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-report-engines
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

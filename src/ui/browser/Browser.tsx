@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { apiCall, bookmarks, browse, normaliseUrl, type ApiResult, type BrowseResult, type WebPage } from '../../sim/browser';
 import type { SimState } from '../../sim/state';
 import { ConsoleFooter, ConsoleTitle } from '../SimulatedLabel';
 import '../views/console.css';
 import './browser.css';
+import { lazyChunk } from '../chunk';
 
 /** What an app's page renderer receives. */
 export interface AppPageProps {
@@ -23,13 +24,13 @@ export type ApiOpts = { read?: boolean; wait?: number; headers?: Record<string, 
 
 /** Renderers by app id, loaded the first time one of their pages is shown. */
 const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
-  prometheus: lazy(() => import('./apps/Prometheus')),
-  grafana: lazy(() => import('./apps/grafana')),
-  'aws-console': lazy(() => import('./apps/aws')),
-  argocd: lazy(() => import('./apps/argocd')),
-  headlamp: lazy(() => import('./apps/headlamp')),
-  vault: lazy(() => import('./apps/vault')),
-  forge: lazy(() => import('./apps/forge')),
+  prometheus: lazyChunk(() => import('./apps/Prometheus')),
+  grafana: lazyChunk(() => import('./apps/grafana')),
+  'aws-console': lazyChunk(() => import('./apps/aws')),
+  argocd: lazyChunk(() => import('./apps/argocd')),
+  headlamp: lazyChunk(() => import('./apps/headlamp')),
+  vault: lazyChunk(() => import('./apps/vault')),
+  forge: lazyChunk(() => import('./apps/forge')),
 };
 
 interface Props {

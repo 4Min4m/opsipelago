@@ -79,6 +79,20 @@ Run it yourself: `npm run drift` (`MIRROR_URL=https://… npm run drift` to incl
 API reads it: the social preview image (*Settings → General → Social preview*), which must be
 `.github/social-preview.png`; look at it after `npm run og` changes that file.
 
+## 4. Live checks (`.github/workflows/live-checks.yml`, step 158, by hand)
+
+Two checks that need the internet, so neither a session nor CI runs them on their own. *Actions → Live checks → Run
+workflow*, choose `both`, `lighthouse` or `links`:
+
+- **lighthouse** measures the live primary (the address in `.env`, or the one typed into *url*) with the same pages
+  and budgets as `npm run lighthouse`; the report is on the run's page (*Summary*) and attached as `lighthouse-live`.
+  A red run means a score is under its budget: the summary names it.
+- **links** runs `npm run check:links` over every "Further reading" and guide link; broken ones are listed on the
+  run's page with the file they are in. Some sites refuse automated requests (a 403 from a docs site that opens fine
+  in a browser): check those by hand before changing a lesson.
+
+Run both before launch and after a content change; neither commits anything nor opens an issue.
+
 ## Where to look first
 
 | Signal | Means | Go to |

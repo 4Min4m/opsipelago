@@ -810,6 +810,31 @@ removing a deploy workflow and for every step only they can do (repository renam
     which CI skips. STATUS's `main` row no longer names a commit (it went stale at every merge); test counts are file
     counts the guard can check.
 
+- [x] **157 · The next-session prompt leaves the repository (2026-12-20, owner's request).** The repository is public,
+  and a prompt with working rules read oddly there. `docs/NEXT_SESSION_PROMPT.md` is removed; the session gives the
+  prompt in the chat at the end of each body of work, and the next step number is the newest entry here + 1. The
+  docs guard no longer checks it (STATUS and LAUNCH-READINESS still follow the newest step). Same step:
+  `CONTENT_ROADMAP.md` §4.7 Jenkins (owner's idea), fourth in the order after launch; LAUNCH-READINESS notes that
+  outage issue #31 was closed by hand, so the automatic close is still to be seen.
+
+- [x] **158 · Other browser engines in CI; live checks by a button (2026-12-20).** The friend test may not reach five
+  people or an iPhone, so CI now plays the brief's journeys (`journeys.e2e.ts`: the first mission, backup file, move
+  link, card sizes) on WebKit (Safari's engine) at desktop size and on an iPhone 14, and on Firefox: Playwright projects
+  `webkit`, `iphone`, `firefox`, on only with `E2E_ENGINES=1` (a cloud session has Chromium only), in the new CI job
+  `e2e-engines`. The owner works in the web UI only, so the two checks that need the internet now run in Actions:
+  `live-checks.yml` (*Run workflow*: Lighthouse against the live site, the report on the run's page and as an artifact;
+  `check:links`). `npm run lighthouse` with a non-local `BASE_URL` writes its report to `REPORT` or `.cache/` and says
+  which site it measured; the committed `lighthouse-report.md` stays the local build's. Not run here: WebKit and Firefox
+  (not installed in the session; the first CI run is their test) and the live checks (the session cannot reach the
+  live site or most docs sites); the Lighthouse change was run against a local preview through the live-site path.
+  **What the engines found at once:** on WebKit and Firefox, three journeys logged "Importing a module script failed"
+  (Firefox: an error object) on `/`. The fixture now explains a console error (the error's stack, read in the page,
+  and every failed request): the home page's chunks (MiniSandbox, meta, achievements) were "Load request cancelled"
+  when the test moved on, and React logged the rejected `lazy()` import; a Safari visitor leaving a page mid-load could
+  see the error screen flash. Fix in the app: `src/ui/chunk.ts`, `chunk()` holds a failed import back for 1 s
+  (`LEAVE_GRACE_MS`; a page being left never gets there) and `lazyChunk()` replaces `React.lazy` at all 27 sites
+  (`lazyPage` uses `chunk` too); a real failure still reaches the error screen, 1 s later. First load 283 → 284 kB.
+
 ## Dependencies (short)
 
 106 → everything that shows a URL or name. 120 → 118 (theme storage), 129, 130. 121 → 123–133 (routes),

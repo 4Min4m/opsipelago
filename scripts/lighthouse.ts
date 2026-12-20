@@ -46,10 +46,14 @@ for (const page of LIGHTHOUSE_PAGES) {
   results.push({ path: page.path, scores, failing, metrics });
   console.log(`lighthouse: ${page.path} ${Object.entries(scores).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
 }
-const { markdown, problems } = lighthouseReport(results);
-writeFileSync(join(root, 'docs/prelaunch/lighthouse-report.md'), markdown);
+// Against another address (BASE_URL, e.g. the live site in the live checks workflow) the report goes to REPORT, or
+// .cache/lighthouse/report.md: docs/prelaunch/lighthouse-report.md stays the local build's measured report.
+const local = !process.env.BASE_URL || /^https?:\/\/localhost\b/.test(base);
+const { markdown, problems } = lighthouseReport(results, local ? undefined : base);
+const reportFile = process.env.REPORT ?? (local ? join(root, 'docs/prelaunch/lighthouse-report.md') : join(out, 'report.md'));
+writeFileSync(reportFile, markdown);
 if (problems.length) {
   console.error(`lighthouse: under budget:\n${problems.join('\n')}`);
   process.exit(1);
 }
-console.log('lighthouse: every page within budget (docs/prelaunch/lighthouse-report.md)');
+console.log(`lighthouse: every page within budget (${reportFile})`);
