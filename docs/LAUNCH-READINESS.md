@@ -4,17 +4,16 @@ The brief's checklist (BRIEF §Phase 6, item 3), each line with its evidence. **
 repository and checked by tests or a report. **Owner** means only the owner can do it, because it needs the live
 site, a GitHub or host setting, a decision, or real people. Launch when every line is ticked.
 
-**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-20, after step 158 (steps up to
-156 merged on 2026-12-19). Since step 141: the product is renamed Opsipelago
+**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-20, after step 159 (steps up to
+158 merged on 2026-12-20). Since step 141: the product is renamed Opsipelago
 (step 143), the address is decided (`opsipelago.pages.dev`, mirror `opsipelago.netlify.app`, step 144), the repository
 is public and reports open GitHub issues (step 145). The current facts are in [STATUS.md](STATUS.md).
 
 **Overall:** the code side of every line is done. **Done by the owner on 2026-12-18:** the merge, the repository
 rename, `last-mit-release`, the Netlify rename, `MIRROR_URL`, the GitHub settings and one live report. Later the same day: the Cloudflare Pages project, the ruleset *Active* on the default branch, and both sites pass the
-monitor; a real outage (before the Pages project existed) opened issue #31, so the alert path works (#31 was closed by hand, so the
-automatic close is still to be seen in the deliberate failure, line 5). **Done on
+monitor; a real outage (before the Pages project existed) opened issue #31, so the alert path works; the deliberate failure on 2026-12-20 (issue #35) showed the automatic close as well. **Done on
 2026-12-19:** steps 151–154 merged, the repository topics fixed, the drift check green on `main` (its issue #33 closed
-by itself). **Not launch-ready yet:** the monitoring drill (5: see an outage issue close by itself, one BCP drill), Post Inspector (3), the friend test (10) and the design-QA review (8).
+by itself). **Not launch-ready yet:** the BCP drill (5), Post Inspector (3), the friend test (10) and the design-QA review (8).
 
 | # | Brief's line | Status | Evidence / what is left |
 |---|---|---|---|
@@ -22,7 +21,7 @@ by itself). **Not launch-ready yet:** the monitoring drill (5: see an outage iss
 | 2 | Legal pages live and linked | **Done in the build; live = Owner** | About, Privacy, Terms, Sources, License: `src/content/pages/`, linked from the footer and the Menu, prerendered (`e2e/pages.e2e.ts`, `e2e/prerender.e2e.ts`). "Live" once the site is deployed from `main`. Read the About page once: it says "all content was reviewed by the author" in your name. |
 | 3 | Landing page, meta tags, OG images and sitemap live; link preview checked with LinkedIn Post Inspector | **Done in the build; live + Post Inspector = Owner** | Landing `src/ui/landing/` (`e2e/landing.e2e.ts`); head tags `src/ui/meta.ts`; 41 prerendered pages + `sitemap.xml` + `robots.txt` (`scripts/prerender.tsx`, `e2e/prerender.e2e.ts`); share images `public/og/` (`og.test.ts`). The address is in `.env` and the images are rendered for it (step 144). Once the site is live: paste the home page, a path page and an achievement page into linkedin.com/post-inspector. |
 | 4 | Cloudflare Pages live; Netlify mirror redirect enabled | **Owner** | Steps in [ops/cloudflare-pages-setup.md](ops/cloudflare-pages-setup.md): Cloudflare project `opsipelago`, Netlify site renamed to `opsipelago`. The mirror's 301 to `opsipelago.pages.dev` is in `netlify.toml`, above the SPA rule, commented out (brief §2.3: enable it at launch; turn it off if the primary is down, [ops/RUNBOOK.md](ops/RUNBOOK.md)). Both answer under the new names and pass the monitor (2026-12-18); the 301 is the launch-day step. |
-| 5 | Monitoring tested with a deliberate failure; one runbook drill done | **Owner** | Monitor workflow and the external uptime monitor: [ops/monitoring.md](ops/monitoring.md). Deliberate failure, no code change: set the repository variable `MIRROR_URL` to an address that does not exist (for example `https://opsipelago-no-such-site.pages.dev`), run *Actions → Monitor*: an `outage` issue opens. Restore the variable and run it again: the issue is commented and closed. Drill: [ops/BCP.md](ops/BCP.md) scenarios 2 + 3 (restore the latest release to a new static site); write it in the drill log at the end of BCP.md. |
+| 5 | Monitoring tested with a deliberate failure; one runbook drill done | **Half done: the drill = Owner** | ✅ **Deliberate failure (2026-12-20):** `MIRROR_URL` pointed at a missing site opened [issue #35](https://github.com/4Min4m/opsipelago/issues/35) at 14:14 UTC; with the address restored, the next run commented "Recovered" and closed it by itself at 14:17 (checked through the API in step 159). Monitor workflow and the external uptime monitor: [ops/monitoring.md](ops/monitoring.md). Deliberate failure, no code change: set the repository variable `MIRROR_URL` to an address that does not exist (for example `https://opsipelago-no-such-site.pages.dev`), run *Actions → Monitor*: an `outage` issue opens. Restore the variable and run it again: the issue is commented and closed. Drill: [ops/BCP.md](ops/BCP.md) scenarios 2 + 3 (restore the latest release to a new static site); write it in the drill log at the end of BCP.md. |
 | 6 | Export, import and transfer tested | **Done** | `src/storage/roundtrip.test.ts`, `src/storage/*.test.ts`, `src/game/backupFile.test.ts` (backup files and move links); in a browser: `e2e/backup.e2e.ts`, `e2e/journeys.e2e.ts` (a backup file and a move link arrive whole in another browser context), `e2e/storage.e2e.ts`. On real devices: the friend test's Part 3 (line 10). |
 | 7 | Achievement cards tiers 2–4 working | **Done** | `e2e/achievements.e2e.ts` (tier 2 toast after the tenth hands-on mission, tier 3 stage and project cards, tier 4 path results step); cards in three sizes: `e2e/journeys.e2e.ts`; public achievement pages: `e2e/achievement-pages.e2e.ts`. |
 | 8 | Design implemented; `design-gaps.md` and `design-qa.md` reviewed by me | **Implemented; review = Owner** | Steps 118–133 in [prelaunch/PLAN.md](prelaunch/PLAN.md); [design-qa.md](prelaunch/design-qa.md) (screens at 320–1440 px, both themes; `e2e/design-qa.e2e.ts`; side-by-side screenshots: `npm run design:qa`); [design-gaps.md](prelaunch/design-gaps.md). Two behaviour changes to accept: the compact header up to 1279 px, and the footer's links in the Menu on phones ([05-quality-report.md](prelaunch/05-quality-report.md), decision 1). |
@@ -48,7 +47,7 @@ by itself). **Not launch-ready yet:** the monitoring drill (5: see an outage iss
    deploy. Once the primary answers, uncomment the 301 in `netlify.toml` (lines 22–25).
 5. **GitHub settings**: the checklist in [ops/repository-settings.md](ops/repository-settings.md) §2 (security
    features, Actions permissions, a ruleset for `main`, labels, topics, social preview, one live report).
-6. **Monitoring**: the uptime monitor and `MIRROR_URL`, the deliberate failure, one drill (line 5). Optional:
+6. **Monitoring**: the uptime monitor and `MIRROR_URL`, ✅ the deliberate failure (issue #35), one drill (line 5). Optional:
    the Codeberg mirror (`CODEBERG_TOKEN`, `CODEBERG_REPO`).
 7. **Checks on the live site**: LinkedIn Post Inspector (line 3), Lighthouse against it (*Actions → Live checks*, line 9), and
    the GoatCounter dashboard shows your own visit ([ops/analytics.md](ops/analytics.md)).

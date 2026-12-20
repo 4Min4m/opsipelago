@@ -835,6 +835,11 @@ removing a deploy workflow and for every step only they can do (repository renam
   (`LEAVE_GRACE_MS`; a page being left never gets there) and `lazyChunk()` replaces `React.lazy` at all 27 sites
   (`lazyPage` uses `chunk` too); a real failure still reaches the error screen, 1 s later. First load 283 → 284 kB.
 
+- [x] **159 · The owner's Job 1 checked (2026-12-20).** Steps 157–158 merged (4Min4m/opsipelago#36). The deliberate
+  monitor failure: `MIRROR_URL` set to a missing site opened issue #35 (github-actions, 14:14 UTC); the run after the
+  address was restored used `https://opsipelago.netlify.app` again, commented "Recovered" and closed the issue itself
+  (14:17). LAUNCH-READINESS line 5 is half done; the BCP drill is left, best after `v1.0.0` (it restores the release zip).
+
 ## Dependencies (short)
 
 106 → everything that shows a URL or name. 120 → 118 (theme storage), 129, 130. 121 → 123–133 (routes),
