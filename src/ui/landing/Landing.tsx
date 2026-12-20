@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useStore } from 'zustand';
 import { APP_NAME, AUTHOR, REPO_PUBLIC, REPO_URL } from '../../config/site';
 import { CONSOLES } from '../../config/consoles';
@@ -17,13 +17,14 @@ import { featuredBoss, firstSteps, landingNumbers } from './facts';
 import { LogoMark } from '../LogoMark';
 import './landing.css';
 import { pickTheme } from '../choices';
+import { lazyChunk } from '../chunk';
 
 /** The web consoles of the 🌐 Browser, named as they are labelled in the app (config/consoles.ts). */
 const WEB_CONSOLES = ['aws-console', 'grafana', 'prometheus', 'argocd', 'headlamp', 'vault', 'forge'] as const;
 
 // The sandbox's UI is a small chunk fetched right after the first paint; the simulator itself waits for the visitor's
 // first tap (MiniSandbox). Until then the frame shows its welcome lines.
-const MiniSandbox = lazy(() => import('./MiniSandbox').then((m) => ({ default: m.MiniSandbox })));
+const MiniSandbox = lazyChunk(() => import('./MiniSandbox').then((m) => ({ default: m.MiniSandbox })));
 const WELCOME: TerminalLine[] = [
   { kind: 'system', text: 'Simulated cluster "practice-1": deployment web, 2 replicas.' },
   { kind: 'system', text: 'Type a command or tap a suggestion. Mistakes are welcome.' },

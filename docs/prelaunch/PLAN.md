@@ -827,6 +827,13 @@ removing a deploy workflow and for every step only they can do (repository renam
   which site it measured; the committed `lighthouse-report.md` stays the local build's. Not run here: WebKit and Firefox
   (not installed in the session; the first CI run is their test) and the live checks (the session cannot reach the
   live site or most docs sites); the Lighthouse change was run against a local preview through the live-site path.
+  **What the engines found at once:** on WebKit and Firefox, three journeys logged "Importing a module script failed"
+  (Firefox: an error object) on `/`. The fixture now explains a console error (the error's stack, read in the page,
+  and every failed request): the home page's chunks (MiniSandbox, meta, achievements) were "Load request cancelled"
+  when the test moved on, and React logged the rejected `lazy()` import; a Safari visitor leaving a page mid-load could
+  see the error screen flash. Fix in the app: `src/ui/chunk.ts`, `chunk()` holds a failed import back for 1 s
+  (`LEAVE_GRACE_MS`; a page being left never gets there) and `lazyChunk()` replaces `React.lazy` at all 27 sites
+  (`lazyPage` uses `chunk` too); a real failure still reaches the error screen, 1 s later. First load 283 → 284 kB.
 
 ## Dependencies (short)
 

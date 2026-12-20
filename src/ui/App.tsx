@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
+import { Suspense, useEffect, useLayoutEffect } from 'react';
 import { findLessonMeta, lessonOfMission } from '../content/catalog';
 import { BackupBanner } from './BackupBanner';
 import { Footer } from './Footer';
@@ -15,37 +15,38 @@ import { ErrorBoundary } from './states/ErrorBoundary';
 import { PageLoading, TerminalLoading } from './states/Loading';
 import { OfflineBanner } from './states/OfflineBanner';
 import './states/states.css';
+import { lazyChunk } from './chunk';
 
 // Everything that needs the terminal and the simulators loads when it is first opened,
 // so the skill tree appears quickly.
-const LessonView = lazy(() => import('./lesson/LessonView').then((m) => ({ default: m.LessonView })));
-const ReviewView = lazy(() => import('./lesson/LessonView').then((m) => ({ default: m.ReviewView })));
+const LessonView = lazyChunk(() => import('./lesson/LessonView').then((m) => ({ default: m.LessonView })));
+const ReviewView = lazyChunk(() => import('./lesson/LessonView').then((m) => ({ default: m.ReviewView })));
 // The Sandbox is for everything, so it waits for every simulator pack.
 // The pack loader stays out of the shell: it comes with the sandbox.
-const Sandbox = lazy(() => Promise.all([import('./sandbox/Sandbox'), import('../game/packs').then((p) => p.loadAllPacks())]).then(([m]) => ({ default: m.Sandbox })));
-const CapstoneView = lazy(() => import('./capstone/CapstoneView').then((m) => ({ default: m.CapstoneView })));
-const ExamView = lazy(() => import('./exam/ExamView').then((m) => ({ default: m.ExamView })));
-const ExamSimView = lazy(() => import('./exam/ExamSimView').then((m) => ({ default: m.ExamSimView })));
+const Sandbox = lazyChunk(() => Promise.all([import('./sandbox/Sandbox'), import('../game/packs').then((p) => p.loadAllPacks())]).then(([m]) => ({ default: m.Sandbox })));
+const CapstoneView = lazyChunk(() => import('./capstone/CapstoneView').then((m) => ({ default: m.CapstoneView })));
+const ExamView = lazyChunk(() => import('./exam/ExamView').then((m) => ({ default: m.ExamView })));
+const ExamSimView = lazyChunk(() => import('./exam/ExamSimView').then((m) => ({ default: m.ExamSimView })));
 // Pages that are prerendered (step 133b): `preloadRoute` fetches them before the first render.
 const StartHere = lazyPage(() => import('./guide/StartHere').then((m) => m.StartHere));
 const ContentPage = lazyPage(() => import('./pages/ContentPage').then((m) => m.ContentPage));
 // The component gallery exists on the dev server only: in a production build `import.meta.env.DEV` is false and
 // the import is dropped, so `/dev/components` answers 404 there.
-const ComponentsGallery = import.meta.env.DEV ? lazy(() => import('./dev/ComponentsGallery').then((m) => ({ default: m.ComponentsGallery }))) : undefined;
+const ComponentsGallery = import.meta.env.DEV ? lazyChunk(() => import('./dev/ComponentsGallery').then((m) => ({ default: m.ComponentsGallery }))) : undefined;
 // Lists and the profile are a click away from the map or the landing page: they load when opened.
-const Archipelago = lazy(() => import('./map/Archipelago').then((m) => ({ default: m.Archipelago })));
-const SkillTree = lazy(() => import('./tree/SkillTree').then((m) => ({ default: m.SkillTree })));
+const Archipelago = lazyChunk(() => import('./map/Archipelago').then((m) => ({ default: m.Archipelago })));
+const SkillTree = lazyChunk(() => import('./tree/SkillTree').then((m) => ({ default: m.SkillTree })));
 // Only a `#move=` link loads the move receiver (the import preview and the unpacker).
-const MoveReceiver = lazy(() => import('./backup/MoveReceiver').then((m) => ({ default: m.MoveReceiver })));
+const MoveReceiver = lazyChunk(() => import('./backup/MoveReceiver').then((m) => ({ default: m.MoveReceiver })));
 // Toasts and the share sheet: a lazy chunk; offline before it was ever loaded, the app simply goes without them.
 const Nothing = (): JSX.Element | null => null;
-const Celebrations = lazy(() =>
+const Celebrations = lazyChunk(() =>
   import('./share/Celebrations').then(
     (m) => ({ default: m.Celebrations as typeof Nothing }),
     () => ({ default: Nothing }),
   ),
 );
-const LazyLanding = lazy(() => loadLanding().then((Landing) => ({ default: Landing })));
+const LazyLanding = lazyChunk(() => loadLanding().then((Landing) => ({ default: Landing })));
 function LandingPage() {
   const Ready = landingLoaded();
   return Ready ? (
@@ -69,9 +70,9 @@ function Safety() {
     </>
   );
 }
-const Profile = lazy(() => import('./profile/Profile').then((m) => ({ default: m.Profile })));
-const CapstoneList = lazy(() => import('./capstone/CapstoneList').then((m) => ({ default: m.CapstoneList })));
-const ExamList = lazy(() => import('./exam/ExamList').then((m) => ({ default: m.ExamList })));
+const Profile = lazyChunk(() => import('./profile/Profile').then((m) => ({ default: m.Profile })));
+const CapstoneList = lazyChunk(() => import('./capstone/CapstoneList').then((m) => ({ default: m.CapstoneList })));
+const ExamList = lazyChunk(() => import('./exam/ExamList').then((m) => ({ default: m.ExamList })));
 const AchievementView = lazyPage(() => import('./achievement/AchievementView').then((m) => m.AchievementView));
 const LessonIndex = lazyPage(() => import('./lessons/LessonIndex').then((m) => m.LessonIndex));
 
@@ -96,8 +97,8 @@ export function preloadRoute(route: Route): Promise<unknown> {
   return Promise.all(loads).catch(() => undefined);
 }
 // The 404 page: its own small chunk (step 143 kept the first load within its budget); drawn inside the page's Suspense.
-const NotFound = lazy(() => import('./NotFound').then((m) => ({ default: m.NotFound })));
-const InterviewView = lazy(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
+const NotFound = lazyChunk(() => import('./NotFound').then((m) => ({ default: m.NotFound })));
+const InterviewView = lazyChunk(() => import('./interview/InterviewView').then((m) => ({ default: m.InterviewView })));
 
 /** Views that use the whole window (terminal layouts): no footer. */
 const FULL_SCREEN = new Set<Route['view']>(['lesson', 'review', 'sandbox', 'exam-sim', 'interview']);

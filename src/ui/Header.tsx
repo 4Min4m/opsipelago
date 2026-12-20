@@ -1,5 +1,5 @@
 import { LogoMark } from './LogoMark';
-import { lazy, ReactNode, Suspense, useEffect, useState } from 'react';
+import { ReactNode, Suspense, useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { APP_NAME } from '../config/site';
 import { activeStreak, levelInfo } from '../game/progress';
@@ -8,6 +8,7 @@ import { navigate, Route, routePath } from './router';
 import { progressStore, useProgress, useRoadmap } from './state';
 import { nextTheme, THEME_LABEL } from './theme';
 import { pickRoadmap, pickTheme } from './choices';
+import { lazyChunk } from './chunk';
 
 /** The accessible name of every link to the landing page from the app's header and menu. */
 export const HOME_LABEL = `${APP_NAME} home`;
@@ -20,7 +21,7 @@ export type Item = {
 
 const loadMenu = () => import('./HeaderMenu');
 /** The phone menu is its own chunk (the shell is near its budget); fetched once the page is idle so it works offline. */
-const HeaderMenu = lazy(() =>
+const HeaderMenu = lazyChunk(() =>
   loadMenu().catch(() => ({
     // Never fetched and now offline: the places as a plain list under the header, so the app can still be left.
     default: ({ open, route, places }: { open: boolean; route: Route; places: Item[]; onClose: () => void; roadmapSelect: ReactNode }) =>

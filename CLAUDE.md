@@ -218,6 +218,7 @@ Launch-ready since steps 44–46 (Further reading, Report a problem, About page,
 - After finishing a step, summarize and **stop; wait for "start step N"** before the next one.
 - Park improvement suggestions unless asked; the owner likes a recommended choice, not a survey.
 - Verify UI changes in a real browser (Playwright + `npx vite preview --port 4173`).
+- Components loaded on demand use `lazyChunk` (`src/ui/chunk.ts`, step 158), never `React.lazy` directly: WebKit and Firefox reject imports cancelled by leaving the page.
 - Prefer small, composable modules; no giant files. Never add runtime network calls (beyond the counter) or paid services.
 - **"Update checkpoint"**: when the owner says it (and at the end of every body of work, before the
   handover), add a new dated checkpoint at the top of `docs/CHECKPOINT.md` with its four headings (what
