@@ -78,6 +78,7 @@ export const ISLAND_COLOURS: Record<IslandTone, { stroke: string; fill: string }
   cloud: { stroke: '#67b7c9', fill: '#16303a' },
   sre: { stroke: '#f07f9a', fill: '#3a1a24' },
   platform: { stroke: '#e8c46a', fill: '#2b2414' },
+  linux: { stroke: '#7ea6f0', fill: '#18233a' },
   ml: { stroke: '#b59cf0', fill: '#241d36' },
 };
 /** Tier 2 = the light theme's paper; tier 3 = an island's dark fill and stroke; tier 4 = the dark theme with sand. */

@@ -7,7 +7,7 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-94 lessons in one library across 5 roadmaps (DevOps 70, SRE 29, Platform 37, Cloud 26, ML 14); 279 hands-on
+94 lessons in one library across 6 roadmaps (DevOps 70, SRE 29, Platform 37, Cloud 26, Linux 19, ML 14); 279 hands-on
 missions, 74 boss fights, 100 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
 style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge). Interview Mode picks 3 missions you already solved; there are **no authored interview scenarios**.
@@ -21,7 +21,7 @@ Learn prose never reviewed.
 | # | Roadmap | Reuses | New content needed | Effort |
 |---|---|---|---|---|
 | 1.1 | **DevSecOps / Security Engineer** | workload security, runtime & supply chain (trivy, cosign, SBOM), Falco, Vault + `vault-ui`, gitleaks, ufw/sshd, IAM least privilege, network policies, RBAC | 2 own lessons: *policy as code* (Kyverno or Gatekeeper on the kube core, like VAP) and *security in CI* (SAST/secret scanning gates on the forge, signed images enforced at admission); a "breach week" boss | M — best reuse of all |
-| 1.2 | **Linux System Administrator** (LFCS-style) | every Linux, networking, storage/LVM, systemd, cron, users, nginx, DNS, firewall lesson + the build-a-server capstone + LFCS practice exam | an LFCS-style **exam simulator** (3.2) | S |
+| 1.2 | ✅ **Linux System Administrator** (LFCS-style; step 163, the roadmap; its exam simulator is still 3.2) | every Linux, networking, storage/LVM, systemd, cron, users, nginx, DNS, firewall lesson + the build-a-server capstone + LFCS practice exam | an LFCS-style **exam simulator** (3.2) | S |
 | 1.3 | **Database Reliability Engineer** | PostgreSQL, Kafka, RDS, backups, storage, observability, on-call | 2 lessons: *Postgres replication & failover* (a replica on a second machine), *migrations without downtime*; a capstone "the slow database" | M |
 | 1.4 | **Junior / career changer** ("first 90 days") | Base Camp lessons in a gentler order + theory lessons | 1 orientation lesson (how teams ship software, tickets, on-call etiquette), quiz-heavy | S |
 | 1.5 | **ML Engineer, part 2 (MLOps)** | existing 4 hands-on ML lessons, MLflow, DVC, docker, kube, monitoring | notebook missions for the 10 theory lessons; an MLOps capstone (train → register → serve → drift alarm) | L |

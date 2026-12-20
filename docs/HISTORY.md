@@ -6,6 +6,10 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-20** · [post] A sixth career path: **Linux System Administrator**, a new island on the map. The shell,
+  services, users and scheduled jobs, disks and LVM, web servers and HTTPS, routing, firewalls and DNS, then Ansible,
+  with a server-building project and an LFCS-style practice exam. Lessons you finished on other paths count here too.
+  On the map, three lessons four paths now share (networking, performance, Bash scripting) moved to Base Camp.
 - **2026-12-20** · [post] Two new practice exams: **Site reliability engineering** and **Platform engineering**, on
   the SRE and Platform Engineer paths. Six hands-on tasks in 45 minutes, drawn from that path's own lessons, with a
   score per area and the lesson to revisit.

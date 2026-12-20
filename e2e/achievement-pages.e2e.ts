@@ -1,3 +1,4 @@
+import { ROADMAPS } from '../src/game/roadmaps';
 import { expect, openMission, sh, test } from './fixtures';
 
 /** Step 133a: the public achievement pages a shared link opens, and the lesson index. */
@@ -30,7 +31,7 @@ test('the lesson index lists every path by stage, and its lessons open @phone', 
   await page.goto('/lessons');
   await expect(page.getByRole('heading', { level: 1, name: 'Every lesson' })).toBeVisible();
   const paths = page.getByRole('navigation', { name: 'Career paths' }).getByRole('link');
-  await expect(paths).toHaveCount(5);
+  await expect(paths).toHaveCount(ROADMAPS.length);
   const sre = page.locator('#path-sre');
   await expect(sre.getByRole('heading', { level: 3 }).first()).toBeVisible();
   await sre.getByRole('link', { name: 'Finding your way around' }).click();

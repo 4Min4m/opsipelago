@@ -6,7 +6,7 @@
  * lessons instead of copying them. Progress is shared by every role (`src/game/library.ts`).
  */
 
-export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'ml-engineer';
+export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'linux' | 'ml-engineer';
 
 export interface Track {
   id: string;
@@ -271,7 +271,38 @@ const CLOUD: Roadmap = {
   exams: ['aws', 'terraform', 'lfcs'],
 };
 
-export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, ML_ENGINEER];
+/**
+ * Linux System Administrator (step 163, CONTENT_ROADMAP 1.2): every lesson is borrowed from the DevOps library; its
+ * own folder `src/content/linux/` holds only its "Start here" guide.
+ */
+const LINUX: Roadmap = {
+  id: 'linux',
+  title: 'Linux System Administrator',
+  icon: '🖥️',
+  description: 'One Linux server end to end: the shell, services, users and scheduled jobs, disks and LVM, web servers, networks, firewalls and DNS, then automation with Ansible.',
+  tracks: [
+    { id: 'lx-theory', title: 'Theory & interviews', description: 'Knowledge checks on the ideas behind running systems. Open any time.' },
+    { id: 'lx-shell', title: 'The shell', description: 'Files, permissions, processes and text' },
+    { id: 'lx-system', title: 'Running the system', description: 'Services, performance, scripts, users, jobs and disks' },
+    { id: 'lx-network', title: 'Network services', description: 'Web servers, routing, firewalls and DNS' },
+    { id: 'lx-automation', title: 'Automation', description: 'The same server, described as code' },
+  ],
+  branches: [
+    { id: 'lx-concepts', title: 'Core Concepts', icon: '🧭', track: 'lx-theory', lessons: ['foundations', 'networking'] },
+    { id: 'lx-shell', title: 'The Shell', icon: '📁', track: 'lx-shell', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
+    { id: 'lx-services', title: 'Services & Networks', icon: '🛠️', track: 'lx-system', lessons: ['systemd', 'network-tools'] },
+    { id: 'lx-performance', title: 'Performance & Scripting', icon: '📊', track: 'lx-system', lessons: ['performance', 'bash-scripting'] },
+    { id: 'lx-users', title: 'Users & Scheduled Jobs', icon: '👥', track: 'lx-system', lessons: ['users-sudo', 'cron-logs'] },
+    { id: 'lx-storage', title: 'Disks, LVM & Swap', icon: '💽', track: 'lx-system', lessons: ['storage-lvm'] },
+    { id: 'lx-web', title: 'Web Servers & HTTPS', icon: '🌍', track: 'lx-network', lessons: ['web-servers', 'https-nginx'] },
+    { id: 'lx-network', title: 'Routing, Firewalls & DNS', icon: '🧱', track: 'lx-network', lessons: ['linux-networking', 'firewalls', 'dns-servers'] },
+    { id: 'lx-automation', title: 'Configuration Management', icon: '📜', track: 'lx-automation', lessons: ['ansible'] },
+  ],
+  capstones: ['build-a-server'],
+  exams: ['lfcs'],
+};
+
+export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, LINUX, ML_ENGINEER];
 export const DEFAULT_ROADMAP: RoadmapId = 'devops';
 
 export function findRoadmap(id: string | undefined): Roadmap {

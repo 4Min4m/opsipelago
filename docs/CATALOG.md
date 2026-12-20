@@ -20,7 +20,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 
 | What | Count |
 |---|---|
-| Roadmaps (career paths) | 5 |
+| Roadmaps (career paths) | 6 |
 | Lessons in the shared library | 94 |
 | Guided missions | 234 |
 | Free missions | 45 |
@@ -334,6 +334,56 @@ AWS accounts done right: IAM least privilege, VPC design, Terraform and golden i
 | 🏗️ Terraform patterns & state | `terraform-patterns` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 📦 Golden images with Packer | `packer` | 3 guided, 1 boss, 1 quiz |
 | 📦 Configuration management with Ansible | `ansible` | 3 guided, 1 free, 1 boss, 1 quiz |
+
+### 🖥️ Linux System Administrator (`linux`)
+
+One Linux server end to end: the shell, services, users and scheduled jobs, disks and LVM, web servers, networks, firewalls and DNS, then automation with Ansible.
+
+19 lessons (0 from its own folder, 19 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: none.
+
+**Theory & interviews** — Knowledge checks on the ideas behind running systems. Open any time.
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🧭 Core concepts & culture | `foundations` | 3 quiz |
+| 🧭 Networking fundamentals | `networking` | 5 quiz |
+
+**The shell** — Files, permissions, processes and text
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📁 Finding your way around | `linux-basics` | 2 guided |
+| 📁 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
+| 📁 Processes & signals | `processes` | 1 guided, 1 free |
+| 📁 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
+
+**Running the system** — Services, performance, scripts, users, jobs and disks
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🛠️ Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🛠️ Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
+| 📊 Performance & disks | `performance` | 2 guided, 2 boss, 1 quiz |
+| 📊 Bash scripting | `bash-scripting` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 👥 Users, groups and sudo | `users-sudo` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 👥 Scheduled jobs and log rotation | `cron-logs` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 💽 Disks, LVM & Swap | `storage-lvm` | 4 guided, 1 free, 1 boss, 1 quiz |
+
+**Network services** — Web servers, routing, firewalls and DNS
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🌍 Reverse proxies and load balancing | `web-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🌍 HTTPS with nginx | `https-nginx` | 3 guided, 1 boss, 1 quiz |
+| 🧱 Linux networking | `linux-networking` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🧱 Firewalls with iptables | `firewalls` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🧱 Running a DNS server | `dns-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
+
+**Automation** — The same server, described as code
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📜 Configuration management with Ansible | `ansible` | 3 guided, 1 free, 1 boss, 1 quiz |
 
 ### 🧠 ML Engineer (`ml-engineer`)
 

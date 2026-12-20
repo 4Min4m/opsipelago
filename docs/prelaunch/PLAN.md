@@ -875,9 +875,16 @@ set. Numbers in posts come from STATUS.md / the README's generated blocks at tha
   the lessons (`exams.test.ts` fails when a pooled mission points at the 🌐 Browser); the report's "open the lesson" link follows the domain's tasks.
   `PRACTICE_EXAM_COUNT` 6 → 8 (landing, README, STATUS, CATALOG). Both "Start here" guides list their exam; flag
   `interviews` = no trademark line (`examWording.test.ts`); e2e `exams.e2e.ts` sits the SRE exam and follows its links.
-- [ ] **163 · Linux System Administrator roadmap** (1.2): a `roadmaps.ts` entry borrowing the Linux, networking,
-  storage, systemd, users, nginx, DNS and firewall lessons, the build-a-server capstone and the LFCS-style exam; its
-  own "Start here"; an island on the map. S.
+- [x] **163 · Linux System Administrator roadmap (2026-12-20).** CONTENT_ROADMAP 1.2. `linux` in `roadmaps.ts`: 19
+  lessons borrowed from the DevOps folder in 9 branches over 5 tracks (theory; the shell; services, performance and
+  scripts, users and cron, disks/LVM; web servers and HTTPS, routing, firewalls, DNS; Ansible), the build-a-server
+  capstone and the LFCS-style exam. "Start here" `src/content/linux/guide/start.yaml` (one path through every lesson,
+  the project and the exam; reading links taken from the lessons'). The map: Linux Isle at the top centre
+  (`layout.ts`), new tokens `--dq-island-linux` (dark #7ea6f0 on #18233a, light #2d5bb5 on #dde6f7; the owner chose a
+  new blue over reusing Base Camp's green; 379/379 contrast pairs pass), tone `linux` in the components, the achievement
+  card and the share image `public/og/paths-linux.png` (42 prerendered pages). By the D2 rule (shared by 4 paths)
+  `networking`, `performance` and `bash-scripting` moved to Base Camp. The lesson-request form lists the path.
+  First load 284 → 285 kB.
 - [ ] **164 · Authored interview scenarios, engine** (§5): an `interviews/` content folder (broken starting state,
   opening line, follow-up quiz, rubric at the end) on MissionSession + quiz; Interview Mode offers them next to the
   random replay; the first 2 scenarios. M.

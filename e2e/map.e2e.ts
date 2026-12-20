@@ -1,3 +1,5 @@
+import { ISLAND_NAMES } from '../src/game/archipelago';
+import { ROADMAPS } from '../src/game/roadmaps';
 import { expect, openMission, test } from './fixtures';
 
 /** Step 124: the archipelago map (decision D2) — Base Camp, islands in the fog, waypoints, the side panel. */
@@ -70,12 +72,21 @@ test('from 768 px the islands are drawn on the sea; below it they are a list @ph
   await expect(page.getByRole('list', { name: 'Islands' })).toHaveCount(0);
   // Every island sits on the sea, and every path has a trail from Base Camp.
   const box = (await sea.boundingBox())!;
-  for (const name of ['Base Camp', 'DevOps Isle', 'SRE Isle', 'Platform Isle', 'Cloud Isle', 'ML Isle']) {
+  const boxes: [string, { x: number; y: number; width: number; height: number }][] = [];
+  for (const name of Object.values(ISLAND_NAMES)) {
     const b = (await sea.getByRole('region', { name: new RegExp(`^${name},`) }).boundingBox())!;
     expect(b.x, name).toBeGreaterThanOrEqual(box.x);
+    expect(b.y, name).toBeGreaterThanOrEqual(box.y - 1);
     expect(b.y + b.height, name).toBeLessThanOrEqual(box.y + box.height + 1);
+    boxes.push([name, b]);
   }
-  await expect(sea.locator('line.dq-sea__trail')).toHaveCount(5);
+  // No two islands overlap (step 163 put a seventh one at the top centre).
+  for (const [i, [a, p]] of boxes.entries())
+    for (const [b, q] of boxes.slice(i + 1)) {
+      const apart = p.x + p.width <= q.x + 1 || q.x + q.width <= p.x + 1 || p.y + p.height <= q.y + 1 || q.y + q.height <= p.y + 1;
+      expect(apart, `${a} overlaps ${b}`).toBe(true);
+    }
+  await expect(sea.locator('line.dq-sea__trail')).toHaveCount(ROADMAPS.length);
   await expect(sea.locator('line[data-island="ml-engineer"]')).toHaveClass(/is-open/);
   await expect(sea.locator('line[data-island="sre"]')).not.toHaveClass(/is-open/);
   // A lower island opens its popover upwards, over the sea.

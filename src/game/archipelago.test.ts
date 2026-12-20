@@ -15,7 +15,8 @@ const finish = (p: ProgressState, ...ids: string[]): ProgressState => {
 
 describe('the archipelago (D2)', () => {
   it('Base Camp is the lessons at least four paths share; no Base Camp lesson is repeated on an island', () => {
-    expect(baseCampIds(of)).toEqual(['foundations', 'system-design', 'linux-basics', 'files-permissions', 'processes', 'text-processing', 'systemd', 'network-tools', 'docker-basics']);
+    // Step 163: the Linux path made networking, performance and bash-scripting shared by four paths.
+    expect(baseCampIds(of)).toEqual(['foundations', 'networking', 'system-design', 'linux-basics', 'files-permissions', 'processes', 'text-processing', 'systemd', 'network-tools', 'performance', 'bash-scripting', 'docker-basics']);
     const m = map(initialProgress());
     const camp = new Set(m.baseCamp.lessons.map((w) => w.lessonId));
     for (const i of m.islands) expect(i.lessons.filter((w) => camp.has(w.lessonId))).toEqual([]);

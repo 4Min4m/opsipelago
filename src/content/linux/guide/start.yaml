@@ -1,0 +1,107 @@
+title: Start here
+intro: |
+  Linux system administrators keep servers running: they read the logs, start and fix services, manage
+  users and scheduled jobs, grow a disk before it fills, put a web server behind HTTPS, and close the
+  ports nobody should reach. This roadmap takes the Linux lessons of the DevOps roadmap in a sysadmin's
+  order, from the first `ls` to DNS and firewalls, ends with the same server described in Ansible, and
+  checks you with a project and a practice exam in the style of the LFCS.
+
+  **Progress is shared** between roadmaps: every lesson you finished elsewhere is already done here. Every
+  machine is simulated in your browser: nothing you break is real.
+howItWorks: |
+  1. **Theory** opens each lesson; **📖 Learn the topic** explains it from scratch with a worked example,
+     and **📚 Further reading** links to free official documentation.
+  2. **Guided missions** state the goal and offer **hints** (each costs a little XP).
+  3. **Free missions and boss fights** only state the goal — a service that won't start, a disk that
+     filled at night, a site nobody can reach. Investigate before you fix.
+  4. **Check** tells you which goal is still unmet; the simulator also checks after every command.
+  5. **Hearts:** three per lesson. **Stuck?** The walkthrough appears after the last hint or two failed
+     checks.
+  6. **Projects** tie a track together; **Exams** time you without hints.
+
+  Your progress lives in this browser only: **Profile → Export** now and then.
+paths:
+  - id: first-sysadmin
+    title: Your first sysadmin role
+    icon: 🖥️
+    goal: You want the skills a Linux administrator, operations or support-engineer role asks for, or the LFCS.
+    summary: |
+      The shell first, then the system itself — services, performance, scripts, users, scheduled jobs and
+      disks — then one server for a project and a practice exam, then the network services: web servers
+      and HTTPS, routing, firewalls and DNS. Ansible closes the path.
+    steps:
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: foundations
+        note: The ideas behind running software for others, in a few questions. Open any time.
+      - lesson: systemd
+      - lesson: network-tools
+      - lesson: networking
+        note: TCP/IP, DNS and CIDR — the theory behind the network lessons ahead.
+      - lesson: performance
+      - lesson: bash-scripting
+      - lesson: users-sudo
+      - lesson: cron-logs
+      - lesson: storage-lvm
+        note: Partitions, filesystems, LVM and swap — and an fstab that survives the next boot.
+      - capstone: build-a-server
+        note: Everything so far on one server.
+      - exam: lfcs
+        note: The command-line half of the role, timed and without hints.
+      - lesson: web-servers
+      - lesson: https-nginx
+      - lesson: linux-networking
+      - lesson: firewalls
+      - lesson: dns-servers
+      - lesson: ansible
+        note: The same server again, described as code so the next one takes minutes.
+reading:
+  - track: lx-theory
+    before: |
+      The theory lessons are knowledge checks on the ideas behind the tools. They are open from the start,
+      so take one whenever a hands-on track touches its topic.
+    links:
+      - title: Google SRE books (free online)
+        url: https://sre.google/books/
+  - track: lx-shell
+    before: |
+      Everything is a file, every process has an owner, and small tools joined by pipes answer most
+      questions about a server. Learn to move around, read permissions and slice a log.
+    links:
+      - title: The Linux Command Line (free book)
+        url: https://linuxcommand.org/tlcl.php
+      - title: GNU Coreutils manual
+        url: https://www.gnu.org/software/coreutils/manual/coreutils.html
+  - track: lx-system
+    before: |
+      A server is services under systemd, accounts with just enough rights, jobs that run at night, and
+      disks that fill up. Read the journal first, then change one thing at a time.
+    links:
+      - title: systemd.unit — unit files
+        url: https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
+      - title: sudoers manual
+        url: https://www.sudo.ws/docs/man/sudoers.man/
+      - title: crontab(5) manual page
+        url: https://man7.org/linux/man-pages/man5/crontab.5.html
+      - title: lvm(8) manual page
+        url: https://man7.org/linux/man-pages/man8/lvm.8.html
+  - track: lx-network
+    before: |
+      The services other machines use: a web server with a certificate, routes between networks, a firewall
+      that allows only what it must, and a DNS server that answers for your zone.
+    links:
+      - title: nginx documentation
+        url: https://nginx.org/en/docs/
+      - title: iptables(8) manual page
+        url: https://man7.org/linux/man-pages/man8/iptables.8.html
+      - title: BIND 9 documentation
+        url: https://bind9.readthedocs.io/en/latest/
+  - track: lx-automation
+    before: |
+      What you did by hand, written down so it runs the same on every server: inventories, playbooks and
+      idempotent tasks.
+    links:
+      - title: Ansible — getting started
+        url: https://docs.ansible.com/ansible/latest/getting_started/index.html
