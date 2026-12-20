@@ -6,6 +6,10 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-20** · [post] **Practice interviews** in Interview Mode. An interviewer's opening line, a broken machine to
+  fix (a website down after a config change; a Kubernetes release that crash-loops), then follow-up questions about
+  what you did, and a debrief: your score, what a strong answer covers, and what was really wrong. Open to everyone,
+  no lessons needed first.
 - **2026-12-20** · [post] A sixth career path: **Linux System Administrator**, a new island on the map. The shell,
   services, users and scheduled jobs, disks and LVM, web servers and HTTPS, routing, firewalls and DNS, then Ansible,
   with a server-building project and an LFCS-style practice exam. Lessons you finished on other paths count here too.

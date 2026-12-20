@@ -885,9 +885,22 @@ set. Numbers in posts come from STATUS.md / the README's generated blocks at tha
   card and the share image `public/og/paths-linux.png` (42 prerendered pages). By the D2 rule (shared by 4 paths)
   `networking`, `performance` and `bash-scripting` moved to Base Camp. The lesson-request form lists the path.
   First load 284 → 285 kB.
-- [ ] **164 · Authored interview scenarios, engine** (§5): an `interviews/` content folder (broken starting state,
-  opening line, follow-up quiz, rubric at the end) on MissionSession + quiz; Interview Mode offers them next to the
-  random replay; the first 2 scenarios. M.
+- [x] **164 · Authored interview scenarios, engine (2026-12-20).** CONTENT_ROADMAP §5. Content
+  `src/content/<roadmap>/interviews/*.yaml` (`id, title, role, roadmaps, minutes, xp, summary, opening, prompt,
+  initialState, validator, par, solution, followUps[] (≥ 2, each with explain), rubric[] (≥ 3), debrief`; `assertScenario`
+  in `schema.ts`). Engine `src/game/interviewScenario.ts`: the hands-on part is a free mission on MissionSession
+  (`scenarioMission`), scored like an exam task (`scoreTask`: requirements met, a broken guard halves it) at 70 %, the
+  follow-ups (one answer each, `QuestionView` mode `once`) at 30 %, pass 70 %; the clock shows the scenario's minutes
+  and marks overtime without stopping; recorded as an interview (`scenario: true` never sets the replay's best time; no
+  progress-format change). List: `virtual:interview-index` (`scripts/lesson-index.ts`), loader `src/content/interviews.ts`,
+  both only in the Interview page's chunk. UI `ui/interview/ScenarioInterview.tsx` (brief with the opening line →
+  hands-on → follow-ups → score, rubric, debrief, one solution); the Interview page lists the active path's scenarios
+  above the random replay, open to everyone. First two, in `src/content/devops/interviews/`: `website-down` (Junior
+  DevOps; nginx down after a config change and disabled at boot; DevOps, Linux, SRE, Cloud) and `crashloop`
+  (Platform/SRE; a 2.0 release needs a renamed ConfigMap key; DevOps, SRE, Platform). Tests
+  `content/interviews.test.ts` (catalog, each starts unsolved and its solution passes within par),
+  `game/interviewScenario.test.ts`, e2e `interviews.e2e.ts`; CATALOG lists them. First load 285 → 286 kB (+146 bytes
+  in the chunk map).
 - [ ] **165 · Interview scenarios, the rest of the first set**: Junior DevOps, SRE, Platform, Cloud, Kubernetes and
   Security, 2–3 each, from the list in §5. M.
 - [ ] **166 · Policy as code** (2.3): Kyverno-style policies on the kube core's admission hook (validate, mutate,

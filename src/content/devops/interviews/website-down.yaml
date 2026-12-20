@@ -1,0 +1,100 @@
+id: website-down
+title: The website is down
+role: Junior DevOps engineer
+roadmaps: [devops, linux, sre, cloud]
+minutes: 20
+xp: 150
+summary: A shop's web server stopped answering after a config change. Find out why, fix it so it survives a reboot, then answer the interviewer's follow-ups.
+opening: |
+  "Thanks for coming in. Let's skip the slides. This is a copy of a server from last week: a colleague
+  changed the shop's nginx config on `web1`, restarted it, and went home. The site has been down since.
+  You have the terminal. Talk me through what you'd check, and get it back."
+prompt: |
+  **Bring the shop at `http://web1` back, and make sure it would still be up after a reboot.**
+
+  You are on your workstation; `ssh ubuntu@web1` reaches the server (passwordless `sudo`). Keep the
+  shop's own site config: fix it rather than putting the default page back.
+initialState:
+  machines:
+    - hostname: web1
+      ip: 10.0.3.10
+      packages: [nginx]
+      files:
+        /var/www/shop/index.html: "Acme shop: winter sale\n"
+  setup:
+    - ssh ubuntu@web1 sudo rm /etc/nginx/sites-enabled/default
+    - "ssh ubuntu@web1 \"printf 'server {\\n    listen 80 default_server;\\n    root /var/www/shop\\n    index index.html;\\n}\\n' | sudo tee /etc/nginx/sites-enabled/shop > /dev/null\""
+    - ssh ubuntu@web1 sudo systemctl restart nginx || true
+    - ssh ubuntu@web1 sudo systemctl disable nginx
+validator:
+  checks:
+    - type: httpResponds
+      url: http://web1
+      status: 200
+      contains: Acme shop
+      message: http://web1 should answer with the shop's page.
+    - type: onHost
+      host: web1
+      check: { type: serviceActive, unit: nginx }
+      message: nginx should be running on web1.
+    - type: onHost
+      host: web1
+      check: { type: serviceEnabled, unit: nginx }
+      message: nginx should start at boot again; the colleague left it disabled.
+  guards:
+    - type: onHost
+      host: web1
+      check: { type: fileContains, path: /etc/nginx/sites-enabled/shop, text: /var/www/shop }
+      message: Keep the shop's site config (and its root); fix it rather than replacing it.
+par: 10
+solution:
+  - curl -s -o /dev/null -w '%{http_code}\n' http://web1 || true
+  - ssh ubuntu@web1 systemctl status nginx || true
+  - ssh ubuntu@web1 sudo nginx -t || true
+  - ssh ubuntu@web1 cat /etc/nginx/sites-enabled/shop
+  - "ssh ubuntu@web1 sudo sed -i 's|root /var/www/shop$|root /var/www/shop;|' /etc/nginx/sites-enabled/shop"
+  - ssh ubuntu@web1 sudo nginx -t
+  - ssh ubuntu@web1 sudo systemctl enable --now nginx
+  - curl -s http://web1
+followUps:
+  - kind: single
+    prompt: The site is back. Your colleague says "but I did restart nginx after the change". What should they have run first?
+    options:
+      - "`sudo nginx -t`, to test the configuration before restarting"
+      - "`sudo systemctl daemon-reload`"
+      - "`sudo apt-get install --reinstall nginx`"
+      - "`sudo reboot`, so everything starts clean"
+    answer: 0
+    explain: "`nginx -t` reads the whole configuration and names the file and line that is wrong, without touching the running server. Testing first, then `reload`, means a typo never takes the site down."
+  - kind: single
+    prompt: Why is `systemctl reload nginx` usually better than `restart` for a config change?
+    options:
+      - It re-reads the config in place; if the new config is broken, the old workers keep serving
+      - It also reinstalls missing modules
+      - It clears the browser cache of every visitor
+      - There is no difference; reload is an alias of restart
+    answer: 0
+    explain: "On reload nginx's master process checks the new config and starts new workers only if it is valid; the old ones finish their requests. A restart stops everything first, so a bad config means no server at all, which is what happened here."
+  - kind: single
+    prompt: "The site was down for hours before anyone noticed. What would have caught it in minutes?"
+    options:
+      - "An external check that requests the page (for example every minute) and alerts when it fails"
+      - "A cron job that restarts nginx every hour"
+      - "Turning on debug logging in nginx"
+      - "A bigger server"
+    answer: 0
+    explain: "Monitor what users see: a synthetic HTTP check from outside the server (a blackbox probe, an uptime service) alerts on the symptom, whatever the cause. Restarting on a timer would have hidden nothing: the broken config fails every start."
+rubric:
+  - "Checked the symptom first (`curl`), then the service (`systemctl status`), before changing anything."
+  - "Used `nginx -t` to find the exact file and line instead of guessing."
+  - "Fixed the one broken line and kept the site's own config."
+  - "Tested the config again before starting, then confirmed with `curl` from outside the server."
+  - "Noticed the service was disabled and fixed it for the next boot (`enable --now`)."
+debrief: |
+  The colleague's config missed a `;` after `root /var/www/shop`, so nginx read `index` and `index.html`
+  as more arguments of `root` and refused to start. `nginx -t` says exactly that, with the file and line.
+
+  Interviewers ask this kind of question to see *how* you work, not whether you know nginx by heart:
+  look at the symptom, read the error, change one thing, verify. Saying out loud what you check and why
+  is half the answer. The disabled service is the second lesson: a fix that does not survive a reboot
+  is a fix that pages someone at 3 a.m. next month.

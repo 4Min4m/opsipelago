@@ -51,3 +51,30 @@
 @media (max-width: 767.98px) {
   .iv-page { padding: var(--dq-space-6) var(--dq-space-4) var(--dq-space-8); }
 }
+
+/* Practice interviews (step 164): the list, the brief's quote, the debrief. */
+.iv-section { display: flex; flex-direction: column; gap: var(--dq-space-3); }
+.iv-h2 { margin: var(--dq-space-4) 0 0; font-size: var(--dq-text-title-m); line-height: var(--dq-lh-title-m); font-weight: 800; color: var(--dq-text); }
+.iv-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--dq-space-3); }
+@media (min-width: 768px) { .iv-list { grid-template-columns: 1fr 1fr; } }
+.iv-card {
+  display: flex; flex-direction: column; gap: var(--dq-space-2); padding: var(--dq-space-4) var(--dq-space-5);
+  border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-lg); background: var(--dq-surface);
+}
+.iv-card__role { margin: 0; font: 600 var(--dq-text-label)/var(--dq-lh-label) var(--dq-font-mono); letter-spacing: var(--dq-tracking-label); text-transform: uppercase; color: var(--dq-text-muted); }
+.iv-card__title { margin: 0; font-size: var(--dq-text-body-l); font-weight: 800; color: var(--dq-text); }
+.iv-card__summary { margin: 0; color: var(--dq-text-2); line-height: 1.55; flex: 1; }
+.iv-quote {
+  margin: 0; padding: var(--dq-space-3) var(--dq-space-4); border-left: 3px solid var(--dq-info);
+  background: var(--dq-surface); border-radius: 0 var(--dq-radius-md) var(--dq-radius-md) 0; color: var(--dq-text); font-style: italic;
+}
+.iv-quote p { margin: 0; }
+.iv-rubric { margin: 0; padding-left: 1.2em; display: grid; gap: var(--dq-space-2); color: var(--dq-text-2); line-height: 1.55; }
+.iv-rubric p { margin: 0; }
+.iv-debrief { color: var(--dq-text-2); line-height: 1.6; }
+.iv-solution {
+  margin: 0; padding: var(--dq-space-3) var(--dq-space-4); overflow-x: auto; border-radius: var(--dq-radius-md);
+  background: var(--dq-surface); border: var(--dq-border-width) solid var(--dq-border);
+  font: var(--dq-text-caption)/1.6 var(--dq-font-mono); color: var(--dq-text);
+}
+.quiz-card.iv-followup { width: 100%; max-width: none; margin: 0; box-sizing: border-box; }

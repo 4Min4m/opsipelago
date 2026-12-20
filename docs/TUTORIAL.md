@@ -46,7 +46,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 |---|---|
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
-| **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. It opens once you have solved three hands-on missions. |
+| **Interview** | Practice interviews for your path: a broken machine and the interviewer's opening line, then follow-up questions, a score, what a strong answer covers and a debrief. Open to everyone. Below them, a timed replay: 3 random missions you've already solved, 10 minutes, no hints; it opens once you have solved three hands-on missions. |
 | **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki and a firing alert), an AWS account (CLI, Terraform and the AWS Console), or Kubernetes + Argo CD. The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
 | **Every lesson** (footer) | Every lesson of every path, by stage, with what each holds; a link opens it. |
@@ -127,7 +127,9 @@ success until you reset.
 - **Daily mission:** one mission picked for today, with bonus XP.
 - **Recall challenges:** missions you solved days ago come back without hints or theory (spaced
   repetition). Solving them keeps knowledge from fading.
-- **Interview Mode:** 3 random solved missions against a 10-minute clock.
+- **Interview Mode:** practice interviews (fix a broken machine, answer the interviewer's follow-ups, read the
+  debrief; the fix counts 70%, the answers 30%, 70% passes), and a replay of 3 random solved missions against a
+  10-minute clock.
 - **Badges:** first mission, Linux graduate, CrashLoop fixer, Infrastructure coder, Hardened, Pager hero,
   Boss slayer, Hint-free, streak badges and more — see Profile.
 - **Moments:** reaching a new level, a streak milestone (3, 7, 14, 30… days) or a new badge shows a short

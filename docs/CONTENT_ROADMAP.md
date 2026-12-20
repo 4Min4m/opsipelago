@@ -10,7 +10,7 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 94 lessons in one library across 6 roadmaps (DevOps 70, SRE 29, Platform 37, Cloud 26, Linux 19, ML 14); 279 hands-on
 missions, 74 boss fights, 100 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
 style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
-forge). Interview Mode picks 3 missions you already solved; there are **no authored interview scenarios**.
+forge). Interview Mode offers authored practice interviews (2 so far, step 164) next to a replay of 3 missions you already solved.
 
 Known thin spots (from Checkpoints 7–12): the ML roadmap (10 of 14 lessons are theory only), placeholder theory in
 DevOps lessons 50–53, no traces in observability, AWS only (no Azure/GCP),
@@ -66,9 +66,10 @@ All of them use the original "simulated console" language from the redesign, the
 
 ## 5. Interview scenarios (authored, not random)
 
-Today Interview Mode replays 3 random solved missions in 10 minutes. Proposed: **authored scenarios**, each a
-broken starting state + an interviewer's opening line + 2–3 follow-up questions (quiz) + a rubric shown at the
-end. Same engine (MissionSession + quiz), a new `interviews/` content folder, 3–4 per roadmap:
+✅ **Engine and the first two done in step 164**: "the website is down" and "CrashLoopBackOff" (as "the release that
+crash-loops"). Each is a broken starting state + an interviewer's opening line + follow-up questions (one answer each)
++ a rubric and a debrief at the end, in `src/content/<roadmap>/interviews/`; Interview Mode lists the active path's
+scenarios above the random replay. The rest of the list, 2–3 per role, is step 165:
 
 - **Junior DevOps:** "the website is down" (nginx + systemd), "the build is red" (CI secret), "disk full at 2 a.m."
 - **SRE:** "error rate doubled after a deploy" (metrics + logs + rollback), "the alert that never fires", "write the postmortem timeline"

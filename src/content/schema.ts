@@ -1,8 +1,9 @@
 import type { ExamSim } from '../game/examSim';
 import type { Capstone } from '../game/capstone';
 import type { Guide } from '../game/guide';
+import type { InterviewScenario } from '../game/interviewScenario';
 import type { Check, Lesson } from '../game/types';
-import { findRoadmap, RoadmapId } from '../game/roadmaps';
+import { findRoadmap, isRoadmapId, RoadmapId } from '../game/roadmaps';
 import { CHECK_TYPES } from '../game/validators';
 import pyConfig from '../../scripts/pyodide-packages.json';
 
@@ -503,6 +504,31 @@ export function assertExamSim(data: unknown, source: string, roadmap: RoadmapId 
   }
   if (p.list.length) throw new Error('Invalid exam simulator content:\n  ' + p.list.join('\n  '));
   return { ...(data as unknown as ExamSim), roadmap };
+}
+
+/** An interview scenario (`<roadmap>/interviews/*.yaml`, step 164; model in `game/interviewScenario.ts`). */
+export function assertScenario(data: unknown, source: string, roadmap: RoadmapId = 'devops'): InterviewScenario {
+  const p = new Problems();
+  if (!isObj(data)) throw new Error(`${source}: interview scenario must be an object`);
+  for (const k of ['id', 'title', 'role', 'summary', 'opening', 'prompt', 'debrief']) if (!isStr(data[k])) p.add(source, `missing '${k}'`);
+  for (const k of ['minutes', 'xp', 'par']) if (typeof data[k] !== 'number' || (data[k] as number) <= 0) p.add(source, `'${k}' must be a positive number`);
+  if (!Array.isArray(data.roadmaps) || !data.roadmaps.length || !data.roadmaps.every(isRoadmapId)) p.add(source, "'roadmaps' must list career paths (src/game/roadmaps.ts)");
+  if (!isObj(data.initialState)) p.add(source, "missing 'initialState'");
+  if (!Array.isArray(data.solution) || !data.solution.length || !data.solution.every((l) => typeof l === 'string')) p.add(source, "missing 'solution' (reference command lines)");
+  const v = data.validator;
+  if (!isObj(v) || !Array.isArray(v.checks) || !v.checks.length) p.add(source, 'validator needs at least one check');
+  else {
+    v.checks.forEach((c, k) => checkCheck(c, `${source} validator.checks[${k}]`, p));
+    if (Array.isArray(v.guards)) v.guards.forEach((c, k) => checkCheck(c, `${source} validator.guards[${k}]`, p));
+  }
+  if (!Array.isArray(data.followUps) || data.followUps.length < 2) p.add(source, 'a scenario needs at least two follow-up questions');
+  else data.followUps.forEach((q, i) => {
+    checkQuestion(q, `${source} followUps[${i}]`, p);
+    if (isObj(q) && !isStr(q.explain)) p.add(`${source} followUps[${i}]`, "missing 'explain' (shown after the answer)");
+  });
+  if (!Array.isArray(data.rubric) || data.rubric.length < 3 || !data.rubric.every(isStr)) p.add(source, "'rubric' needs at least three points");
+  if (p.list.length) throw new Error('Invalid interview scenario:\n  ' + p.list.join('\n  '));
+  return { ...(data as unknown as InterviewScenario), roadmap };
 }
 
 /** The "Start here" guide of a roadmap (`<roadmap>/guide/start.yaml`); references are checked by `guideProblems`. */

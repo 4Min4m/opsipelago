@@ -39,6 +39,8 @@ export interface InterviewResult {
   elapsedMs: number;
   passed: boolean;
   xp: number;
+  /** An authored scenario (step 164): it counts as an attempt, but its time is not the replay's best time. */
+  scenario?: true;
 }
 
 export function scoreInterview(solved: number, total: number, elapsedMs: number): InterviewResult {
@@ -54,7 +56,7 @@ export function recordInterview(p: ProgressState, r: InterviewResult): ProgressS
     interviews: {
       attempts: iv.attempts + 1,
       passed: iv.passed + (r.passed ? 1 : 0),
-      bestMs: r.passed ? Math.min(iv.bestMs ?? Infinity, r.elapsedMs) : iv.bestMs,
+      bestMs: r.passed && !r.scenario ? Math.min(iv.bestMs ?? Infinity, r.elapsedMs) : iv.bestMs,
     },
   };
 }

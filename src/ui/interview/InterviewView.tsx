@@ -10,6 +10,9 @@ import {
   scoreInterview,
 } from '../../game/interview';
 import { loadMissions } from '../../content/load';
+import { interviewCatalog, loadScenario } from '../../content/interviews';
+import { scenariosOf, type InterviewScenario } from '../../game/interviewScenario';
+import { ScenarioInterview } from './ScenarioInterview';
 import { loadPacks, packsForMissions } from '../../game/packs';
 import { MissionSession } from '../../game/session';
 import type { Mission } from '../../game/types';
@@ -21,13 +24,15 @@ import { TerminalPane } from '../terminal/TerminalPane';
 import { Button } from '../components/Button';
 import './interview.css';
 
-type Phase = { kind: 'intro' } | { kind: 'running'; questions: Mission[]; index: number; solved: boolean[]; startedAt: number } | { kind: 'done'; result: InterviewResult; badges: BadgeDef[] };
+type Phase = { kind: 'intro' } | { kind: 'scenario'; scenario: InterviewScenario } | { kind: 'running'; questions: Mission[]; index: number; solved: boolean[]; startedAt: number } | { kind: 'done'; result: InterviewResult; badges: BadgeDef[] };
 
 export function InterviewView() {
   const progress = useProgress();
-  const { lessons } = useRoadmap();
+  const { roadmap, lessons } = useRoadmap();
   const pool = interviewPool(progress, lessons);
   const [phase, setPhase] = useState<Phase>({ kind: 'intro' });
+  const scenarios = scenariosOf(roadmap.id, interviewCatalog);
+  const openScenario = (id: string) => void loadScenario(id).then((scenario) => setPhase({ kind: 'scenario', scenario }));
 
   // The clock starts once the picked missions are loaded.
   const start = () =>
@@ -41,12 +46,43 @@ export function InterviewView() {
     setPhase({ kind: 'done', result, badges });
   }, []);
 
+  if (phase.kind === 'scenario') return <ScenarioInterview scenario={phase.scenario} onExit={() => setPhase({ kind: 'intro' })} />;
+
   if (phase.kind === 'intro') {
     const short = pool.length < INTERVIEW_QUESTIONS;
     return (
       <div className="iv-page">
         <p className="iv-eyebrow">Interview Mode</p>
-        <h1 className="iv-title">A practical interview</h1>
+        <h1 className="iv-title">Practical interviews</h1>
+        {scenarios.length > 0 && (
+          <section className="iv-section" aria-labelledby="iv-scenarios">
+            <h2 id="iv-scenarios" className="iv-h2">
+              Practice interviews
+            </h2>
+            <p className="iv-lead">
+              A broken machine, an interviewer's opening line, a few follow-up questions, then a debrief with what a strong answer covers. Open to
+              everyone; no lessons needed first.
+            </p>
+            <ul className="iv-list">
+              {scenarios.map((s) => (
+                <li key={s.id} className="iv-card">
+                  <p className="iv-card__role">{s.role}</p>
+                  <h3 className="iv-card__title">{s.title}</h3>
+                  <p className="iv-card__summary">{s.summary}</p>
+                  <p className="iv-facts">
+                    {s.minutes} min hands-on · {s.followUps} follow-ups · up to {s.xp} XP
+                  </p>
+                  <div>
+                    <Button variant="secondary" onClick={() => openScenario(s.id)} aria-label={`Open the interview: ${s.title}`}>
+                      Open
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <h2 className="iv-h2">Random replay</h2>
         <p className="iv-facts">
           {INTERVIEW_QUESTIONS} missions · {formatClock(INTERVIEW_TIME_MS)} on the clock · no hints
         </p>
@@ -77,7 +113,7 @@ export function InterviewView() {
             Start the clock
           </Button>
           <Button variant="secondary" onClick={() => navigate({ view: 'tree' })}>
-            Back
+            Back to the map
           </Button>
         </div>
       </div>

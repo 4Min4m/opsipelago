@@ -2,7 +2,8 @@ import { lessonsOfRoadmap } from '../game/library';
 import { ROADMAPS, RoadmapId } from '../game/roadmaps';
 import type { Lesson } from '../game/types';
 import type { Capstone } from '../game/capstone';
-import { parseCapstone, parseExamSim, parseGuide, parseLesson, roadmapOfPath } from './parse';
+import { parseCapstone, parseExamSim, parseGuide, parseLesson, parseScenario, roadmapOfPath } from './parse';
+import type { InterviewScenario } from '../game/interviewScenario';
 import type { Guide } from '../game/guide';
 import type { ExamSim } from '../game/examSim';
 import { assertCatalog } from './schema';
@@ -37,6 +38,13 @@ const examFiles = import.meta.glob('./*/exams/*.yaml', { query: '?raw', import: 
 export const examSims: ExamSim[] = Object.keys(examFiles)
   .sort()
   .map((path) => parseExamSim(examFiles[path], path, roadmapOfPath(path)));
+
+const interviewFiles = import.meta.glob('./*/interviews/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+
+/** Every interview scenario (step 164), parsed and validated. */
+export const interviews: InterviewScenario[] = Object.keys(interviewFiles)
+  .sort()
+  .map((path) => parseScenario(interviewFiles[path], path, roadmapOfPath(path)));
 
 const guideFiles = import.meta.glob('./*/guide/start.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 

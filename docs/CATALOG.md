@@ -29,6 +29,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 8 |
 | Exam simulators | 3 (49 tasks) |
+| Practice interviews | 2 |
 | Terminal commands | 237 |
 | Kubernetes kinds | 57 |
 | Terraform resource types | 52 |
@@ -473,6 +474,15 @@ Fixed task sets on kubeadm clusters, scored per task.
 | Kubernetes administrator — exam simulator | `cka-sim` | CKA | 18 | 120 | 66% |
 | Kubernetes application developer — exam simulator | `ckad-sim` | CKAD | 17 | 120 | 66% |
 | Kubernetes security specialist — exam simulator | `cks-sim` | CKS | 14 | 120 | 67% |
+
+### Practice interviews
+
+Interview Mode: a broken machine, the interviewer's opening line, follow-up questions, a rubric and a debrief.
+
+| Interview | Id | Role | Offered on | Minutes | Follow-ups |
+|---|---|---|---|---|---|
+| The release that crash-loops | `crashloop` | Platform / SRE engineer | devops, sre, platform | 25 | 3 |
+| The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud | 20 | 3 |
 
 ## 4. Commands
 
