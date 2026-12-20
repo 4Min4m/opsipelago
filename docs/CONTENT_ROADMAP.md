@@ -195,6 +195,10 @@ that.
 
 ## Recommended order after launch
 
+Since 2026-12-20 this order starts before launch, while the date is open: it is planned as steps 162–171 in
+[prelaunch/PLAN.md](prelaunch/PLAN.md) ("Before launch, while the date is open").
+
+
 1. **3.1 + 1.2** (cheap, fills obvious gaps), 2. **interview scenarios** (§5), 3. **1.1 DevSecOps** with 2.3,
 4. **4.7 Jenkins** (it fills the biggest CI gap a job asks about), 5. **2.1 + 4.3 tracing**, 6. **4.1 MLflow UI + 1.5**, then the rest by learner demand (GoatCounter page views and
 "Lesson request" issues will tell).

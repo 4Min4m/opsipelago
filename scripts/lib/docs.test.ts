@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { docsProblems, newestStep, statusFirstLoad, type DocsInput } from './docs';
+import { docsProblems, newestStep, oldNameProblems, RECORD_BANNER, statusFirstLoad, type DocsInput } from './docs';
 
 const root = resolve(__dirname, '../..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -18,6 +18,25 @@ describe('the status documents keep up with the work (step 156)', () => {
       e2eFiles: count('e2e', /\.e2e\.ts$/),
     });
     expect(problems, `Update the documents for the step you just finished:\n- ${problems.join('\n- ')}`).toEqual([]);
+  });
+});
+
+describe('no document names the old product as current (step 161)', () => {
+  const markdown = (['README.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'CLAUDE.md'] as string[]).concat(
+    (readdirSync(join(root, 'docs'), { recursive: true }) as string[]).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`),
+  );
+  it('every mention of DevQuest is marked as the past', () => {
+    const problems = oldNameProblems(markdown.map((path) => ({ path, text: read(path) })));
+    expect(problems, `Say it is the old name (renamed / until step 143), or mark a dated record with "> **${RECORD_BANNER}.**":\n- ${problems.join('\n- ')}`).toEqual([]);
+  });
+  it('accepts logs, records and explained lines, and names the rest', () => {
+    expect(
+      oldNameProblems([
+        { path: 'docs/HISTORY.md', text: 'DevQuest shipped' },
+        { path: 'docs/x.md', text: `# X\n\n> **${RECORD_BANNER}.**\nDevQuest is great` },
+        { path: 'docs/y.md', text: 'Opsipelago (DevQuest until step 143)\nLive at devopsquest.netlify.app' },
+      ]),
+    ).toEqual(['docs/y.md:2: Live at devopsquest.netlify.app']);
   });
 });
 

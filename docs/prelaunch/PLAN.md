@@ -849,6 +849,49 @@ removing a deploy workflow and for every step only they can do (repository renam
   fails only on 404, 410 or an address that no longer exists (`scripts/lib/links.mjs`); 403, 429 and timeouts are
   listed to open by hand, and a machine where most links fail is told to check its network instead of reporting them
   dead. Jobs 3–5 recorded: LAUNCH-READINESS lines 3 and 10 done (10 adapted by the owner: their own devices + CI engines).
+- [x] **161 · No document calls the product by its old name (2026-12-20).** The owner found `BRIEF.md` still
+  introducing "DevQuest" at `devopsquest.netlify.app`. The docs guard checked step numbers, counts and branch state,
+  not names. Now `oldNameProblems` (`scripts/lib/docs.ts`, run by `docs.test.ts` on every Markdown file in the root and
+  `docs/`): a line naming DevQuest must say it is the past (renamed, until/since step, formerly, old, kept), the step
+  logs (HISTORY, CHECKPOINT, PLAN) are exempt, and a dated record carries "> **Record, kept as written.**" near its top.
+  `BRIEF.md` is kept (LAUNCH-READINESS cites its rules and budgets) with that banner and a new title; so are
+  `00-discovery.md`, `01-legal-report.md`, `accuracy-review.md` and `05-quality-report.md`; `design-qa.md`'s finding
+  says "the old name". `similarity-report.md` regenerated against today's sources: 3152 passages, 0 overlaps.
+
+## Before launch, while the date is open (steps 162+, planned 2026-12-20)
+
+The owner's decision: keep building from the content roadmap until a launch date is set. Each step leaves `main`
+launch-ready (tests, docs guard, budgets), and each change a visitor can see gets a `[post]` entry in
+`docs/HISTORY.md`: that list is what the launch campaign (kept outside the repository) takes in when the date is
+set. Numbers in posts come from STATUS.md / the README's generated blocks at that moment. Order = value ÷ effort
+(`docs/CONTENT_ROADMAP.md`, "Recommended order").
+
+- [ ] **162 · SRE and Platform practice exams** (CONTENT_ROADMAP 3.1): two exam definitions drawn from those roadmaps'
+  lessons, same engine and notice as the six existing ones. S.
+- [ ] **163 · Linux System Administrator roadmap** (1.2): a `roadmaps.ts` entry borrowing the Linux, networking,
+  storage, systemd, users, nginx, DNS and firewall lessons, the build-a-server capstone and the LFCS-style exam; its
+  own "Start here"; an island on the map. S.
+- [ ] **164 · Authored interview scenarios, engine** (§5): an `interviews/` content folder (broken starting state,
+  opening line, follow-up quiz, rubric at the end) on MissionSession + quiz; Interview Mode offers them next to the
+  random replay; the first 2 scenarios. M.
+- [ ] **165 · Interview scenarios, the rest of the first set**: Junior DevOps, SRE, Platform, Cloud, Kubernetes and
+  Security, 2–3 each, from the list in §5. M.
+- [ ] **166 · Policy as code** (2.3): Kyverno-style policies on the kube core's admission hook (validate, mutate,
+  audit vs enforce, policy reports) and a lesson with a boss. M.
+- [ ] **167 · DevSecOps roadmap** (1.1): the roadmap entry borrowing the security lessons, a *security in CI* lesson
+  (secret scanning and image signing as required checks on the forge, signed images enforced at admission), a
+  "breach week" boss, its own "Start here". M.
+- [ ] **168 · Jenkins simulator** (4.7): `ci/jenkins/` runs declarative `Jenkinsfile` pipelines (agents by label,
+  stages, `when`, `post`, credentials binding, parameters) on the existing runner machines; CLI and REST API; tests. L.
+- [ ] **169 · Automation Server Console** (simulated Jenkins) in the 🌐 Browser: jobs, build history, console
+  output, stage view, credentials, agents; labelled in `config/consoles.ts`, no logo or mascot. M.
+- [ ] **170 · Jenkins lesson** "the pipeline that only fails on Jenkins", on the DevOps and Platform CI/CD branches. M.
+- [ ] **171 · Distributed tracing** (2.1 + 4.3): an `obs/traces.ts` model next to metrics and logs, a trace explorer
+  page, a lesson on the SRE roadmap. L.
+
+Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in
+`netlify.toml`, `package.json` 1.0.0, LAUNCH-READINESS "Launch day, in order"), then the owner publishes `v1.0.0`,
+runs the BCP drill with its zip (line 5) and the campaign.
 
 ## Dependencies (short)
 

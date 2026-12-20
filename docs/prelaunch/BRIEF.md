@@ -1,4 +1,11 @@
-# DevQuest: pre-launch work (complete brief for Claude Code)
+# Pre-launch brief (2026-12-14)
+
+> **Record, kept as written.** The owner's brief for the pre-launch program (steps 106–141, finished at
+> Checkpoint 13). It was written when the project was called DevQuest at `devopsquest.netlify.app`; the name, the
+> address and every quoted text it asks for now use `src/config/site.ts` (Opsipelago). Its rules and budgets still
+> apply and are cited by [LAUNCH-READINESS.md](../LAUNCH-READINESS.md). Current facts (name Opsipelago since step 143, addresses, counts) are in [STATUS.md](../STATUS.md).
+
+## DevQuest: pre-launch work (complete brief for Claude Code)
 
 You are working on **DevQuest**, my free, browser-only, gamified DevOps learning platform with a simulated terminal sandbox.
 
