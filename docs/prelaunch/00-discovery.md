@@ -1,5 +1,8 @@
 # Phase 0 — Discovery (read-only)
 
+> **Record, kept as written (2026-12-14, before step 106).** Written before the rename to Opsipelago (step 143); old names and
+> addresses in it are history. Current facts (name Opsipelago since step 143, addresses, counts) are in [STATUS.md](../STATUS.md).
+
 Written 2026-12-14 at commit `a71da00` (after step 104), for the pre-launch brief in
 [`BRIEF.md`](BRIEF.md). Every number here was read from the code, the build or `docs/CATALOG.md`
 (generated). The plan built on this is [`PLAN.md`](PLAN.md).

@@ -1,0 +1,127 @@
+id: team-cant-deploy
+title: A team can't deploy
+role: Platform engineer
+roadmaps: [platform, devops]
+minutes: 20
+xp: 150
+summary: A product team's new service never gets a single pod, and kubectl said "created". Find what the platform refuses and fix it in a way that helps every team, not just this one.
+opening: |
+  "The analytics team opened a ticket: 'kubectl apply says deployment created, but nothing runs, is
+  Kubernetes broken?' They're new to the platform. You're on the platform team. Find out what's
+  happening, and fix it so the next team doesn't open the same ticket."
+prompt: |
+  **Get the `ingest` Deployment in `team-analytics` running with both its replicas.**
+
+  The namespace's quota is the team's agreed budget and stays as it is. The platform team's standard
+  per-namespace defaults are in `~/platform/`.
+initialState:
+  kubeManifests: |
+    apiVersion: v1
+    kind: Namespace
+    metadata: {name: team-analytics}
+    ---
+    apiVersion: v1
+    kind: ResourceQuota
+    metadata: {name: budget, namespace: team-analytics}
+    spec:
+      hard: {requests.cpu: "2", requests.memory: 4Gi, limits.cpu: "4", limits.memory: 8Gi}
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: ingest, namespace: team-analytics, labels: {app: ingest}}
+    spec:
+      replicas: 2
+      selector: {matchLabels: {app: ingest}}
+      template:
+        metadata: {labels: {app: ingest}}
+        spec:
+          containers:
+          - name: ingest
+            image: nginx:1.27
+  files:
+    /home/student/platform/README.md: |
+      Every team namespace gets a ResourceQuota (its budget) and these defaults, so containers
+      without their own requests and limits still fit the quota. Apply with:
+        kubectl apply -n <namespace> -f ~/platform/defaults.yaml
+    /home/student/platform/defaults.yaml: |
+      apiVersion: v1
+      kind: LimitRange
+      metadata:
+        name: defaults
+      spec:
+        limits:
+        - type: Container
+          defaultRequest: {cpu: 100m, memory: 128Mi}
+          default: {cpu: 500m, memory: 512Mi}
+validator:
+  checks:
+    - type: kubeRollout
+      name: ingest
+      namespace: team-analytics
+      replicas: 2
+      message: Both ingest replicas should be running.
+    - type: kubeResource
+      kind: LimitRange
+      name: defaults
+      namespace: team-analytics
+      message: The namespace should get the platform's standard defaults (a LimitRange), so the next Deployment works too.
+  guards:
+    - type: kubeResource
+      kind: ResourceQuota
+      name: budget
+      namespace: team-analytics
+      path: spec.hard.requests\.cpu
+      equals: "2"
+      message: The quota is the team's agreed budget; don't change or remove it.
+par: 8
+solution:
+  - kubectl -n team-analytics get deploy,rs,pods
+  - kubectl -n team-analytics describe rs | tail -3
+  - kubectl -n team-analytics get resourcequota,limitrange
+  - cat platform/README.md
+  - kubectl apply -n team-analytics -f platform/defaults.yaml
+  - kubectl -n team-analytics rollout restart deployment ingest
+  - kubectl -n team-analytics rollout status deployment ingest --timeout=60s
+  - kubectl -n team-analytics get pods
+followUps:
+  - kind: single
+    prompt: "`kubectl apply` printed `deployment.apps/ingest created`. Why didn't the team see an error?"
+    options:
+      - "The Deployment was accepted; it's the ReplicaSet's pods that the quota refused, and that shows up as events, not as a kubectl error"
+      - "kubectl hides all errors by default"
+      - "The quota only applies after an hour"
+      - "Deployments are never checked by admission"
+    answer: 0
+    explain: "Admission checks each object as it is created. The Deployment is fine; the pods are created later by the ReplicaSet controller, and their rejection (`failed quota: budget: must specify ...`) lands in the ReplicaSet's events. That indirection is why the team thought nothing was wrong."
+  - kind: single
+    prompt: Why add a LimitRange instead of adding resource requests to the team's Deployment?
+    options:
+      - "It fixes the namespace for every workload the team will create, and the platform owns it, not each manifest"
+      - "LimitRanges make pods faster"
+      - "Deployments can't have resource requests"
+      - "A LimitRange raises the quota"
+    answer: 0
+    explain: "A quota on `requests.cpu` makes requests mandatory. The LimitRange fills in sensible defaults at admission, so every new container fits; teams can still set their own values. The real platform fix is to create both together whenever a namespace is created (a golden path or a namespace template)."
+  - kind: single
+    prompt: Why did the existing Deployment need `rollout restart`?
+    options:
+      - "Nothing had changed in its pod template, so a restart makes it try again with new pods that the LimitRange can default"
+      - "LimitRanges delete all pods in the namespace"
+      - "rollout restart is needed after every kubectl apply"
+      - "It raises the Deployment's priority"
+    answer: 0
+    explain: "Controllers keep retrying on their own after a while, but a restart creates new pods right away. Defaults from a LimitRange are applied when a pod is admitted, so only pods created after it exists get them."
+rubric:
+  - "Looked past the Deployment to the ReplicaSet's events, where the refusal is."
+  - "Read the quota and understood that it makes requests mandatory."
+  - "Used the platform's standard defaults (LimitRange) instead of raising the budget or editing the team's manifest."
+  - "Got the pods created again and checked they run."
+  - "Proposed making namespace defaults part of how namespaces are created, so this ticket can't recur."
+debrief: |
+  `team-analytics` had a quota on CPU and memory but no LimitRange. With a quota on requests, every
+  container must state its requests; `ingest` didn't, so the ReplicaSet's pods were refused with
+  `failed quota: budget: must specify ...`, while `kubectl apply` happily reported the Deployment created.
+
+  Platform interviews look for two things here: debugging through the controller chain (Deployment →
+  ReplicaSet → pods → events), and fixing the platform rather than the ticket. Creating every team
+  namespace with its quota *and* its defaults together is the answer that stops the next ticket.

@@ -73,7 +73,12 @@ describe('exam wording', () => {
   });
 
   it('every exam names who owns the certification it is modelled on', () => {
-    for (const e of EXAMS) expect(examTrademark(e.modelledOn), e.id).toMatch(/is a trademark of/);
+    for (const e of EXAMS.filter((x) => !x.interviews)) expect(examTrademark(e.modelledOn), e.id).toMatch(/is a trademark of/);
+    // Step 162: the SRE and Platform exams copy no certification, and say what they are modelled on instead.
+    for (const e of EXAMS.filter((x) => x.interviews)) {
+      expect(examTrademark(e.modelledOn), e.id).toBe('');
+      expect(e.modelledOn, e.id).toMatch(/interviews$/);
+    }
     for (const file of simFiles) {
       const on = /^modelledOn:\s*(.+)$/m.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
       expect(examTrademark(on), file).toMatch(/is a trademark of The Linux Foundation/);

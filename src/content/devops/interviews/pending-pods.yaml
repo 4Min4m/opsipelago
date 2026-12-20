@@ -1,0 +1,104 @@
+id: pending-pods
+title: Pods stuck in Pending
+role: Kubernetes administrator
+roadmaps: [devops, platform, sre]
+minutes: 20
+xp: 150
+summary: After a maintenance night, a new Deployment's pods never start. Read what the scheduler says, put the nodes back into service, and explain why it happened.
+opening: |
+  "Last night the infrastructure team did kernel updates on the workers. This morning the reports team
+  deployed, and their pods have been `Pending` for an hour. Nobody touched the Deployment. What's going on?"
+prompt: |
+  **Get all 3 `reports` pods running.**
+
+  Fix the cluster, not the workload: the reports team's Deployment is fine as it is. The control-plane
+  node stays reserved for the control plane.
+initialState:
+  setup:
+    - kubectl cordon opsipelago-worker
+    - kubectl taint nodes opsipelago-worker2 maintenance=kernel:NoSchedule
+    - kubectl create deployment reports --image=nginx:1.27 --replicas=3
+validator:
+  checks:
+    - type: kubePods
+      selector: app=reports
+      ready: 3
+      allReady: true
+      message: All three reports pods should be running and ready.
+    - type: kubeResource
+      kind: Node
+      name: opsipelago-worker
+      path: spec.unschedulable
+      equals: ""
+      message: opsipelago-worker is still cordoned; new pods can't land there.
+    - type: kubeResource
+      kind: Node
+      name: opsipelago-worker2
+      path: spec.taints
+      equals: ""
+      message: opsipelago-worker2 still carries last night's maintenance taint.
+  guards:
+    - type: kubeResource
+      kind: Deployment
+      name: reports
+      path: spec.template.spec.tolerations
+      equals: ""
+      message: The Deployment was fine; don't add tolerations to work around the nodes.
+    - type: kubeResource
+      kind: Node
+      name: opsipelago-control-plane
+      path: spec.taints
+      regex: control-plane
+      message: Keep the control-plane node's taint; workloads don't belong there.
+par: 8
+solution:
+  - kubectl get pods -l app=reports
+  - kubectl describe pods -l app=reports | tail -4
+  - kubectl get nodes
+  - kubectl describe node opsipelago-worker2 | grep Taints
+  - kubectl uncordon opsipelago-worker
+  - kubectl taint nodes opsipelago-worker2 maintenance-
+  - kubectl rollout status deployment reports
+  - kubectl get pods -l app=reports -o wide
+followUps:
+  - kind: single
+    prompt: Where do you see *why* a pod is `Pending`?
+    options:
+      - "In the pod's events (`kubectl describe pod`): the scheduler's `FailedScheduling` message"
+      - "In the container log (`kubectl logs`)"
+      - "In the kubelet's log on the node the pod runs on"
+      - "In the Deployment's YAML"
+    answer: 0
+    explain: "A Pending pod has no node and no container yet, so there is no log. The scheduler writes a `FailedScheduling` event that counts the nodes and gives each one's reason: cordoned, untolerated taint, not enough CPU, selector mismatch."
+  - kind: single
+    prompt: What is the difference between `kubectl cordon` and `kubectl drain`?
+    options:
+      - "Cordon only marks the node unschedulable; drain cordons it and also evicts the pods running there"
+      - "Cordon deletes the node from the cluster; drain only stops new pods"
+      - "They are the same command"
+      - "Drain only works on the control-plane node"
+    answer: 0
+    explain: "Cordon sets `spec.unschedulable: true`: running pods stay, new ones go elsewhere. Drain is cordon plus evicting the pods (respecting PodDisruptionBudgets). Both need an `uncordon` afterwards, which is the step that was forgotten here."
+  - kind: single
+    prompt: Why was adding a toleration to the Deployment the wrong fix?
+    options:
+      - "It hides a cluster problem in one team's manifest, and the next team hits the same wall"
+      - "Tolerations are not allowed on Deployments"
+      - "A toleration would remove the taint from the node"
+      - "Tolerations only work with DaemonSets"
+    answer: 0
+    explain: "The cause was leftover maintenance state on the nodes. Fixing it in one workload leaves the cordon and the taint for everyone else, and that toleration stays in the manifest long after it means anything."
+rubric:
+  - "Started from the pods' events and read the scheduler's reasons, node by node."
+  - "Checked the nodes (`get nodes`, `describe node`) instead of changing the workload."
+  - "Put both workers back into service: `uncordon` and removing the taint with a trailing `-`."
+  - "Left the control-plane taint alone and knew why it is there."
+  - "Suggested a follow-up: a maintenance runbook or script that ends with uncordon and untaint, and an alert on cordoned nodes."
+debrief: |
+  The maintenance left `opsipelago-worker` cordoned and `opsipelago-worker2` tainted
+  `maintenance=kernel:NoSchedule`; the control-plane node only takes control-plane pods. So the scheduler
+  had zero nodes to offer, and its event said exactly that, one reason per node.
+
+  The interviewer is listening for the order: pod events first, then the nodes, then a fix at the level
+  where the problem is. Mentioning how to stop it happening again (the maintenance procedure ends with
+  `uncordon`, an alert on nodes that stay unschedulable) is what separates a good answer from a fix.

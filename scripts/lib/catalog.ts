@@ -3,7 +3,7 @@
  * go stale. `npm run catalog` writes it; `src/catalog.test.ts` fails when the file is out of date.
  * Authoring tool only: never imported by the app.
  */
-import { lessons, capstones, examSims } from '../../src/content/index';
+import { lessons, capstones, examSims, interviews } from '../../src/content/index';
 import { ROADMAPS, type Roadmap } from '../../src/game/roadmaps';
 import { lessonsOfRoadmap, branchLessons } from '../../src/game/library';
 import { EXAMS } from '../../src/game/exams';
@@ -102,6 +102,7 @@ export function buildCatalog(): string {
     `| Capstone projects | ${capstones.length} (${capstones.reduce((n, c) => n + c.stages.length, 0)} stages) |`,
     `| Practice exams | ${EXAMS.length} |`,
     `| Exam simulators | ${examSims.length} (${examSims.reduce((n, e) => n + e.tasks.length, 0)} tasks) |`,
+    `| Practice interviews | ${interviews.length} |`,
     `| Terminal commands | ${new Set(allCommands().map((c) => c.name)).size} |`,
     `| Kubernetes kinds | ${RESOURCES.length} |`,
     `| Terraform resource types | ${Object.values(PROVIDERS).reduce((n, p) => n + Object.keys(p.resources).length, 0)} |`,
@@ -125,6 +126,9 @@ export function buildCatalog(): string {
   out.push('', '### Exam simulators', '', 'Fixed task sets on kubeadm clusters, scored per task.', '',
     '| Simulator | Id | Modelled on | Tasks | Minutes | Pass |', '|---|---|---|---|---|---|');
   for (const e of examSims) out.push(`| ${cell(e.title)} | ${code(e.id)} | ${cell(e.modelledOn)} | ${e.tasks.length} | ${e.minutes} | ${e.passPercent}% |`);
+  out.push('', '### Practice interviews', '', 'Interview Mode: a broken machine, the interviewer\'s opening line, follow-up questions, a rubric and a debrief.', '',
+    '| Interview | Id | Role | Offered on | Minutes | Follow-ups |', '|---|---|---|---|---|---|');
+  for (const i of interviews) out.push(`| ${cell(i.title)} | ${code(i.id)} | ${cell(i.role)} | ${i.roadmaps.join(', ')} | ${i.minutes} | ${i.followUps.length} |`);
 
   const packNames = new Set(PACK_IDS.flatMap((id) => PACK_COMMANDS[id]));
   const byName = new Map(allCommands().map((c) => [c.name, c]));

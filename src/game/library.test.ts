@@ -63,10 +63,10 @@ describe('lesson library', () => {
   it('roadmaps borrow capstones, exams and exam simulators that exist', () => {
     for (const r of ROADMAPS) expect(roadmapExtrasProblems(r, { capstones, exams: EXAMS, examSims }), r.id).toEqual([]);
     expect(capstonesOf('sre').map((c) => c.id)).toEqual(['build-a-server', 'kube-platform']);
-    expect(examsOf('sre').map((e) => e.id)).toEqual(['lfcs', 'cka']);
+    expect(examsOf('sre').map((e) => e.id)).toEqual(['sre-practice', 'lfcs', 'cka']);
     expect(examSimsOf('sre').map((e) => e.id)).toEqual(['cka-sim']);
     expect(capstonesOf('platform').map((c) => c.id)).toEqual(['kube-platform', 'ship-the-shop']);
-    expect(examsOf('platform').map((e) => e.id)).toEqual(['cka', 'terraform']);
+    expect(examsOf('platform').map((e) => e.id)).toEqual(['platform-practice', 'cka', 'terraform']);
     expect(examsOf('cloud').map((e) => e.id)).toEqual(['aws', 'terraform', 'lfcs']);
     expect(capstonesOf('cloud').map((c) => c.id)).toEqual(['landing-zone', 'three-tier', 'build-a-server']);
     expect(examsOf('devops').map((e) => e.id)).toEqual(['lfcs', 'cka', 'ckad', 'cks', 'terraform', 'aws']);

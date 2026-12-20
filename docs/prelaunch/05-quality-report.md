@@ -1,5 +1,8 @@
 # Phase 5 report: quality (checkpoint C4)
 
+> **Record, kept as written (phase 5, steps 134–141).** Written before the rename to Opsipelago (step 143); old names and
+> addresses in it are history. Current facts (name Opsipelago since step 143, addresses, counts) are in [STATUS.md](../STATUS.md).
+
 Brief §Phase 5, steps 135–138. Phase 5 is green. The brief stops here (C4) before anything is called
 "launch-ready". The decisions for the owner are at the end.
 

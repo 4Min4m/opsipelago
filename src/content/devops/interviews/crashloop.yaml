@@ -1,0 +1,133 @@
+id: crashloop
+title: The release that crash-loops
+role: Kubernetes administrator
+roadmaps: [devops, sre, platform]
+minutes: 25
+xp: 200
+summary: A new release of the checkout service crash-loops in Kubernetes. Find the cause from the pods themselves, fix it without rolling back, and explain what you did.
+opening: |
+  "Here's a cluster with our checkout service. Twenty minutes ago the team released version 2.0, and
+  since then the new pods keep restarting. Product wants 2.0 out today, so rolling back isn't the
+  answer I'm looking for. Show me how you'd find out what's wrong."
+prompt: |
+  **Get `checkout` version 2.0 running: every pod ready and not restarting.**
+
+  Keep the Deployment on image `ghcr.io/acme/checkout:2.0`, and keep its configuration in the
+  `checkout-config` ConfigMap, where the team keeps it.
+initialState:
+  kubeImages:
+    ghcr.io/acme/checkout:1.9:
+      listen: [8080]
+      requireEnv: [PAYMENT_HOST]
+      logs: ["checkout 1.9 ready, payments at ${PAYMENT_HOST}"]
+      http: { "/": { body: "checkout 1.9 ok\n" } }
+    ghcr.io/acme/checkout:2.0:
+      listen: [8080]
+      requireEnv: [PAYMENTS_URL]
+      requireEnvMessage: "checkout 2.0 starting\nFATAL: PAYMENTS_URL is not set (2.0 replaced PAYMENT_HOST with PAYMENTS_URL, see the release notes)"
+      logs: ["checkout 2.0 ready, payments at ${PAYMENTS_URL}"]
+      http: { "/": { body: "checkout 2.0 ok\n" } }
+  kubeManifests: |
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: checkout-config
+    data:
+      PAYMENT_HOST: payments.internal
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: checkout
+      labels: { app: checkout }
+    spec:
+      replicas: 2
+      selector:
+        matchLabels: { app: checkout }
+      template:
+        metadata:
+          labels: { app: checkout }
+        spec:
+          containers:
+          - name: checkout
+            image: ghcr.io/acme/checkout:2.0
+            envFrom:
+            - configMapRef:
+                name: checkout-config
+            ports:
+            - containerPort: 8080
+validator:
+  checks:
+    - type: kubeResource
+      kind: ConfigMap
+      name: checkout-config
+      path: data.PAYMENTS_URL
+      regex: "^https?://payments"
+      message: The ConfigMap should give 2.0 the setting it asks for in its logs.
+    - type: kubeRollout
+      name: checkout
+      replicas: 2
+    - type: kubePods
+      selector: app=checkout
+      allReady: true
+      maxRestarts: 0
+      message: The running pods should be ready and should not have restarted.
+  guards:
+    - type: kubeResource
+      kind: Deployment
+      name: checkout
+      path: spec.template.spec.containers.0.image
+      equals: ghcr.io/acme/checkout:2.0
+      message: Keep version 2.0; the interviewer asked you not to roll back.
+par: 9
+solution:
+  - kubectl get pods -l app=checkout
+  - kubectl describe deployment checkout
+  - kubectl logs -l app=checkout --tail=5
+  - kubectl get configmap checkout-config -o yaml
+  - kubectl patch configmap checkout-config --type merge -p '{"data":{"PAYMENTS_URL":"http://payments.internal"}}'
+  - kubectl rollout restart deployment checkout
+  - kubectl rollout status deployment checkout
+  - kubectl get pods -l app=checkout
+followUps:
+  - kind: single
+    prompt: What does `CrashLoopBackOff` tell you?
+    options:
+      - The container starts, exits, and Kubernetes waits longer before each new restart
+      - The image could not be pulled from the registry
+      - The pod cannot be scheduled on any node
+      - The readiness probe is failing but the container keeps running
+    answer: 0
+    explain: "The process exits (here with code 1) and the kubelet restarts it with a growing back-off, up to five minutes. A pull problem is `ImagePullBackOff`/`ErrImagePull`; a scheduling problem leaves the pod `Pending`."
+  - kind: single
+    prompt: The container restarted a second ago and its log is nearly empty. How do you read the log of the attempt that crashed?
+    options:
+      - "`kubectl logs <pod> --previous`"
+      - "`kubectl get events --watch`"
+      - "`kubectl exec <pod> -- cat /var/log/app.log`"
+      - "`kubectl describe node`"
+    answer: 0
+    explain: "`--previous` (`-p`) prints the log of the container's last terminated instance. `exec` needs a running container, which a crash-looping one rarely is."
+  - kind: single
+    prompt: "Why was editing the ConfigMap not enough on its own?"
+    options:
+      - Environment variables from a ConfigMap are read only when the container starts
+      - ConfigMaps can only be changed by deleting and creating them again
+      - The kubelet ignores ConfigMap changes for 24 hours
+      - A Deployment copies the ConfigMap into its own spec
+    answer: 0
+    explain: "`envFrom` and `env.valueFrom` are resolved at container start; changing the ConfigMap does not change a running process. A new rollout (`kubectl rollout restart`) makes new pods that read the new value. Files from a mounted ConfigMap do update, after a delay, but the app still has to re-read them."
+rubric:
+  - "Looked at the pods' state before touching anything (`get pods`, `describe`)."
+  - "Read the crashing container's own log, which names the missing setting."
+  - "Fixed the configuration where the team keeps it (the ConfigMap), not by hard-coding it in the Deployment."
+  - "Knew that environment variables need new pods, and rolled them out (`rollout restart`)."
+  - "Verified the rollout finished and the pods stopped restarting."
+debrief: |
+  Version 2.0 renamed its setting from `PAYMENT_HOST` to `PAYMENTS_URL`, but the ConfigMap still had
+  only the old key, so every new pod exited at start and Kubernetes kept restarting it.
+
+  The habit interviewers look for: describe the pod, read its log (with `--previous` when it has just
+  restarted), and let the application tell you what it needs. Then fix the source of the configuration
+  and roll it out. A good follow-up to mention unprompted: release notes and a startup check in CI that
+  fails when a required variable is missing would have caught this before production.

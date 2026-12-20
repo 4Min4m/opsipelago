@@ -46,7 +46,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 |---|---|
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
-| **Interview** | A timed mock interview: 3 random missions you've already solved, 10 minutes, no hints. It opens once you have solved three hands-on missions. |
+| **Interview** | Practice interviews for your path: a broken machine and the interviewer's opening line, then follow-up questions, a score, what a strong answer covers and a debrief. Open to everyone. Below them, a timed replay: 3 random missions you've already solved, 10 minutes, no hints; it opens once you have solved three hands-on missions. |
 | **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki and a firing alert), an AWS account (CLI, Terraform and the AWS Console), or Kubernetes + Argo CD. The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
 | **Every lesson** (footer) | Every lesson of every path, by stage, with what each holds; a link opens it. |
@@ -127,7 +127,9 @@ success until you reset.
 - **Daily mission:** one mission picked for today, with bonus XP.
 - **Recall challenges:** missions you solved days ago come back without hints or theory (spaced
   repetition). Solving them keeps knowledge from fading.
-- **Interview Mode:** 3 random solved missions against a 10-minute clock.
+- **Interview Mode:** practice interviews (fix a broken machine, answer the interviewer's follow-ups, read the
+  debrief; the fix counts 70%, the answers 30%, 70% passes), and a replay of 3 random solved missions against a
+  10-minute clock.
 - **Badges:** first mission, Linux graduate, CrashLoop fixer, Infrastructure coder, Hardened, Pager hero,
   Boss slayer, Hint-free, streak badges and more — see Profile.
 - **Moments:** reaching a new level, a streak milestone (3, 7, 14, 30… days) or a new badge shows a short
@@ -168,15 +170,16 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 | Linux | files, permissions, users and sudo, processes, text processing (grep, sed, awk, sort, uniq, wc, find, xargs, jq…), bash scripting, cron and logrotate, systemd (`systemctl`, `journalctl`, unit files), networking (`ss`, `ip`, `dig`, `ping`, `curl`), routing between networks (`ip addr/route`, `sysctl`, `netplan`), nginx (reverse proxy, load balancing, HTTPS/TLS with SNI and redirects), iptables/ufw, BIND DNS servers, disks (`parted`, `fdisk`, `mkfs`, `mount`, `/etc/fstab`, LVM, swap) and performance (`df`, `du`, `lsof`, `top`, `free`), `apt`, PostgreSQL (`psql`, `pg_dump`/`pg_restore`, pg_hba.conf) |
 | Containers | `docker` run/ps/logs/exec/build/volumes/networks/ports, Dockerfiles, `docker compose` |
 | Git | the full local workflow, branches, merges and conflicts, rebase, stash, remotes with push/pull/PRs |
-| Kubernetes | a 3-node cluster: Deployments, Services, ConfigMaps/Secrets, probes, storage, StatefulSets, Jobs, HPA, Ingress, NetworkPolicies, RBAC, Helm, PodDisruptionBudgets and `kubectl drain`, Chaos Mesh experiments, an Istio service mesh (`istioctl`, VirtualServices, DestinationRules, mTLS), TLS at the Ingress and cert-manager with a simulated Let's Encrypt (`cmctl`, `kubectl wait`), the Gateway API (Envoy Gateway: Gateways, HTTPRoutes, ReferenceGrants), Kustomize (`kubectl apply -k`), ResourceQuota/LimitRange; kubeadm clusters with nodes you `ssh` to (kubelet, static pods, etcd backup/restore, `kubeadm upgrade`, `crictl`); security: Pod Security Admission, audit logs, encryption at rest, AppArmor, ValidatingAdmissionPolicy, RuntimeClass/gVisor, Falco |
+| Kubernetes | a 3-node cluster: Deployments, Services, ConfigMaps/Secrets, probes, storage, StatefulSets, Jobs, HPA, Ingress, NetworkPolicies, RBAC, Helm, PodDisruptionBudgets and `kubectl drain`, Chaos Mesh experiments, an Istio service mesh (`istioctl`, VirtualServices, DestinationRules, mTLS), TLS at the Ingress and cert-manager with a simulated Let's Encrypt (`cmctl`, `kubectl wait`), the Gateway API (Envoy Gateway: Gateways, HTTPRoutes, ReferenceGrants), Kustomize (`kubectl apply -k`), ResourceQuota/LimitRange; kubeadm clusters with nodes you `ssh` to (kubelet, static pods, etcd backup/restore, `kubeadm upgrade`, `crictl`); security: Pod Security Admission, audit logs, encryption at rest, AppArmor, ValidatingAdmissionPolicy, Kyverno policies (validate, mutate, Audit/Enforce, policy reports, the `kyverno` CLI), RuntimeClass/gVisor, Falco |
 | Delivery | GitHub Actions and GitLab CI pipelines (`gh`, `glab`), a container registry, deployment strategies, Argo CD |
 | Cloud & IaC | a mock AWS account (`aws` CLI: IAM users, policies and roles with real policy evaluation and `sts assume-role`, S3, EC2/VPC with NAT gateways, load balancers and Auto Scaling, RDS for PostgreSQL, CloudWatch metrics/alarms/logs, SNS, Lambda (Python handlers), EventBridge schedules, Cost Explorer, Budgets, tagging) that bills every resource, Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles), Packer golden images, Crossplane (providers, XRDs, Compositions, claims — an internal developer platform) |
 | Observability | Prometheus/PromQL (`promtool`), alert and recording rules, Alertmanager (`amtool`), Loki logs (`logcli`); 31 days of metric history for 30-day SLO windows |
 | Security | `trivy` (images, IaC, secrets, SBOMs), `gitleaks`, `syft` SBOMs, `cosign` signatures and attestations, `openssl` and TLS, `ufw`, `sshd`, key rotation, HashiCorp Vault (KV, policies, AppRole, seal/unseal) |
 | Data & streaming | PostgreSQL operations, Kafka (topics, partitions, consumer groups, brokers) |
 | Site Reliability Engineer (roadmap) | the operations lessons of the DevOps roadmap (shared, with shared progress) plus SLOs and error budgets (SLI queries, recording rules, multi-window burn-rate alerts, budget left) and on call (triage, rollback, postmortem) |
-| Platform Engineer (roadmap) | the Kubernetes, delivery and infrastructure lessons of the DevOps roadmap (shared, with shared progress), its capstones and exams; multi-tenancy (namespaces, quotas, group RBAC, network fences), golden paths (Kustomize) and guardrails (ValidatingAdmissionPolicy) |
+| Platform Engineer (roadmap) | the Kubernetes, delivery and infrastructure lessons of the DevOps roadmap (shared, with shared progress), its capstones and exams; multi-tenancy (namespaces, quotas, group RBAC, network fences), golden paths (Kustomize) and guardrails (ValidatingAdmissionPolicy, Kyverno) |
 | Cloud Engineer (roadmap) | the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap (shared progress), plus five lessons of its own (IAM least privilege, VPC design, load balancing and Auto Scaling, RDS, CloudWatch alarms and Lambda) and two Terraform projects: a landing zone (state, network, IAM, budget, drift) and a three-tier shop (RDS, ALB + Auto Scaling, alarms, nightly snapshots, a game day) |
+| Linux System Administrator (roadmap) | the Linux lessons of the DevOps roadmap in a sysadmin's order (shared progress): the shell, services, performance and scripts, users and cron, disks and LVM, web servers and HTTPS, routing, firewalls and DNS, Ansible; the build-a-server project and the LFCS-style practice exam |
 | ML Engineer (roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
 
 The full list — every command, AWS service, Terraform resource, Kubernetes kind and package — is in
@@ -231,13 +234,14 @@ The **Start here** tab has these paths step by step, with your progress and a bu
 4. Git (fundamentals, branching, remotes).
 5. Kubernetes: Pods & Deployments → Services & Config → Probes & Debugging → Storage → Scheduling →
    Quotas & Limits → Ingress & Network Policies → RBAC & Helm → Kustomize → Workload Security →
-   Runtime & Supply Chain → Cluster Maintenance (plus service mesh, cert-manager, Gateway API).
+   Runtime & Supply Chain → Policy as Code (Kyverno) → Cluster Maintenance (plus service mesh, cert-manager, Gateway API).
 6. CI/CD, deployment strategies and GitOps.
 7. AWS → Terraform basics → Terraform patterns → Ansible → Packer → Crossplane → FinOps.
 8. Observability → Security → Incident Response, then Vault, PostgreSQL, Kafka and chaos engineering.
 
 **For an exam:** LFCS → the Linux track and the LFCS practice exam. CKA/CKAD/CKS → the Kubernetes track,
 the practice exams, then the **exam simulators** (*Exams → Simulators*), which run in exam conditions.
+On the SRE and Platform Engineer paths, *Exams* also has a practice exam drawn from that path's own lessons.
 
 Do the theory knowledge checks alongside (they're short), take the daily mission, and run an Interview
 Mode session once a week. Aim for "no hints, within par" on the second pass.

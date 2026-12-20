@@ -12,6 +12,9 @@ import type { Plugin } from 'vite';
 
 const ID = 'virtual:lesson-index';
 const RESOLVED = '\0' + ID;
+/** Step 164: the interview scenarios' list, a module of its own so the first load does not carry it. */
+const INTERVIEWS = 'virtual:interview-index';
+const RESOLVED_INTERVIEWS = '\0' + INTERVIEWS;
 
 interface RawLesson {
   id: string;
@@ -35,8 +38,25 @@ export function lessonIndex(): Plugin {
       );
   return {
     name: 'opsipelago-lesson-index',
-    resolveId: (id) => (id === ID ? RESOLVED : undefined),
+    resolveId: (id) => (id === ID ? RESOLVED : id === INTERVIEWS ? RESOLVED_INTERVIEWS : undefined),
     load(id) {
+      if (id === RESOLVED_INTERVIEWS) {
+        const list = readdirSync(root)
+          .filter((d) => statSync(join(root, d)).isDirectory() && existsSync(join(root, d, 'interviews')))
+          .sort()
+          .flatMap((roadmap) =>
+            readdirSync(join(root, roadmap, 'interviews'))
+              .filter((f) => f.endsWith('.yaml'))
+              .sort()
+              .map((f) => {
+                const path = join(root, roadmap, 'interviews', f);
+                this.addWatchFile(path);
+                const s = parse(readFileSync(path, 'utf8')) as { id: string; title: string; role: string; roadmaps: string[]; minutes: number; xp: number; summary: string; followUps?: unknown[] };
+                return { id: s.id, roadmap, file: `./${roadmap}/interviews/${f}`, title: s.title, role: s.role, roadmaps: s.roadmaps, minutes: s.minutes, xp: s.xp, summary: s.summary, followUps: (s.followUps ?? []).length };
+              }),
+          );
+        return `export default ${JSON.stringify(list)};`;
+      }
       if (id !== RESOLVED) return;
       const index = files().map(({ roadmap, path }) => {
         this.addWatchFile(path);
@@ -91,8 +111,10 @@ export function lessonIndex(): Plugin {
     },
     handleHotUpdate({ file, server }) {
       if (!file.startsWith(root) || !file.endsWith('.yaml')) return;
-      const mod = server.moduleGraph.getModuleById(RESOLVED);
-      if (mod) server.moduleGraph.invalidateModule(mod);
+      for (const r of [RESOLVED, RESOLVED_INTERVIEWS]) {
+        const mod = server.moduleGraph.getModuleById(r);
+        if (mod) server.moduleGraph.invalidateModule(mod);
+      }
     },
   };
 }

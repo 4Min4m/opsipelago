@@ -1,0 +1,113 @@
+id: leaked-key
+title: A cloud key pushed to GitHub
+role: DevSecOps engineer
+roadmaps: [devops, cloud, platform]
+minutes: 20
+xp: 150
+summary: An AWS access key was committed and pushed to the shared repository an hour ago. Contain it in the right order, clean up the code, and make sure the next one is caught before it is pushed.
+opening: |
+  "A developer just messaged: 'I think I pushed our deploy key to GitHub, can I just delete the line?'
+  The repository is `acme/billing`. You have the AWS CLI with admin rights and a clone of the repo.
+  What do you do, and in what order?"
+prompt: |
+  **Make the leaked key useless, then get it out of the code on `main`, and stop the next one before
+  it is committed.**
+
+  The key belongs to the IAM user `deploy-bot`. You're in a clone of `acme/billing` (you can push).
+  The app reads its credentials from the environment; it doesn't need them in the file. Keep the
+  `deploy-bot` user: other systems deploy with it.
+initialState:
+  aws:
+    users: { student: ["*"], deploy-bot: ["s3:*", "lambda:*"] }
+    keys:
+      __LEAKED_AWS_KEY_ID__: { secret: "__LEAKED_AWS_SECRET__", user: deploy-bot }
+  gitHosted:
+    - url: https://github.com/acme/billing.git
+      message: Billing service
+      files:
+        app.py: |
+          import os
+          BUCKET = os.environ["INVOICE_BUCKET"]
+        deploy/settings.yaml: |
+          region: us-east-1
+          bucket: acme-invoices
+  setup:
+    - git clone -q https://github.com/acme/billing.git
+    - cd billing
+    - "printf 'region: us-east-1\\nbucket: acme-invoices\\naws_access_key_id: __LEAKED_AWS_KEY_ID__\\naws_secret_access_key: __LEAKED_AWS_SECRET__\\n' > deploy/settings.yaml"
+    - git commit -qam "Deploy settings for the new pipeline"
+    - git push -q
+  cwd: /home/student/billing
+validator:
+  checks:
+    - type: anyOf
+      checks:
+        - { type: awsKey, id: __LEAKED_AWS_KEY_ID__, status: Inactive }
+        - { type: awsKey, id: __LEAKED_AWS_KEY_ID__, exists: false }
+      message: The leaked key must be deactivated or deleted; anyone may have copied it already.
+    - type: not
+      check: { type: gitRemote, url: "https://github.com/acme/billing.git", file: deploy/settings.yaml, regex: aws_secret_access_key }
+      message: The key should be out of the file on main (and the fix pushed).
+    - type: gitRemote
+      url: https://github.com/acme/billing.git
+      file: .pre-commit-config.yaml
+      text: gitleaks
+      message: "Add gitleaks to the team's pre-commit config (`.pre-commit-config.yaml`) and push it, so the next key is stopped before it's committed."
+  guards:
+    - type: awsResource
+      kind: user
+      where: { name: deploy-bot }
+      message: Other systems deploy as deploy-bot; rotate its key, don't delete the user.
+par: 10
+solution:
+  - gitleaks git -v || true
+  - aws iam list-access-keys --user-name deploy-bot
+  - aws iam create-access-key --user-name deploy-bot
+  - aws iam update-access-key --user-name deploy-bot --access-key-id __LEAKED_AWS_KEY_ID__ --status Inactive
+  - sed -i '/^aws_/d' deploy/settings.yaml
+  - "printf 'repos:\\n  - repo: https://github.com/gitleaks/gitleaks\\n    rev: v8.21.2\\n    hooks:\\n      - id: gitleaks\\n' > .pre-commit-config.yaml"
+  - git add .pre-commit-config.yaml
+  - 'git commit -qam "Remove credentials from deploy settings (key rotated); scan commits with gitleaks"'
+  - git push -q
+followUps:
+  - kind: single
+    prompt: "The developer asked \"can I just delete the line?\" Why is that not enough on its own?"
+    options:
+      - "The key stays in the Git history, in every clone and fork, and bots scan public pushes within minutes; only deactivating it stops its use"
+      - "Deleted lines come back after a week"
+      - "GitHub forbids deleting lines with keys"
+      - "It is enough if the repository is private"
+    answer: 0
+    explain: "A pushed secret must be treated as stolen. Removing it from the latest file changes nothing for whoever copied it; rotation (new key in, old key out) is the step that actually contains the leak. Rewriting history with `git filter-repo` is optional cleanup afterwards, and every clone must be replaced."
+  - kind: single
+    prompt: In which order do you do the steps?
+    options:
+      - "Create the replacement key, deactivate the leaked one, check its use in CloudTrail, then clean up the code"
+      - "Clean up the code, then deactivate the key next sprint"
+      - "Delete the repository first"
+      - "Rewrite the Git history, then rotate the key"
+    answer: 0
+    explain: "Containment first, and with a replacement ready so deployments don't break. Then look at what the key did while it was exposed (CloudTrail by access key id) before calling it closed. Code cleanup and prevention come after."
+  - kind: single
+    prompt: What is the better long-term fix for a deploy pipeline that needs AWS access?
+    options:
+      - "No long-lived keys at all: the CI assumes an IAM role through OIDC and gets short-lived credentials"
+      - "Keep the key in the repository, but encrypted with base64"
+      - "Rotate the key once a year"
+      - "Give the key fewer characters"
+    answer: 0
+    explain: "With OIDC federation the pipeline proves who it is and receives credentials that expire in an hour; there is nothing long-lived to leak. Secret scanning in pre-commit hooks and in CI (push protection) remains the safety net."
+rubric:
+  - "Treated the key as compromised and contained it first: a new key created, the leaked one deactivated."
+  - "Kept the `deploy-bot` user, so other deployments keep working with the new key."
+  - "Removed the credentials from the file and pushed the fix."
+  - "Added a guard against the next leak for the whole team (gitleaks in the shared pre-commit config, push protection in CI)."
+  - "Mentioned checking CloudTrail for the key's use, and moving the pipeline to short-lived credentials."
+debrief: |
+  The commit "Deploy settings for the new pipeline" put `deploy-bot`'s access key and secret into
+  `deploy/settings.yaml` on `main`. From the moment of the push it has to be treated as stolen.
+
+  This is a question about order and calm. A strong answer contains first (rotate, with the replacement
+  ready), investigates (what did the key do?), cleans up, and then prevents: a hook or push protection,
+  and no long-lived keys in pipelines at all. "Just delete the line" is the answer interviewers hope you
+  will not give.

@@ -20,17 +20,18 @@ Everything the app contains and simulates, listed from the source itself. For ho
 
 | What | Count |
 |---|---|
-| Roadmaps (career paths) | 5 |
-| Lessons in the shared library | 94 |
-| Guided missions | 234 |
-| Free missions | 45 |
-| Boss fights | 74 |
-| Knowledge checks (quizzes) | 100 |
+| Roadmaps (career paths) | 6 |
+| Lessons in the shared library | 95 |
+| Guided missions | 237 |
+| Free missions | 46 |
+| Boss fights | 75 |
+| Knowledge checks (quizzes) | 101 |
 | Capstone projects | 5 (28 stages) |
-| Practice exams | 6 |
+| Practice exams | 8 |
 | Exam simulators | 3 (49 tasks) |
-| Terminal commands | 237 |
-| Kubernetes kinds | 57 |
+| Practice interviews | 14 |
+| Terminal commands | 238 |
+| Kubernetes kinds | 61 |
 | Terraform resource types | 52 |
 | Installable packages (apt) | 20 |
 
@@ -43,7 +44,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-70 lessons (70 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
+71 lessons (71 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -113,6 +114,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🚪 Gateway API | `gateway-api` | 3 guided, 1 boss, 1 quiz |
 | 🛡️ Workload security | `k8s-security` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔏 Runtime & supply-chain security | `k8s-runtime-security` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📏 Policy as code (Kyverno) | `policy-as-code` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔧 Cluster maintenance | `cluster-maintenance` | 5 guided, 1 free, 1 boss, 1 quiz |
 | 🧩 Kustomize | `kustomize` | 3 guided, 1 free, 1 boss, 1 quiz |
 
@@ -159,7 +161,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-29 lessons (2 from its own folder, 27 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `lfcs`, `cka`. Exam simulators: `cka-sim`.
+29 lessons (2 from its own folder, 27 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
@@ -214,7 +216,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-37 lessons (2 from its own folder, 35 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `cka`, `terraform`. Exam simulators: `cka-sim`.
+38 lessons (2 from its own folder, 36 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -282,6 +284,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 |---|---|---|
 | 🏘️ Multi-tenancy — onboard a team onto a shared cluster | `pe-tenancy` | 4 guided, 1 boss, 1 quiz |
 | 🛤️ Golden paths and guardrails | `pe-golden-paths` | 4 guided, 1 boss, 1 quiz |
+| 📏 Policy as code (Kyverno) | `policy-as-code` | 3 guided, 1 free, 1 boss, 1 quiz |
 
 ### ☁️ Cloud Engineer (`cloud`)
 
@@ -334,6 +337,56 @@ AWS accounts done right: IAM least privilege, VPC design, Terraform and golden i
 | 🏗️ Terraform patterns & state | `terraform-patterns` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 📦 Golden images with Packer | `packer` | 3 guided, 1 boss, 1 quiz |
 | 📦 Configuration management with Ansible | `ansible` | 3 guided, 1 free, 1 boss, 1 quiz |
+
+### 🖥️ Linux System Administrator (`linux`)
+
+One Linux server end to end: the shell, services, users and scheduled jobs, disks and LVM, web servers, networks, firewalls and DNS, then automation with Ansible.
+
+19 lessons (0 from its own folder, 19 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: none.
+
+**Theory & interviews** — Knowledge checks on the ideas behind running systems. Open any time.
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🧭 Core concepts & culture | `foundations` | 3 quiz |
+| 🧭 Networking fundamentals | `networking` | 5 quiz |
+
+**The shell** — Files, permissions, processes and text
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📁 Finding your way around | `linux-basics` | 2 guided |
+| 📁 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
+| 📁 Processes & signals | `processes` | 1 guided, 1 free |
+| 📁 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
+
+**Running the system** — Services, performance, scripts, users, jobs and disks
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🛠️ Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🛠️ Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
+| 📊 Performance & disks | `performance` | 2 guided, 2 boss, 1 quiz |
+| 📊 Bash scripting | `bash-scripting` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 👥 Users, groups and sudo | `users-sudo` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 👥 Scheduled jobs and log rotation | `cron-logs` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 💽 Disks, LVM & Swap | `storage-lvm` | 4 guided, 1 free, 1 boss, 1 quiz |
+
+**Network services** — Web servers, routing, firewalls and DNS
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🌍 Reverse proxies and load balancing | `web-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🌍 HTTPS with nginx | `https-nginx` | 3 guided, 1 boss, 1 quiz |
+| 🧱 Linux networking | `linux-networking` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🧱 Firewalls with iptables | `firewalls` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🧱 Running a DNS server | `dns-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
+
+**Automation** — The same server, described as code
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📜 Configuration management with Ansible | `ansible` | 3 guided, 1 free, 1 boss, 1 quiz |
 
 ### 🧠 ML Engineer (`ml-engineer`)
 
@@ -411,6 +464,8 @@ Timed, no hints, tasks drawn from the lessons of the listed branches.
 | Kubernetes security specialist | `cks` | CKS | 6 | 45 | 67% |
 | Terraform practitioner | `terraform` | Terraform Associate | 5 | 30 | 70% |
 | AWS operations | `aws` | AWS SAA / DevOps Engineer | 4 | 25 | 72% |
+| Site reliability engineering | `sre-practice` | hands-on SRE interviews | 6 | 45 | 66% |
+| Platform engineering | `platform-practice` | hands-on platform engineering interviews | 6 | 45 | 66% |
 
 ### Exam simulators
 
@@ -421,6 +476,27 @@ Fixed task sets on kubeadm clusters, scored per task.
 | Kubernetes administrator — exam simulator | `cka-sim` | CKA | 18 | 120 | 66% |
 | Kubernetes application developer — exam simulator | `ckad-sim` | CKAD | 17 | 120 | 66% |
 | Kubernetes security specialist — exam simulator | `cks-sim` | CKS | 14 | 120 | 67% |
+
+### Practice interviews
+
+Interview Mode: a broken machine, the interviewer's opening line, follow-up questions, a rubric and a debrief.
+
+| Interview | Id | Role | Offered on | Minutes | Follow-ups |
+|---|---|---|---|---|---|
+| The alert that never fired | `alert-never-fires` | Site reliability engineer | sre, devops | 20 | 3 |
+| The build is red | `build-red` | Junior DevOps engineer | devops, platform | 20 | 3 |
+| The release that crash-loops | `crashloop` | Kubernetes administrator | devops, sre, platform | 25 | 3 |
+| Disk full at 2 a.m. | `disk-full` | Junior DevOps engineer | devops, linux, sre | 20 | 3 |
+| Drift in production | `drift-in-production` | Platform engineer | platform, devops, sre | 25 | 3 |
+| Errors after a deploy | `errors-after-deploy` | Site reliability engineer | sre, devops, platform | 25 | 3 |
+| A cloud key pushed to GitHub | `leaked-key` | DevSecOps engineer | devops, cloud, platform | 20 | 3 |
+| The Service with no endpoints | `no-endpoints` | Kubernetes administrator | devops, platform, sre | 20 | 3 |
+| Pods stuck in Pending | `pending-pods` | Kubernetes administrator | devops, platform, sre | 20 | 3 |
+| The private server can't reach the internet | `private-no-internet` | Cloud engineer | cloud, devops | 25 | 3 |
+| The public S3 bucket | `public-bucket` | Cloud engineer | cloud, devops | 20 | 3 |
+| A team can't deploy | `team-cant-deploy` | Platform engineer | platform, devops | 20 | 3 |
+| An unsigned image in production | `unsigned-image` | DevSecOps engineer | devops, platform, sre | 25 | 3 |
+| The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud | 20 | 3 |
 
 ## 4. Commands
 
@@ -603,6 +679,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `kubeadm` | kubeadm on a cluster node: upgrade plan\|apply\|node, token create --print-join-command, certs check-expiration |
 | `kubectl` | control the (simulated) Kubernetes cluster |
 | `kustomize` | build Kubernetes manifests from a kustomization (bases, overlays, patches, generators) |
+| `kyverno` | Kyverno CLI: apply policies to resource files |
 | `node` | Node.js (simulated: --version only) |
 | `npm` | Node.js package manager (simulated: ci, install, test, run) |
 
@@ -803,6 +880,8 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | GatewayClass | `gateway.networking.k8s.io/v1` | gc | cluster (CRD) |
 | HTTPRoute | `gateway.networking.k8s.io/v1` |  | namespaced (CRD) |
 | ReferenceGrant | `gateway.networking.k8s.io/v1beta1` | refgrant | namespaced (CRD) |
+| ClusterPolicy | `kyverno.io/v1` | cpol | cluster (CRD) |
+| Policy | `kyverno.io/v1` | pol | namespaced (CRD) |
 | DestinationRule | `networking.istio.io/v1` | dr | namespaced (CRD) |
 | VirtualService | `networking.istio.io/v1` | vs | namespaced (CRD) |
 | Ingress | `networking.k8s.io/v1` | ing | namespaced |
@@ -833,6 +912,8 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | Secret | `v1` |  | namespaced |
 | Service | `v1` | svc | namespaced |
 | ServiceAccount | `v1` | sa | namespaced |
+| ClusterPolicyReport | `wgpolicyk8s.io/v1alpha2` | cpolr | cluster (CRD) |
+| PolicyReport | `wgpolicyk8s.io/v1alpha2` | polr | namespaced (CRD) |
 
 ### Installable packages (`apt-get install`)
 
@@ -894,7 +975,7 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
 | git | `gitRepo`, `gitBranch`, `gitHead`, `gitClean`, `gitCommit`, `gitFile`, `gitHistory`, `gitTracked`, `gitRemote`, `gitStash` | `gitHosted` |
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
-| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi` |
+| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `logqlMatches`, `alertState`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |

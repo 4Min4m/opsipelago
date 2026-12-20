@@ -7,21 +7,21 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-94 lessons in one library across 5 roadmaps (DevOps 70, SRE 29, Platform 37, Cloud 26, ML 14); 279 hands-on
-missions, 74 boss fights, 100 knowledge checks; 5 capstones; 6 practice exams; 3 exam simulators (CKA/CKAD/CKS
+95 lessons in one library across 6 roadmaps (DevOps 71, SRE 29, Platform 38, Cloud 26, Linux 19, ML 14); 283 hands-on
+missions, 75 boss fights, 101 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
 style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
-forge). Interview Mode picks 3 missions you already solved; there are **no authored interview scenarios**.
+forge). Interview Mode offers authored practice interviews (14, steps 164–165) next to a replay of 3 missions you already solved.
 
 Known thin spots (from Checkpoints 7–12): the ML roadmap (10 of 14 lessons are theory only), placeholder theory in
-DevOps lessons 50–53, no traces in observability, AWS only (no Azure/GCP), no SRE or Platform practice exam,
+DevOps lessons 50–53, no traces in observability, AWS only (no Azure/GCP),
 Learn prose never reviewed.
 
 ## 1. New roadmaps (each is mostly a `roadmaps.ts` entry that borrows lessons)
 
 | # | Roadmap | Reuses | New content needed | Effort |
 |---|---|---|---|---|
-| 1.1 | **DevSecOps / Security Engineer** | workload security, runtime & supply chain (trivy, cosign, SBOM), Falco, Vault + `vault-ui`, gitleaks, ufw/sshd, IAM least privilege, network policies, RBAC | 2 own lessons: *policy as code* (Kyverno or Gatekeeper on the kube core, like VAP) and *security in CI* (SAST/secret scanning gates on the forge, signed images enforced at admission); a "breach week" boss | M — best reuse of all |
-| 1.2 | **Linux System Administrator** (LFCS-style) | every Linux, networking, storage/LVM, systemd, cron, users, nginx, DNS, firewall lesson + the build-a-server capstone + LFCS practice exam | an LFCS-style **exam simulator** (3.2) | S |
+| 1.1 | **DevSecOps / Security Engineer** | workload security, runtime & supply chain (trivy, cosign, SBOM), Falco, Vault + `vault-ui`, gitleaks, ufw/sshd, IAM least privilege, network policies, RBAC | 2 own lessons: *policy as code* (✅ step 166, `policy-as-code`, Kyverno) and *security in CI* (SAST/secret scanning gates on the forge, signed images enforced at admission); a "breach week" boss | M — best reuse of all |
+| 1.2 | ✅ **Linux System Administrator** (LFCS-style; step 163, the roadmap; its exam simulator is still 3.2) | every Linux, networking, storage/LVM, systemd, cron, users, nginx, DNS, firewall lesson + the build-a-server capstone + LFCS practice exam | an LFCS-style **exam simulator** (3.2) | S |
 | 1.3 | **Database Reliability Engineer** | PostgreSQL, Kafka, RDS, backups, storage, observability, on-call | 2 lessons: *Postgres replication & failover* (a replica on a second machine), *migrations without downtime*; a capstone "the slow database" | M |
 | 1.4 | **Junior / career changer** ("first 90 days") | Base Camp lessons in a gentler order + theory lessons | 1 orientation lesson (how teams ship software, tickets, on-call etiquette), quiz-heavy | S |
 | 1.5 | **ML Engineer, part 2 (MLOps)** | existing 4 hands-on ML lessons, MLflow, DVC, docker, kube, monitoring | notebook missions for the 10 theory lessons; an MLOps capstone (train → register → serve → drift alarm) | L |
@@ -32,7 +32,7 @@ Learn prose never reviewed.
 |---|---|---|---|---|
 | 2.1 | **Distributed tracing** (OpenTelemetry spans, a trace view, latency by span) | SRE, DevOps observability | new `obs/traces.ts` model next to metrics/logs + a Tempo/Jaeger-like page in the browser | M |
 | 2.2 | **`kubectl debug` / `explain` / ephemeral containers** | DevOps, SRE, CKA/CKAD | small: kube core already has pods/exec | S |
-| 2.3 | **Policy as code** (Kyverno or Gatekeeper) | Platform, DevSecOps | reuse the VAP admission hook | M |
+| 2.3 | ✅ **Policy as code** (Kyverno; step 166, lesson `policy-as-code`) | Platform, DevSecOps | `sim/kyverno/` on the VAP admission hook; Gatekeeper not simulated | M |
 | 2.4 | **certbot for nginx** (HTTP-01 against the simulated Let's Encrypt) | DevOps Linux/web | reuse cert-manager's ACME + nginx TLS | S |
 | 2.5 | **Redis** (cache, persistence, eviction) | DevOps, DBRE | new small server like `pg/` | M |
 | 2.6 | **NFS, RAID (mdadm), LUKS** | Linux SysAdmin | extend `storage/` | M |
@@ -43,7 +43,7 @@ Learn prose never reviewed.
 
 | # | Exam | Notes | Effort |
 |---|---|---|---|
-| 3.1 | **SRE practice exam** and **Platform practice exam** | drawn from those roadmaps' lessons (same engine as the 6 existing ones) | S |
+| 3.1 | ✅ **SRE practice exam** and **Platform practice exam** (step 162) | drawn from those roadmaps' branches, web-UI lessons left out (the exams test the command line) | S |
 | 3.2 | **Linux admin exam simulator** (LFCS-style, ~18 tasks on several machines) | engine exists (`examSim.ts`) | M |
 | 3.3 | **Terraform exam simulator** (hands-on tasks with state, modules, imports) | engine exists | M |
 | 3.4 | **Observability practice exam** (PromQL, LogQL, alerting; Prometheus-Certified-Associate-style multiple choice + hands-on) | quiz engine + checks exist | S |
@@ -66,16 +66,17 @@ All of them use the original "simulated console" language from the redesign, the
 
 ## 5. Interview scenarios (authored, not random)
 
-Today Interview Mode replays 3 random solved missions in 10 minutes. Proposed: **authored scenarios**, each a
-broken starting state + an interviewer's opening line + 2–3 follow-up questions (quiz) + a rubric shown at the
-end. Same engine (MissionSession + quiz), a new `interviews/` content folder, 3–4 per roadmap:
+✅ **Done in steps 164 (engine + 2) and 165 (12 more).** Each is a broken starting state + an interviewer's opening
+line + follow-up questions (one answer each) + a rubric and a debrief at the end, in `src/content/<roadmap>/interviews/`;
+Interview Mode lists the active path's scenarios by role above the random replay. The list below is marked: ✅ written,
+⏳ still open (S each, whenever wanted):
 
-- **Junior DevOps:** "the website is down" (nginx + systemd), "the build is red" (CI secret), "disk full at 2 a.m."
-- **SRE:** "error rate doubled after a deploy" (metrics + logs + rollback), "the alert that never fires", "write the postmortem timeline"
-- **Platform:** "a team can't deploy" (quota/RBAC/VAP), "drift in production" (Argo CD), "noisy neighbour"
-- **Cloud:** "the bill tripled" (FinOps), "the private instance can't reach the internet" (NAT/SG), "public S3 bucket"
-- **Kubernetes:** "CrashLoopBackOff", "pending pods" (scheduling/taints), "service has no endpoints"
-- **Security:** "leaked key in the repo", "unsigned image in the cluster"
+- **Junior DevOps:** ✅ "the website is down" (nginx + systemd), ✅ "the build is red" (CI secret), ✅ "disk full at 2 a.m."
+- **SRE:** ✅ "errors after a deploy" (metrics + logs + rollback), ✅ "the alert that never fired", ⏳ "write the postmortem timeline"
+- **Platform:** ✅ "a team can't deploy" (quota + LimitRange), ✅ "drift in production" (Argo CD), ⏳ "noisy neighbour"
+- **Cloud:** ⏳ "the bill tripled" (FinOps), ✅ "the private server can't reach the internet" (NAT route), ✅ "the public S3 bucket"
+- **Kubernetes:** ✅ "CrashLoopBackOff" (as "the release that crash-loops"), ✅ "pods stuck in Pending" (cordon + taint), ✅ "the Service with no endpoints"
+- **Security:** ✅ "a cloud key pushed to GitHub", ✅ "an unsigned image in production"
 
 Effort: M for the engine and the first 6, then S per scenario. This is the most job-relevant feature after launch.
 
@@ -109,7 +110,7 @@ What is thinner, in order of impact:
    "incident week" capstone for SRE, and no practice exam drawn from the SRE or Platform lessons.
 4. **Breadth gaps a job may still ask for** (each one lesson or less): observability depth (traces;
    ✅ dashboards: Grafana, step 79), Azure/GCP (only AWS is simulated), Redis/MongoDB, `kubectl debug`/`explain`, RAID/LUKS/NFS,
-   Kyverno/Gatekeeper, certbot for nginx.
+   ~~Kyverno~~ (✅ step 166; Gatekeeper not simulated), certbot for nginx.
 5. **Learn prose is untested.** The examples are replayed by the tests; the explanations are not.
 
 ### 7.2 Open gaps (good first tasks, each small)
@@ -120,7 +121,7 @@ What is thinner, in order of impact:
   `dig` cannot query SOA records. Not simulated: `docker history`, `column`, `kubectl run --overrides`,
   `kubectl get managed`/`crd`, `kubectl api-resources --api-group`; the `alpine` image has no `wget`.
   (The Learn examples work around all of these; fixing them lets the examples show the usual command.)
-- **Kubernetes:** VPA, Kustomize components/remote bases, CRD authoring, Gatekeeper/Kyverno, keyless
+- **Kubernetes:** VPA, Kustomize components/remote bases, CRD authoring, Gatekeeper (✅ Kyverno, step 166; not its generate/verifyImages/CEL rules), keyless
   cosign and signature verification at admission, quota scopes, event aggregation ("x9 over 4m").
 - **Chaos/mesh:** NetworkChaos bandwidth/duplicate/corrupt, IOChaos/TimeChaos/HTTPChaos, Istio native
   sidecars.
@@ -194,6 +195,10 @@ that.
   that property.
 
 ## Recommended order after launch
+
+Since 2026-12-20 this order starts before launch, while the date is open: it is planned as steps 162–171 in
+[prelaunch/PLAN.md](prelaunch/PLAN.md) ("Before launch, while the date is open").
+
 
 1. **3.1 + 1.2** (cheap, fills obvious gaps), 2. **interview scenarios** (§5), 3. **1.1 DevSecOps** with 2.3,
 4. **4.7 Jenkins** (it fills the biggest CI gap a job asks about), 5. **2.1 + 4.3 tracing**, 6. **4.1 MLflow UI + 1.5**, then the rest by learner demand (GoatCounter page views and

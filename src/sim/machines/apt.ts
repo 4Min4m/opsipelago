@@ -161,7 +161,7 @@ export function aptInstall(state: SimState, names: string[], opts: { assumeYes?:
       return r;
     }
   }
-  p.todo.forEach((n, i) => r.out.push(`Get:${i + 1} ${MIRROR} noble-updates/main amd64 ${n} amd64 ${PACKAGES[n]?.version ?? '1.0'} [${(PACKAGES[n]?.size ?? 100) * 0.35} kB]`));
+  p.todo.forEach((n, i) => r.out.push(`Get:${i + 1} ${MIRROR} noble-updates/main amd64 ${n} amd64 ${PACKAGES[n]?.version ?? '1.0'} [${Math.round((PACKAGES[n]?.size ?? 100) * 0.35)} kB]`));
   r.out.push(`Fetched ${kb(Math.round(size * 0.35))} kB in 1s (${kb(Math.round(size * 0.3))} kB/s)`);
   const post: string[] = [];
   for (const n of p.todo) {

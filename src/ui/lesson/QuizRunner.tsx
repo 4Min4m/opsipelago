@@ -76,9 +76,11 @@ interface QuestionProps {
   answered: QuizSession['answered'];
   onSubmit: (r: Response) => void;
   onContinue: () => void;
+  /** `once`: a question asked a single time (interview follow-ups): no hearts, it does not come back. */
+  mode?: 'quiz' | 'once';
 }
 
-function QuestionView({ question: q, seed, answered, onSubmit, onContinue }: QuestionProps) {
+export function QuestionView({ question: q, seed, answered, onSubmit, onContinue, mode = 'quiz' }: QuestionProps) {
   const options = useMemo(() => ('options' in q ? shuffled(q.options, seed) : []), [q, seed]);
   const [single, setSingle] = useState<number | null>(null);
   const [multi, setMulti] = useState<number[]>([]);
@@ -213,10 +215,10 @@ function QuestionView({ question: q, seed, answered, onSubmit, onContinue }: Que
 
       {answered && (
         <div className={`quiz-feedback ${answered.correct ? 'right' : 'wrong'}`} role="status">
-          <strong>{answered.correct ? '✓ Correct' : '✗ Not quite (−1 ♥)'}</strong>
+          <strong>{answered.correct ? '✓ Correct' : mode === 'once' ? '✗ Not quite' : '✗ Not quite (−1 ♥)'}</strong>
           {!answered.correct && (
             <p>
-              Correct answer: <strong>{answered.correctAnswer}</strong>. This question will come back at the end.
+              Correct answer: <strong>{answered.correctAnswer}</strong>.{mode === 'quiz' && ' This question will come back at the end.'}
             </p>
           )}
           {answered.explain && <Markdown text={answered.explain} />}

@@ -485,6 +485,11 @@ export type Check = CheckBase &
     /** A Secret is stored encrypted in etcd (by `provider`, e.g. aescbc), or in plain text with `encrypted: false`. */
     /** The cluster's admission (ValidatingAdmissionPolicies, RuntimeClass) would (allowed: true) or would not admit `manifest` (YAML) created in `namespace`. */
     | { type: 'kubeAdmission'; manifest: string; namespace?: string; allowed: boolean }
+    /**
+     * Kyverno's policy report for a resource holds a result (pass, fail, warn, error, skip) for `policy`
+     * (and `rule`, e.g. `autogen-check-team`); `result: none` = no result for that policy at all.
+     */
+    | { type: 'kyvernoResult'; kind: string; name: string; namespace?: string; policy: string; rule?: string; result: 'pass' | 'fail' | 'warn' | 'error' | 'skip' | 'none' }
     | { type: 'kubeSecretEncrypted'; name: string; namespace?: string; provider?: string; encrypted?: boolean }
     /** A Helm release: its latest revision's status (default deployed), revision, chart version, or a computed value. */
     /** A token issued by `kubectl create token` for this ServiceAccount is still valid (not expired, account not deleted). */
@@ -679,6 +684,12 @@ export interface InitialStateSpec {
    * `eg`. Gateways get addresses 172.18.255.200 and up.
    */
   gatewayApi?: boolean;
+  /**
+   * Install Kyverno (namespace kyverno: admission, background, cleanup and reports controllers; the
+   * ClusterPolicy, Policy and PolicyReport CRDs). Its webhooks skip kube-system, kube-public,
+   * kube-node-lease and kyverno, and ReplicaSets, as in its default resource filters.
+   */
+  kyverno?: boolean;
   /** Argo CD Applications to create once it is installed (YAML). */
   argoApps?: string;
   /** Mission-defined container images in the cluster registry, by reference. */

@@ -6,6 +6,31 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-20** · [post] New lesson: **Policy as code with Kyverno**, on the DevOps and Platform Engineer paths. Write
+  a policy in Audit mode and read the policy reports to see who would fail, fix them and switch to Enforce, add
+  default resource requests by mutation, give one namespace an exception without opening a hole, and a boss: a
+  release whose rollout never starts although kubectl said nothing was wrong. The `kyverno` command line tool checks
+  files in a pipeline before they reach the cluster.
+
+- **2026-12-20** · [post] **14 practice interviews** in Interview Mode, two or three for each role: junior DevOps
+  (website down, red build, disk full at 2 a.m.), Kubernetes (crash-looping release, pods stuck in Pending, a Service
+  with no endpoints), SRE (errors after a deploy, the alert that never fired), platform (a team that can't deploy,
+  drift in production), cloud (a private server without internet, a public S3 bucket) and DevSecOps (a cloud key
+  pushed to GitHub, an unsigned image in production). Each one has a twist an interviewer would look for. The page
+  groups them by role.
+- **2026-12-20** · Installing a package in the terminal shows its download size as a whole number of kB (it could
+  show a long decimal).
+- **2026-12-20** · [post] **Practice interviews** in Interview Mode. An interviewer's opening line, a broken machine to
+  fix (a website down after a config change; a Kubernetes release that crash-loops), then follow-up questions about
+  what you did, and a debrief: your score, what a strong answer covers, and what was really wrong. Open to everyone,
+  no lessons needed first.
+- **2026-12-20** · [post] A sixth career path: **Linux System Administrator**, a new island on the map. The shell,
+  services, users and scheduled jobs, disks and LVM, web servers and HTTPS, routing, firewalls and DNS, then Ansible,
+  with a server-building project and an LFCS-style practice exam. Lessons you finished on other paths count here too.
+  On the map, three lessons four paths now share (networking, performance, Bash scripting) moved to Base Camp.
+- **2026-12-20** · [post] Two new practice exams: **Site reliability engineering** and **Platform engineering**, on
+  the SRE and Platform Engineer paths. Six hands-on tasks in 45 minutes, drawn from that path's own lessons, with a
+  score per area and the lesson to revisit.
 - **2026-12-20** · Links to Opsipelago shared on LinkedIn and elsewhere show a fuller preview: every page's title says
   "learn DevOps and more", every description is a full sentence or two, and the author is named.
 - **2026-12-20** · In Safari and Firefox, leaving a page while it is still loading no longer logs an error or flashes

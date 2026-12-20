@@ -13,6 +13,8 @@ export interface ExamDef {
   title: string;
   /** The certification it is modelled on (Opsipelago's exam is exam-style practice, not the real thing). */
   modelledOn: string;
+  /** Modelled on job interviews, not a certification: no trademark line (step 162). */
+  interviews?: true;
   description: string;
   /** Branches the tasks come from: the exam's domains. */
   branches: string[];
@@ -96,7 +98,40 @@ export const EXAMS: ExamDef[] = [
     passPercent: 72,
     xp: 120,
   },
+  {
+    id: 'sre-practice',
+    roadmap: 'sre',
+    title: 'Site reliability engineering',
+    modelledOn: 'hands-on SRE interviews',
+    interviews: true,
+    description: 'Services and networks on a server, performance and scripts, Kubernetes operations, observability, SLOs and error budgets, incident response, on-call and chaos experiments. Hands-on tasks only.',
+    branches: ['sre-services', 'sre-performance', 'sre-kubernetes', 'sre-observability', 'slo-error-budgets', 'sre-incidents', 'sre-oncall', 'sre-chaos'],
+    tasks: 6,
+    minutes: 45,
+    passPercent: 66,
+    xp: 200,
+  },
+  {
+    id: 'platform-practice',
+    roadmap: 'platform',
+    title: 'Platform engineering',
+    modelledOn: 'hands-on platform engineering interviews',
+    interviews: true,
+    description: 'Cluster capacity, traffic and access, CI/CD and GitOps delivery, Terraform, self-service with Crossplane, multi-tenancy and golden-path guardrails. Hands-on tasks only.',
+    branches: ['pe-cluster', 'pe-access', 'pe-ci', 'pe-gitops', 'pe-iac', 'pe-selfservice', 'pe-tenancy', 'pe-golden-paths'],
+    tasks: 6,
+    minutes: 45,
+    passPercent: 66,
+    xp: 220,
+  },
 ];
+
+/**
+ * Lessons played in the 🌐 Browser. Practice exams test the command line, like the six before step 162, so their
+ * missions are never exam tasks; web UIs stay in the lessons (`exams.test.ts` fails when a pooled mission points at
+ * the Browser).
+ */
+export const WEB_UI_LESSONS = ['cl-console', 'argocd-ui', 'prometheus-ui', 'headlamp-ui', 'vault-ui', 'loki-explore', 'github-ui', 'grafana-dashboards', 'grafana-alerting'];
 
 /** The practice exams a roadmap shows: its own, then the ones it borrows (`Roadmap.exams`). */
 export const examsOf = (roadmap: RoadmapId): ExamDef[] => {
@@ -113,11 +148,20 @@ export interface ExamTask {
   weight: number;
 }
 
-/** Every hands-on mission of the exam's branches (lessons of the exam's own roadmap folder). */
+/**
+ * Every hands-on mission of the exam's branches. A branch that lists its lessons (a roadmap that borrows from the
+ * library, step 162) gives those lessons, from any folder, minus the web-UI ones (`WEB_UI_LESSONS`); any other branch gives the lessons
+ * of the exam's own folder in it. A task's branch is the exam's domain.
+ */
 export function examPool(def: ExamDef, lessons: LessonMeta[]): ExamTask[] {
-  return lessons
-    .filter((l) => (l.roadmap ?? 'devops') === def.roadmap && def.branches.includes(l.branch))
-    .flatMap((l) => l.missions.filter((m) => m.type !== 'quiz').map((m) => ({ missionId: m.id, title: m.title, branch: l.branch, weight: m.xp })));
+  const roadmap = findRoadmap(def.roadmap);
+  return def.branches.flatMap((b) => {
+    const listed = roadmap.branches.find((x) => x.id === b)?.lessons;
+    const inBranch = listed
+      ? lessons.filter((l) => listed.includes(l.id) && !WEB_UI_LESSONS.includes(l.id))
+      : lessons.filter((l) => (l.roadmap ?? 'devops') === def.roadmap && l.branch === b);
+    return inBranch.flatMap((l) => l.missions.filter((m) => m.type !== 'quiz').map((m) => ({ missionId: m.id, title: m.title, branch: b, weight: m.xp })));
+  });
 }
 
 /** Deterministic random numbers (mulberry32), so a seed always gives the same exam. */

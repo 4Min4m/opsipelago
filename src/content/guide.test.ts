@@ -28,8 +28,8 @@ describe('"Start here" guides', () => {
     for (const e of [...guideCatalog('devops').exams, ...guideCatalog('devops').examSims]) expect(named, e.id).toContain(e.id);
   });
 
-  it('the SRE, Platform and Cloud guides walk the whole role in an order that unlocks', () => {
-    for (const id of ['sre', 'platform', 'cloud'] as const) {
+  it('the SRE, Platform, Cloud and Linux guides walk the whole role in an order that unlocks', () => {
+    for (const id of ['sre', 'platform', 'cloud', 'linux'] as const) {
       const g = guides.find((x) => x.roadmap === id)!;
       const inPath = new Set(g.paths[0].steps.map((s) => ('lesson' in s ? s.lesson : 'capstone' in s ? s.capstone : 'exam' in s ? s.exam : s.examSim)));
       const cat = guideCatalog(id);

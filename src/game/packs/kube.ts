@@ -6,6 +6,7 @@ import { installArgo } from '../../sim/kube/argocd';
 import { installChaosMesh } from '../../sim/kube/chaos';
 import { installCertManager, isrgRootPem } from '../../sim/certmanager';
 import { installGatewayApi } from '../../sim/gateway';
+import { installKyverno } from '../../sim/kyverno';
 import { Vfs } from '../../sim/vfs/vfs';
 import { installIstio } from '../../sim/kube/mesh';
 import { clusterOf, clusterSpec, createKubeState, putObj } from '../../sim/kube/cluster';
@@ -55,12 +56,13 @@ registerSeeder('kube', {
       state.clock += 300_000;
       for (const c of spec.kubeClusters) withContext(state, c.context, () => reconcile(state));
     }
-    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi) {
+    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi || spec.kyverno) {
       const ks = clusterOf(state);
       Object.assign(ks.images, spec.kubeImages ?? {});
       if (spec.argocd) installArgo(ks, state.clock);
       if (spec.chaosMesh) installChaosMesh(ks, state.clock);
       if (spec.gatewayApi) installGatewayApi(ks, state.clock);
+      if (spec.kyverno) installKyverno(ks, state.clock);
       if (spec.certManager) {
         installCertManager(ks, state.clock);
         // Every distribution's trust store carries the Let's Encrypt root.
@@ -88,7 +90,7 @@ registerSeeder('kube', {
         reconcile(state);
       }
       // Without setup commands the cluster still runs for `setupAge` before the learner arrives.
-      if ((spec.kubeManifests || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi) && !spec.setup?.length) {
+      if ((spec.kubeManifests || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi || spec.kyverno) && !spec.setup?.length) {
         state.clock += (spec.setupAge ?? 300) * 1000;
         reconcile(state);
       }

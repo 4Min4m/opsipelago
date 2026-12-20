@@ -74,3 +74,28 @@ export function docsProblems(d: DocsInput): string[] {
   if (statusFirstLoad(d.status) === null) out.push('STATUS.md: no "First load | N kB of 300 kB" row (scripts/check-bundle.mjs checks it after a build).');
   return out;
 }
+
+/**
+ * Old names (step 161): the product was DevQuest (`devopsquest.netlify.app`) until step 143. A document may still
+ * name it, but only where a reader can tell it is the past: the step logs (HISTORY, CHECKPOINT, PLAN) are exempt;
+ * a dated record carries the banner "Record, kept as written" near its top; anywhere else the line itself says so
+ * (renamed, until/since step, formerly, old, kept on purpose, or one of the file markers kept for old saves).
+ */
+export const OLD_NAME = /devquest|devopsquest|devops[- ]quest/i;
+const LOGS = ['docs/HISTORY.md', 'docs/CHECKPOINT.md', 'docs/prelaunch/PLAN.md'];
+const EXPLAINED = /renam|until step|since step|formerly|\bold\b|kept|never create|goatcounter|devquest-(tar|gzip|zip|docker)|DEVQUEST-PICKLE/i;
+export const RECORD_BANNER = 'Record, kept as written';
+
+/** Lines naming the old product as if it were current, as "path:line: text". */
+export function oldNameProblems(files: { path: string; text: string }[]): string[] {
+  const out: string[] = [];
+  for (const { path, text } of files) {
+    if (LOGS.includes(path)) continue;
+    const lines = text.split('\n');
+    if (lines.slice(0, 15).some((l) => l.includes(RECORD_BANNER))) continue;
+    lines.forEach((l, i) => {
+      if (OLD_NAME.test(l) && !EXPLAINED.test(l)) out.push(`${path}:${i + 1}: ${l.trim().slice(0, 120)}`);
+    });
+  }
+  return out;
+}

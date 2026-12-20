@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**365 of 365 pairs pass.**
+**379 of 379 pairs pass.**
 
 ## Dark theme
 
@@ -72,24 +72,28 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `text` #f3ead9 | `island-cloud-fill` #16303a | 11.58 | 4.5 | pass | boss HUD and island label on the cloud fill |
 | `text` #f3ead9 | `island-sre-fill` #3a1a24 | 12.99 | 4.5 | pass | boss HUD and island label on the sre fill |
 | `text` #f3ead9 | `island-platform-fill` #2b2414 | 12.88 | 4.5 | pass | boss HUD and island label on the platform fill |
+| `text` #f3ead9 | `island-linux-fill` #18233a | 13.12 | 4.5 | pass | boss HUD and island label on the linux fill |
 | `text` #f3ead9 | `island-ml-fill` #241d36 | 13.48 | 4.5 | pass | boss HUD and island label on the ml fill |
 | `island-basecamp` #9ccf74 | `island-basecamp-fill` #22301a | 7.70 | 3 | pass | basecamp island name / stat in stroke colour |
 | `island-devops` #ff8a4c | `island-devops-fill` #3b2618 | 6.09 | 3 | pass | devops island name / stat in stroke colour |
 | `island-cloud` #67b7c9 | `island-cloud-fill` #16303a | 6.06 | 3 | pass | cloud island name / stat in stroke colour |
 | `island-sre` #f07f9a | `island-sre-fill` #3a1a24 | 6.07 | 3 | pass | sre island name / stat in stroke colour |
 | `island-platform` #e8c46a | `island-platform-fill` #2b2414 | 9.18 | 3 | pass | platform island name / stat in stroke colour |
+| `island-linux` #7ea6f0 | `island-linux-fill` #18233a | 6.42 | 3 | pass | linux island name / stat in stroke colour |
 | `island-ml` #b59cf0 | `island-ml-fill` #241d36 | 6.89 | 3 | pass | ml island name / stat in stroke colour |
 | `text-2` #dcd0bb | `island-basecamp-fill` #22301a | 9.15 | 4.5 | pass | boss win card kicker and stat labels on the basecamp fill |
 | `text-2` #dcd0bb | `island-devops-fill` #3b2618 | 9.34 | 4.5 | pass | boss win card kicker and stat labels on the devops fill |
 | `text-2` #dcd0bb | `island-cloud-fill` #16303a | 9.08 | 4.5 | pass | boss win card kicker and stat labels on the cloud fill |
 | `text-2` #dcd0bb | `island-sre-fill` #3a1a24 | 10.19 | 4.5 | pass | boss win card kicker and stat labels on the sre fill |
 | `text-2` #dcd0bb | `island-platform-fill` #2b2414 | 10.10 | 4.5 | pass | boss win card kicker and stat labels on the platform fill |
+| `text-2` #dcd0bb | `island-linux-fill` #18233a | 10.28 | 4.5 | pass | boss win card kicker and stat labels on the linux fill |
 | `text-2` #dcd0bb | `island-ml-fill` #241d36 | 10.57 | 4.5 | pass | boss win card kicker and stat labels on the ml fill |
 | `island-basecamp` #9ccf74 | `island-basecamp-fill` #22301a | 7.70 | 3 | pass | boss intro art and win card border on the basecamp fill |
 | `island-devops` #ff8a4c | `island-devops-fill` #3b2618 | 6.09 | 3 | pass | boss intro art and win card border on the devops fill |
 | `island-cloud` #67b7c9 | `island-cloud-fill` #16303a | 6.06 | 3 | pass | boss intro art and win card border on the cloud fill |
 | `island-sre` #f07f9a | `island-sre-fill` #3a1a24 | 6.07 | 3 | pass | boss intro art and win card border on the sre fill |
 | `island-platform` #e8c46a | `island-platform-fill` #2b2414 | 9.18 | 3 | pass | boss intro art and win card border on the platform fill |
+| `island-linux` #7ea6f0 | `island-linux-fill` #18233a | 6.42 | 3 | pass | boss intro art and win card border on the linux fill |
 | `island-ml` #b59cf0 | `island-ml-fill` #241d36 | 6.89 | 3 | pass | boss intro art and win card border on the ml fill |
 | `danger` #ff9a8a | `bg` #16130e | 9.03 | 3 | pass | hearts on the boss intro |
 | `on-primary` #16130e | `island-basecamp` #9ccf74 | 10.22 | 4.5 | pass | context button on the basecamp colour |
@@ -97,6 +101,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `on-primary` #16130e | `island-cloud` #67b7c9 | 8.11 | 4.5 | pass | context button on the cloud colour |
 | `on-primary` #16130e | `island-sre` #f07f9a | 7.24 | 4.5 | pass | context button on the sre colour |
 | `on-primary` #16130e | `island-platform` #e8c46a | 11.06 | 4.5 | pass | context button on the platform colour |
+| `on-primary` #16130e | `island-linux` #7ea6f0 | 7.59 | 4.5 | pass | context button on the linux colour |
 | `on-primary` #16130e | `island-ml` #b59cf0 | 7.92 | 4.5 | pass | context button on the ml colour |
 | `focus` #67b7c9 | `bg` #16130e | 8.11 | 3 | pass | focus ring on the page |
 | `focus` #67b7c9 | `surface` #211c15 | 7.40 | 3 | pass | focus ring on a card |
@@ -119,6 +124,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `text-muted` #b9ab92 | `island-cloud-fill` #16303a | 6.13 | 3 | pass | locked waypoint (dashed) on the cloud island |
 | `text-muted` #b9ab92 | `island-sre-fill` #3a1a24 | 6.88 | 3 | pass | locked waypoint (dashed) on the sre island |
 | `text-muted` #b9ab92 | `island-platform-fill` #2b2414 | 6.81 | 3 | pass | locked waypoint (dashed) on the platform island |
+| `text-muted` #b9ab92 | `island-linux-fill` #18233a | 6.94 | 3 | pass | locked waypoint (dashed) on the linux island |
 | `text-muted` #b9ab92 | `island-ml-fill` #241d36 | 7.13 | 3 | pass | locked waypoint (dashed) on the ml island |
 | `text-muted` #b9ab92 | `fog` #1e1b16 | 7.60 | 3 | pass | locked waypoint (dashed) on a fogged island |
 | `island-basecamp` #9ccf74 | `map-sea` #0f1a1b | 9.79 | 3 | pass | basecamp island outline and trail on the sea |
@@ -126,6 +132,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-cloud` #67b7c9 | `map-sea` #0f1a1b | 7.77 | 3 | pass | cloud island outline and trail on the sea |
 | `island-sre` #f07f9a | `map-sea` #0f1a1b | 6.93 | 3 | pass | sre island outline and trail on the sea |
 | `island-platform` #e8c46a | `map-sea` #0f1a1b | 10.59 | 3 | pass | platform island outline and trail on the sea |
+| `island-linux` #7ea6f0 | `map-sea` #0f1a1b | 7.26 | 3 | pass | linux island outline and trail on the sea |
 | `island-ml` #b59cf0 | `map-sea` #0f1a1b | 7.58 | 3 | pass | ml island outline and trail on the sea |
 | `island-cloud` #67b7c9 | console panel (literal) #1a1611 | 7.88 | 3 | pass | chart series line (island-cloud) on the console panel |
 | `island-devops` #ff8a4c | console panel (literal) #1a1611 | 7.71 | 3 | pass | chart series line (island-devops) on the console panel |
@@ -263,24 +270,28 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `text` #2a2117 | `island-cloud-fill` #d6e8ec | 12.51 | 4.5 | pass | boss HUD and island label on the cloud fill |
 | `text` #2a2117 | `island-sre-fill` #f5d9e0 | 11.96 | 4.5 | pass | boss HUD and island label on the sre fill |
 | `text` #2a2117 | `island-platform-fill` #f3e6c2 | 12.73 | 4.5 | pass | boss HUD and island label on the platform fill |
+| `text` #2a2117 | `island-linux-fill` #dde6f7 | 12.60 | 4.5 | pass | boss HUD and island label on the linux fill |
 | `text` #2a2117 | `island-ml-fill` #e4def8 | 12.12 | 4.5 | pass | boss HUD and island label on the ml fill |
 | `island-basecamp` #3f6b1f | `island-basecamp-fill` #dfe8cf | 4.97 | 3 | pass | basecamp island name / stat in stroke colour |
 | `island-devops` #b4440f | `island-devops-fill` #f7dccb | 4.25 | 3 | pass | devops island name / stat in stroke colour |
 | `island-cloud` #1d6577 | `island-cloud-fill` #d6e8ec | 5.22 | 3 | pass | cloud island name / stat in stroke colour |
 | `island-sre` #a8304f | `island-sre-fill` #f5d9e0 | 4.96 | 3 | pass | sre island name / stat in stroke colour |
 | `island-platform` #85600b | `island-platform-fill` #f3e6c2 | 4.60 | 3 | pass | platform island name / stat in stroke colour |
+| `island-linux` #2d5bb5 | `island-linux-fill` #dde6f7 | 5.11 | 3 | pass | linux island name / stat in stroke colour |
 | `island-ml` #5b4bc4 | `island-ml-fill` #e4def8 | 4.96 | 3 | pass | ml island name / stat in stroke colour |
 | `text-2` #4d4031 | `island-basecamp-fill` #dfe8cf | 7.92 | 4.5 | pass | boss win card kicker and stat labels on the basecamp fill |
 | `text-2` #4d4031 | `island-devops-fill` #f7dccb | 7.67 | 4.5 | pass | boss win card kicker and stat labels on the devops fill |
 | `text-2` #4d4031 | `island-cloud-fill` #d6e8ec | 7.94 | 4.5 | pass | boss win card kicker and stat labels on the cloud fill |
 | `text-2` #4d4031 | `island-sre-fill` #f5d9e0 | 7.59 | 4.5 | pass | boss win card kicker and stat labels on the sre fill |
 | `text-2` #4d4031 | `island-platform-fill` #f3e6c2 | 8.08 | 4.5 | pass | boss win card kicker and stat labels on the platform fill |
+| `text-2` #4d4031 | `island-linux-fill` #dde6f7 | 8.00 | 4.5 | pass | boss win card kicker and stat labels on the linux fill |
 | `text-2` #4d4031 | `island-ml-fill` #e4def8 | 7.69 | 4.5 | pass | boss win card kicker and stat labels on the ml fill |
 | `island-basecamp` #3f6b1f | `island-basecamp-fill` #dfe8cf | 4.97 | 3 | pass | boss intro art and win card border on the basecamp fill |
 | `island-devops` #b4440f | `island-devops-fill` #f7dccb | 4.25 | 3 | pass | boss intro art and win card border on the devops fill |
 | `island-cloud` #1d6577 | `island-cloud-fill` #d6e8ec | 5.22 | 3 | pass | boss intro art and win card border on the cloud fill |
 | `island-sre` #a8304f | `island-sre-fill` #f5d9e0 | 4.96 | 3 | pass | boss intro art and win card border on the sre fill |
 | `island-platform` #85600b | `island-platform-fill` #f3e6c2 | 4.60 | 3 | pass | boss intro art and win card border on the platform fill |
+| `island-linux` #2d5bb5 | `island-linux-fill` #dde6f7 | 5.11 | 3 | pass | boss intro art and win card border on the linux fill |
 | `island-ml` #5b4bc4 | `island-ml-fill` #e4def8 | 4.96 | 3 | pass | boss intro art and win card border on the ml fill |
 | `danger` #a3321f | `bg` #f3ead8 | 5.79 | 3 | pass | hearts on the boss intro |
 | `on-primary` #ffffff | `island-basecamp` #3f6b1f | 6.30 | 4.5 | pass | context button on the basecamp colour |
@@ -288,6 +299,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `on-primary` #ffffff | `island-cloud` #1d6577 | 6.60 | 4.5 | pass | context button on the cloud colour |
 | `on-primary` #ffffff | `island-sre` #a8304f | 6.56 | 4.5 | pass | context button on the sre colour |
 | `on-primary` #ffffff | `island-platform` #85600b | 5.71 | 4.5 | pass | context button on the platform colour |
+| `on-primary` #ffffff | `island-linux` #2d5bb5 | 6.41 | 4.5 | pass | context button on the linux colour |
 | `on-primary` #ffffff | `island-ml` #5b4bc4 | 6.46 | 4.5 | pass | context button on the ml colour |
 | `focus` #1d6577 | `bg` #f3ead8 | 5.53 | 3 | pass | focus ring on the page |
 | `focus` #1d6577 | `surface` #fbf6ea | 6.12 | 3 | pass | focus ring on a card |
@@ -310,6 +322,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `text-muted` #6b5b45 | `island-cloud-fill` #d6e8ec | 5.18 | 3 | pass | locked waypoint (dashed) on the cloud island |
 | `text-muted` #6b5b45 | `island-sre-fill` #f5d9e0 | 4.95 | 3 | pass | locked waypoint (dashed) on the sre island |
 | `text-muted` #6b5b45 | `island-platform-fill` #f3e6c2 | 5.27 | 3 | pass | locked waypoint (dashed) on the platform island |
+| `text-muted` #6b5b45 | `island-linux-fill` #dde6f7 | 5.22 | 3 | pass | locked waypoint (dashed) on the linux island |
 | `text-muted` #6b5b45 | `island-ml-fill` #e4def8 | 5.02 | 3 | pass | locked waypoint (dashed) on the ml island |
 | `text-muted` #6b5b45 | `fog` #ece2cf | 5.10 | 3 | pass | locked waypoint (dashed) on a fogged island |
 | `island-basecamp` #3f6b1f | `map-sea` #dce9ea | 5.06 | 3 | pass | basecamp island outline and trail on the sea |
@@ -317,6 +330,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-cloud` #1d6577 | `map-sea` #dce9ea | 5.31 | 3 | pass | cloud island outline and trail on the sea |
 | `island-sre` #a8304f | `map-sea` #dce9ea | 5.28 | 3 | pass | sre island outline and trail on the sea |
 | `island-platform` #85600b | `map-sea` #dce9ea | 4.59 | 3 | pass | platform island outline and trail on the sea |
+| `island-linux` #2d5bb5 | `map-sea` #dce9ea | 5.16 | 3 | pass | linux island outline and trail on the sea |
 | `island-ml` #5b4bc4 | `map-sea` #dce9ea | 5.20 | 3 | pass | ml island outline and trail on the sea |
 | `text-2` #4d4031 | `surface` #fbf6ea | 9.30 | 4.5 | pass | topology box detail line |
 | `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | topology box kind and column labels |

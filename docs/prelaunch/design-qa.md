@@ -48,7 +48,7 @@ Screens the design covers but this pass does not screenshot have their own e2e t
 | 4 | Practice exam notice (`/exams/<id>`), 320 px | "ADMINISTRATOR" at title-l was wider than the screen. | One type step down (title-m) below 375 px. |
 | 5 | Locked lesson, lesson / exam / project not found | Plain pre-design screens with an emoji, a small button and the old words "Back to the skill tree". | The design's empty state (dashed island, title, one button). The words are now "Back to the map". |
 | 6 | Boss intro title | Mixed case, where the design uses the uppercase display style. | Uppercase. The accessible name is unchanged. |
-| 7 | App header logo | "⚙ DevQuest" text, where every design screen has the logo mark and the wordmark. | Logo mark plus the uppercase wordmark (`src/ui/LogoMark.tsx`, now shared with the landing). Below 420 px only the mark shows, and screen readers still get the name. |
+| 7 | App header logo | "⚙ DevQuest" text (the old name), where every design screen has the logo mark and the wordmark. | Logo mark plus the uppercase wordmark (`src/ui/LogoMark.tsx`, now shared with the landing). Below 420 px only the mark shows, and screen readers still get the name. |
 | 8 | App header, 768–1279 px | The full header (roadmap, places, XP bar, theme) needs about 1200 px. It wrapped onto two or three rows. | The compact header (logo, stats, Menu) is used up to 1279 px. The design shows no places row at 768 or 1024 px. |
 | 9 | Footer on phones | Under app pages the footer is pinned below the page's own scroll area, which took about 100 px of a 760 px screen. | Below 768 px it is shown only on reading pages (content pages, `/lessons`). Elsewhere the Menu holds the same links under "About this site". |
 

@@ -1,0 +1,197 @@
+id: disk-full
+title: Disk full at 2 a.m.
+role: Junior DevOps engineer
+roadmaps: [devops, linux, sre]
+minutes: 20
+xp: 150
+summary: The orders service died because its server's disk is full. Find what is eating the space, free it without losing anything that matters, and stop it coming back.
+opening: |
+  "You're on call. At 2 a.m. the orders service stops taking orders and the alert says the root
+  filesystem on `db-host` is full. This terminal is on that server. Walk me through it: what do you
+  look at first?"
+prompt: |
+  **Get `orders` running again, bring the root filesystem under 80 % full, and make sure this doesn't
+  happen again next month.**
+
+  The nightly database dumps in `/var/backups/orders` are the only backups there are: keep at least the
+  **7 newest**. Don't touch the orders data in `/var/lib/orders`.
+initialState:
+  files:
+    /opt/orders/orders:
+      content: "\x7fELF (compiled program)\n"
+      mode: "755"
+    /etc/systemd/system/orders.service: |
+      [Unit]
+      Description=Orders API
+
+      [Service]
+      ExecStart=/opt/orders/orders
+      Restart=on-failure
+
+      [Install]
+      WantedBy=multi-user.target
+    /var/lib/orders/orders.db: "(orders data)\n"
+    /usr/local/bin/backup-orders:
+      mode: "755"
+      content: |
+        #!/bin/bash
+        # Nightly dump of the orders database (run by /etc/cron.d/backup-orders).
+        set -euo pipefail
+        cd /var/backups/orders
+        pg_dump orders | gzip > "orders-$(date +%F).sql.gz"
+        # Turned off during the October migration (OPS-412). Turn it back on afterwards!
+        # ls -1 orders-*.sql.gz | head -n -7 | xargs -r rm --
+    /etc/cron.d/backup-orders: |
+      30 1 * * * root /usr/local/bin/backup-orders
+    /var/backups/orders/orders-2026-10-15.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-15)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-16.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-16)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-17.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-17)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-18.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-18)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-19.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-19)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-20.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-20)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-21.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-21)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-22.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-22)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-23.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-23)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-24.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-24)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-25.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-25)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-26.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-26)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-27.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-27)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-28.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-28)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-29.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-29)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-30.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-30)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-10-31.sql.gz:
+      content: "(compressed dump of the orders database, 2026-10-31)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-11-01.sql.gz:
+      content: "(compressed dump of the orders database, 2026-11-01)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-11-02.sql.gz:
+      content: "(compressed dump of the orders database, 2026-11-02)\n"
+      size: 737000000
+    /var/backups/orders/orders-2026-11-03.sql.gz:
+      content: "(compressed dump of the orders database, 2026-11-03)\n"
+      size: 737000000
+  binaries:
+    /opt/orders/orders:
+      name: orders
+      listen: 8090
+      writesTo: /var/lib/orders
+      startLog: ["orders ready on :{port}"]
+      http:
+        /health: { body: "{\"status\":\"ok\"}\n" }
+  setup:
+    - sudo systemctl enable orders
+    - sudo systemctl start orders || true
+validator:
+  checks:
+    - type: diskUsageBelow
+      mount: /
+      percent: 80
+      message: The root filesystem should be under 80 % full.
+    - type: serviceActive
+      unit: orders
+    - type: httpResponds
+      url: http://localhost:8090/health
+      contains: ok
+      message: The orders service should answer on its health endpoint.
+    - type: fileContains
+      path: /usr/local/bin/backup-orders
+      regex: "\nls -1 orders-\\*\\.sql\\.gz \\| head -n -7"
+      message: The backup script should clean up old dumps again, or the disk fills up next month.
+  guards:
+    - type: fileExists
+      path: /var/backups/orders/orders-2026-11-03.sql.gz
+      message: That was last night's backup! Keep the 7 newest dumps.
+    - type: fileExists
+      path: /var/backups/orders/orders-2026-10-28.sql.gz
+      message: Keep the 7 newest dumps (back to 2026-10-28).
+    - type: fileExists
+      path: /var/lib/orders/orders.db
+      message: The orders data must not be touched.
+par: 10
+solution:
+  - systemctl status orders --no-pager || true
+  - df -h
+  - sudo du -sh /var/* 2>/dev/null | sort -h | tail -3
+  - ls /var/backups/orders | wc -l
+  - cat /usr/local/bin/backup-orders
+  - "sudo sed -i 's/^# ls -1/ls -1/' /usr/local/bin/backup-orders"
+  - cd /var/backups/orders && ls -1 orders-*.sql.gz | head -n -7 | sudo xargs -r rm --
+  - df -h /
+  - sudo systemctl restart orders
+  - curl -s localhost:8090/health
+followUps:
+  - kind: single
+    prompt: "`df -h` says the disk is full, but `du` on every directory adds up to much less. What could explain the difference?"
+    options:
+      - "A deleted file that a running process still has open; its space is freed only when the process closes it"
+      - "`du` cannot read compressed files"
+      - "`df` counts the RAM too"
+      - "The disk is broken"
+    answer: 0
+    explain: "Deleting a file removes its name, not its data, while a process holds it open (a log file under a running service is the classic case). `sudo lsof +L1` lists them; restarting or signalling that process frees the space."
+  - kind: single
+    prompt: Why delete the old dumps and not, say, the service's logs, to free space quickly?
+    options:
+      - "You remove what is filling the disk and can be spared (here: copies beyond the 7 kept), not whatever is nearest"
+      - "Logs can never be deleted"
+      - "Dumps are always the biggest files on a server"
+      - "Deleting logs needs a reboot"
+    answer: 0
+    explain: "`du` showed where the space went; the retention rule (keep 7) says what is safe to remove. Deleting other things at random can destroy evidence or data and does not fix the cause."
+  - kind: single
+    prompt: "What would have warned you days before 2 a.m.?"
+    options:
+      - "An alert on disk usage trend, for example \"full within 24 hours\" (`predict_linear`) as well as a high threshold"
+      - "A cron job that deletes everything in /var every week"
+      - "A bigger disk"
+      - "Restarting the service every night"
+    answer: 0
+    explain: "Backups grew by the same amount every night for weeks. A rule like `predict_linear(node_filesystem_avail_bytes[6h], 24*3600) < 0` pages during the day, while there is time. A bigger disk only moves the date."
+rubric:
+  - "Started with `df -h` to see which filesystem is full, then `du` to find what fills it."
+  - "Read the backup script before deleting anything and found why the dumps piled up."
+  - "Freed space by the retention rule (keep the 7 newest), not by deleting whatever was largest."
+  - "Turned the cleanup back on, so the fix lasts."
+  - "Restarted the service and checked it from its health endpoint."
+debrief: |
+  The cleanup line in the backup script was commented out for a migration in October and never turned
+  back on. Every night added a 735 MB dump until the disk filled and the orders service could no longer
+  write.
+
+  Disk-full is a favourite on-call question because it has a safe and an unsafe answer. The safe one
+  measures (`df`, then `du`), finds the cause, frees space by a rule someone agreed on, fixes the cause
+  and adds an alert on the trend. Mentioning the "deleted but still open" case unprompted shows you have
+  been there before.

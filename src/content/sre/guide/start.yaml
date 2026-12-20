@@ -78,6 +78,8 @@ paths:
         note: Run a small platform on Kubernetes end to end.
       - lesson: chaos-engineering
         note: Test the failure modes before your users find them.
+      - exam: sre-practice
+        note: The whole path, timed — six tasks from its own lessons, a score per area.
       - exam: cka
         note: The Kubernetes half of the role, timed. Some tasks come from DevOps lessons outside this path.
       - examSim: cka-sim

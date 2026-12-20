@@ -1,0 +1,98 @@
+id: public-bucket
+title: The public S3 bucket
+role: Cloud engineer
+roadmaps: [cloud, devops]
+minutes: 20
+xp: 150
+summary: A security scanner reports a public S3 bucket with customer data. Close it without taking down the website that is meant to be public, and explain how it happened.
+opening: |
+  "Friday afternoon, a message from our security scanner: 'S3 bucket open to the world'. We do have one
+  bucket that should be public, our static website. Check what is actually exposed, close what shouldn't
+  be open, and don't break the website on your way."
+prompt: |
+  **Make sure nothing but the website is readable by the public.**
+
+  The `aws` CLI is configured for the account. `acme-website` serves the public site and must stay
+  readable by anyone. Don't delete any data: the exports are needed by the finance team.
+initialState:
+  aws:
+    buckets:
+      - name: acme-website
+        public: true
+        objects:
+          index.html: "<h1>Acme</h1>\n"
+          about.html: "<h1>About Acme</h1>\n"
+      - name: acme-exports
+        public: true
+        objects:
+          customers-2026-10.csv: "id,name,email\n1,Ada Example,ada@example.com\n"
+          invoices-2026-10.csv: "invoice,customer,total\nINV-1001,1,129.00\n"
+      - name: acme-logs
+        objects:
+          access-2026-11-02.log: "GET /index.html 200\n"
+validator:
+  checks:
+    - type: awsResource
+      kind: bucket
+      where: { name: acme-exports, public: false, blockPublic: true }
+      message: acme-exports should not be public, and Block Public Access should be on so it can't become public again by accident.
+  guards:
+    - type: awsResource
+      kind: bucket
+      where: { name: acme-website, public: true }
+      message: The website must stay readable by anyone.
+    - type: awsResource
+      kind: object
+      where: { bucket: acme-exports, key: customers-2026-10.csv }
+      message: Don't delete the exports; finance needs them.
+par: 9
+solution:
+  - aws s3 ls
+  - aws s3api get-public-access-block --bucket acme-exports || true
+  - aws s3api get-bucket-policy --bucket acme-exports --query Policy --output text
+  - aws s3api get-bucket-policy --bucket acme-logs || true
+  - aws s3api delete-bucket-policy --bucket acme-exports
+  - aws s3api put-public-access-block --bucket acme-exports --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+  - aws s3api get-public-access-block --bucket acme-exports
+  - aws s3api get-bucket-policy --bucket acme-website --query Policy --output text
+followUps:
+  - kind: single
+    prompt: Why turn on Block Public Access after deleting the policy, when the bucket is already private?
+    options:
+      - "It stops anyone from making it public again with a new policy or ACL, by accident or by copy-paste"
+      - "Deleting a policy only takes effect after Block Public Access is on"
+      - "It encrypts the objects"
+      - "It is required to keep the objects"
+    answer: 0
+    explain: "Deleting the policy fixes today; Block Public Access is a guardrail that makes public policies and ACLs fail from now on. At the account level (with the one website bucket as an explicit, reviewed exception, or served through CloudFront instead) it protects every future bucket too."
+  - kind: single
+    prompt: "The file was public for weeks. What else belongs in the response, beyond closing the bucket?"
+    options:
+      - "Find out whether it was read (S3 server access logs or CloudTrail data events), and involve security or privacy, since customer data may have leaked"
+      - "Nothing; once it is private the incident is over"
+      - "Rename the bucket so nobody finds it again"
+      - "Delete the CSV files"
+    answer: 0
+    explain: "Closing the hole is containment. Whether anyone downloaded the data decides whether customers or regulators must be told, which is not an engineer's call alone. Deleting the files would destroy the evidence and the data finance needs."
+  - kind: single
+    prompt: How do you stop this happening in a new bucket next month?
+    options:
+      - "Block Public Access on the account, buckets created through reviewed Terraform modules, and a policy check (e.g. AWS Config or a CI scan) that alerts on public buckets"
+      - "Tell everyone to be careful"
+      - "Only create buckets on Mondays"
+      - "Use longer bucket names"
+    answer: 0
+    explain: "People copy policies; guardrails don't depend on memory. Account-level Block Public Access, infrastructure as code with review, and a detective control (AWS Config rule, a scanner in CI) turn this from a recurring incident into a blocked change."
+rubric:
+  - "Listed every bucket and checked each one, not only the one named in the alert."
+  - "Read the policy to see what it grants and to whom before changing it."
+  - "Closed `acme-exports` (policy removed) and added Block Public Access so it stays closed."
+  - "Left the website public on purpose and checked it still is."
+  - "Raised the questions beyond the fix: was the data read, who must be told, and how to prevent it next time."
+debrief: |
+  `acme-exports` carried a bucket policy granting `s3:GetObject` to `*`, almost certainly copied from
+  the website bucket, and Block Public Access was off. Anyone with the URL could download customer data.
+
+  Cloud security questions are about scope and judgement as much as commands: confirm what is exposed,
+  contain it without collateral damage, keep the evidence, escalate a possible data leak, and add
+  guardrails so the mistake can't be repeated.

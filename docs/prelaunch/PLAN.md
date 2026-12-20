@@ -849,6 +849,101 @@ removing a deploy workflow and for every step only they can do (repository renam
   fails only on 404, 410 or an address that no longer exists (`scripts/lib/links.mjs`); 403, 429 and timeouts are
   listed to open by hand, and a machine where most links fail is told to check its network instead of reporting them
   dead. Jobs 3–5 recorded: LAUNCH-READINESS lines 3 and 10 done (10 adapted by the owner: their own devices + CI engines).
+- [x] **161 · No document calls the product by its old name (2026-12-20).** The owner found `BRIEF.md` still
+  introducing "DevQuest" at `devopsquest.netlify.app`. The docs guard checked step numbers, counts and branch state,
+  not names. Now `oldNameProblems` (`scripts/lib/docs.ts`, run by `docs.test.ts` on every Markdown file in the root and
+  `docs/`): a line naming DevQuest must say it is the past (renamed, until/since step, formerly, old, kept), the step
+  logs (HISTORY, CHECKPOINT, PLAN) are exempt, and a dated record carries "> **Record, kept as written.**" near its top.
+  `BRIEF.md` is kept (LAUNCH-READINESS cites its rules and budgets) with that banner and a new title; so are
+  `00-discovery.md`, `01-legal-report.md`, `accuracy-review.md` and `05-quality-report.md`; `design-qa.md`'s finding
+  says "the old name". `similarity-report.md` regenerated against today's sources: 3152 passages, 0 overlaps.
+
+## Before launch, while the date is open (steps 162+, planned 2026-12-20)
+
+The owner's decision: keep building from the content roadmap until a launch date is set. Each step leaves `main`
+launch-ready (tests, docs guard, budgets), and each change a visitor can see gets a `[post]` entry in
+`docs/HISTORY.md`: that list is what the launch campaign (kept outside the repository) takes in when the date is
+set. Numbers in posts come from STATUS.md / the README's generated blocks at that moment. Order = value ÷ effort
+(`docs/CONTENT_ROADMAP.md`, "Recommended order").
+
+- [x] **162 · SRE and Platform practice exams (2026-12-20).** CONTENT_ROADMAP 3.1. `sre-practice` ("Site
+  reliability engineering", 8 domains: services, performance, Kubernetes, observability, SLOs, incidents, on-call,
+  chaos) and `platform-practice` ("Platform engineering", 8 domains: capacity, access, CI/CD, GitOps, Terraform,
+  Crossplane, tenancy, golden paths); 6 tasks, 45 minutes, 66 % to pass; modelled on hands-on interviews (no
+  certification, so no trademark line). `examPool` now reads a borrowing roadmap's branch lessons (any folder) and
+  leaves out `WEB_UI_LESSONS`: practice exams test the command line, like the six before, and the web UIs stay in
+  the lessons (`exams.test.ts` fails when a pooled mission points at the 🌐 Browser); the report's "open the lesson" link follows the domain's tasks.
+  `PRACTICE_EXAM_COUNT` 6 → 8 (landing, README, STATUS, CATALOG). Both "Start here" guides list their exam; flag
+  `interviews` = no trademark line (`examWording.test.ts`); e2e `exams.e2e.ts` sits the SRE exam and follows its links.
+- [x] **163 · Linux System Administrator roadmap (2026-12-20).** CONTENT_ROADMAP 1.2. `linux` in `roadmaps.ts`: 19
+  lessons borrowed from the DevOps folder in 9 branches over 5 tracks (theory; the shell; services, performance and
+  scripts, users and cron, disks/LVM; web servers and HTTPS, routing, firewalls, DNS; Ansible), the build-a-server
+  capstone and the LFCS-style exam. "Start here" `src/content/linux/guide/start.yaml` (one path through every lesson,
+  the project and the exam; reading links taken from the lessons'). The map: Linux Isle at the top centre
+  (`layout.ts`), new tokens `--dq-island-linux` (dark #7ea6f0 on #18233a, light #2d5bb5 on #dde6f7; the owner chose a
+  new blue over reusing Base Camp's green; 379/379 contrast pairs pass), tone `linux` in the components, the achievement
+  card and the share image `public/og/paths-linux.png` (42 prerendered pages). By the D2 rule (shared by 4 paths)
+  `networking`, `performance` and `bash-scripting` moved to Base Camp. The lesson-request form lists the path.
+  First load 284 → 285 kB.
+- [x] **164 · Authored interview scenarios, engine (2026-12-20).** CONTENT_ROADMAP §5. Content
+  `src/content/<roadmap>/interviews/*.yaml` (`id, title, role, roadmaps, minutes, xp, summary, opening, prompt,
+  initialState, validator, par, solution, followUps[] (≥ 2, each with explain), rubric[] (≥ 3), debrief`; `assertScenario`
+  in `schema.ts`). Engine `src/game/interviewScenario.ts`: the hands-on part is a free mission on MissionSession
+  (`scenarioMission`), scored like an exam task (`scoreTask`: requirements met, a broken guard halves it) at 70 %, the
+  follow-ups (one answer each, `QuestionView` mode `once`) at 30 %, pass 70 %; the clock shows the scenario's minutes
+  and marks overtime without stopping; recorded as an interview (`scenario: true` never sets the replay's best time; no
+  progress-format change). List: `virtual:interview-index` (`scripts/lesson-index.ts`), loader `src/content/interviews.ts`,
+  both only in the Interview page's chunk. UI `ui/interview/ScenarioInterview.tsx` (brief with the opening line →
+  hands-on → follow-ups → score, rubric, debrief, one solution); the Interview page lists the active path's scenarios
+  above the random replay, open to everyone. First two, in `src/content/devops/interviews/`: `website-down` (Junior
+  DevOps; nginx down after a config change and disabled at boot; DevOps, Linux, SRE, Cloud) and `crashloop`
+  (Platform/SRE; a 2.0 release needs a renamed ConfigMap key; DevOps, SRE, Platform). Tests
+  `content/interviews.test.ts` (catalog, each starts unsolved and its solution passes within par),
+  `game/interviewScenario.test.ts`, e2e `interviews.e2e.ts`; CATALOG lists them. First load 285 → 286 kB (+146 bytes
+  in the chunk map).
+- [x] **165 · Interview scenarios, the rest of the first set (2026-12-20).** CONTENT_ROADMAP §5. Twelve more, 14 in
+  all, every role with 2–3: Junior DevOps `build-red` (a secret that didn't move with the repository; `gh run rerun
+  --failed`), `disk-full` (nightly dumps with their cleanup commented out; keep the 7 newest); Kubernetes
+  administrator `pending-pods` (a cordon and a maintenance taint left over), `no-endpoints` (selector and
+  targetPort), `crashloop` moved here from "Platform / SRE"; SRE `errors-after-deploy` (a hotfix that didn't help,
+  so `undo --to-revision`), `alert-never-fires` (a selector that matches nothing, `for: 2h`); Platform
+  `team-cant-deploy` (a quota without a LimitRange), `drift-in-production` (the drift is last night's fix: put it in
+  Git before self-heal); Cloud `private-no-internet` (a NAT gateway without the route to it), `public-bucket` (close
+  the exports, keep the website public); DevSecOps `leaked-key` (rotate first, then a shared gitleaks pre-commit
+  config), `unsigned-image` (`cosign verify` against the release key, roll back to the signed release, sign
+  nothing by hand). Not written: "postmortem timeline", "noisy neighbour" and "the bill tripled" (enough per role
+  without them). The Interview page groups the cards by role (`byRole`, `ROLE_ORDER`); `parseScenario` fills the fake
+  secrets like `parseLesson`; `interviews.test.ts` requires two scenarios per path and role. Simulator: apt's
+  `Get:` lines show whole kB (they printed `3448.5499999999997 kB`). Similarity check: 3439 passages, 0 overlaps.
+- [x] **166 · Policy as code (2026-12-20).** CONTENT_ROADMAP 2.3. Kyverno 1.13 on the kube core, `src/sim/kyverno/`
+  (kube pack, `initialState.kyverno`): ClusterPolicy/Policy (`cpol`/`pol`, policy validation with "not simulated"
+  for generate, verifyImages, foreach, CEL…), `pattern.ts` (validate patterns with the `(key)` `=(key)` `X(key)`
+  `^(key)` `<(key)` anchors, wildcards, `!`, `|`, `&`, quantity comparisons; patchStrategicMerge with `+(key)` and
+  conditions), `policy.ts` (match/exclude, autogen for pod controllers and CronJobs with the
+  `autogen-controllers` annotation, `{{request.object…}}` variables, deny conditions, preconditions, Audit/Enforce
+  and overrides), `index.ts` (mutating and validating webhooks on `registerAdmission`, Kyverno's default resource
+  filters, `allowExistingViolations`, `emitWarning`, policy status, the background scan writing one
+  PolicyReport/ClusterPolicyReport per resource and `PolicyViolation` events), `cli.ts` (`kyverno apply … --resource
+  … [--audit-warn]`, `kyverno version`). The kube core's admission verdict gained `reason: 'Webhook'` (kubectl prints
+  the webhook's own message; `create deployment` wraps it as kubectl does; FailedCreate events on ReplicaSets).
+  Check `kyvernoResult` (a resource's report result for a policy/rule). Lesson 71 `policy-as-code` (DevOps
+  Kubernetes track; Platform branch `pe-policy` and its "Start here"): Audit first and read the reports, fix the
+  offenders then Enforce, defaults by mutation, a namespace exception, quiz, the-rollout-that-never-starts boss
+  (autogen turned off: the Deployment is accepted, its pods are refused). Tests `sim/kyverno/kyverno.test.ts`.
+- [ ] **167 · DevSecOps roadmap** (1.1): the roadmap entry borrowing the security lessons, a *security in CI* lesson
+  (secret scanning and image signing as required checks on the forge, signed images enforced at admission), a
+  "breach week" boss, its own "Start here". M.
+- [ ] **168 · Jenkins simulator** (4.7): `ci/jenkins/` runs declarative `Jenkinsfile` pipelines (agents by label,
+  stages, `when`, `post`, credentials binding, parameters) on the existing runner machines; CLI and REST API; tests. L.
+- [ ] **169 · Automation Server Console** (simulated Jenkins) in the 🌐 Browser: jobs, build history, console
+  output, stage view, credentials, agents; labelled in `config/consoles.ts`, no logo or mascot. M.
+- [ ] **170 · Jenkins lesson** "the pipeline that only fails on Jenkins", on the DevOps and Platform CI/CD branches. M.
+- [ ] **171 · Distributed tracing** (2.1 + 4.3): an `obs/traces.ts` model next to metrics and logs, a trace explorer
+  page, a lesson on the SRE roadmap. L.
+
+Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in
+`netlify.toml`, `package.json` 1.0.0, LAUNCH-READINESS "Launch day, in order"), then the owner publishes `v1.0.0`,
+runs the BCP drill with its zip (line 5) and the campaign.
 
 ## Dependencies (short)
 

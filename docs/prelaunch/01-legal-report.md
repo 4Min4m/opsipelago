@@ -1,5 +1,8 @@
 # Phase 1 report — legal and content audit
 
+> **Record, kept as written (phase 1, steps 107–113).** Written before the rename to Opsipelago (step 143); old names and
+> addresses in it are history. Current facts (name Opsipelago since step 143, addresses, counts) are in [STATUS.md](../STATUS.md).
+
 Brief §Phase 1. Each step adds its section; the decisions for the owner are collected at the end (checkpoint C2).
 
 ## Step 107 · Third-party inventory (2026-12-14)

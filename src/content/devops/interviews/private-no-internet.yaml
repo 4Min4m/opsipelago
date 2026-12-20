@@ -1,0 +1,99 @@
+id: private-no-internet
+title: The private server can't reach the internet
+role: Cloud engineer
+roadmaps: [cloud, devops]
+minutes: 25
+xp: 200
+summary: A server in a private subnet can't install anything, although "there is a NAT gateway". Follow the packet out of the VPC, find the missing piece and fix it without exposing the server.
+opening: |
+  "We rebuilt our VPC with the CLI last week. The `app` server sits in a private subnet and must stay
+  there, but it can't reach any package mirror: `apt-get update` just hangs. Someone says 'the NAT
+  gateway is broken, let's give the box a public IP'. What do you think?"
+prompt: |
+  **Install `prometheus-node-exporter` on the private `app` server (10.0.2.25).**
+
+  Reach it through the bastion at 54.176.93.208 with the key `ops.pem`
+  (`ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25`). Fix the network, not the server: it stays
+  private, without a public IP and unreachable from the internet.
+initialState:
+  aws: {}
+  setup:
+    - "aws ec2 create-vpc --cidr-block 10.0.0.0/16 --tag-specifications 'ResourceType=vpc,Tags=[{Key=Name,Value=shop}]'"
+    - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.1.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=public-a}]'"
+    - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.2.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=private-a}]'"
+    - aws ec2 create-internet-gateway
+    - aws ec2 attach-internet-gateway --internet-gateway-id igw-05e5fd8729f283bf4 --vpc-id vpc-0b764205761d0e205
+    - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=public-rt}]'"
+    - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=private-rt}]'"
+    - aws ec2 create-route --route-table-id rtb-0b2f896f58c0e0ce6 --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4
+    - aws ec2 associate-route-table --route-table-id rtb-0b2f896f58c0e0ce6 --subnet-id subnet-0b52e5b899e262bea
+    - aws ec2 associate-route-table --route-table-id rtb-00791547878f44f6b --subnet-id subnet-009c71aefb242dc95
+    - aws ec2 create-security-group --group-name bastion --description 'SSH from the office' --vpc-id vpc-0b764205761d0e205
+    - aws ec2 create-security-group --group-name app --description 'app servers' --vpc-id vpc-0b764205761d0e205
+    - aws ec2 create-key-pair --key-name ops --query KeyMaterial --output text > ops.pem
+    - chmod 400 ops.pem
+    - aws ec2 authorize-security-group-ingress --group-id sg-0055b908ddc800776 --protocol tcp --port 22 --cidr 203.0.113.10/32
+    - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-0b52e5b899e262bea --security-group-ids sg-0055b908ddc800776 --associate-public-ip-address --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=bastion}]'"
+    - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-009c71aefb242dc95 --security-group-ids sg-059f44ebb26cf9c98 --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=app}]'"
+    - aws ec2 authorize-security-group-ingress --group-id sg-059f44ebb26cf9c98 --protocol tcp --port 22 --source-group sg-0055b908ddc800776
+    - aws ec2 allocate-address --domain vpc
+    - aws ec2 create-nat-gateway --subnet-id subnet-0b52e5b899e262bea --allocation-id eipalloc-0feba40b4cd703398
+    - sleep 60
+validator:
+  checks:
+    - { type: onHost, host: app, check: { type: packageInstalled, package: prometheus-node-exporter }, message: prometheus-node-exporter should be installed on the app server. }
+    - { type: awsReach, from: app, to: internet, port: 80, allowed: true, message: The app server should reach the internet through the NAT gateway. }
+  guards:
+    - { type: awsReach, from: internet, to: app, port: 22, allowed: false, message: "The app server became reachable from the internet; keep it private." }
+    - { type: awsResource, kind: instance, where: { id: i-05588c4aef3a491b5, state: running }, message: Keep the existing app server running; fix the network instead. }
+    - { type: awsResource, kind: natGateway, where: { id: nat-0a7ebbe4744161ab1, state: available }, message: The NAT gateway was fine; it was missing a route, not broken. }
+par: 8
+solution:
+  - ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 'sudo apt-get update' || true
+  - aws ec2 describe-nat-gateways --query 'NatGateways[].[NatGatewayId,SubnetId,State]' --output text
+  - aws ec2 describe-route-tables --filters Name=association.subnet-id,Values=subnet-009c71aefb242dc95 --query 'RouteTables[0].[RouteTableId,Routes]'
+  - aws ec2 describe-security-groups --group-ids sg-059f44ebb26cf9c98 --query 'SecurityGroups[0].IpPermissionsEgress'
+  - aws ec2 create-route --route-table-id rtb-00791547878f44f6b --destination-cidr-block 0.0.0.0/0 --nat-gateway-id nat-0a7ebbe4744161ab1
+  - ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 'sudo apt-get update && sudo apt-get install -y prometheus-node-exporter'
+followUps:
+  - kind: single
+    prompt: Why was "give the box a public IP" the wrong fix?
+    options:
+      - "Its subnet's route table has no internet gateway route, and the point of a private subnet is that nothing on the internet can reach the server"
+      - "Public IPs are not free"
+      - "Ubuntu mirrors refuse public IPs"
+      - "Instances can never get a public IP after launch"
+    answer: 0
+    explain: "A public IP only works with a route to an internet gateway, which a private subnet deliberately lacks; adding both makes the server reachable from anywhere its security group allows. A NAT gateway gives outbound-only access, which is what a private server needs."
+  - kind: single
+    prompt: Where must the NAT gateway itself live, and what points at it?
+    options:
+      - "In a public subnet (with a route to the internet gateway); the private subnet's route table sends 0.0.0.0/0 to it"
+      - "In the private subnet, next to the servers that use it"
+      - "Outside the VPC"
+      - "Anywhere; security groups route traffic to it"
+    answer: 0
+    explain: "The NAT gateway needs its own way out, so it sits in a public subnet. Each private subnet's route table then has `0.0.0.0/0 → nat-...`. Here the gateway existed and was healthy, but the private route table had no default route at all."
+  - kind: single
+    prompt: "What is the usual order for debugging \"a private instance can't reach X\"?"
+    options:
+      - "Route table of its subnet → NAT gateway (state, subnet) → security group and NACL egress → the destination"
+      - "Reboot the instance, then reinstall the OS"
+      - "Check the instance type first"
+      - "Look at CloudTrail before anything else"
+    answer: 0
+    explain: "Follow the packet: the subnet's route decides where it goes, the NAT gateway must be available in a public subnet, the security group (and network ACL) must allow it out, and the destination must answer. Every hop fails the same way, as a timeout, so checking in order is faster than guessing."
+rubric:
+  - "Reproduced the symptom (the hanging `apt-get update`) before changing anything."
+  - "Followed the path out: route table, NAT gateway, security group egress."
+  - "Found the missing default route and added it, keeping the NAT gateway that worked."
+  - "Kept the server private: no public IP, no new inbound rules."
+  - "Verified from the server itself and installed the package."
+debrief: |
+  The NAT gateway was healthy, in the public subnet, but the rebuild never added the private route
+  table's `0.0.0.0/0 → nat-0a7ebbe4744161ab1` route. Traffic from the app server had nowhere to go, so
+  every connection timed out.
+
+  Interviewers ask this because the tempting answers (public IP, a bigger security group, "the NAT is
+  broken") are all wrong in instructive ways. Walking the packet's path out of the VPC, hop by hop, and
+  keeping the server private is the answer they're looking for.

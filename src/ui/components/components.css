@@ -95,6 +95,7 @@
 .dq-tone--cloud { --dq-c-tone: var(--dq-island-cloud); }
 .dq-tone--sre { --dq-c-tone: var(--dq-island-sre); }
 .dq-tone--platform { --dq-c-tone: var(--dq-island-platform); }
+.dq-tone--linux { --dq-c-tone: var(--dq-island-linux); }
 .dq-tone--ml { --dq-c-tone: var(--dq-island-ml); }
 .dq-btn--context {
   --dq-c-fill: var(--dq-c-tone);
@@ -376,6 +377,7 @@ button.dq-card { width: 100%; }
 .dq-island--cloud { --dq-c-island: var(--dq-island-cloud); --dq-c-island-fill: var(--dq-island-cloud-fill); }
 .dq-island--sre { --dq-c-island: var(--dq-island-sre); --dq-c-island-fill: var(--dq-island-sre-fill); }
 .dq-island--platform { --dq-c-island: var(--dq-island-platform); --dq-c-island-fill: var(--dq-island-platform-fill); }
+.dq-island--linux { --dq-c-island: var(--dq-island-linux); --dq-c-island-fill: var(--dq-island-linux-fill); }
 .dq-island--ml { --dq-c-island: var(--dq-island-ml); --dq-c-island-fill: var(--dq-island-ml-fill); }
 .dq-hud {
   display: flex;

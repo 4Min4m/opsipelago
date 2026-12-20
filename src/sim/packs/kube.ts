@@ -10,12 +10,15 @@ import { registerPack } from '../registry';
 import { wireCertManager } from '../certmanager';
 import { wireGatewayApi } from '../gateway';
 import { cmctl } from '../certmanager/cmctl';
+import { wireKyverno } from '../kyverno';
+import { kyverno } from '../kyverno/cli';
 import './docker';
 import { kubeView } from '../kube/view';
 import { registerView } from '../views';
 
-registerPack('kube', [...kubeCommands, ...helmCommands, ...ciCommands, ...argoCommands, cmctl]);
+registerPack('kube', [...kubeCommands, ...helmCommands, ...ciCommands, ...argoCommands, cmctl, kyverno]);
 wireCertManager();
+wireKyverno();
 wireGatewayApi();
 wireArgoWeb();
 wireForgeWeb();

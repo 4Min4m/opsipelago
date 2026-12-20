@@ -1,0 +1,102 @@
+id: alert-never-fires
+title: The alert that never fired
+role: Site reliability engineer
+roadmaps: [sre, devops]
+minutes: 20
+xp: 150
+summary: The payments service has been down for almost half an hour and nobody was paged, though an alert for exactly this exists. Find why it stays silent and fix it so it pages.
+opening: |
+  "Customers told us payments was down before our monitoring did. We *have* an alert for this, written
+  months ago, and it never fired. Prometheus is on this box. Find out why, and fix the alert so the
+  next outage pages us within minutes."
+prompt: |
+  **Make `PaymentsDown` fire for the payments target that is down now, and page within about 5 minutes
+  of a target going down.**
+
+  The rule lives in `/etc/prometheus/rules/payments.yml`. Keep its name and its `severity: page` label;
+  that's how it reaches the pager.
+initialState:
+  observability:
+    series:
+      - { name: up, labels: { job: apps, instance: "checkout:8080" }, type: gauge, value: 1 }
+      - { name: up, labels: { job: apps, instance: "catalog:8080" }, type: gauge, value: 1 }
+      - { name: up, labels: { job: apps, instance: "payments:8080" }, type: gauge, value: 1, phases: [{ from: -1600, value: 0 }] }
+      - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 40 }
+      - { name: http_requests_total, labels: { service: payments, status: "200" }, type: counter, rate: 18, phases: [{ from: -1600, rate: 0 }] }
+    rules:
+      /etc/prometheus/rules/payments.yml: |
+        groups:
+          - name: payments
+            rules:
+              - alert: PaymentsDown
+                expr: up{job="payments"} == 0
+                for: 2h
+                labels:
+                  severity: page
+                annotations:
+                  summary: "payments target {{ $labels.instance }} is down"
+validator:
+  checks:
+    - type: alertState
+      name: PaymentsDown
+      state: firing
+      labels: { instance: "payments:8080" }
+      message: PaymentsDown should be firing for payments:8080. After a reload a rule starts over, so give it its `for` time.
+  guards:
+    - type: ruleLoaded
+      name: PaymentsDown
+      labels: { severity: page }
+      message: Keep the rule's name and its severity=page label, or it won't reach the pager.
+par: 9
+solution:
+  - cat /etc/prometheus/rules/payments.yml
+  - promtool query instant http://localhost:9090 'up{job="payments"}'
+  - promtool query instant http://localhost:9090 'up == 0'
+  - "sudo sed -i 's/up{job=\"payments\"}/up{job=\"apps\", instance=\"payments:8080\"}/; s/for: 2h/for: 3m/' /etc/prometheus/rules/payments.yml"
+  - promtool check rules /etc/prometheus/rules/payments.yml
+  - sudo systemctl reload prometheus
+  - sleep 4m
+  - amtool alert
+followUps:
+  - kind: single
+    prompt: "`up{job=\"payments\"}` returned nothing. Why didn't Prometheus complain about the rule?"
+    options:
+      - "A selector that matches no series is valid; it returns an empty result, and an empty result never fires"
+      - "Prometheus only checks rules once a day"
+      - "The rule was disabled"
+      - "`up` is not a real metric"
+    answer: 0
+    explain: "PromQL has no notion of \"this label value doesn't exist\": the query is simply empty, which is also what a healthy alert looks like. Test new alerts against real data, and alert on `absent()` for the metrics an alert depends on."
+  - kind: single
+    prompt: "What was wrong with `for: 2h`?"
+    options:
+      - "The condition must hold for two hours before paging, which is far too late for a down service"
+      - "Nothing; longer is always safer"
+      - "`for` only accepts seconds"
+      - "It makes the alert fire twice"
+    answer: 0
+    explain: "`for` filters out short blips, but every minute of it is a minute of outage before anyone hears. For a hard-down target a few minutes is typical; for slow burns, use SLO burn-rate alerts instead of long `for` values."
+  - kind: single
+    prompt: How would you catch this kind of bug before the next outage?
+    options:
+      - "Unit-test alert rules with `promtool test rules` against sample series, in CI"
+      - "Restart Prometheus every day"
+      - "Remove the `for` from every rule"
+      - "Add more labels to every alert"
+    answer: 0
+    explain: "`promtool test rules` feeds made-up series into a rule and asserts which alerts fire when. A test with `up{job=\"apps\",instance=\"payments:8080\"} 0` would have failed on the old selector the day it was written."
+rubric:
+  - "Read the rule and ran its expression by hand to see what it returns."
+  - "Compared the selector with the real labels (`up == 0` shows them)."
+  - "Fixed both problems: the selector and the `for` that was much too long."
+  - "Validated the file with `promtool check rules` before reloading."
+  - "Waited for the `for` time and saw the alert fire, rather than assuming it would."
+  - "Suggested `promtool test rules` in CI and an `absent()` alert."
+debrief: |
+  The rule selected `up{job="payments"}`, but every app is scraped by one job, `apps`, with payments as
+  `instance="payments:8080"`. The selector matched nothing, so the alert could never fire; and even with
+  the right selector, `for: 2h` would have waited two hours.
+
+  "The alert that never fired" is a classic because silent failure is the worst kind. Interviewers want
+  to see you treat an alert like code: run its query, check its assumptions against real labels, test it,
+  and confirm it fires. Proposing rule tests and a meta-alert is what makes the answer senior.

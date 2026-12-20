@@ -192,6 +192,9 @@ function dumpOrCreate(k: KCtx, f: Flags, manifest: J, verb = 'created'): number 
     return 0;
   } catch (e) {
     if (!(e instanceof AdmissionError)) throw e;
+    // kubectl create deployment wraps the server's error ("failed to create deployment: …").
+    const webhook = /^Error from server: error when creating "STDIN": (admission webhook .*)$/s.exec(e.message);
+    if (webhook && manifest.kind === 'Deployment') throw new KubectlError(`error: failed to create deployment: ${webhook[1]}`);
     throw new KubectlError(e.message.replace(/error when creating "STDIN": /, ''));
   }
 }
@@ -689,7 +692,7 @@ export function kubectlSet(k: KCtx, argv: string[]): number {
       for (const w of v.warnings ?? []) k.note(`Warning: ${w}\n`);
       if (v.deny) {
         const r = infoOf(o.kind);
-        throw new KubectlError(v.deny.reason === 'Forbidden' ? `error: failed to patch image update to pod template: ${r.plural}.${r.apiVersion.split('/')[0]} "${o.metadata.name}" is forbidden: ${v.deny.message}` : `error: failed to patch image update to pod template: ${r.plural}${r.apiVersion.includes('/') ? '.' + r.apiVersion.split('/')[0] : ''} "${o.metadata.name}" is invalid: : ${v.deny.message}`);
+        throw new KubectlError(v.deny.reason === 'Webhook' ? `error: failed to patch image update to pod template: ${v.deny.message}` : v.deny.reason === 'Forbidden' ? `error: failed to patch image update to pod template: ${r.plural}.${r.apiVersion.split('/')[0]} "${o.metadata.name}" is forbidden: ${v.deny.message}` : `error: failed to patch image update to pod template: ${r.plural}${r.apiVersion.includes('/') ? '.' + r.apiVersion.split('/')[0] : ''} "${o.metadata.name}" is invalid: : ${v.deny.message}`);
       }
       Object.assign(templateOf(o).spec, t.spec);
       if (o.kind !== 'Pod') changed(o);
