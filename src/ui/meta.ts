@@ -28,15 +28,21 @@ const PAGE_TEXT: Record<PageId, string> = {
 };
 
 const HOME_DESCRIPTION = `${APP_TAGLINE} Free, no account, runs entirely in your browser.`;
-const titled = (t: string) => `${t} · ${APP_NAME}`;
+/**
+ * Step 160 (the owner's LinkedIn Post Inspector check): every title says what the site is for, and every description
+ * is at least 100 characters (LinkedIn warns below that); `meta.test.ts` holds both for every prerendered page.
+ */
+export const TITLE_SUFFIX = `${APP_NAME}: learn DevOps and more`;
+const MORE = `Learn DevOps and more on ${APP_NAME}: free, no account, in your browser.`;
+const titled = (t: string) => `${t} · ${TITLE_SUFFIX}`;
 
 export function routeMeta(route: Route): PageMeta {
   const url = SITE_URL + routePath(route);
   switch (route.view) {
     case 'home':
-      return { title: `${APP_NAME}: learn DevOps by doing`, description: HOME_DESCRIPTION, url };
+      return { title: `${TITLE_SUFFIX}, by doing`, description: HOME_DESCRIPTION, url };
     case 'page':
-      return { title: titled(PAGE_TITLES[route.page]), description: PAGE_TEXT[route.page], url };
+      return { title: titled(PAGE_TITLES[route.page]), description: `${PAGE_TEXT[route.page]} ${MORE}`, url };
     case 'lessons':
       return {
         title: titled('Every lesson'),
@@ -49,7 +55,7 @@ export function routeMeta(route: Route): PageMeta {
     }
     case 'achievement': {
       const a = findAchievementPage(route.id);
-      return a ? { title: titled(a.title), description: `${a.text} A practice achievement on ${APP_NAME}, not an official certification.`, url } : { title: APP_NAME, description: HOME_DESCRIPTION, url };
+      return a ? { title: titled(a.title), description: `${a.text} A practice achievement on ${APP_NAME}, not an official certification. ${MORE}`, url } : { title: TITLE_SUFFIX, description: HOME_DESCRIPTION, url };
     }
     case 'tree':
       return { title: titled(route.roadmap ? findRoadmap(route.roadmap).title : 'Map'), description: HOME_DESCRIPTION, url };
@@ -66,7 +72,7 @@ export function routeMeta(route: Route): PageMeta {
     case 'notfound':
       return { title: titled('Page not found'), description: HOME_DESCRIPTION, url };
     default:
-      return { title: APP_NAME, description: HOME_DESCRIPTION, url };
+      return { title: TITLE_SUFFIX, description: HOME_DESCRIPTION, url };
   }
 }
 

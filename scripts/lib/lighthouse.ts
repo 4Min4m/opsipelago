@@ -22,6 +22,17 @@ export interface PageResult {
   /** Audits that did not fully pass (ids). */
   failing: string[];
   metrics?: Record<string, string>;
+  /** Performance scores of every run, when the page was measured more than once (step 160). */
+  runs?: number[];
+}
+
+/** How many times a page measured for performance is run; the median run counts (step 160). */
+export const PERF_RUNS = 3;
+
+/** The run with the median performance score, carrying every run's score. */
+export function medianRun(runs: PageResult[]): PageResult {
+  const sorted = [...runs].sort((a, b) => (a.scores.performance ?? 0) - (b.scores.performance ?? 0));
+  return { ...sorted[Math.floor(sorted.length / 2)], runs: runs.map((r) => r.scores.performance ?? 0) };
 }
 
 /** The report, and every score under its budget. */
@@ -45,6 +56,7 @@ export function lighthouseReport(results: PageResult[], target?: string): { mark
   ];
   const landing = results.find((r) => r.metrics);
   if (landing?.metrics) {
+    if (landing.runs) lines.push(`Performance is the median of ${landing.runs.length} runs (${landing.runs.join(', ')}); the metrics below are that run's.`, '');
     lines.push('Landing page metrics (mobile, simulated slow 4G):', '');
     for (const [k, v] of Object.entries(landing.metrics)) lines.push(`- ${k}: ${v}`);
     lines.push('');

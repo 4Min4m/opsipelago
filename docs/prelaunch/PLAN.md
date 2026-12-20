@@ -839,6 +839,16 @@ removing a deploy workflow and for every step only they can do (repository renam
   monitor failure: `MIRROR_URL` set to a missing site opened issue #35 (github-actions, 14:14 UTC); the run after the
   address was restored used `https://opsipelago.netlify.app` again, commented "Recovered" and closed the issue itself
   (14:17). LAUNCH-READINESS line 5 is half done; the BCP drill is left, best after `v1.0.0` (it restores the release zip).
+- [x] **160 · Link previews and calmer live checks (2026-12-20).** From the owner's Jobs 2–5. Post Inspector: every page
+  now has `<meta name="author">` (`AUTHOR.name`, through the `%APP_AUTHOR%` placeholder in `index.html`); titles end
+  "· Opsipelago: learn DevOps and more" (home: "Opsipelago: learn DevOps and more, by doing"); content and achievement
+  descriptions end "Learn DevOps and more on Opsipelago: free, no account, in your browser.", so every prerendered
+  description is ≥ 100 characters (`src/ui/metaLength.test.ts`, 41 pages); share images unchanged (they show the page
+  name), `og-hash.txt` updated. Live checks: Lighthouse runs the landing page 3 times and judges the median run
+  (`medianRun`, `PERF_RUNS`; the report lists every run); `check:links` asks one site at a time with a 30 s wait and
+  fails only on 404, 410 or an address that no longer exists (`scripts/lib/links.mjs`); 403, 429 and timeouts are
+  listed to open by hand, and a machine where most links fail is told to check its network instead of reporting them
+  dead. Jobs 3–5 recorded: LAUNCH-READINESS lines 3 and 10 done (10 adapted by the owner: their own devices + CI engines).
 
 ## Dependencies (short)
 

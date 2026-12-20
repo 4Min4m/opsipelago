@@ -143,7 +143,7 @@ describe('prerender (step 133b)', () => {
       createElement: () => ({}),
     } as unknown as Document;
     applyMeta({ view: 'lessons' }, doc);
-    expect(doc.title).toBe(`Every lesson · ${APP_NAME}`);
+    expect(doc.title).toBe(`Every lesson · ${APP_NAME}: learn DevOps and more`);
     expect(tags.get('link[rel="canonical"]')).toEqual({ href: `${SITE_URL}/lessons` });
     expect(tags.get('meta[property="og:url"]')).toEqual({ content: `${SITE_URL}/lessons` });
   });

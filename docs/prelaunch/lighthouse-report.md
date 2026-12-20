@@ -7,7 +7,7 @@ Scores move by a few points between runs on a busy machine; rerun before reading
 
 | Page | Performance | Accessibility | Best Practices | SEO | Audits not fully passed |
 |---|---|---|---|---|---|
-| `/` | 93 | 100 | 100 | 100 | `first-contentful-paint`, `largest-contentful-paint`, `max-potential-fid`, `interactive`, `unused-css-rules`, `unused-javascript`, `network-dependency-tree-insight`, `render-blocking-insight` |
+| `/` | 97 | 100 | 100 | 100 | `first-contentful-paint`, `largest-contentful-paint`, `total-blocking-time`, `max-potential-fid`, `interactive`, `unused-css-rules`, `unused-javascript`, `network-dependency-tree-insight`, `render-blocking-insight` |
 | `/map` | · | 100 | 100 | 100 | none |
 | `/lessons/linux-basics/1` | · | 100 | 100 | 100 | none |
 | `/profile` | · | 100 | 100 | 100 | none |
@@ -19,12 +19,14 @@ Scores move by a few points between runs on a busy machine; rerun before reading
 | `/sandbox` | · | 100 | 100 | 100 | `valid-source-maps` |
 | `/about` | · | 100 | 100 | 100 | none |
 
+Performance is the median of 3 runs (97, 98, 94); the metrics below are that run's.
+
 Landing page metrics (mobile, simulated slow 4G):
 
-- first-contentful-paint: 1.8 s
-- largest-contentful-paint: 3.0 s
-- total-blocking-time: 40 ms
+- first-contentful-paint: 1.7 s
+- largest-contentful-paint: 2.3 s
+- total-blocking-time: 80 ms
 - cumulative-layout-shift: 0
-- speed-index: 1.8 s
+- speed-index: 1.7 s
 
 Every page is within budget.

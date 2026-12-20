@@ -1,9 +1,11 @@
 // Authoring-time check of every external link in the content: lessons' "Further reading" and the
 // "Start here" guides' reading lists. Never part of the app (the app makes no network requests).
-// Usage: npm run check:links   (needs internet; prints broken links and exits 1 if any)
+// Usage: npm run check:links   (needs internet; exits 1 on a dead link: 404, 410 or an address that no longer exists;
+// links a site refuses or throttles (403, 429, timeouts) are listed to open by hand, without failing)
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { byHost, classify } from './lib/links.mjs';
 
 const root = 'src/content';
 const files = [];
@@ -29,27 +31,46 @@ for (const f of files) {
   collect(doc?.reading ?? [], f);
 }
 
+// Step 160: one request at a time per host (hosts in parallel), a longer wait, and only clearly dead links fail.
 async function check(url) {
+  let last = null;
   for (const method of ['HEAD', 'GET']) {
     try {
-      const res = await fetch(url, { method, redirect: 'follow', signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'link-check' } });
+      const res = await fetch(url, { method, redirect: 'follow', signal: AbortSignal.timeout(30000), headers: { 'user-agent': 'link-check' } });
       if (res.ok) return null;
-      if (method === 'GET' || ![403, 405].includes(res.status)) return `HTTP ${res.status}`;
+      last = res.status;
+      if (![403, 405, 429].includes(res.status)) return last;
     } catch (e) {
-      if (method === 'GET') return String(e.cause?.code ?? e.message);
+      last = String(e.cause?.code ?? e.name ?? e.message);
     }
   }
-  return 'unreachable';
+  return last;
 }
 
 const urls = [...links.keys()];
-console.log(`Checking ${urls.length} links from ${files.length} files...`);
-const broken = [];
-for (let i = 0; i < urls.length; i += 8) {
-  const batch = urls.slice(i, i + 8);
-  const results = await Promise.all(batch.map(check));
-  batch.forEach((u, j) => results[j] && broken.push([u, results[j]]));
+console.log(`Checking ${urls.length} links from ${files.length} files (one request at a time per site)...`);
+const dead = [];
+const unverified = [];
+await Promise.all(
+  byHost(urls).map(async (group) => {
+    for (const u of group) {
+      const result = await check(u);
+      const kind = classify(result);
+      if (kind === 'dead') dead.push([u, result]);
+      if (kind === 'unverified') unverified.push([u, result]);
+    }
+  }),
+);
+// Most links failing at once means this machine's network, not the links (e.g. no DNS without a proxy).
+if (dead.length + unverified.length > urls.length / 2) {
+  console.log(`Only ${urls.length - dead.length - unverified.length} of ${urls.length} links answered (first error: ${(dead[0] ?? unverified[0])?.[1]}): check this machine's internet access; nothing is reported as dead.`);
+  process.exit(1);
 }
-for (const [u, why] of broken) console.log(`✗ ${why}  ${u}\n    used in: ${[...new Set(links.get(u))].join(', ')}`);
-console.log(broken.length ? `${broken.length} broken of ${urls.length}.` : `All ${urls.length} links answer.`);
-process.exit(broken.length ? 1 : 0);
+const show = ([u, why]) => `${typeof why === 'number' ? `HTTP ${why}` : why}  ${u}\n    used in: ${[...new Set(links.get(u))].join(', ')}`;
+for (const l of dead) console.log(`✗ ${show(l)}`);
+if (unverified.length) {
+  console.log(`\nCould not verify ${unverified.length} (the site refused or throttled an automated check; open them by hand):`);
+  for (const l of unverified) console.log(`? ${show(l)}`);
+}
+console.log(dead.length ? `\n${dead.length} dead of ${urls.length}.` : `\nNo dead links among ${urls.length}${unverified.length ? ` (${unverified.length} to open by hand)` : ''}.`);
+process.exit(dead.length ? 1 : 0);
