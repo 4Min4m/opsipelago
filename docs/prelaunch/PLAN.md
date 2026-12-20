@@ -947,8 +947,24 @@ set. Numbers in posts come from STATUS.md / the README's generated blocks at tha
   `mutateDigest`, autogen, Audit results in reports, `kyverno apply`), the kubelet pulls `repo:tag@sha256:…`,
   `kubeRollout` accepts a digest-pinned image, `imageSigned` takes `{sha}` + `repo`; gitleaks also scans a detached
   HEAD (how CI checks out a pull request); cosign reads `COSIGN_PASSWORD` from a `VAR=value` prefix. M.
-- [ ] **168 · Jenkins simulator** (4.7): `ci/jenkins/` runs declarative `Jenkinsfile` pipelines (agents by label,
-  stages, `when`, `post`, credentials binding, parameters) on the existing runner machines; CLI and REST API; tests. L.
+- [x] **168 · Jenkins simulator (2026-12-20).** CONTENT_ROADMAP 4.7. `src/sim/ci/jenkins/` (kube pack, like the other
+  CI): `groovy.ts` (a Groovy subset: GStrings, closures, lists/maps and their common methods, `if`/`for`/`try`,
+  Groovy's own exception texts), `declarative.ts` (the Declarative Pipeline model and its validator's messages,
+  `WorkflowScript: L: … @ line L, column C.` with the caret), `run.ts` (builds on the existing runner machines as user
+  `jenkins`: agents by label expression, `docker` agents, workspaces kept between builds (untracked files survive a
+  checkout), Checkout SCM, `environment` + `credentials()`, `withCredentials`, masking and the Groovy-interpolation
+  warning, `parameters`, `tools`, stages with `when` (incl. `beforeAgent`), nested and `parallel` stages, `options`
+  retry/timeout, `post` conditions, ~35 steps, the `[Pipeline]` log as Jenkins prints it; a build without a free
+  agent waits in the queue with Jenkins' reason and runs once a node fits), `jobs.ts` (queue, GitHub push trigger
+  and `pollSCM`, multibranch indexing of branches and pull requests (`PR-1`), commit statuses
+  `continuous-integration/jenkins/branch`/`pr-head` that `gh pr checks`, the PR page and branch protection read),
+  `api.ts` + `http.ts` (REST API: `api/json`, `config.xml`, `build`/`buildWithParameters`, crumbs for password
+  sessions, API tokens, `consoleText`, `wfapi/describe`, the linter endpoint), `cli.ts` (`java -jar
+  jenkins-cli.jar`: build -s/-v/-p, console, jobs, nodes, credentials, `declarative-linter`), `xml.ts`, `seed.ts`
+  (`initialState.jenkins`; exports `JENKINS_URL`/`JENKINS_USER_ID`/`JENKINS_API_TOKEN`). Checks `jenkinsBuild`,
+  `jenkinsJob`, `jenkinsCredential`, `jenkinsNode`; sandbox preset `jenkins` (`/sandbox/jenkins`). Also: `set -x`
+  traces command substitutions with `++` and no longer runs them twice; curl `--data-urlencode name@file`; GNU grep
+  BRE anchors after `\|`. Tests `ci/jenkins/jenkins.test.ts`, `groovy.test.ts`. L.
 - [ ] **169 · Automation Server Console** (simulated Jenkins) in the 🌐 Browser: jobs, build history, console
   output, stage view, credentials, agents; labelled in `config/consoles.ts`, no logo or mascot. M.
 - [ ] **170 · Jenkins lesson** "the pipeline that only fails on Jenkins", on the DevOps and Platform CI/CD branches. M.

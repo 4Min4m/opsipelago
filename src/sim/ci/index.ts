@@ -7,6 +7,7 @@ import { gh } from './gh';
 import { glab } from './glab';
 import { node, npm } from './npm';
 import { checksFor, prOnPush, protectionFor, settleAutoMerges } from './pulls';
+import { jenkinsCommands, jenkinsOnPush, wireJenkins } from './jenkins';
 
 export { setRunnerShellFactory } from './runner';
 
@@ -19,6 +20,7 @@ onPush((state, url, remote, updates) => {
         githubOnPush(state, url, remote, u);
         prOnPush(state, url, remote, u);
       }
+      jenkinsOnPush(state, url, u, 'student');
     } catch (e) {
       // CI must never break the push itself; the failure shows up as a broken run instead.
       console.error('opsipelago CI engine error', e);
@@ -26,6 +28,8 @@ onPush((state, url, remote, updates) => {
   }
   settleAutoMerges(state);
 });
+
+wireJenkins();
 
 /** GitHub branch protection: direct pushes, required checks, deleting the branch. */
 onPreReceive((state, url, _remote, u) => {
@@ -42,4 +46,4 @@ onPreReceive((state, url, _remote, u) => {
   return null;
 });
 
-export const ciCommands = [gh, glab, npm, node];
+export const ciCommands = [gh, glab, npm, node, ...jenkinsCommands];

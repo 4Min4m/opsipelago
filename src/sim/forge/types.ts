@@ -171,6 +171,18 @@ export interface ForgeRepo {
   pulls?: PullRequest[];
   /** Branch protection rules by branch name. */
   protection?: Record<string, BranchProtection>;
+  /** Commit statuses set by outside CI servers (Jenkins), newest last. */
+  statuses?: CommitStatus[];
+}
+
+/** A commit status (`POST /repos/{owner}/{repo}/statuses/{sha}`), e.g. `continuous-integration/jenkins/branch`. */
+export interface CommitStatus {
+  sha: string;
+  context: string;
+  state: 'pending' | 'success' | 'failure' | 'error';
+  description: string;
+  targetUrl: string;
+  at: number;
 }
 
 export interface ForgeState {

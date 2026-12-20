@@ -97,12 +97,12 @@ export function runCompound(sh: Shell, cmd: Exclude<CompoundCommand, { kind: 'fu
     case 'cond': {
       const vfs = sh.vfs();
       const ectx = sh.expandCtx(vfs);
-      if (sh.opts.xtrace) sh.emit('stderr', `+ [[ ${traceCond(cmd.expr, ectx)} ]]\n`, true);
+      if (sh.opts.xtrace) sh.emit('stderr', `${sh.ps4()}[[ ${traceCond(cmd.expr, ectx)} ]]\n`, true);
       return evalCond(cmd.expr, { ectx, vfs, cwd: state.cwd }) ? 0 : 1;
     }
     case 'arith': {
       const ectx = sh.expandCtx();
-      if (sh.opts.xtrace) sh.emit('stderr', `+ (( ${expandArithText(cmd.expr, ectx).trim()} ))\n`, true);
+      if (sh.opts.xtrace) sh.emit('stderr', `${sh.ps4()}(( ${expandArithText(cmd.expr, ectx).trim()} ))\n`, true);
       return evalArithParts(cmd.expr, ectx) !== 0 ? 0 : 1;
     }
   }

@@ -4,10 +4,11 @@ import type { SimState } from '../sim/state';
 import { checksFor, latestReviews, protectionFor, pullsOf, reviewDecision } from '../sim/ci/pulls';
 import type { Check } from './types';
 import { CI_CHECK_TYPES } from './checkTypes';
+import { describeJenkins, evaluateJenkins, type JenkinsCheck } from './jenkinsChecks';
 
 export { CI_CHECK_TYPES };
 
-export type CiCheck = Extract<Check, { type: 'ciRun' | 'registryImage' | 'pullRequest' | 'branchProtection' }>;
+export type CiCheck = Extract<Check, { type: 'ciRun' | 'registryImage' | 'pullRequest' | 'branchProtection' }> | JenkinsCheck;
 
 
 function headOf(state: SimState, repo: string, branch: string): string | undefined {
@@ -16,6 +17,11 @@ function headOf(state: SimState, repo: string, branch: string): string | undefin
 
 export function evaluateCi(check: CiCheck, state: SimState): boolean {
   switch (check.type) {
+    case 'jenkinsBuild':
+    case 'jenkinsJob':
+    case 'jenkinsCredential':
+    case 'jenkinsNode':
+      return evaluateJenkins(check, state);
     case 'ciRun': {
       const repo = state.forge?.repos[check.repo];
       if (!repo) return false;
@@ -90,6 +96,11 @@ export function evaluateCi(check: CiCheck, state: SimState): boolean {
 
 export function describeCi(check: CiCheck): string {
   switch (check.type) {
+    case 'jenkinsBuild':
+    case 'jenkinsJob':
+    case 'jenkinsCredential':
+    case 'jenkinsNode':
+      return describeJenkins(check);
     case 'ciRun': {
       const what = check.workflow ? `the \`${check.workflow}\` ${check.repo.includes('gitlab') ? 'pipeline' : 'workflow'}` : check.repo.includes('gitlab') ? 'the pipeline' : 'the CI run';
       const on = check.branch ? ` on \`${check.branch}\`${check.anyCommit ? '' : ' (latest commit)'}` : '';

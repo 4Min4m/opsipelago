@@ -59,7 +59,7 @@ Learn prose never reviewed.
 | 4.4 | **Kafka UI** (topics, partitions, consumer lag) | `kafka/` exists | M |
 | 4.5 | **GitLab-like pipelines view** | `ci/` GitLab CI exists; the forge renderer can be reused | M |
 | 4.6 | **Database console** (query, explain, roles) | `pg/` exists | M |
-| 4.7 | **Jenkins** (owner's request, step 157): an automation-server console (jobs, build history, console output, the Blue-Ocean-like stage view, credentials, agents) on a new `ci/jenkins/` simulator that runs declarative `Jenkinsfile` pipelines on the existing runner machines, with a lesson "the pipeline that only fails on Jenkins" (agent labels, credentials binding, `when`, `post`). Still common in enterprise job ads, and nothing in the app covers it today. Labelled "Automation Server Console (simulated Jenkins)", no logo or butler mascot | `ci/` runners, forge, registry | L |
+| 4.7 | **Jenkins** (owner's request, step 157): an automation-server console (jobs, build history, console output, the Blue-Ocean-like stage view, credentials, agents) on a new `ci/jenkins/` simulator that runs declarative `Jenkinsfile` pipelines on the existing runner machines, with a lesson "the pipeline that only fails on Jenkins" (agent labels, credentials binding, `when`, `post`). Still common in enterprise job ads, and nothing in the app covers it today. Labelled "Automation Server Console (simulated Jenkins)", no logo or butler mascot. **Simulator done (step 168)**; console (169) and lesson (170) next | `ci/` runners, forge, registry | L |
 
 All of them use the original "simulated console" language from the redesign, the SIMULATED badge and the
 "Not affiliated with …" footer (brief §1.2).

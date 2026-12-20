@@ -15,6 +15,7 @@ import { reconcile } from '../../sim/kube/controllers';
 import { admit } from '../../sim/kube/manifest';
 import { forgeRepo } from '../../sim/forge';
 import { seedPulls } from '../../sim/ci/seed';
+import { seedJenkins, seedJenkinsBuilds } from '../../sim/ci/jenkins/seed';
 import { CiCheck, describeCi, evaluateCi } from '../ciChecks';
 import { CI_CHECK_TYPES } from '../checkTypes';
 import { registerSeeder } from '../initialState';
@@ -32,6 +33,7 @@ registerChecks('kube', {
 registerSeeder('kube', {
   keys: SEED_KEYS.kube,
   before(state, spec) {
+    if (spec.jenkins) seedJenkins(state, spec.jenkins);
     if (spec.projects) state.projects = { ...(state.projects ?? {}), ...spec.projects };
     if (spec.kubeClusters?.length) {
       spec.kubeClusters.forEach((c, i) => {
@@ -100,5 +102,6 @@ registerSeeder('kube', {
     // After setup: setup commands may push the branches these pull requests come from.
     for (const [url, rules] of Object.entries(spec.branchProtection ?? {})) forgeRepo(state, url).protection = structuredClone(rules);
     for (const [url, pulls] of Object.entries(spec.pullRequests ?? {})) seedPulls(state, url, pulls);
+    if (spec.jenkins) seedJenkinsBuilds(state, spec.jenkins);
   },
 });

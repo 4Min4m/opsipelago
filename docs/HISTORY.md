@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-20** · A **Jenkins** to practise with, in the Sandbox (*Start with* → Jenkins pipelines): a controller
+  with an agent, a multibranch pipeline that builds every branch and pull request of the shop repository, and a
+  parameterised deploy job. Run builds and read their consoles with the Jenkins CLI (`java -jar jenkins-cli.jar`) or
+  the REST API, check a Jenkinsfile with the linter, and push a branch to watch Jenkins pick it up and report back on
+  the pull request. Declarative pipelines run for real: agents chosen by label, stages with `when` and `post`,
+  credentials masked in the log, parameters, parallel stages, Docker agents. A browser console and a lesson follow.
 - **2026-12-20** · [post] A seventh career path: **DevSecOps Engineer**, a new island on the map (DevSecOps Isle).
   Scanning, secrets management, workload and runtime security and policy as code, on top of the shell, Git,
   containers and Kubernetes, with a new lesson of its own: **Security in CI**. Make the secret scan a check no pull

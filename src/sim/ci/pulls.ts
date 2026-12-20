@@ -71,6 +71,9 @@ export interface PrCheck {
   completedAt?: number;
   runId: number;
   jobId: number;
+  /** Commit statuses from outside CI: where the check links to, and its description. */
+  targetUrl?: string;
+  description?: string;
 }
 
 /** The latest run of each workflow on a commit. */
@@ -100,6 +103,18 @@ export function checksFor(repo: ForgeRepo, sha: string, now: number): PrCheck[] 
       out.push({ name: j.name, workflow: run.workflow, event: run.event, bucket, startedAt: s.status === 'queued' ? undefined : j.startedAt, completedAt: s.status === 'completed' ? j.completedAt : undefined, runId: run.id, jobId: j.id });
     }
   }
+  // Commit statuses: the latest per context (one set when time has reached it).
+  const latest = new Map<string, NonNullable<ForgeRepo['statuses']>[number]>();
+  const first = new Map<string, number>();
+  for (const st of repo.statuses ?? []) {
+    if (st.sha !== sha || st.at > now) continue;
+    latest.set(st.context, st);
+    if (!first.has(st.context)) first.set(st.context, st.at);
+  }
+  for (const st of latest.values()) {
+    const bucket: CheckBucket = st.state === 'pending' ? 'pending' : st.state === 'success' ? 'pass' : 'fail';
+    out.push({ name: st.context, workflow: '', event: 'status', bucket, startedAt: first.get(st.context), completedAt: bucket === 'pending' ? undefined : st.at, runId: 0, jobId: 0, targetUrl: st.targetUrl, description: st.description });
+  }
   return out;
 }
 
@@ -107,11 +122,12 @@ export function checksFor(repo: ForgeRepo, sha: string, now: number): PrCheck[] 
 export function checksEnd(repo: ForgeRepo, sha: string): number {
   let end = 0;
   for (const r of latestRuns(repo, sha)) for (const j of r.jobs) if (j.completedAt) end = Math.max(end, j.completedAt);
+  for (const st of repo.statuses ?? []) if (st.sha === sha) end = Math.max(end, st.at);
   return end;
 }
 
 export function runsSettled(repo: ForgeRepo, sha: string, now: number): boolean {
-  return latestRuns(repo, sha).every((r) => runState(r, now).status === 'completed');
+  return latestRuns(repo, sha).every((r) => runState(r, now).status === 'completed') && !checksFor(repo, sha, now).some((c) => c.runId === 0 && c.bucket === 'pending');
 }
 
 // ------------------------------------------------------------------ reviews

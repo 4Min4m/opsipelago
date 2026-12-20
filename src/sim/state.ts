@@ -71,7 +71,7 @@ export interface SimState {
   /** How each project's simulated toolchain behaves, by package name. */
   projects?: Record<string, ProjectSpec>;
   /** Set on CI runner machines. */
-  runner?: { kind: 'github' | 'gitlab'; job: string; host: SimState };
+  runner?: { kind: 'github' | 'gitlab' | 'jenkins'; job: string; host: SimState };
   /** Registry logins on this machine (docker login): registry → user. */
   dockerAuths?: Record<string, string>;
   /** Packages installed with apt (name → version); undefined = the base image's defaults. */
@@ -103,6 +103,8 @@ export interface SimState {
   ml?: import('./ml/types').MlState;
   /** Apache Kafka clusters whose brokers run on the machines. */
   kafka?: import('./kafka/cluster').KafkaState;
+  /** A Jenkins controller (`initialState.jenkins`). */
+  jenkins?: import('./ci/jenkins/types').JenkinsState;
   /** PostgreSQL cluster on this machine (created when the server first starts). */
   pg?: import('./pg/types').PgCluster;
   /** HashiCorp Vault servers on the network (the vault CLI and curl talk to them). */

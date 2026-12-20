@@ -25,11 +25,14 @@ export interface Runner {
 }
 
 export interface RunnerOptions {
-  kind: 'github' | 'gitlab';
+  kind: 'github' | 'gitlab' | 'jenkins';
   job: string;
   clock: number;
   workspace: string;
-  user: 'runner' | 'root';
+  /** `runner` (GitHub), `root` (GitLab's docker executor) or `jenkins` (a Jenkins agent). */
+  user: 'runner' | 'root' | 'jenkins';
+  /** Home directory of a `jenkins` user (default /home/jenkins). */
+  home?: string;
   hostname: string;
   /** Environment for every step (PATH etc. are added). */
   env: Record<string, string>;
@@ -53,26 +56,27 @@ export function makeRunner(host: SimState, o: RunnerOptions): Runner {
   s.runner = { kind: o.kind, job: o.job, host };
   if (o.cluster) s.kube = host.kube;
   else delete s.kube;
-  const home = o.user === 'root' ? '/root' : '/home/runner';
-  if (o.user === 'runner') {
-    s.users.push({ name: 'runner', uid: 1001, gid: 1001, home, shell: '/bin/bash' });
-    s.groups.push({ name: 'runner', gid: 1001, members: [] });
-    s.groups.find((g) => g.name === 'docker')?.members.push('runner');
-    s.groups.find((g) => g.name === 'sudo')?.members.push('runner');
+  const home = o.user === 'root' ? '/root' : o.user === 'jenkins' ? o.home ?? '/home/jenkins' : '/home/runner';
+  if (o.user !== 'root') {
+    const id = o.user === 'runner' ? 1001 : 1000;
+    s.users.push({ name: o.user, uid: id, gid: id, home, shell: '/bin/bash' });
+    s.groups.push({ name: o.user, gid: id, members: [] });
+    s.groups.find((g) => g.name === 'docker')?.members.push(o.user);
+    if (o.user === 'runner') s.groups.find((g) => g.name === 'sudo')?.members.push(o.user);
   }
   s.user = o.user;
   const root = new Vfs(s.fs, { name: 'root', groups: ['root'] }, () => s.clock);
   for (const dir of [home, o.workspace]) {
     if (!root.exists(dir)) root.mkdir(dir, { parents: true });
   }
-  if (o.user === 'runner') {
+  if (o.user !== 'root') {
     // Everything under the runner's home belongs to it.
     let p = o.workspace;
     while (p.startsWith(home)) {
-      root.chown(p, 'runner', 'runner');
+      root.chown(p, o.user, o.user);
       p = p.replace(/\/[^/]+$/, '');
     }
-    root.chown(home, 'runner', 'runner');
+    root.chown(home, o.user, o.user);
   }
   s.cwd = o.workspace;
   s.vars = {
@@ -88,7 +92,7 @@ export function makeRunner(host: SimState, o: RunnerOptions): Runner {
   };
   s.exported = [...new Set([...s.exported, 'CI', 'HOSTNAME', ...Object.keys(o.env)])];
   const shell = factory(s);
-  const vfs = new Vfs(s.fs, { name: o.user, groups: o.user === 'root' ? ['root'] : ['runner', 'docker'] }, () => s.clock);
+  const vfs = new Vfs(s.fs, { name: o.user, groups: o.user === 'root' ? ['root'] : [o.user, 'docker'] }, () => s.clock);
   return { state: s, shell, workspace: o.workspace, vfs };
 }
 

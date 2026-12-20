@@ -96,6 +96,19 @@ export const curl: CommandDef = {
           }
           if (a !== '--data-binary') d = d.replace(/\r?\n/g, '');
         }
+        // --data-urlencode name@file (or @file): the file's content, URL-encoded.
+        const fromFile = a === '--data-urlencode' ? /^([^=@]*)@(.+)$/s.exec(d) : null;
+        if (fromFile) {
+          let content = '';
+          try {
+            content = fromFile[2] === '-' ? ctx.stdin : ctx.vfs.readFile(ctx.resolve(fromFile[2]));
+          } catch {
+            ctx.err(`Warning: Couldn't read data from file "${fromFile[2]}", this makes an empty\nWarning: POST.\n`);
+          }
+          const part = (fromFile[1] ? `${fromFile[1]}=` : '') + encodeURIComponent(content);
+          body = body === undefined ? part : body + '&' + part;
+          continue;
+        }
         const enc = a === '--data-urlencode' ? d.replace(/^([^=]*=)?(.*)$/s, (_m, k: string | undefined, v: string) => (k ?? '') + encodeURIComponent(v)) : d;
         body = body === undefined ? enc : body + '&' + enc;
       } else if (a === '-G' || a === '--get') getData = true;

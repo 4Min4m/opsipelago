@@ -74,7 +74,7 @@ export function comparePage(c: RepoCtx, base: string | null, head: string | null
 }
 
 function checkRow(c: RepoCtx, pr: PullRequest, ch: PrCheck): J {
-  return { ...ch, required: (ruleFor(c, pr.base)?.requiredChecks ?? []).includes(ch.name), url: `/${c.slug}/actions/runs/${ch.runId}${ch.jobId ? `/job/${ch.jobId}` : ''}` };
+  return { ...ch, required: (ruleFor(c, pr.base)?.requiredChecks ?? []).includes(ch.name), url: ch.targetUrl ?? `/${c.slug}/actions/runs/${ch.runId}${ch.jobId ? `/job/${ch.jobId}` : ''}` };
 }
 
 function mergeBox(c: RepoCtx, pr: PullRequest): J {
