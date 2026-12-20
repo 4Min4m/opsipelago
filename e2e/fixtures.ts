@@ -44,14 +44,26 @@ export const test = base.extend<{ localOnly: void }>({
       // Zero console errors on every flow (step 137), a Content Security Policy violation included: the preview server
       // sends the production policy (scripts/lib/headers.ts). A test that causes an error on purpose (offline, a
       // refused request) lists what it expects with allowConsoleErrors().
+      // What explains an error (step 158): WebKit and Firefox print an Error argument as a bare message or "JSHandle@object",
+      // so the error's own stack is read from the page, and failed requests (a chunk that didn't load) are listed.
+      const detail: Promise<string>[] = [];
+      const failed: string[] = [];
+      page.on('requestfailed', (r) => failed.push(`${r.url()} (${r.failure()?.errorText ?? 'failed'}) at ${page.url()}`));
       page.on('console', (m) => {
         if (m.type() !== 'error') return;
         const text = `${m.text()} ${m.location().url ?? ''}`.trim();
-        if (!allowed.get(page)?.some((re) => re.test(text))) errors.push(`console.error: ${text}`);
+        if (allowed.get(page)?.some((re) => re.test(text))) return;
+        errors.push(`console.error: ${text}`);
+        detail.push(
+          Promise.all(m.args().map((a) => a.evaluate((v) => (v instanceof Error ? `${v.name}: ${v.message}\n${v.stack ?? ''}` : String(v))).catch(() => '(gone)')))
+            .then((parts) => `${text}\n  at ${page.url()}\n  ${parts.join('\n  ')}`)
+            .catch(() => text),
+        );
       });
       await use();
       expect(external, 'requests to other hosts').toEqual([]);
-      expect(errors, 'uncaught errors in the page').toEqual([]);
+      const why = errors.length ? `\n${(await Promise.all(detail)).join('\n')}\nfailed requests:\n${failed.join('\n') || '(none)'}` : '';
+      expect(errors, `uncaught errors in the page${why}`).toEqual([]);
     },
     { auto: true },
   ],
