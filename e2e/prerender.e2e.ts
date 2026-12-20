@@ -5,9 +5,9 @@ import { expect, test } from './fixtures';
 test('a prerendered page is in the HTML itself, with its own head', async ({ request }) => {
   const html = await (await request.get('/paths/sre')).text();
   expect(html).toContain('<html lang="en" data-path="/paths/sre">');
-  expect(html).toContain('<title>Site Reliability Engineer: start here · Opsipelago</title>');
+  expect(html).toContain('<title>Site Reliability Engineer: start here · Opsipelago: learn DevOps and more</title>');
   expect(html).toMatch(/<link rel="canonical" href="https?:\/\/[^"]+\/paths\/sre" \/>/);
-  expect(html).toContain('<meta property="og:title" content="Site Reliability Engineer: start here · Opsipelago" />');
+  expect(html).toContain('<meta property="og:title" content="Site Reliability Engineer: start here · Opsipelago: learn DevOps and more" />');
   expect(html).toContain('<h1 class="sh-title">Start here</h1>');
   // Step 133c: its share image, served by the host.
   const image = /<meta property="og:image" content="https?:\/\/[^/"]+(\/og\/paths-sre\.png)" \/>/.exec(html);
@@ -36,10 +36,10 @@ test('the app replaces the prerendered page with the same page, and keeps the he
   await page.goto('/paths/sre');
   await expect(page.getByRole('heading', { level: 1, name: 'Start here' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Roadmap' }).first()).toHaveValue('sre');
-  await expect(page).toHaveTitle('Site Reliability Engineer: start here · Opsipelago');
+  await expect(page).toHaveTitle('Site Reliability Engineer: start here · Opsipelago: learn DevOps and more');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Every lesson' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Every lesson' })).toBeVisible();
-  await expect(page).toHaveTitle('Every lesson · Opsipelago');
+  await expect(page).toHaveTitle('Every lesson · Opsipelago: learn DevOps and more');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/lessons$/);
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', /\/lessons$/);
 });
@@ -58,6 +58,6 @@ test("an app path the host answers with index.html never shows the landing page'
   await page.goto('/map');
   await expect(page.getByRole('heading', { level: 1 }).first()).not.toHaveText(/learn devops/i);
   await expect(page.locator('html')).not.toHaveClass(/dq-stale/);
-  await expect(page).toHaveTitle('Map · Opsipelago');
+  await expect(page).toHaveTitle('Map · Opsipelago: learn DevOps and more');
   expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['hidden']);
 });

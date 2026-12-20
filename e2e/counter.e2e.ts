@@ -19,7 +19,7 @@ test('page views and events go to the counter with only their documented, anonym
   await expect.poll(() => hits.length).toBeGreaterThan(0);
   const first = hits[0];
   expect(first.p).toBe('/about');
-  expect(first.t).toBe('About & disclaimers · Opsipelago');
+  expect(first.t).toBe('About & disclaimers · Opsipelago: learn DevOps and more');
   expect(first.q).toBe('?utm_campaign=launch&utm_source=newsletter');
   expect(first.e).toBeUndefined();
   expect(Object.keys(first).sort()).toEqual(expect.arrayContaining(['p', 'rnd', 't']));

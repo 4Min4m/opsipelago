@@ -73,7 +73,7 @@ export const SOCIAL_SPEC: OgSpec = {
   file: SOCIAL_FILE,
   kicker: 'Free · no account',
   headline: 'Learn DevOps by doing it.',
-  alt: `${APP_NAME}: learn DevOps by doing it, in a simulated terminal.`,
+  alt: `${APP_NAME}: learn DevOps and more by doing it, in a simulated terminal.`,
 };
 
 /** The dark theme's values the images use, from tokens.css (dark is the default theme). */

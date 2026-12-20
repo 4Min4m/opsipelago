@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { LIGHTHOUSE_PAGES, LIGHTHOUSE_VERSION, lighthouseReport, type PageResult } from './lib/lighthouse';
+import { LIGHTHOUSE_PAGES, LIGHTHOUSE_VERSION, lighthouseReport, medianRun, PERF_RUNS, type PageResult } from './lib/lighthouse';
 
 /**
  * Step 137 (brief 5.3): Lighthouse, mobile, on the landing page (every category) and the main pages (accessibility,
@@ -16,9 +16,9 @@ const base = process.env.BASE_URL ?? 'http://localhost:4173';
 const out = join(root, '.cache/lighthouse');
 mkdirSync(out, { recursive: true });
 
-const results: PageResult[] = [];
-for (const page of LIGHTHOUSE_PAGES) {
-  const file = join(out, `${page.path.replace(/\W+/g, '_') || 'root'}.json`);
+/** One Lighthouse run of a page. */
+function audit(page: (typeof LIGHTHOUSE_PAGES)[number], run: number): PageResult {
+  const file = join(out, `${page.path.replace(/\W+/g, '_') || 'root'}${run ? `-${run}` : ''}.json`);
   execFileSync(
     'npx',
     [
@@ -43,9 +43,15 @@ for (const page of LIGHTHOUSE_PAGES) {
   const metrics = page.categories.includes('performance')
     ? Object.fromEntries(['first-contentful-paint', 'largest-contentful-paint', 'total-blocking-time', 'cumulative-layout-shift', 'speed-index'].map((k) => [k, lhr.audits[k].displayValue as string]))
     : undefined;
-  results.push({ path: page.path, scores, failing, metrics });
   console.log(`lighthouse: ${page.path} ${Object.entries(scores).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+  return { path: page.path, scores, failing, metrics };
 }
+
+// Step 160: performance moves by several points between runs (the live check's landing page scored 89 once), so a
+// page measured for performance runs PERF_RUNS times and the run with the median performance score counts.
+const results: PageResult[] = LIGHTHOUSE_PAGES.map((page) =>
+  page.categories.includes('performance') ? medianRun(Array.from({ length: PERF_RUNS }, (_, i) => audit(page, i + 1))) : audit(page, 0),
+);
 // Against another address (BASE_URL, e.g. the live site in the live checks workflow) the report goes to REPORT, or
 // .cache/lighthouse/report.md: docs/prelaunch/lighthouse-report.md stays the local build's measured report.
 const local = !process.env.BASE_URL || /^https?:\/\/localhost\b/.test(base);

@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { lessonIndex } from './scripts/lesson-index';
-import { APP_NAME, APP_TAGLINE } from './src/config/site';
+import { APP_NAME, APP_TAGLINE, AUTHOR } from './src/config/site';
 import { headersFile, securityHeaders } from './scripts/lib/headers';
 import { serviceWorkerSource, swOffFiles } from './scripts/lib/sw';
 import { darkTokens, faviconSvg, webManifest } from './scripts/lib/icons';
@@ -33,7 +33,7 @@ export default defineConfig({
     react(),
     lessonIndex(),
     // The page title and description come from src/config/site.ts (one place to rename the app).
-    { name: 'brand', transformIndexHtml: (html: string) => html.replace(/%APP_NAME%/g, APP_NAME).replace(/%APP_TAGLINE%/g, APP_TAGLINE) },
+    { name: 'brand', transformIndexHtml: (html: string) => html.replace(/%APP_NAME%/g, APP_NAME).replace(/%APP_TAGLINE%/g, APP_TAGLINE).replace(/%APP_AUTHOR%/g, AUTHOR.name) },
     // The licences of everything shipped go out with the build (`npm run licenses` writes them); the License and
     // Sources pages link to it.
     {
