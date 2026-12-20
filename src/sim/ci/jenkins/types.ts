@@ -141,4 +141,6 @@ export interface JenkinsState {
   nextQueueId: number;
   /** Crumbs handed out per user (valid until the user signs out). */
   crumbs: Record<string, string>;
+  /** Browser sessions of the web UI: session id → user. */
+  sessions?: Record<string, string>;
 }

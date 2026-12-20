@@ -19,7 +19,7 @@ touches a real system.
   `docker`, `git`, `kubectl`, `helm`, `terraform`, `aws`, `ansible`, `promtool` and more. Each command answers with
   the real tool's output and errors.
 - **Use web consoles** in a built-in browser: metrics, dashboards, a cloud console, GitOps, a cluster explorer,
-  secrets and code hosting, all simulated and wired to the same machines as the terminal.
+  secrets, code hosting and an automation server, all simulated and wired to the same machines as the terminal.
 - **Fight bosses**: a broken system, a pager going off and no hints.
 - **Follow a path** for a role, take **capstone projects** that build one system stage by stage, sit **exam-style
   practice** with a clock, and keep your skills fresh with **spaced recall** and a **daily mission**.
@@ -54,7 +54,7 @@ Counted from the content when the README is generated (`npm run readme`), never 
 | Practice exams | 8 |
 | Exam simulators | 3 |
 | Simulated commands | 239 |
-| Simulated web consoles | 7 |
+| Simulated web consoles | 8 |
 <!-- /generated:numbers -->
 
 Paths share one library of lessons, so a lesson can belong to more than one path:
@@ -72,7 +72,7 @@ Paths share one library of lessons, so a lesson can belong to more than one path
 Every console is labelled as a simulation:
 
 <!-- generated:consoles -->
-- In the Browser: Metrics Console (simulated Prometheus), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub).
+- In the Browser: Metrics Console (simulated Prometheus), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Automation Server Console (simulated Jenkins).
 - Beside the terminal: Containers Console (simulated Docker), Cluster Console (simulated Kubernetes), Cloud Network Console (simulated AWS), Chart Console (simulated Prometheus queries).
 <!-- /generated:consoles -->
 

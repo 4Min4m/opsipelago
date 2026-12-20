@@ -582,6 +582,7 @@ function withAgent(ctx: Ctx, agent: Agent, fn: () => void): void {
   const outer = ctx.node;
   const nc: NodeCtx = { node, runner, ws, nodeVersion: node.node };
   ctx.node = nc;
+  ctx.build.node ??= node.name;
   const nodeEnv = { NODE_NAME: displayName(node) === 'Jenkins' ? BUILT_IN : node.name, NODE_LABELS: nodeLabels(node).join(' '), WORKSPACE: ws, WORKSPACE_TMP: `${ws}@tmp` };
   try {
     withLayer(ctx, nodeEnv, () => {

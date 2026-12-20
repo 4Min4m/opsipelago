@@ -965,8 +965,20 @@ set. Numbers in posts come from STATUS.md / the README's generated blocks at tha
   `jenkinsJob`, `jenkinsCredential`, `jenkinsNode`; sandbox preset `jenkins` (`/sandbox/jenkins`). Also: `set -x`
   traces command substitutions with `++` and no longer runs them twice; curl `--data-urlencode name@file`; GNU grep
   BRE anchors after `\|`. Tests `ci/jenkins/jenkins.test.ts`, `groovy.test.ts`. L.
-- [ ] **169 · Automation Server Console** (simulated Jenkins) in the 🌐 Browser: jobs, build history, console
-  output, stage view, credentials, agents; labelled in `config/consoles.ts`, no logo or mascot. M.
+- [x] **169 · Automation Server Console (2026-12-20).** The simulated Jenkins in the 🌐 Browser (bookmark of
+  `state.jenkins.url`), labelled "Automation Server Console (simulated Jenkins)" in `config/consoles.ts`, no logo or
+  mascot. Server side `ci/jenkins/web.ts` (routes, sign-in with a session cookie `JSESSIONID.…` through
+  `j_spring_security_check`, log out, the lab login shown until the admin password changes, crumbs required for a
+  session's POSTs, JSON form posts: `createItem`, `configSubmit` for pipelines and multibranch projects, node
+  `toggleOffline`/`configSubmit`, credentials create/update (an empty secret keeps the stored one)/delete) and
+  `ci/jenkins/pages.ts` (page models: dashboard with Build Queue and Build Executor Status, pipeline job with stage
+  view, permalinks and build history, multibranch branches/pull requests and the scan log, build, console output
+  with `#stage-<name>` anchors, Build with Parameters, Configure, New Item, Manage Jenkins, nodes, node, credentials,
+  credential form); `http.ts` answers the UI's JSON calls and keeps curl/CLI behaviour. A running build is followed
+  live (2 s of simulated time per step, Pause/Resume). Renderer `src/ui/browser/apps/jenkins/` (`jenkins.css`, `jk-`
+  classes on tokens, side tasks become a drawer below 760 px). Builds now record their node. The About page's
+  trademark list names Jenkins (LF Charities, Inc., from the Jenkins project's trademark page). Tests
+  `ci/jenkins/web.test.ts`, e2e `jenkins.e2e.ts` (desktop + Pixel 7). M.
 - [ ] **170 · Jenkins lesson** "the pipeline that only fails on Jenkins", on the DevOps and Platform CI/CD branches. M.
 - [ ] **171 · Distributed tracing** (2.1 + 4.3): an `obs/traces.ts` model next to metrics and logs, a trace explorer
   page, a lesson on the SRE roadmap. L.

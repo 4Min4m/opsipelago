@@ -276,6 +276,7 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
       'The CLI is ready: \x1b[1mjava -jar ~/jenkins-cli.jar list-jobs\x1b[0m, \x1b[1m… console shop/main\x1b[0m, \x1b[1m… build deploy -s -p ENV=prod\x1b[0m.',
       'Check a Jenkinsfile before pushing it: \x1b[1mjava -jar ~/jenkins-cli.jar declarative-linter < Jenkinsfile\x1b[0m.',
       'The REST API answers curl: \x1b[1mcurl -s -u $JENKINS_USER_ID:$JENKINS_API_TOKEN ${JENKINS_URL}api/json | jq\x1b[0m. Push a branch from ~/shop and watch shop/<branch> appear.',
+      'Or open \x1b[1m🌐 Browser → Jenkins\x1b[0m (admin / lab-password): stage view, console output, nodes and credentials.',
     ],
     spec: {
       gitHosted: [

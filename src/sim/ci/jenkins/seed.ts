@@ -3,6 +3,7 @@ import type { SimState } from '../../state';
 import { Vfs } from '../../vfs/vfs';
 import { BUILT_IN } from './nodes';
 import { CLI_JAR } from './http';
+import { LAB_PASSWORD } from './web';
 import { findTarget, scan, schedule } from './jobs';
 import type { JenkinsCredential, JenkinsJob, JenkinsState } from './types';
 
@@ -49,7 +50,7 @@ export const LAB_TOKEN = '11a4e3c9d07b5f2e8c61a90d3b7e4f5c2d';
 export function seedJenkins(state: SimState, spec: JenkinsSeed): JenkinsState {
   const url = (spec.url ?? DEFAULT_JENKINS_URL).replace(/\/?$/, '/');
   const users: JenkinsState['users'] = {};
-  for (const [name, u] of Object.entries(spec.users ?? { admin: { password: 'lab-password', token: LAB_TOKEN, admin: true } })) {
+  for (const [name, u] of Object.entries(spec.users ?? { admin: { password: LAB_PASSWORD, token: LAB_TOKEN, admin: true } })) {
     users[name] = { password: u.password, fullName: u.fullName, admin: u.admin ?? false, tokens: u.token ? { cli: u.token } : {} };
   }
   const j: JenkinsState = {

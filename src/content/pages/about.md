@@ -47,6 +47,7 @@ exam questions and do not predict a result.
 - Docker is a trademark of Docker, Inc.
 - Git is a trademark of the Software Freedom Conservancy.
 - GitHub is a trademark of GitHub, Inc. GitLab is a trademark of GitLab Inc.
+- Jenkins is a registered trademark of LF Charities, Inc.
 - HashiCorp, Terraform, Vault and Packer are trademarks of HashiCorp, Inc.
 - Grafana and Loki are trademarks of Grafana Labs.
 - Ansible and Red Hat are trademarks of Red Hat, Inc.
