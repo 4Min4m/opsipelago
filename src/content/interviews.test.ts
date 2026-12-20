@@ -34,6 +34,12 @@ describe('interview scenarios: catalog', () => {
     for (const s of interviews) expect(s.roadmaps.every(isRoadmapId), s.id).toBe(true);
   });
 
+  it('gives every role in CONTENT_ROADMAP §5 at least two scenarios (step 165)', () => {
+    for (const r of ['devops', 'linux', 'sre', 'platform', 'cloud'] as const) expect(interviews.filter((s) => s.roadmaps.includes(r)).length, r).toBeGreaterThanOrEqual(2);
+    const roles = (re: RegExp) => interviews.filter((s) => re.test(s.role)).length;
+    for (const re of [/Junior DevOps/, /Site reliability|SRE/, /Platform/, /Cloud/, /Kubernetes/, /DevSecOps/]) expect(roles(re), String(re)).toBeGreaterThanOrEqual(2);
+  });
+
   it('loads one scenario on demand', async () => {
     const first = interviews[0];
     expect(await loadScenario(first.id)).toEqual(first);

@@ -1,0 +1,142 @@
+id: unsigned-image
+title: An unsigned image in production
+role: DevSecOps engineer
+roadmaps: [devops, platform, sre]
+minutes: 25
+xp: 200
+summary: Every release is signed by the pipeline, yet something in production may not have come from it. Find the image nobody signed, put production back on a signed release, and explain how to make this impossible.
+opening: |
+  "Our release pipeline signs every image it builds with cosign. During an audit someone asked: 'can
+  you prove everything running in production came from the pipeline?' We couldn't answer. You have
+  the cluster and the release public key. Answer the question, and fix what you find."
+prompt: |
+  **Make sure every Deployment in the `default` namespace runs an image signed with the release key
+  `~/release/cosign.pub`.** Where one doesn't, go back to the newest release that is signed.
+
+  Don't change Deployments whose images are fine, and don't sign anything yourself: only the pipeline
+  holds the signing key.
+initialState:
+  registryImages: [ghcr.io/acme/shop:1.3, ghcr.io/acme/shop:1.4, ghcr.io/acme/worker:2.0]
+  kubeImages:
+    "ghcr.io/acme/shop:*":
+      listen: [8080]
+      http: { "/": { body: "shop {tag}\n" } }
+    "ghcr.io/acme/worker:*":
+      listen: [8080]
+      http: { "/": { body: "worker {tag}\n" } }
+  kubeManifests: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: shop
+      labels: { app: shop }
+      annotations: { kubernetes.io/change-cause: "release 1.3" }
+    spec:
+      replicas: 2
+      selector:
+        matchLabels: { app: shop }
+      template:
+        metadata:
+          labels: { app: shop }
+        spec:
+          containers:
+          - name: shop
+            image: ghcr.io/acme/shop:1.3
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: worker
+      labels: { app: worker }
+    spec:
+      replicas: 1
+      selector:
+        matchLabels: { app: worker }
+      template:
+        metadata:
+          labels: { app: worker }
+        spec:
+          containers:
+          - name: worker
+            image: ghcr.io/acme/worker:2.0
+  setup:
+    - mkdir -p ~/release && cd ~/release
+    - export COSIGN_PASSWORD=pipeline-only
+    - cosign generate-key-pair
+    - cosign sign --key cosign.key -y "ghcr.io/acme/shop@sha256:$(cosign triangulate ghcr.io/acme/shop:1.3 | sed 's/.*:sha256-//; s/\.sig$//')"
+    - cosign sign --key cosign.key -y "ghcr.io/acme/worker@sha256:$(cosign triangulate ghcr.io/acme/worker:2.0 | sed 's/.*:sha256-//; s/\.sig$//')"
+    - rm cosign.key
+    - unset COSIGN_PASSWORD
+    - kubectl set image deployment/shop shop=ghcr.io/acme/shop:1.4
+    - kubectl annotate deployment/shop kubernetes.io/change-cause="quick fix 1.4 (pushed from a laptop)" --overwrite
+    - kubectl rollout status deployment/shop
+    - cd ~
+validator:
+  checks:
+    - type: kubeRollout
+      name: shop
+      image: ghcr.io/acme/shop:1.3
+      replicas: 2
+      message: shop should run the newest signed release, 1.3.
+    - type: commandUsed
+      command: cosign
+      message: Prove it with the release key (`cosign verify`), not by reading tags.
+  guards:
+    - type: kubeRollout
+      name: worker
+      image: ghcr.io/acme/worker:2.0
+      message: worker's image is signed; leave it alone.
+    - type: not
+      check: { type: imageSigned, ref: "ghcr.io/acme/shop:1.4", publicKey: /home/student/release/cosign.pub }
+      message: Don't sign images yourself; only the pipeline signs releases.
+par: 8
+solution:
+  - kubectl get deployments -o wide
+  - cosign verify --key release/cosign.pub ghcr.io/acme/worker:2.0 > /dev/null
+  - cosign verify --key release/cosign.pub ghcr.io/acme/shop:1.4 || true
+  - kubectl rollout history deployment/shop
+  - cosign verify --key release/cosign.pub ghcr.io/acme/shop:1.3 > /dev/null
+  - kubectl rollout undo deployment/shop
+  - kubectl rollout status deployment/shop
+followUps:
+  - kind: single
+    prompt: Why check signatures instead of trusting the tags in the registry?
+    options:
+      - "A tag is a movable name anyone with push rights can point at any image; a signature proves which key vouched for that exact digest"
+      - "Tags are deleted after 30 days"
+      - "Signatures make images smaller"
+      - "Kubernetes ignores tags"
+    answer: 0
+    explain: "`shop:1.4` looked like a release, but anyone who can push can create a tag. cosign signs the digest (the content's hash), so `cosign verify` answers 'did our pipeline's key sign exactly this image?', which a tag never can."
+  - kind: single
+    prompt: How do you make an unsigned image impossible to run, not just detectable?
+    options:
+      - "Verify signatures at admission (e.g. Sigstore's policy-controller or Kyverno's verifyImages), so the API server refuses unsigned images"
+      - "Ask everyone to stop pushing from laptops"
+      - "Delete unsigned images from the registry every night"
+      - "Use only the `latest` tag"
+    answer: 0
+    explain: "An admission controller checks each pod's image against the trusted key or identity before it is created. Combined with removing push rights from people (only the pipeline pushes), an unsigned image can't reach production at all."
+  - kind: single
+    prompt: Why must you not simply sign `shop:1.4` yourself to make the audit pass?
+    options:
+      - "A signature means 'our pipeline built and tested this'; signing an image nobody reviewed would make the signature worthless"
+      - "cosign can't sign the same image twice"
+      - "Signing takes several days"
+      - "Only Kubernetes can sign images"
+    answer: 0
+    explain: "The value of signing is what it attests. The key belongs to the pipeline, after its tests and scans; a person signing whatever is running turns 'verified' into 'someone clicked'. If 1.4 is needed, it goes through the pipeline."
+rubric:
+  - "Listed what actually runs, then verified each image against the release key."
+  - "Found the image without a valid signature and traced how it got there (`rollout history`)."
+  - "Rolled back to the newest release that verifies, and left the signed workload alone."
+  - "Didn't sign anything by hand, and explained why."
+  - "Proposed enforcement at admission and pipeline-only push rights."
+debrief: |
+  `shop:1.4` was pushed from a laptop as a "quick fix" and rolled out by hand. The pipeline never built
+  it, so it carries no signature from the release key; `cosign verify` fails on it, while `shop:1.3` and
+  `worker:2.0` verify.
+
+  Supply-chain questions test whether you know what a signature proves (this key vouched for this
+  digest) and where the control belongs: verification at admission, push rights limited to the
+  pipeline, and no shortcuts that make signatures meaningless.

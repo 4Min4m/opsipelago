@@ -29,7 +29,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 8 |
 | Exam simulators | 3 (49 tasks) |
-| Practice interviews | 2 |
+| Practice interviews | 14 |
 | Terminal commands | 237 |
 | Kubernetes kinds | 57 |
 | Terraform resource types | 52 |
@@ -481,7 +481,19 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 
 | Interview | Id | Role | Offered on | Minutes | Follow-ups |
 |---|---|---|---|---|---|
-| The release that crash-loops | `crashloop` | Platform / SRE engineer | devops, sre, platform | 25 | 3 |
+| The alert that never fired | `alert-never-fires` | Site reliability engineer | sre, devops | 20 | 3 |
+| The build is red | `build-red` | Junior DevOps engineer | devops, platform | 20 | 3 |
+| The release that crash-loops | `crashloop` | Kubernetes administrator | devops, sre, platform | 25 | 3 |
+| Disk full at 2 a.m. | `disk-full` | Junior DevOps engineer | devops, linux, sre | 20 | 3 |
+| Drift in production | `drift-in-production` | Platform engineer | platform, devops, sre | 25 | 3 |
+| Errors after a deploy | `errors-after-deploy` | Site reliability engineer | sre, devops, platform | 25 | 3 |
+| A cloud key pushed to GitHub | `leaked-key` | DevSecOps engineer | devops, cloud, platform | 20 | 3 |
+| The Service with no endpoints | `no-endpoints` | Kubernetes administrator | devops, platform, sre | 20 | 3 |
+| Pods stuck in Pending | `pending-pods` | Kubernetes administrator | devops, platform, sre | 20 | 3 |
+| The private server can't reach the internet | `private-no-internet` | Cloud engineer | cloud, devops | 25 | 3 |
+| The public S3 bucket | `public-bucket` | Cloud engineer | cloud, devops | 20 | 3 |
+| A team can't deploy | `team-cant-deploy` | Platform engineer | platform, devops | 20 | 3 |
+| An unsigned image in production | `unsigned-image` | DevSecOps engineer | devops, platform, sre | 25 | 3 |
 | The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud | 20 | 3 |
 
 ## 4. Commands

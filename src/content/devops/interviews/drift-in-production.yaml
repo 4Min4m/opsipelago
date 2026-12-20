@@ -1,0 +1,163 @@
+id: drift-in-production
+title: Drift in production
+role: Platform engineer
+roadmaps: [platform, devops, sre]
+minutes: 25
+xp: 200
+summary: Argo CD says production is OutOfSync. The easy click would undo a fix someone made by hand during last night's incident. Make Git the source of truth again without losing that fix.
+opening: |
+  "Our GitOps dashboard shows `orders` OutOfSync since last night, and the team lead wants it green
+  before the release. Most people would press Sync. Before you do anything, tell me what you want to
+  know first."
+prompt: |
+  **Bring `orders` back to Synced and Healthy at the latest commit of `main`, with self-heal on, so
+  hand edits can't drift production again.**
+
+  The GitOps repository is `https://github.com/acme/gitops.git` (you can push), the `argocd` CLI is
+  logged in, and last night's on-call notes are in `~/incident-2026-11-02.md`. Production must keep
+  working the whole time.
+initialState:
+  argocd: true
+  gitHosted:
+    - url: https://github.com/acme/gitops.git
+      message: Orders manifests
+      files:
+        apps/orders/deployment.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: orders
+            labels: { app: orders }
+          spec:
+            replicas: 3
+            selector:
+              matchLabels: { app: orders }
+            template:
+              metadata:
+                labels: { app: orders }
+              spec:
+                containers:
+                - name: orders
+                  image: ghcr.io/acme/orders:2.3.0
+                  ports:
+                  - containerPort: 8080
+  kubeImages:
+    "ghcr.io/acme/orders:*":
+      listen: [8080]
+      http: { "/": { body: "orders {tag}\n" } }
+  registryImages: [ghcr.io/acme/orders:2.3.0, ghcr.io/acme/orders:2.3.1]
+  kubeManifests: |
+    apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: orders
+  argoApps: |
+    apiVersion: argoproj.io/v1alpha1
+    kind: Application
+    metadata:
+      name: orders
+      namespace: argocd
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/acme/gitops.git
+        targetRevision: HEAD
+        path: apps/orders
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: orders
+      syncPolicy:
+        automated: { prune: true }
+  files:
+    /home/student/incident-2026-11-02.md: |
+      # Incident 2026-11-02: orders double-charging on retries
+
+      23:40  Payments reports duplicate charges from orders 2.3.0.
+      23:55  2.3.1 (idempotency key on retries) built and tested by the orders team.
+      00:10  Hot-patched production by hand to keep customers safe:
+               kubectl -n orders set image deployment/orders orders=ghcr.io/acme/orders:2.3.1
+      00:20  Duplicates stopped. TODO: put 2.3.1 into the GitOps repo in the morning.
+  setup:
+    - kubectl -n orders set image deployment/orders orders=ghcr.io/acme/orders:2.3.1
+    - kubectl -n orders rollout status deployment/orders
+validator:
+  checks:
+    - type: gitRemote
+      url: https://github.com/acme/gitops.git
+      file: apps/orders/deployment.yaml
+      text: ghcr.io/acme/orders:2.3.1
+      message: Git should describe what production must run, the 2.3.1 fix included.
+    - type: argoApp
+      name: orders
+      sync: Synced
+      health: Healthy
+      atHead: main
+      selfHeal: true
+    - type: kubeRollout
+      name: orders
+      namespace: orders
+      image: ghcr.io/acme/orders:2.3.1
+      replicas: 3
+  guards:
+    - type: kubeResource
+      kind: Deployment
+      name: orders
+      namespace: orders
+      path: spec.template.spec.containers.0.image
+      equals: ghcr.io/acme/orders:2.3.1
+      message: That put 2.3.0 back, the version that double-charges customers! Read the incident notes before syncing.
+par: 11
+solution:
+  - argocd app get orders
+  - argocd app diff orders || true
+  - cat incident-2026-11-02.md
+  - git clone -q https://github.com/acme/gitops.git
+  - cd gitops
+  - sed -i 's/orders:2.3.0/orders:2.3.1/' apps/orders/deployment.yaml
+  - 'git commit -qam "orders 2.3.1: idempotency key on retries (incident 2026-11-02)"'
+  - git push -q
+  - argocd app get orders --refresh
+  - argocd app set orders --self-heal
+  - argocd app wait orders --sync --health --timeout 120
+followUps:
+  - kind: single
+    prompt: Why was pressing Sync straight away the wrong first move?
+    options:
+      - "Sync applies Git, which still had 2.3.0, the version that double-charged customers; the drift was a deliberate fix"
+      - "Sync deletes the namespace"
+      - "Argo CD can't sync during working hours"
+      - "Sync only works from the web UI"
+    answer: 0
+    explain: "Drift has a reason. Here it was an emergency fix that never made it into Git. Reading the diff and the incident notes first turns 'make it green' into 'make Git right', which is the actual job."
+  - kind: single
+    prompt: What does self-heal add on top of automated sync?
+    options:
+      - "It also reverts changes made directly in the cluster, not only applies new commits"
+      - "It restarts crashed pods"
+      - "It deletes resources that were removed from Git"
+      - "It merges pull requests automatically"
+    answer: 0
+    explain: "Automated sync applies new commits; with `selfHeal` Argo CD also puts back anything changed by hand (like last night's `set image`). Deleting what Git no longer describes is `prune`. With self-heal on, the hand-patch would have been reverted within seconds, so emergencies must go through Git too."
+  - kind: single
+    prompt: With self-heal on, how should the next 2 a.m. hotfix be done?
+    options:
+      - "Commit the change to the GitOps repository (or revert to a known-good commit) and let Argo CD apply it"
+      - "Turn off Argo CD for the night"
+      - "Edit the Deployment by hand faster than Argo CD can revert it"
+      - "Delete the Application and recreate it in the morning"
+    answer: 0
+    explain: "In GitOps the repository is the way to change production, emergencies included: a commit is as fast as `kubectl`, leaves a record, and cannot be lost. If you must pause reconciliation, make it an explicit, time-boxed step with a note, not a forgotten state."
+rubric:
+  - "Asked what the drift was before removing it: read the diff and the incident notes."
+  - "Kept production on the fixed version the whole time."
+  - "Put the fix into Git with a message that links the incident."
+  - "Confirmed Argo CD saw the new commit and reported Synced and Healthy."
+  - "Turned on self-heal only once Git was right, and explained what it changes for future incidents."
+debrief: |
+  Production ran 2.3.1, patched by hand at midnight to stop double charges; Git still said 2.3.0. A
+  Sync (or self-heal switched on too early) would have rolled the fix back and restarted the double
+  charging.
+
+  This is a judgement question dressed as a GitOps one. Interviewers want to hear "why is it different?"
+  before "make it match", a fix that makes Git the record of what runs, and a view on how emergencies
+  work once self-heal is on.

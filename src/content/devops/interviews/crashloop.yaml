@@ -1,6 +1,6 @@
 id: crashloop
 title: The release that crash-loops
-role: Platform / SRE engineer
+role: Kubernetes administrator
 roadmaps: [devops, sre, platform]
 minutes: 25
 xp: 200

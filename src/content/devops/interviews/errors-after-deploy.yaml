@@ -1,0 +1,149 @@
+id: errors-after-deploy
+title: Errors after a deploy
+role: Site reliability engineer
+roadmaps: [sre, devops, platform]
+minutes: 25
+xp: 200
+summary: You are paged for a high error rate on the profile service. Find what is failing and what changed, stop the bleeding, and confirm the page clears, while a well-meant hotfix tries to trick you.
+opening: |
+  "You're on call and `ProfileHighErrorRate` just paged you. The team shipped 2.5.0 this afternoon, saw
+  some errors and pushed a quick fix, 2.5.1, half an hour ago. Errors are still high. I'm your incident
+  commander: tell me what you'd do, in order."
+prompt: |
+  **Get the profile service back to normal and the page cleared.** Prometheus runs on this machine
+  (`promtool`, `amtool`), and `kubectl` reaches the cluster.
+
+  Mitigate first, with what you already have; don't build a new version during the incident.
+initialState:
+  kubeImages:
+    ghcr.io/acme/profile:2.4.0:
+      listen: [8080]
+      logs: ["profile 2.4.0 listening on :8080"]
+      http: { "/": { body: "profile 2.4.0\n" } }
+    ghcr.io/acme/profile:2.5.0:
+      listen: [8080]
+      logs: ["profile 2.5.0 listening on :8080", "ERROR PUT /api/avatar 500: s3 PutObject AccessDenied: bucket avatars-v2 (role profile-app has no access)"]
+      http: { "/": { body: "profile 2.5.0\n" } }
+    ghcr.io/acme/profile:2.5.1:
+      listen: [8080]
+      logs: ["profile 2.5.1 listening on :8080", "WARN avatar upload: retrying (1/3)", "ERROR PUT /api/avatar 500: s3 PutObject AccessDenied: bucket avatars-v2 (role profile-app has no access)"]
+      http: { "/": { body: "profile 2.5.1\n" } }
+  kubeManifests: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: profile
+      labels: { app: profile }
+      annotations: { kubernetes.io/change-cause: "deploy 2.4.0" }
+    spec:
+      replicas: 3
+      selector:
+        matchLabels: { app: profile }
+      template:
+        metadata:
+          labels: { app: profile }
+        spec:
+          containers:
+          - name: profile
+            image: ghcr.io/acme/profile:2.4.0
+  setup:
+    - kubectl set image deployment/profile profile=ghcr.io/acme/profile:2.5.0
+    - kubectl annotate deployment/profile kubernetes.io/change-cause="deploy 2.5.0 (avatars move to bucket avatars-v2)" --overwrite
+    - kubectl set image deployment/profile profile=ghcr.io/acme/profile:2.5.1
+    - kubectl annotate deployment/profile kubernetes.io/change-cause="hotfix 2.5.1 (retry avatar uploads)" --overwrite
+  observability:
+    firingSince: 1
+    rules:
+      /etc/prometheus/rules/alerts.yml: |
+        groups:
+          - name: profile
+            rules:
+              - alert: ProfileHighErrorRate
+                expr: sum(rate(http_requests_total{service="profile",status=~"5.."}[5m])) / sum(rate(http_requests_total{service="profile"}[5m])) > 0.05
+                for: 5m
+                labels: { severity: page }
+                annotations: { summary: "profile is failing {{ $value | humanizePercentage }} of requests" }
+    series:
+      - { name: http_requests_total, labels: { service: profile, path: /api/profile, status: "200" }, type: counter, rate: 80 }
+      - name: http_requests_total
+        labels: { service: profile, path: /api/avatar, status: "200" }
+        type: counter
+        rate: 12
+        phases:
+          - { from: -5400, rate: 2, when: { deploymentImage: { name: profile, image: "ghcr.io/acme/profile:2.5.0" } } }
+          - { from: -5400, rate: 2, when: { deploymentImage: { name: profile, image: "ghcr.io/acme/profile:2.5.1" } } }
+      - name: http_requests_total
+        labels: { service: profile, path: /api/avatar, status: "500" }
+        type: counter
+        rate: 0
+        phases:
+          - { from: -5400, rate: 10, when: { deploymentImage: { name: profile, image: "ghcr.io/acme/profile:2.5.0" } } }
+          - { from: -5400, rate: 10, when: { deploymentImage: { name: profile, image: "ghcr.io/acme/profile:2.5.1" } } }
+validator:
+  checks:
+    - type: kubeRollout
+      name: profile
+      image: ghcr.io/acme/profile:2.4.0
+      replicas: 3
+      message: profile should run the last version that worked, 2.4.0.
+    - type: alertState
+      name: ProfileHighErrorRate
+      state: inactive
+      message: The page should clear once the 5-minute windows hold only good requests; give it time, then check.
+  guards:
+    - type: kubeResource
+      kind: Deployment
+      name: profile
+      message: Deleting the Deployment turns "some errors" into a full outage.
+par: 9
+solution:
+  - amtool alert
+  - promtool query instant http://localhost:9090 'sum by (path) (rate(http_requests_total{service="profile",status=~"5.."}[5m])) / sum by (path) (rate(http_requests_total{service="profile"}[5m]))'
+  - kubectl rollout history deployment/profile
+  - kubectl logs -l app=profile --tail=1
+  - kubectl rollout undo deployment/profile --to-revision=1
+  - kubectl rollout status deployment/profile
+  - sleep 5m
+  - amtool alert
+followUps:
+  - kind: single
+    prompt: "`kubectl rollout undo` without `--to-revision` would have gone back to which version here?"
+    options:
+      - "2.5.0, the revision before the hotfix, which fails the same way"
+      - "2.4.0, the last version that worked"
+      - "The first revision ever deployed"
+      - "None; undo only works within 10 minutes"
+    answer: 0
+    explain: "Undo goes back one revision. After a failed hotfix the previous revision is the original bad release, so you read `rollout history` and name the good one with `--to-revision`."
+  - kind: single
+    prompt: Why roll back first instead of fixing the bucket permissions you just found in the log?
+    options:
+      - "Rollback is a known, fast, tested way to stop users seeing errors; the real fix can be done calmly afterwards"
+      - "Permissions can't be changed during an incident"
+      - "The log message might be wrong"
+      - "A rollback also fixes the permissions"
+    answer: 0
+    explain: "Mitigate, then fix. 2.4.0 ran for weeks; returning to it takes seconds and has a known result. Changing IAM in a hurry might work, or might break something else while users still wait. The hotfix that didn't help is exactly what 'fixing forward under pressure' looks like."
+  - kind: single
+    prompt: "In the postmortem, which is the better contributing factor to write down?"
+    options:
+      - "The bucket's permissions weren't part of the release, and nothing tested an avatar upload before full rollout"
+      - "The developer who wrote 2.5.0 was careless"
+      - "Kubernetes allowed the deploy"
+      - "The alert fired too early"
+    answer: 0
+    explain: "Blameless postmortems describe conditions, not people: a dependency (IAM for the new bucket) outside the release, no canary or smoke test that exercises uploads. Each becomes an action item with an owner."
+rubric:
+  - "Confirmed the symptom and its scope first: which path fails, and how much."
+  - "Lined the errors up with the change history (`rollout history`) and read the reason in the logs."
+  - "Noticed the hotfix didn't help and rolled back to the last good revision by number."
+  - "Waited for the alert's window and confirmed it cleared before standing down."
+  - "Named follow-ups: grant the role on the bucket, a canary or smoke test for uploads, and a postmortem."
+debrief: |
+  2.5.0 moved avatars to a new bucket, `avatars-v2`, but the app's role was never given access, so every
+  avatar upload failed with AccessDenied. The 2.5.1 "hotfix" only retried, which failed the same way.
+  A plain `rollout undo` would have landed on 2.5.0, still broken; `--to-revision=1` returned to 2.4.0.
+
+  SRE interviews reward the order of operations: scope the symptom, find the change, mitigate with
+  the cheapest safe action, verify the user-facing signal, and only then dig into the cause. Saying
+  "I'd tell the incident channel what I'm doing before I roll back" is worth points too.

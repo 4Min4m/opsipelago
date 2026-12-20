@@ -6,6 +6,14 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-20** · [post] **14 practice interviews** in Interview Mode, two or three for each role: junior DevOps
+  (website down, red build, disk full at 2 a.m.), Kubernetes (crash-looping release, pods stuck in Pending, a Service
+  with no endpoints), SRE (errors after a deploy, the alert that never fired), platform (a team that can't deploy,
+  drift in production), cloud (a private server without internet, a public S3 bucket) and DevSecOps (a cloud key
+  pushed to GitHub, an unsigned image in production). Each one has a twist an interviewer would look for. The page
+  groups them by role.
+- **2026-12-20** · Installing a package in the terminal shows its download size as a whole number of kB (it could
+  show a long decimal).
 - **2026-12-20** · [post] **Practice interviews** in Interview Mode. An interviewer's opening line, a broken machine to
   fix (a website down after a config change; a Kubernetes release that crash-loops), then follow-up questions about
   what you did, and a debrief: your score, what a strong answer covers, and what was really wrong. Open to everyone,

@@ -901,8 +901,20 @@ set. Numbers in posts come from STATUS.md / the README's generated blocks at tha
   `content/interviews.test.ts` (catalog, each starts unsolved and its solution passes within par),
   `game/interviewScenario.test.ts`, e2e `interviews.e2e.ts`; CATALOG lists them. First load 285 → 286 kB (+146 bytes
   in the chunk map).
-- [ ] **165 · Interview scenarios, the rest of the first set**: Junior DevOps, SRE, Platform, Cloud, Kubernetes and
-  Security, 2–3 each, from the list in §5. M.
+- [x] **165 · Interview scenarios, the rest of the first set (2026-12-20).** CONTENT_ROADMAP §5. Twelve more, 14 in
+  all, every role with 2–3: Junior DevOps `build-red` (a secret that didn't move with the repository; `gh run rerun
+  --failed`), `disk-full` (nightly dumps with their cleanup commented out; keep the 7 newest); Kubernetes
+  administrator `pending-pods` (a cordon and a maintenance taint left over), `no-endpoints` (selector and
+  targetPort), `crashloop` moved here from "Platform / SRE"; SRE `errors-after-deploy` (a hotfix that didn't help,
+  so `undo --to-revision`), `alert-never-fires` (a selector that matches nothing, `for: 2h`); Platform
+  `team-cant-deploy` (a quota without a LimitRange), `drift-in-production` (the drift is last night's fix: put it in
+  Git before self-heal); Cloud `private-no-internet` (a NAT gateway without the route to it), `public-bucket` (close
+  the exports, keep the website public); DevSecOps `leaked-key` (rotate first, then a shared gitleaks pre-commit
+  config), `unsigned-image` (`cosign verify` against the release key, roll back to the signed release, sign
+  nothing by hand). Not written: "postmortem timeline", "noisy neighbour" and "the bill tripled" (enough per role
+  without them). The Interview page groups the cards by role (`byRole`, `ROLE_ORDER`); `parseScenario` fills the fake
+  secrets like `parseLesson`; `interviews.test.ts` requires two scenarios per path and role. Simulator: apt's
+  `Get:` lines show whole kB (they printed `3448.5499999999997 kB`). Similarity check: 3439 passages, 0 overlaps.
 - [ ] **166 · Policy as code** (2.3): Kyverno-style policies on the kube core's admission hook (validate, mutate,
   audit vs enforce, policy reports) and a lesson with a boss. M.
 - [ ] **167 · DevSecOps roadmap** (1.1): the roadmap entry borrowing the security lessons, a *security in CI* lesson

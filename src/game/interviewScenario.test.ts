@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scenarioMission, scenarioResult, scenariosOf, scoreScenario } from './interviewScenario';
+import { byRole, scenarioMission, scenarioResult, scenariosOf, scoreScenario } from './interviewScenario';
 import { recordInterview } from './interview';
 import { initialProgress } from './progress';
 
@@ -38,5 +38,10 @@ describe('interview scenario scoring', () => {
     });
     expect(m).toMatchObject({ id: 'interview-x', type: 'free', hints: [], explain: 'd', par: 2 });
     expect(scenariosOf('sre', [{ roadmaps: ['devops', 'sre'] }, { roadmaps: ['cloud'] }])).toHaveLength(1);
+  });
+
+  it('groups scenarios by role, first job first', () => {
+    const g = byRole([{ id: 'a', role: 'Cloud engineer' }, { id: 'b', role: 'Junior DevOps engineer' }, { id: 'c', role: 'Something new' }, { id: 'd', role: 'Cloud engineer' }]);
+    expect(g.map((x) => [x.role, x.scenarios.map((s) => s.id)])).toEqual([['Junior DevOps engineer', ['b']], ['Cloud engineer', ['a', 'd']], ['Something new', ['c']]]);
   });
 });

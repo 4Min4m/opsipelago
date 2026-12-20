@@ -1,0 +1,150 @@
+id: build-red
+title: The build is red
+role: Junior DevOps engineer
+roadmaps: [devops, platform]
+minutes: 20
+xp: 150
+summary: The shop's pipeline has been red since the repository moved to a new organisation, and nobody changed the code. Read the run, find what didn't move with it, and get main green without weakening anything.
+opening: |
+  "On Friday we moved the `shop` repository to our new GitHub organisation. Since then every push to
+  `main` is red and nothing gets published. The developers say they didn't change anything, and they're
+  right. Have a look."
+prompt: |
+  **Get the CI run on `main` green, with the image published to the registry.**
+
+  You're in a clone of `acme/shop` and `gh` is logged in. Keep the workflow's credentials where they
+  belong: no tokens written into files in the repository. For the registry token, any value works in
+  this lab (for example `ghp_demo1234`).
+initialState:
+  gitHosted:
+    - url: https://github.com/acme/shop.git
+      message: Initial shop
+      files:
+        package.json: |
+          {
+            "name": "shop",
+            "version": "1.0.0",
+            "scripts": { "test": "jest", "build": "vite build" }
+          }
+        package-lock.json: |
+          { "name": "shop", "lockfileVersion": 3 }
+        src/cart.js: |
+          export function total(price, discount) {
+            return price - price * discount;
+          }
+        Dockerfile: |
+          FROM nginx:1.27-alpine
+          COPY dist/ /usr/share/nginx/html/
+        .github/workflows/ci.yml: |
+          name: CI
+          on:
+            push:
+              branches: [main]
+          jobs:
+            test:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                - run: npm ci
+                - run: npm test
+            publish:
+              needs: test
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+                - run: npm ci && npm run build
+                - uses: docker/login-action@v3
+                  with:
+                    registry: ghcr.io
+                    username: ${{ github.actor }}
+                    password: ${{ secrets.REGISTRY_TOKEN }}
+                - uses: docker/build-push-action@v6
+                  with:
+                    context: .
+                    push: true
+                    tags: ghcr.io/acme/shop:${{ github.sha }}
+  projects:
+    shop:
+      tests:
+        - { suite: src/cart.test.js, name: "cart › applies a 10% discount", file: src/cart.js, regex: 'price - price \* discount' }
+  setup:
+    - git clone -q https://github.com/acme/shop.git
+    - cd shop
+    - "echo '## Moved to the new organisation' >> README.md"
+    - git add README.md
+    - git commit -qm "Update README after the move"
+    - git push -q
+  cwd: /home/student/shop
+validator:
+  checks:
+    - type: ciRun
+      repo: https://github.com/acme/shop.git
+      workflow: CI
+      branch: main
+      status: success
+      message: The latest CI run on main should be green.
+    - type: registryImage
+      ref: "ghcr.io/acme/shop:{sha}"
+      repo: https://github.com/acme/shop.git
+      message: The image for the latest commit should be in the registry.
+  guards:
+    - type: gitRemote
+      url: https://github.com/acme/shop.git
+      file: .github/workflows/ci.yml
+      text: secrets.REGISTRY_TOKEN
+      message: The workflow should keep reading the token from the repository's secrets.
+    - type: not
+      check: { type: gitRemote, url: "https://github.com/acme/shop.git", file: .github/workflows/ci.yml, regex: ghp_ }
+      message: Never write a token into the workflow file; it would be in the history for good.
+par: 8
+solution:
+  - gh run list --limit 3
+  - gh run view --log-failed
+  - gh secret list || true
+  - gh secret set REGISTRY_TOKEN --body ghp_demo1234
+  - gh run rerun --failed
+  - gh run watch
+  - gh run view
+followUps:
+  - kind: single
+    prompt: Why did the run fail at the login step and not at the start, when the secret didn't exist?
+    options:
+      - "A missing secret is just an empty string in `${{ secrets.NAME }}`; the step that uses it fails later"
+      - "GitHub Actions never checks secrets"
+      - "The runner was offline at the start"
+      - "Secrets are only read by the last job"
+    answer: 0
+    explain: "Expressions that name a missing secret evaluate to an empty string, so the workflow starts normally and the step that needs the value fails with its own error (`Username and password required`). That is why the failing step's log is the place to start."
+  - kind: single
+    prompt: Repository secrets didn't come along when the repository moved. Where else could the token live, so one change serves every repository?
+    options:
+      - "An organisation secret, shared with the repositories that need it"
+      - "In the README, so everyone can find it"
+      - "In a `.env` file committed to each repository"
+      - "Hard-coded in the workflow, but in base64"
+    answer: 0
+    explain: "Organisation-level secrets (or an environment's secrets, with protection rules) are set once and granted to chosen repositories. Even better for a registry is a short-lived token: for GitHub's own registry, `GITHUB_TOKEN` with `packages: write`, or OIDC for a cloud registry, so there is no long-lived token to copy at all."
+  - kind: single
+    prompt: Why `gh run rerun --failed` instead of pushing an empty commit to start a new run?
+    options:
+      - "It reruns only the failed jobs of the same commit, so tests that passed aren't repeated and history stays clean"
+      - "Empty commits are not allowed by Git"
+      - "Pushing would delete the old run"
+      - "A rerun skips the secrets"
+    answer: 0
+    explain: "The code was fine, so nothing needs a new commit. Rerunning the failed jobs reuses the same commit and the passing `test` job; an empty commit adds noise to the history only to kick CI."
+rubric:
+  - "Started from the failed run's log, not from the code."
+  - "Connected the error (empty credentials) with the move: secrets belong to the repository and don't move with the code."
+  - "Restored the secret in the repository's settings, not in a file."
+  - "Reran only the failed jobs and watched the run to the end."
+  - "Suggested how to avoid it next time: organisation secrets, short-lived tokens, a checklist for repository moves."
+debrief: |
+  Moving a repository between organisations brings the code and history, not the repository's secrets.
+  `secrets.REGISTRY_TOKEN` was therefore empty, and the login step failed with "Username and password
+  required".
+
+  The interviewer wants to hear you read the failed step's log before guessing, keep credentials out of
+  the repository (a token in a commit is leaked for good, whatever you do afterwards), and use the
+  lightest way to get green again. Bonus points for naming the better design: organisation secrets or
+  short-lived tokens, so nothing needs copying next time.

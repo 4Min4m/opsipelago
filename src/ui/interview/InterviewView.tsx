@@ -11,7 +11,7 @@ import {
 } from '../../game/interview';
 import { loadMissions } from '../../content/load';
 import { interviewCatalog, loadScenario } from '../../content/interviews';
-import { scenariosOf, type InterviewScenario } from '../../game/interviewScenario';
+import { byRole, scenariosOf, type InterviewScenario } from '../../game/interviewScenario';
 import { ScenarioInterview } from './ScenarioInterview';
 import { loadPacks, packsForMissions } from '../../game/packs';
 import { MissionSession } from '../../game/session';
@@ -63,23 +63,27 @@ export function InterviewView() {
               A broken machine, an interviewer's opening line, a few follow-up questions, then a debrief with what a strong answer covers. Open to
               everyone; no lessons needed first.
             </p>
-            <ul className="iv-list">
-              {scenarios.map((s) => (
-                <li key={s.id} className="iv-card">
-                  <p className="iv-card__role">{s.role}</p>
-                  <h3 className="iv-card__title">{s.title}</h3>
-                  <p className="iv-card__summary">{s.summary}</p>
-                  <p className="iv-facts">
-                    {s.minutes} min hands-on · {s.followUps} follow-ups · up to {s.xp} XP
-                  </p>
-                  <div>
-                    <Button variant="secondary" onClick={() => openScenario(s.id)} aria-label={`Open the interview: ${s.title}`}>
-                      Open
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {byRole(scenarios).map(({ role, scenarios: group }) => (
+              <div key={role} className="iv-group">
+                <h3 className="iv-group__role">{role}</h3>
+                <ul className="iv-list" aria-label={role}>
+                  {group.map((s) => (
+                    <li key={s.id} className="iv-card">
+                      <h4 className="iv-card__title">{s.title}</h4>
+                      <p className="iv-card__summary">{s.summary}</p>
+                      <p className="iv-facts">
+                        {s.minutes} min hands-on · {s.followUps} follow-ups · up to {s.xp} XP
+                      </p>
+                      <div>
+                        <Button variant="secondary" onClick={() => openScenario(s.id)} aria-label={`Open the interview: ${s.title}`}>
+                          Open
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </section>
         )}
         <h2 className="iv-h2">Random replay</h2>

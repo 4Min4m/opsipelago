@@ -1,0 +1,126 @@
+id: no-endpoints
+title: The Service with no endpoints
+role: Kubernetes administrator
+roadmaps: [devops, platform, sre]
+minutes: 20
+xp: 150
+summary: Every pod is running and ready, yet the Service in front of them answers nothing. Follow the traffic from the Service to the pods and find both mistakes.
+opening: |
+  "This one confuses people. The `catalog` pods are all green, but anything that calls the `catalog`
+  Service gets connection refused or a timeout. The team swears the pods are fine. Are they?"
+prompt: |
+  **Make the `catalog` Service answer from inside the cluster.**
+
+  The pods and their Deployment are correct; the Service was edited last week and is what you fix.
+  It should stay on port 80.
+initialState:
+  kubeImages:
+    ghcr.io/acme/catalog:3.2:
+      listen: [8080]
+      logs: ["catalog 3.2 listening on :8080"]
+      http: { "/": { body: "catalog: 412 products\n" } }
+  kubeManifests: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: catalog
+      labels: { app: catalog }
+    spec:
+      replicas: 2
+      selector:
+        matchLabels: { app: catalog }
+      template:
+        metadata:
+          labels: { app: catalog }
+        spec:
+          containers:
+          - name: catalog
+            image: ghcr.io/acme/catalog:3.2
+            ports:
+            - containerPort: 8080
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: catalog
+    spec:
+      selector:
+        app: catalog-api
+      ports:
+      - port: 80
+        targetPort: 80
+validator:
+  checks:
+    - type: kubeEndpoints
+      service: catalog
+      min: 2
+      message: The Service should select both catalog pods.
+    - type: kubeHttp
+      service: catalog
+      contains: 412 products
+      message: A request to the Service should reach the app.
+  guards:
+    - type: kubeResource
+      kind: Service
+      name: catalog
+      path: spec.ports.0.port
+      equals: "80"
+      message: Callers use port 80; keep the Service's port.
+    - type: kubeResource
+      kind: Deployment
+      name: catalog
+      path: spec.template.metadata.labels.app
+      equals: catalog
+      message: The pods were right; fix the Service, not their labels.
+par: 9
+solution:
+  - kubectl get endpoints catalog
+  - kubectl describe service catalog
+  - kubectl get pods --show-labels
+  - kubectl patch service catalog -p '{"spec":{"selector":{"app":"catalog"}}}'
+  - kubectl get endpoints catalog
+  - kubectl logs -l app=catalog --tail=1
+  - "kubectl patch service catalog --type json -p '[{\"op\":\"replace\",\"path\":\"/spec/ports/0/targetPort\",\"value\":8080}]'"
+  - kubectl run probe --rm -i --restart=Never --image=curlimages/curl -- curl -s http://catalog
+followUps:
+  - kind: single
+    prompt: "`kubectl get endpoints catalog` shows `<none>`. What is the most likely cause?"
+    options:
+      - "The Service's selector matches no ready pod's labels"
+      - "The cluster DNS is down"
+      - "The pods have no liveness probe"
+      - "The Service has the wrong `type`"
+    answer: 0
+    explain: "Endpoints are the ready pods whose labels match the Service's selector. Empty endpoints with healthy pods almost always means a selector typo; a pod that is running but not ready is left out too."
+  - kind: single
+    prompt: After fixing the selector the endpoints were there, but requests still failed. Why?
+    options:
+      - "`targetPort` sent traffic to port 80 on the pods, and the app listens on 8080"
+      - "Endpoints take an hour to work"
+      - "The Service needed to be deleted and created again"
+      - "kube-proxy only forwards to port 80"
+    answer: 0
+    explain: "`port` is what callers use on the Service; `targetPort` is where the traffic goes on the pod. The endpoint list shows the pod IPs *and* port, so `10.244.x.y:80` next to an app logging `:8080` gives it away."
+  - kind: single
+    prompt: How would you test a ClusterIP Service the way another service sees it?
+    options:
+      - "From a throwaway pod inside the cluster, e.g. `kubectl run --rm -i ... -- curl -s http://catalog`"
+      - "With `curl` from your laptop to the Service's ClusterIP"
+      - "By opening the pod's IP in a browser"
+      - "With `kubectl get svc`, which tries the port"
+    answer: 0
+    explain: "A ClusterIP exists only inside the cluster network. A short-lived pod in the same namespace uses the same DNS name and path as the real callers; `kubectl port-forward svc/catalog` is the other option, though it connects to one pod rather than going through the Service's load balancing."
+rubric:
+  - "Looked at the endpoints first: an empty list points straight at the selector."
+  - "Compared the selector with the pods' real labels (`--show-labels`)."
+  - "Checked the ports too, after the selector: `port` vs `targetPort` vs what the app listens on."
+  - "Fixed the Service, the thing that changed, and kept the port callers use."
+  - "Tested from inside the cluster, like a real caller."
+debrief: |
+  Two mistakes in one edit: the selector said `app: catalog-api` (the pods are `app: catalog`), so the
+  Service had no endpoints at all; and `targetPort: 80` pointed at a port nothing listens on (the app
+  logs `:8080`).
+
+  Interviewers like this one because "the pods are green" is a trap: health is only half of the path.
+  Walk it out loud: Service → selector → endpoints → pod IP and port → process. Finding the second bug
+  right after the first is the part that shows you check rather than assume.

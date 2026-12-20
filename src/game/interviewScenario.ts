@@ -69,6 +69,16 @@ export function scenarioMission(s: InterviewScenario): Mission {
 /** The scenarios a career path offers, in catalog order. */
 export const scenariosOf = <S extends Pick<InterviewScenario, 'roadmaps'>>(roadmap: RoadmapId, all: S[]): S[] => all.filter((s) => s.roadmaps.includes(roadmap));
 
+/** The order roles are listed in on the Interview page, from first job to specialist; others follow. */
+export const ROLE_ORDER = ['Junior DevOps engineer', 'Kubernetes administrator', 'Site reliability engineer', 'Platform engineer', 'Cloud engineer', 'DevSecOps engineer'];
+
+/** Scenarios grouped by role, roles in `ROLE_ORDER`, scenarios in catalog order within a role. */
+export function byRole<S extends Pick<InterviewScenario, 'role'>>(list: S[]): { role: string; scenarios: S[] }[] {
+  const rank = (r: string) => (ROLE_ORDER.includes(r) ? ROLE_ORDER.indexOf(r) : ROLE_ORDER.length);
+  const roles = [...new Set(list.map((s) => s.role))].sort((a, b) => rank(a) - rank(b));
+  return roles.map((role) => ({ role, scenarios: list.filter((s) => s.role === role) }));
+}
+
 /** Weights of the score: the fix counts most, the follow-ups show you know why. */
 export const HANDS_ON_SHARE = 70;
 export const PASS_PERCENT = 70;
