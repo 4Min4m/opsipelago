@@ -27,6 +27,24 @@ describe('practice exams', () => {
     }
     expect(examsOf('devops').map((e) => e.id)).toEqual(['lfcs', 'cka', 'ckad', 'cks', 'terraform', 'aws']);
     expect(examsOf('ml-engineer')).toEqual([]);
+    expect(examsOf('sre').map((e) => e.id)).toEqual(['sre-practice', 'lfcs', 'cka']);
+    expect(examsOf('platform').map((e) => e.id)).toEqual(['platform-practice', 'cka', 'terraform']);
+  });
+
+  it('never draws a task that needs the Browser, and fills every domain of a borrowing roadmap (step 162)', () => {
+    for (const e of EXAMS) {
+      for (const t of examPool(e, lessons)) {
+        const m = missionOf(t.missionId);
+        const text = [m.prompt, ...m.hints.map((h) => h.text)].join('\n');
+        expect(/🌐|\bBrowser\b/.test(text), `${e.id}: ${t.missionId} needs the Browser`).toBe(false);
+      }
+    }
+    for (const id of ['sre-practice', 'platform-practice']) {
+      const e = findExam(id)!;
+      const pool = examPool(e, lessons);
+      for (const b of e.branches) expect(pool.some((t) => t.branch === b), `${id}: ${b}`).toBe(true);
+      expect(new Set(pickExam(e, lessons, 3).map((t) => t.branch)).size).toBe(e.tasks);
+    }
     expect(findExam('nope')).toBeUndefined();
   });
 

@@ -6,6 +6,9 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-20** · [post] Two new practice exams: **Site reliability engineering** and **Platform engineering**, on
+  the SRE and Platform Engineer paths. Six hands-on tasks in 45 minutes, drawn from that path's own lessons, with a
+  score per area and the lesson to revisit.
 - **2026-12-20** · Links to Opsipelago shared on LinkedIn and elsewhere show a fuller preview: every page's title says
   "learn DevOps and more", every description is a full sentence or two, and the author is named.
 - **2026-12-20** · In Safari and Firefox, leaving a page while it is still loading no longer logs an error or flashes

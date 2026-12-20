@@ -866,8 +866,15 @@ launch-ready (tests, docs guard, budgets), and each change a visitor can see get
 set. Numbers in posts come from STATUS.md / the README's generated blocks at that moment. Order = value ÷ effort
 (`docs/CONTENT_ROADMAP.md`, "Recommended order").
 
-- [ ] **162 · SRE and Platform practice exams** (CONTENT_ROADMAP 3.1): two exam definitions drawn from those roadmaps'
-  lessons, same engine and notice as the six existing ones. S.
+- [x] **162 · SRE and Platform practice exams (2026-12-20).** CONTENT_ROADMAP 3.1. `sre-practice` ("Site
+  reliability engineering", 8 domains: services, performance, Kubernetes, observability, SLOs, incidents, on-call,
+  chaos) and `platform-practice` ("Platform engineering", 8 domains: capacity, access, CI/CD, GitOps, Terraform,
+  Crossplane, tenancy, golden paths); 6 tasks, 45 minutes, 66 % to pass; modelled on hands-on interviews (no
+  certification, so no trademark line). `examPool` now reads a borrowing roadmap's branch lessons (any folder) and
+  leaves out `WEB_UI_LESSONS`: practice exams test the command line, like the six before, and the web UIs stay in
+  the lessons (`exams.test.ts` fails when a pooled mission points at the 🌐 Browser); the report's "open the lesson" link follows the domain's tasks.
+  `PRACTICE_EXAM_COUNT` 6 → 8 (landing, README, STATUS, CATALOG). Both "Start here" guides list their exam; flag
+  `interviews` = no trademark line (`examWording.test.ts`); e2e `exams.e2e.ts` sits the SRE exam and follows its links.
 - [ ] **163 · Linux System Administrator roadmap** (1.2): a `roadmaps.ts` entry borrowing the Linux, networking,
   storage, systemd, users, nginx, DNS and firewall lessons, the build-a-server capstone and the LFCS-style exam; its
   own "Start here"; an island on the map. S.

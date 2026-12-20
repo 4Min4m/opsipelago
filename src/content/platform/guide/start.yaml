@@ -83,6 +83,8 @@ paths:
       - lesson: system-design
       - capstone: ship-the-shop
         note: From a commit to production through the whole platform.
+      - exam: platform-practice
+        note: The whole path, timed — six tasks from its own lessons, a score per area.
       - examSim: cka-sim
 reading:
   - track: pe-theory

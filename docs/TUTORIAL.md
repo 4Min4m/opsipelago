@@ -238,6 +238,7 @@ The **Start here** tab has these paths step by step, with your progress and a bu
 
 **For an exam:** LFCS → the Linux track and the LFCS practice exam. CKA/CKAD/CKS → the Kubernetes track,
 the practice exams, then the **exam simulators** (*Exams → Simulators*), which run in exam conditions.
+On the SRE and Platform Engineer paths, *Exams* also has a practice exam drawn from that path's own lessons.
 
 Do the theory knowledge checks alongside (they're short), take the daily mission, and run an Interview
 Mode session once a week. Aim for "no hints, within par" on the second pass.

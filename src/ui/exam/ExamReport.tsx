@@ -25,7 +25,11 @@ interface Props {
 /** The score report: the score, each domain against the pass mark, where to practise, and each task. */
 export function ExamReport({ def, result, xp, badges, roadmap, lessons, onRetry }: Props) {
   const branchTitle = (id: string) => roadmap.branches.find((b) => b.id === id)?.title ?? id;
-  const lessonOf = (branch: string) => lessons.find((l) => l.branch === branch);
+  // The lesson behind the domain's first task (a domain of a borrowing roadmap holds lessons from several folders).
+  const lessonOf = (branch: string) => {
+    const ids = new Set(result.tasks.filter((t) => t.branch === branch).map((t) => t.missionId));
+    return lessons.find((l) => l.missions.some((m) => ids.has(m.id)));
+  };
   const record = useProgress((p) => p.exams[def.id]);
   const score = useCountUp(result.percent);
   const correct = result.tasks.filter((t) => t.fraction === 1).length;

@@ -8,12 +8,12 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 94 lessons in one library across 5 roadmaps (DevOps 70, SRE 29, Platform 37, Cloud 26, ML 14); 279 hands-on
-missions, 74 boss fights, 100 knowledge checks; 5 capstones; 6 practice exams; 3 exam simulators (CKA/CKAD/CKS
+missions, 74 boss fights, 100 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
 style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge). Interview Mode picks 3 missions you already solved; there are **no authored interview scenarios**.
 
 Known thin spots (from Checkpoints 7–12): the ML roadmap (10 of 14 lessons are theory only), placeholder theory in
-DevOps lessons 50–53, no traces in observability, AWS only (no Azure/GCP), no SRE or Platform practice exam,
+DevOps lessons 50–53, no traces in observability, AWS only (no Azure/GCP),
 Learn prose never reviewed.
 
 ## 1. New roadmaps (each is mostly a `roadmaps.ts` entry that borrows lessons)
@@ -43,7 +43,7 @@ Learn prose never reviewed.
 
 | # | Exam | Notes | Effort |
 |---|---|---|---|
-| 3.1 | **SRE practice exam** and **Platform practice exam** | drawn from those roadmaps' lessons (same engine as the 6 existing ones) | S |
+| 3.1 | ✅ **SRE practice exam** and **Platform practice exam** (step 162) | drawn from those roadmaps' branches, web-UI lessons left out (the exams test the command line) | S |
 | 3.2 | **Linux admin exam simulator** (LFCS-style, ~18 tasks on several machines) | engine exists (`examSim.ts`) | M |
 | 3.3 | **Terraform exam simulator** (hands-on tasks with state, modules, imports) | engine exists | M |
 | 3.4 | **Observability practice exam** (PromQL, LogQL, alerting; Prometheus-Certified-Associate-style multiple choice + hands-on) | quiz engine + checks exist | S |

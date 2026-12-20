@@ -32,6 +32,23 @@ test('a practice exam: intro, flag, finish dialog, report @phone', async ({ page
   await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible();
 });
 
+test('the SRE path has its own practice exam, whose weak areas open lessons from other folders (step 162)', async ({ page }) => {
+  await page.goto('/map/sre');
+  await expect(page.getByRole('combobox').first()).toHaveValue('sre');
+  await page.goto('/exams');
+  await expect(page.getByText('Modelled on hands-on SRE interviews')).toBeVisible();
+  await page.goto('/exams/sre-practice');
+  await expect(page.getByRole('note', { name: 'Practice notice' })).toContainText('Modelled on hands-on SRE interviews.');
+  await page.getByRole('button', { name: 'Start the exam' }).click();
+  await expect(page.locator('.xs-timer')).toHaveText(/^00:4\d:\d\d$/, { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Finish and score?' }).getByRole('button', { name: 'Yes, finish and score' }).click();
+  await expect(page.getByRole('heading', { name: 'Practise next' })).toBeVisible();
+  // Every weak area links to a lesson, though the SRE branches borrow them from the DevOps folder.
+  await expect(page.locator('.ex-next__list li')).toHaveCount(6);
+  await expect(page.locator('.ex-next__list li button')).toHaveCount(6);
+});
+
 test('a project: the stages and the restart dialog keep the machine on Keep @phone', async ({ page }) => {
   await page.goto('/projects');
   await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();

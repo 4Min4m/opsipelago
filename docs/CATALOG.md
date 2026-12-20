@@ -27,7 +27,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Boss fights | 74 |
 | Knowledge checks (quizzes) | 100 |
 | Capstone projects | 5 (28 stages) |
-| Practice exams | 6 |
+| Practice exams | 8 |
 | Exam simulators | 3 (49 tasks) |
 | Terminal commands | 237 |
 | Kubernetes kinds | 57 |
@@ -159,7 +159,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-29 lessons (2 from its own folder, 27 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `lfcs`, `cka`. Exam simulators: `cka-sim`.
+29 lessons (2 from its own folder, 27 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
@@ -214,7 +214,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-37 lessons (2 from its own folder, 35 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `cka`, `terraform`. Exam simulators: `cka-sim`.
+37 lessons (2 from its own folder, 35 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -411,6 +411,8 @@ Timed, no hints, tasks drawn from the lessons of the listed branches.
 | Kubernetes security specialist | `cks` | CKS | 6 | 45 | 67% |
 | Terraform practitioner | `terraform` | Terraform Associate | 5 | 30 | 70% |
 | AWS operations | `aws` | AWS SAA / DevOps Engineer | 4 | 25 | 72% |
+| Site reliability engineering | `sre-practice` | hands-on SRE interviews | 6 | 45 | 66% |
+| Platform engineering | `platform-practice` | hands-on platform engineering interviews | 6 | 45 | 66% |
 
 ### Exam simulators
 
