@@ -8,12 +8,13 @@ import { type LogsVolume, logsVolume } from './loki';
 import { computeVariables, LOKI_LINE_LIMIT, panelData, SUPPORTED_DS, timeRange, type VarView } from './query';
 import { GRAFANA_VERSION, type DashboardModel, type DataSource, type GrafanaState, type Panel, type Role } from './types';
 import { rangeLabel, type PanelData } from './units';
+import { isTraceId, tempoNames, tempoSearch, tempoTrace, type TraceRow, type TraceView } from './tempo';
 
 export const slugify = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'dashboard';
 export const dashUrl = (uid: string, title: string) => `/d/${uid}/${slugify(title)}`;
 
 /** The data source as the API shows it. */
-export const dsJson = (d: DataSource) => ({ id: d.id, uid: d.uid, orgId: 1, name: d.name, type: d.type, typeName: d.type === 'prometheus' ? 'Prometheus' : d.type === 'loki' ? 'Loki' : d.type, access: d.access, url: d.url, user: '', database: '', basicAuth: false, isDefault: d.isDefault, jsonData: d.jsonData, readOnly: d.readOnly });
+export const dsJson = (d: DataSource) => ({ id: d.id, uid: d.uid, orgId: 1, name: d.name, type: d.type, typeName: d.type === 'prometheus' ? 'Prometheus' : d.type === 'loki' ? 'Loki' : d.type === 'tempo' ? 'Tempo' : d.type, access: d.access, url: d.url, user: '', database: '', basicAuth: false, isDefault: d.isDefault, jsonData: d.jsonData, readOnly: d.readOnly });
 
 export type DsSummary = ReturnType<typeof dsJson>;
 export interface DashItem {
@@ -45,7 +46,7 @@ export type GrafanaPage = WebPage & { app: 'grafana'; user: { login: string; nam
     | { page: 'datasources'; list: DsSummary[] }
     | { page: 'datasource-new'; types: { type: string; name: string; description: string; simulated: boolean }[] }
     | { page: 'datasource-edit'; ds: DsSummary & { provisioned?: string } }
-    | { page: 'explore'; datasources: DsSummary[]; ds?: string; expr: string; time: { from: string; to: string; label: string; fromMs: number; toMs: number }; data?: PanelData; lineLimit?: number; volume?: LogsVolume }
+    | { page: 'explore'; datasources: DsSummary[]; ds?: string; expr: string; time: { from: string; to: string; label: string; fromMs: number; toMs: number }; data?: PanelData; lineLimit?: number; volume?: LogsVolume; traces?: { rows: TraceRow[]; error?: string }; trace?: TraceView; traceError?: string; tempo?: { services: string[]; names: string[] } }
     | { page: 'denied'; message: string }
     | { page: 'notfound'; message: string }
     | AlertPage
@@ -57,7 +58,7 @@ const DS_TYPES = [
   { type: 'elasticsearch', name: 'Elasticsearch', description: 'Open source logging & analytics database', simulated: false },
   { type: 'influxdb', name: 'InfluxDB', description: 'Open source time series database', simulated: false },
   { type: 'grafana-postgresql-datasource', name: 'PostgreSQL', description: 'Data source for PostgreSQL and compatible databases', simulated: false },
-  { type: 'tempo', name: 'Tempo', description: 'High volume, minimal dependency trace storage. OSS tracing solution from Grafana Labs.', simulated: false },
+  { type: 'tempo', name: 'Tempo', description: 'High volume, minimal dependency trace storage. OSS tracing solution from Grafana Labs.', simulated: true },
   { type: 'cloudwatch', name: 'CloudWatch', description: 'Data source for Amazon AWS monitoring service', simulated: false },
 ];
 
@@ -164,7 +165,7 @@ export function grafanaPage(state: SimState, db: GrafanaState, v: Viewer, path: 
       ds: ds?.uid,
       expr,
       time: { from: time.from, to: time.to, label: rangeLabel(time.from, time.to), fromMs: time.fromMs, toMs: time.toMs },
-      ...(ds && expr.trim() ? exploreData(state, db, ds, panel, expr, time.fromMs, time.toMs) : {}),
+      ...(ds?.type === 'tempo' ? tempoExplore(state, ds, expr, time.fromMs, time.toMs) : ds && expr.trim() ? exploreData(state, db, ds, panel, expr, time.fromMs, time.toMs) : {}),
     };
   }
   return { ...base, title: 'Page not found - Grafana', page: 'notfound', message: `Page not found: ${path}` };
@@ -173,6 +174,18 @@ export function grafanaPage(state: SimState, db: GrafanaState, v: Viewer, path: 
 /** A LogQL log query (lines), not a metric query; a query that does not parse is shown as logs, with Loki's error. */
 function isLogQuery(expr: string): boolean {
   try { return !parseLogQL(expr).metric; } catch { return true; }
+}
+
+/** Explore with Tempo: a trace id opens the trace; a TraceQL query lists the traces it matches (newest first). */
+function tempoExplore(state: SimState, ds: DataSource, expr: string, from: number, to: number) {
+  const tempo = tempoNames(state, ds, from, to);
+  if (!expr.trim()) return { tempo };
+  if (isTraceId(expr)) {
+    const r = tempoTrace(state, ds, expr);
+    return 'error' in r ? { tempo, traceError: r.error } : { tempo, trace: r.trace };
+  }
+  const r = tempoSearch(state, ds, expr, from, to);
+  return { tempo, traces: 'error' in r ? { rows: [], error: r.error } : { rows: r.rows } };
 }
 
 /** Explore's results: the query, and for a Loki log query the logs volume over the whole range and the line limit. */

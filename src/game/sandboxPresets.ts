@@ -105,9 +105,9 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
     id: 'observability',
     title: 'Prometheus + Grafana',
     icon: '🔭',
-    summary: 'Prometheus, Alertmanager and Loki watching a small shop (one alert firing), Grafana with both data sources.',
+    summary: 'Prometheus, Alertmanager, Loki and Tempo (traces through an OpenTelemetry Collector) watching a small shop (one alert firing), Grafana with all three data sources.',
     tips: [
-      'Running: prometheus (:9090), alertmanager (:9093), loki (:3100), grafana-server (:3000), webhook-receiver (:9000, logs to /var/log/webhook-receiver/requests.log).',
+      'Running: prometheus (:9090), alertmanager (:9093), loki (:3100), tempo (:3200), otelcol-contrib (:4317), grafana-server (:3000), webhook-receiver (:9000, logs to /var/log/webhook-receiver/requests.log).',
       'Open \x1b[1m🌐 Browser\x1b[0m above: 📈 Prometheus, and 📊 Grafana (user \x1b[1madmin\x1b[0m, password \x1b[1madmin\x1b[0m).',
       "Try: \x1b[1mpromtool query instant http://localhost:9090 'sum by (service) (rate(http_requests_total[5m]))'\x1b[0m, \x1b[1mamtool alert query\x1b[0m, \x1b[1mlogcli query '{app=\"checkout\"}'\x1b[0m.",
     ],
@@ -131,11 +131,37 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
           },
           { labels: { app: 'catalog', env: 'prod' }, repeat: { every: 3, from: -3600, lines: ['level=info msg="cache hit" sku=SKU-{n}'] } },
         ],
+        collector: true,
+        traces: [
+          {
+            every: 7,
+            from: -3600,
+            root: {
+              service: 'frontend',
+              name: 'POST /api/checkout',
+              ms: 3,
+              attrs: { 'http.request.method': 'POST', 'http.route': '/api/checkout', 'http.response.status_code': 200 },
+              children: [
+                {
+                  service: 'checkout',
+                  name: 'PlaceOrder',
+                  ms: 4,
+                  children: [
+                    { service: 'inventory', name: 'ReserveStock', ms: 8 },
+                    { id: 'charge', service: 'payments', name: 'POST /charge', ms: 40, attrs: { 'http.route': '/charge', 'http.response.status_code': 200 } },
+                  ],
+                },
+              ],
+            },
+            phases: [{ nth: 3, spans: { charge: { ms: 900, error: 'upstream connect error', attrs: { 'http.response.status_code': 503 } } } }],
+          },
+        ],
       },
       grafana: {
         datasources: [
           { name: 'Prometheus', uid: 'prom', url: 'http://localhost:9090', isDefault: true },
           { name: 'Loki', uid: 'loki', type: 'loki', url: 'http://localhost:3100' },
+          { name: 'Tempo', uid: 'tempo', type: 'tempo', url: 'http://localhost:3200' },
         ],
         webhookReceiver: true,
       },

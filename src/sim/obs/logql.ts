@@ -8,6 +8,15 @@
 import type { SimState } from '../state';
 import { Labels, observe, predAt } from './metrics';
 import { parseDuration } from './promql';
+import { traceIdOf } from './traces';
+import type { ObsState } from './types';
+
+/** The id of trace model i's trace nearest time t (ms), for log lines that carry a trace id. */
+function traceIdNear(obs: ObsState, i: number, t: number): string {
+  const ts = obs.traces?.[i];
+  if (!ts) return '';
+  return traceIdOf(i, Math.max(0, Math.round((t - (obs.epoch + ts.from * 1000)) / (ts.every * 1000))));
+}
 
 export interface LogLine {
   t: number;
@@ -34,7 +43,7 @@ export function allLines(state: SimState): LogLine[] {
       let n = 0;
       for (let t = obs.epoch + r.from * 1000; t <= end; t += r.every * 1000, n++) {
         if (r.when && !predAt(obs, r.when, t)) continue;
-        out.push({ t, labels: s.labels, line: r.lines[n % r.lines.length].replace(/\{n\}/g, String(1000 + n)).replace(/\{ts\}/g, new Date(t).toISOString()) });
+        out.push({ t, labels: s.labels, line: r.lines[n % r.lines.length].replace(/\{n\}/g, String(1000 + n)).replace(/\{ts\}/g, new Date(t).toISOString()).replace(/\{trace:(\d+)\}/g, (_m, i: string) => traceIdNear(obs, Number(i), t)) });
       }
     }
   }

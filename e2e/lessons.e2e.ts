@@ -89,6 +89,39 @@ test('loki-explore boss: checkout fails quietly', async ({ page }) => {
   await solved(page);
 });
 
+test('sre-tracing boss: the slowdown nobody can see', async ({ page }) => {
+  await openMission(page, 'sre-tracing', 6);
+  const ui = await browser(page, /Grafana/);
+  await ui.getByPlaceholder('email or username').fill('admin');
+  await ui.getByPlaceholder('password').fill('admin');
+  await ui.getByRole('button', { name: 'Log in' }).click();
+  await ui.getByRole('button', { name: 'Skip' }).click();
+  await ui.getByRole('button', { name: 'Explore' }).first().click();
+  // Sampled at 1 %: hardly any trace of the slow requests.
+  await sh(page, "sudo sed -i 's/sampling_percentage: 1$/sampling_percentage: 100/' /etc/otelcol-contrib/config.yaml");
+  await sh(page, 'sudo systemctl restart otelcol-contrib');
+  await sh(page, 'sleep 60');
+  // The search builder writes the TraceQL.
+  await ui.getByRole('button', { name: /Search builder/ }).click();
+  const builder = ui.getByRole('region', { name: 'Search builder' });
+  await builder.getByLabel('Service name').selectOption('payments');
+  await builder.getByLabel('Duration more than').fill('1s');
+  await builder.getByRole('button', { name: 'Run query' }).click();
+  const table = ui.locator('table.graf-tracetable');
+  await expect(table.locator('tbody tr').first()).toBeVisible();
+  await table.locator('tbody tr').first().locator('td').nth(1).getByRole('button').click();
+  const trace = ui.getByRole('region', { name: 'Trace view' });
+  await expect(trace).toContainText('POST /api/checkout');
+  await trace.getByRole('button', { name: /fraud-check/ }).click();
+  await expect(trace.getByText('http.request.resend_count')).toBeVisible();
+  await trace.getByRole('button', { name: /payments POST \/charge/ }).click();
+  await expect(trace.getByText('2.4.0').first()).toBeVisible();
+  await sh(page, 'echo fraud-check > incident/boss.txt');
+  await sh(page, 'kubectl rollout undo deployment/payments');
+  await sh(page, 'kubectl rollout status deployment/payments');
+  await solved(page);
+});
+
 test('argocd-ui boss: 3 a.m., the repo is frozen', async ({ page }) => {
   await openMission(page, 'argocd-ui', 7);
   await sh(page, 'kubectl port-forward svc/argocd-server -n argocd 8080:443');

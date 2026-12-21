@@ -63,6 +63,8 @@ paths:
         note: Logs in Grafana Explore — LogQL, the logs volume, and numbers (even a p99) straight from log lines.
       - lesson: grafana-alerting
         note: Grafana-managed alerts — rules, contact points, notification policies, silences, and a pager that never rang.
+      - lesson: sre-tracing
+        note: Distributed tracing — spans in Tempo, TraceQL, the OpenTelemetry Collector, and a slowdown sampling hid.
       - lesson: sre-slos
         note: The heart of the role — SLIs, recording rules, burn-rate alerts and error budgets.
       - lesson: security

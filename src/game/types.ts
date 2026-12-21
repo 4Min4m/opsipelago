@@ -220,6 +220,10 @@ export type Check = CheckBase &
      * `since` seconds (default 3600), for a metric query the same series and values (within `tolerance`).
      */
     | { type: 'logqlMatches'; file: string; reference: string; since?: number; tolerance?: number }
+    /** The TraceQL query in `file` finds the same traces in Tempo as `reference` over the last `since` seconds (default 3600), and at least one. */
+    | { type: 'traceqlMatches'; file: string; reference: string; since?: number }
+    /** Tempo has stored at least `min` traces (default 1; with a span of `service`, if given) that started in the last `within` seconds (default 60). */
+    | { type: 'tracesIngested'; service?: string; within?: number; min?: number }
     /** A Grafana data source (by name / type / URL / default); `healthy` runs Grafana's Save & test. */
     | { type: 'grafanaDatasource'; name?: string; dsType?: string; url?: string; isDefault?: boolean; healthy?: boolean }
     /**

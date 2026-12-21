@@ -192,6 +192,7 @@ const SRE: Roadmap = {
     { id: 'sre-kubernetes', title: 'Kubernetes', icon: '🎛️', track: 'sre-k8s', lessons: ['k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting'] },
     { id: 'sre-capacity', title: 'Scheduling & Capacity', icon: '⚖️', track: 'sre-k8s', lessons: ['k8s-storage', 'k8s-scheduling', 'k8s-quotas'] },
     { id: 'sre-observability', title: 'Observability', icon: '🔭', track: 'sre-reliability', lessons: ['observability', 'prometheus-ui', 'grafana-dashboards', 'loki-explore', 'grafana-alerting'] },
+    { id: 'sre-tracing', title: 'Distributed Tracing', icon: '🧵', track: 'sre-reliability', lessons: ['sre-tracing'] },
     { id: 'slo-error-budgets', title: 'SLOs & Error Budgets', icon: '🎯', track: 'sre-reliability', lessons: ['sre-slos'] },
     { id: 'sre-incidents', title: 'Incident Response', icon: '🚨', track: 'sre-reliability', lessons: ['security', 'incident-response'] },
     { id: 'sre-oncall', title: 'On Call & Postmortems', icon: '📟', track: 'sre-reliability', lessons: ['sre-oncall'] },

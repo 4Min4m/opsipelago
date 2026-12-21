@@ -7,8 +7,8 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-97 lessons in one library across 7 roadmaps (DevOps 72, SRE 29, Platform 39, Cloud 26, Linux 19, DevSecOps 33, ML 14);
-291 hands-on missions, 77 boss fights, 103 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
+98 lessons in one library across 7 roadmaps (DevOps 72, SRE 30, Platform 39, Cloud 26, Linux 19, DevSecOps 33, ML 14);
+295 hands-on missions, 78 boss fights, 104 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
 style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, Jenkins). Interview Mode offers authored practice interviews (14, steps 164–165) next to a replay of 3 missions you already solved.
 
@@ -30,7 +30,7 @@ Learn prose never reviewed.
 
 | # | Lesson | Roadmap(s) | Simulator work | Effort |
 |---|---|---|---|---|
-| 2.1 | **Distributed tracing** (OpenTelemetry spans, a trace view, latency by span) | SRE, DevOps observability | new `obs/traces.ts` model next to metrics/logs + a Tempo/Jaeger-like page in the browser | M |
+| 2.1 | ✅ **Distributed tracing** (OpenTelemetry spans, a trace view, latency by span; step 171, lesson `sre-tracing`: Tempo, TraceQL, the OpenTelemetry Collector) | SRE, DevOps observability | new `obs/traces.ts` model next to metrics/logs + a Tempo/Jaeger-like page in the browser | M |
 | 2.2 | **`kubectl debug` / `explain` / ephemeral containers** | DevOps, SRE, CKA/CKAD | small: kube core already has pods/exec | S |
 | 2.3 | ✅ **Policy as code** (Kyverno; step 166, lesson `policy-as-code`) | Platform, DevSecOps | `sim/kyverno/` on the VAP admission hook; Gatekeeper not simulated | M |
 | 2.4 | **certbot for nginx** (HTTP-01 against the simulated Let's Encrypt) | DevOps Linux/web | reuse cert-manager's ACME + nginx TLS | S |
@@ -55,7 +55,7 @@ Learn prose never reviewed.
 |---|---|---|---|
 | 4.1 | **MLflow UI** (experiments, runs compare, model registry stages) | `ml/server.ts` REST API already exists | M |
 | 4.2 | **Alertmanager UI** (alerts, silences, receivers) | `amtool` + Prometheus alerting exist | S |
-| 4.3 | **Trace explorer** | with 2.1 | M |
+| 4.3 | ✅ **Trace explorer** (step 171: Grafana Explore for Tempo, search table and trace waterfall) | with 2.1 | M |
 | 4.4 | **Kafka UI** (topics, partitions, consumer lag) | `kafka/` exists | M |
 | 4.5 | **GitLab-like pipelines view** | `ci/` GitLab CI exists; the forge renderer can be reused | M |
 | 4.6 | **Database console** (query, explain, roles) | `pg/` exists | M |
@@ -201,5 +201,5 @@ Since 2026-12-20 this order starts before launch, while the date is open: it is 
 
 
 1. **3.1 + 1.2** (cheap, fills obvious gaps), 2. **interview scenarios** (§5), 3. **1.1 DevSecOps** with 2.3,
-4. **4.7 Jenkins** (it fills the biggest CI gap a job asks about), 5. **2.1 + 4.3 tracing**, 6. **4.1 MLflow UI + 1.5**, then the rest by learner demand (GoatCounter page views and
+4. **4.7 Jenkins** (it fills the biggest CI gap a job asks about), 5. **2.1 + 4.3 tracing** (done, step 171), 6. **4.1 MLflow UI + 1.5**, then the rest by learner demand (GoatCounter page views and
 "Lesson request" issues will tell).

@@ -25,7 +25,7 @@ export const CI_CHECK_TYPES = ['ciRun', 'registryImage', 'pullRequest', 'branchP
 
 export const INFRA_CHECK_TYPES = ['packageInstalled', 'ansibleRun', 'awsResource', 'awsHttp', 'tfState', 'tfNoChanges', 'awsRunRate', 'awsBudget', 'awsTagged', 'awsImage', 'awsCan', 'awsReach', 'awsLbHttp'] as const;
 
-export const OPS_CHECK_TYPES = ['promqlMatches', 'logqlMatches', 'alertState', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile', 'imageSigned', 'crossplaneReady', 'grafanaDatasource', 'grafanaDashboard', 'grafanaPassword', 'grafanaAlertRule', 'grafanaContactPoint', 'grafanaNotification', 'grafanaSilence', 'grafanaRoute'] as const;
+export const OPS_CHECK_TYPES = ['promqlMatches', 'logqlMatches', 'traceqlMatches', 'tracesIngested', 'alertState', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile', 'imageSigned', 'crossplaneReady', 'grafanaDatasource', 'grafanaDashboard', 'grafanaPassword', 'grafanaAlertRule', 'grafanaContactPoint', 'grafanaNotification', 'grafanaSilence', 'grafanaRoute'] as const;
 
 export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts', 'modelDrift'] as const;
 

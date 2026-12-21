@@ -30,7 +30,7 @@ describe('sandbox presets', () => {
     expect(m.run('curl -s localhost:8080').out).toContain('nginx');
   });
 
-  it('observability: Prometheus with a firing alert, Loki logs, Grafana with both data sources', () => {
+  it('observability: Prometheus with a firing alert, Loki logs, Tempo traces, Grafana with the three data sources', () => {
     const m = machine('observability');
     expect(m.apps()).toEqual(expect.arrayContaining(['prometheus', 'grafana']));
     const q = m.run("promtool query instant http://localhost:9090 'sum by (service) (rate(http_requests_total[5m]))'");
@@ -42,6 +42,8 @@ describe('sandbox presets', () => {
     expect(ds).toContain('"type":"prometheus"');
     expect(ds).toContain('"type":"loki"');
     expect(m.run('curl -s -u admin:admin localhost:3000/api/datasources/uid/loki/health').out).toContain('"status":"OK"');
+    expect(m.run('curl -s -u admin:admin localhost:3000/api/datasources/uid/tempo/health').out).toContain('"status":"OK"');
+    expect(JSON.parse(m.run("curl -s -G localhost:3200/api/search --data-urlencode 'q={ status = error }'").out).traces.length).toBeGreaterThan(0);
   });
 
   it('aws: the CLI is configured and the AWS Console is bookmarked', () => {

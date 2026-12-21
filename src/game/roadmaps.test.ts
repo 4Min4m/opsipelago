@@ -31,7 +31,7 @@ describe('roadmaps', () => {
   it('group the lessons by content folder', () => {
     expect(lessonsOf('devops')).toHaveLength(72);
     expect(lessons.every((l) => ROADMAPS.some((r) => r.id === l.roadmap))).toBe(true);
-    expect(lessonsOf('sre').map((l) => l.id)).toEqual(['sre-slos', 'sre-oncall']);
+    expect(lessonsOf('sre').map((l) => l.id)).toEqual(['sre-slos', 'sre-oncall', 'sre-tracing']);
     const ml = ROADMAPS.find((r) => r.id === 'ml-engineer')!;
     expect(P.skillTree(P.initialProgress(), lessonsOf('ml-engineer'), ml).every((b) => b.status !== 'coming-soon')).toBe(true);
   });
