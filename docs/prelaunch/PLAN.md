@@ -979,7 +979,18 @@ set. Numbers in posts come from STATUS.md / the README's generated blocks at tha
   classes on tokens, side tasks become a drawer below 760 px). Builds now record their node. The About page's
   trademark list names Jenkins (LF Charities, Inc., from the Jenkins project's trademark page). Tests
   `ci/jenkins/web.test.ts`, e2e `jenkins.e2e.ts` (desktop + Pixel 7). M.
-- [ ] **170 · Jenkins lesson** "the pipeline that only fails on Jenkins", on the DevOps and Platform CI/CD branches. M.
+- [x] **170 · Jenkins lesson (2026-12-21).** CONTENT_ROADMAP 4.7. Lesson 72 `jenkins-pipelines` ("CI with Jenkins",
+  `src/content/devops/72-jenkins.yaml`, prerequisite `ci-github-actions`): DevOps branch `cicd-jenkins` (delivery
+  track) and the Platform roadmap's `pe-ci` branch, both "Start here" guides. Theory (controller, agents, labels,
+  executors, jobs and multibranch projects, Declarative Pipeline sections, compile-time validation and the linter,
+  credentials and masking, a table of "fails only on Jenkins" causes, the CLI and JSON API), a Learn section with
+  real outputs, missions: a first Jenkinsfile linted and pushed (the multibranch project finds `main`), a build stuck
+  on a label no agent has (guard: don't relabel the agent), a hard-coded token moved into a Secret text credential
+  (free), `when { branch 'main' }` + `post { always { cleanWs() } }` with a feature branch that must skip Deploy,
+  quiz, and the boss "the pipeline that only fails on Jenkins" (an unconfigured `node-18` tool, an agent left
+  offline, a credential ID typo, a deploy script never committed). `/computer/api/json` lists the Built-In Node
+  first, like Jenkins. The similarity check now also compares with `jenkins-infra/jenkins.io` (content CC BY-SA
+  4.0; no overlap); accuracy report regenerated. M.
 - [ ] **171 · Distributed tracing** (2.1 + 4.3): an `obs/traces.ts` model next to metrics and logs, a trace explorer
   page, a lesson on the SRE roadmap. L.
 

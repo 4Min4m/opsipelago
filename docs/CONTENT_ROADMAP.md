@@ -7,10 +7,10 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-96 lessons in one library across 7 roadmaps (DevOps 71, SRE 29, Platform 38, Cloud 26, Linux 19, DevSecOps 33, ML 14);
-287 hands-on missions, 76 boss fights, 102 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
+97 lessons in one library across 7 roadmaps (DevOps 72, SRE 29, Platform 39, Cloud 26, Linux 19, DevSecOps 33, ML 14);
+291 hands-on missions, 77 boss fights, 103 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
 style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
-forge). Interview Mode offers authored practice interviews (14, steps 164–165) next to a replay of 3 missions you already solved.
+forge, Jenkins). Interview Mode offers authored practice interviews (14, steps 164–165) next to a replay of 3 missions you already solved.
 
 Known thin spots (from Checkpoints 7–12): the ML roadmap (10 of 14 lessons are theory only), placeholder theory in
 DevOps lessons 50–53, no traces in observability, AWS only (no Azure/GCP),
@@ -59,7 +59,7 @@ Learn prose never reviewed.
 | 4.4 | **Kafka UI** (topics, partitions, consumer lag) | `kafka/` exists | M |
 | 4.5 | **GitLab-like pipelines view** | `ci/` GitLab CI exists; the forge renderer can be reused | M |
 | 4.6 | **Database console** (query, explain, roles) | `pg/` exists | M |
-| 4.7 | **Jenkins** (owner's request, step 157): an automation-server console (jobs, build history, console output, the Blue-Ocean-like stage view, credentials, agents) on a new `ci/jenkins/` simulator that runs declarative `Jenkinsfile` pipelines on the existing runner machines, with a lesson "the pipeline that only fails on Jenkins" (agent labels, credentials binding, `when`, `post`). Still common in enterprise job ads, and nothing in the app covers it today. Labelled "Automation Server Console (simulated Jenkins)", no logo or butler mascot. **Simulator done (step 168), console done (step 169)**; the lesson (170) next | `ci/` runners, forge, registry | L |
+| 4.7 | **Jenkins** (owner's request, step 157): an automation-server console (jobs, build history, console output, the Blue-Ocean-like stage view, credentials, agents) on a new `ci/jenkins/` simulator that runs declarative `Jenkinsfile` pipelines on the existing runner machines, with a lesson "the pipeline that only fails on Jenkins" (agent labels, credentials binding, `when`, `post`). Still common in enterprise job ads, and nothing in the app covers it today. Labelled "Automation Server Console (simulated Jenkins)", no logo or butler mascot. ✅ **Done: simulator (step 168), console (step 169), lesson `jenkins-pipelines` (step 170)** | `ci/` runners, forge, registry | L |
 
 All of them use the original "simulated console" language from the redesign, the SIMULATED badge and the
 "Not affiliated with …" footer (brief §1.2).

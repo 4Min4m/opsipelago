@@ -6,6 +6,11 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-21** · [post] New lesson: **CI with Jenkins**, on the DevOps and Platform Engineer paths. Write a first
+  Jenkinsfile and watch the multibranch project pick it up, unstick a build waiting for an agent that doesn't exist,
+  move a token out of the Jenkinsfile into Jenkins credentials, deploy only from `main` and clean the workspace after
+  every build. Its boss is "the pipeline that only fails on Jenkins": the developer swears it works on their machine,
+  and four small differences between a laptop and a Jenkins agent say otherwise.
 - **2026-12-20** · [post] Jenkins now has a **web console** in the 🌐 Browser, the eighth: the *Automation Server
   Console (simulated Jenkins)*. Sign in, start a build with parameters and watch it run, read each stage's result in
   the stage view and jump from a red cell to that stage's log, browse branches and pull requests of a multibranch

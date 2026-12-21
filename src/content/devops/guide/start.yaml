@@ -69,6 +69,8 @@ paths:
       - lesson: ci-github-actions
       - lesson: github-ui
         note: The same pipeline from the pull request side — checks, reviews, the merge box and branch rules on GitHub's pages.
+      - lesson: jenkins-pipelines
+        note: Many job ads still ask for Jenkins — agents, credentials and multibranch jobs, on a controller you run.
       - lesson: aws-fundamentals
       - lesson: terraform-basics
       - lesson: observability

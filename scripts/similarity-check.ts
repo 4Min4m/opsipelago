@@ -47,6 +47,7 @@ export const SOURCES: Source[] = [
     licence: 'MPL-2.0 / BUSL-1.1',
   },
   { repo: 'git/git', paths: ['/Documentation/'], licence: 'GPL-2.0' },
+  { repo: 'jenkins-infra/jenkins.io', paths: ['/content/doc/'], licence: 'MIT (code) / CC BY-SA 4.0 (content)' },
 ];
 
 const dirOf = (s: Source) => join(CACHE, s.repo.replace('/', '_'));
