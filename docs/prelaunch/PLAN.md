@@ -965,11 +965,52 @@ set. Numbers in posts come from STATUS.md / the README's generated blocks at tha
   `jenkinsJob`, `jenkinsCredential`, `jenkinsNode`; sandbox preset `jenkins` (`/sandbox/jenkins`). Also: `set -x`
   traces command substitutions with `++` and no longer runs them twice; curl `--data-urlencode name@file`; GNU grep
   BRE anchors after `\|`. Tests `ci/jenkins/jenkins.test.ts`, `groovy.test.ts`. L.
-- [ ] **169 · Automation Server Console** (simulated Jenkins) in the 🌐 Browser: jobs, build history, console
-  output, stage view, credentials, agents; labelled in `config/consoles.ts`, no logo or mascot. M.
-- [ ] **170 · Jenkins lesson** "the pipeline that only fails on Jenkins", on the DevOps and Platform CI/CD branches. M.
-- [ ] **171 · Distributed tracing** (2.1 + 4.3): an `obs/traces.ts` model next to metrics and logs, a trace explorer
-  page, a lesson on the SRE roadmap. L.
+- [x] **169 · Automation Server Console (2026-12-20).** The simulated Jenkins in the 🌐 Browser (bookmark of
+  `state.jenkins.url`), labelled "Automation Server Console (simulated Jenkins)" in `config/consoles.ts`, no logo or
+  mascot. Server side `ci/jenkins/web.ts` (routes, sign-in with a session cookie `JSESSIONID.…` through
+  `j_spring_security_check`, log out, the lab login shown until the admin password changes, crumbs required for a
+  session's POSTs, JSON form posts: `createItem`, `configSubmit` for pipelines and multibranch projects, node
+  `toggleOffline`/`configSubmit`, credentials create/update (an empty secret keeps the stored one)/delete) and
+  `ci/jenkins/pages.ts` (page models: dashboard with Build Queue and Build Executor Status, pipeline job with stage
+  view, permalinks and build history, multibranch branches/pull requests and the scan log, build, console output
+  with `#stage-<name>` anchors, Build with Parameters, Configure, New Item, Manage Jenkins, nodes, node, credentials,
+  credential form); `http.ts` answers the UI's JSON calls and keeps curl/CLI behaviour. A running build is followed
+  live (2 s of simulated time per step, Pause/Resume). Renderer `src/ui/browser/apps/jenkins/` (`jenkins.css`, `jk-`
+  classes on tokens, side tasks become a drawer below 760 px). Builds now record their node. The About page's
+  trademark list names Jenkins (LF Charities, Inc., from the Jenkins project's trademark page). Tests
+  `ci/jenkins/web.test.ts`, e2e `jenkins.e2e.ts` (desktop + Pixel 7). M.
+- [x] **170 · Jenkins lesson (2026-12-21).** CONTENT_ROADMAP 4.7. Lesson 72 `jenkins-pipelines` ("CI with Jenkins",
+  `src/content/devops/72-jenkins.yaml`, prerequisite `ci-github-actions`): DevOps branch `cicd-jenkins` (delivery
+  track) and the Platform roadmap's `pe-ci` branch, both "Start here" guides. Theory (controller, agents, labels,
+  executors, jobs and multibranch projects, Declarative Pipeline sections, compile-time validation and the linter,
+  credentials and masking, a table of "fails only on Jenkins" causes, the CLI and JSON API), a Learn section with
+  real outputs, missions: a first Jenkinsfile linted and pushed (the multibranch project finds `main`), a build stuck
+  on a label no agent has (guard: don't relabel the agent), a hard-coded token moved into a Secret text credential
+  (free), `when { branch 'main' }` + `post { always { cleanWs() } }` with a feature branch that must skip Deploy,
+  quiz, and the boss "the pipeline that only fails on Jenkins" (an unconfigured `node-18` tool, an agent left
+  offline, a credential ID typo, a deploy script never committed). `/computer/api/json` lists the Built-In Node
+  first, like Jenkins. The similarity check now also compares with `jenkins-infra/jenkins.io` (content CC BY-SA
+  4.0; no overlap); accuracy report regenerated. M.
+- [x] **171 · Distributed tracing (2026-12-21).** CONTENT_ROADMAP 2.1 + 4.3. Model: `obs/traces.ts` (trace specs in
+  the observability stack next to series and logs, computed on demand: a span tree with own times and ±15 % jitter,
+  phases by time, by a live predicate (`when`, recorded like series phases) or by trace number (`nth`, `only`), trace
+  ids that decode back to (spec, n), 14 days kept; a log line can carry `{trace:i}`), `obs/traceql.ts` (TraceQL: spanset
+  filters with scoped attributes and intrinsics, `&& || > >> < << ~`, pipelines with `count/avg/min/max/sum` and
+  `select`; Tempo's parse errors; metrics functions and `by` say not simulated), `obs/tempo.ts` (Tempo 2.6: `/ready`,
+  `/api/echo`, trace by id v1 and v2 in OTLP JSON, `/api/search`, tag names and values), `obs/otelcol.ts`
+  (OpenTelemetry Collector contrib 0.114 as the service `otelcol-contrib`: config validation with the collector's own
+  errors, `validate`, `components`, export status from receivers, processors (memory_limiter, batch,
+  probabilistic_sampler), exporters (TLS, wrong port, own receiver, otlphttp path), "Exporting failed. Dropping data."
+  in the journal; ingestion history, so a broken collector leaves a gap). Grafana: a Tempo data source (health,
+  provisioning) and Explore for Tempo: TraceQL editor + search builder, the results table with matched spans, trace by
+  id as a waterfall with span details (`ExploreTraces.tsx`). Checks `traceqlMatches` (a saved TraceQL query finds the
+  reference's traces) and `tracesIngested`. Lesson `sre-tracing` ("Distributed tracing with Tempo",
+  `src/content/sre/03-tracing.yaml`, prerequisite `loki-explore`, SRE branch `sre-tracing`, SRE "Start here"): which
+  span is slow, a TraceQL query for failing fraud checks, the collector that drops everything (TLS), from a log line
+  to its trace, quiz, and the boss "the slowdown nobody can see" (1 % sampling hides a release that resends to
+  fraud-check; fix the sampler, find the version in the trace, roll back). The observability sandbox preset has Tempo,
+  the collector and traces. The similarity check also compares with `grafana/tempo` and
+  `open-telemetry/opentelemetry.io` (no overlap); accuracy report regenerated. L.
 
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in
 `netlify.toml`, `package.json` 1.0.0, LAUNCH-READINESS "Launch day, in order"), then the owner publishes `v1.0.0`,

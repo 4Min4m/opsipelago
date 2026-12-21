@@ -39,8 +39,69 @@ export interface LogStreamSpec {
   labels: Record<string, string>;
   /** Fixed lines at relative times. */
   lines?: { at: number; line: string }[];
-  /** Lines cycled every `every` seconds between `from` and `to` (relative). `{n}` = counter. */
+  /** Lines cycled every `every` seconds between `from` and `to` (relative). `{n}` = counter, `{trace:i}` = the id of the trace model i's trace nearest that time. */
   repeat?: { every: number; from: number; to?: number; lines: string[]; when?: Pred };
+}
+
+export type AttrValue = string | number | boolean;
+export type SpanKind = 'server' | 'client' | 'internal' | 'producer' | 'consumer';
+
+/** One span of a trace model, with its children. */
+export interface SpanSpec {
+  /** Key for phases (default `service/name`). */
+  id?: string;
+  service: string;
+  name: string;
+  /** Default: server for the root, client for a span whose children are in another service, else internal. */
+  kind?: SpanKind;
+  /** The span's own time in ms; its children add to it (each varies by up to ±15 % from trace to trace). */
+  ms: number;
+  attrs?: Record<string, AttrValue>;
+  /** Resource attributes besides `service.name` (e.g. `service.version`). */
+  resource?: Record<string, AttrValue>;
+  /** The span ends with status error and this message. */
+  error?: string;
+  children?: SpanSpec[];
+  /** Children run at the same time (default: one after another). */
+  parallel?: boolean;
+}
+
+/** Changes to some spans of a trace model, from a time and/or while something about the live system holds. */
+export interface TracePhase {
+  from?: number;
+  when?: Pred;
+  /** Only every nth trace (default: every trace). */
+  nth?: number;
+  /** Only these traces (sequence numbers from 0). */
+  only?: number[];
+  /** span id → changes (`drop` removes the span and its children; `ok` clears an error). */
+  spans: Record<string, Partial<Omit<SpanSpec, 'children' | 'id' | 'service'>> & { drop?: boolean; ok?: boolean }>;
+}
+
+/** Requests of one kind: a trace every `every` seconds between `from` and `to` (relative to the mission start). */
+export interface TraceSpec {
+  every: number;
+  from: number;
+  to?: number;
+  root: SpanSpec;
+  phases?: TracePhase[];
+}
+
+/** The OpenTelemetry Collector between the apps and Tempo. */
+export interface CollectorSpec {
+  /** /etc/otelcol-contrib/config.yaml (default: a working one). */
+  config?: string;
+  /** Before this time (relative seconds) the collector exported every span (it was changed then). */
+  since?: number;
+}
+
+/** What the running collector does with spans. */
+export interface ExportStatus {
+  ok: boolean;
+  /** probabilistic_sampler's sampling_percentage. */
+  percent: number;
+  /** Why spans do not reach Tempo (the exporter's error). */
+  problem?: string;
 }
 
 export interface RuleSpec {
@@ -57,6 +118,14 @@ export interface ObsState {
   epoch: number;
   series: SeriesSpec[];
   logs: LogStreamSpec[];
+  /** Trace models (Tempo). */
+  traces?: TraceSpec[];
+  /** Spans go through the OpenTelemetry Collector (absent: straight to Tempo). */
+  collector?: CollectorSpec;
+  /** The config the running collector loaded at its last start. */
+  otelLoaded?: ExportStatus;
+  /** Observed export status: transitions (ms). */
+  otelLog?: ({ at: number } & ExportStatus)[];
   /** Observed truth values of predicates: key → transitions (ms). */
   predLog: Record<string, { at: number; v: boolean }[]>;
   /** Rules Prometheus loaded at its last (re)start. */

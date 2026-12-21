@@ -3,6 +3,7 @@ import './cloud';
 import './kube';
 import '../../sim/packs/ops';
 import { backdateRules, installStack } from '../../sim/obs/install';
+import { observeExport } from '../../sim/obs/traces';
 import { registerSeeder } from '../initialState';
 import { parse as parseYaml, parseAllDocuments } from 'yaml';
 import { clusterOf, putObj } from '../../sim/kube/cluster';
@@ -53,6 +54,8 @@ registerSeeder('ops', {
       if (!state.obs) installStack(state, spec.observability);
       state.obs!.epoch = state.clock;
       state.obs!.predLog = {};
+      state.obs!.otelLog = undefined;
+      observeExport(state);
       if (spec.observability.firingSince !== undefined) backdateRules(state, spec.observability.firingSince);
     }
     if (spec.grafana) seedGrafana(state, spec.grafana);

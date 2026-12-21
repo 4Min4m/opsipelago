@@ -1,8 +1,9 @@
 /**
- * Jenkins' HTTP side for curl (and, from step 169, the browser): the REST API with Basic auth (a password
- * needs a CSRF crumb on POST, an API token does not), `config.xml`, `consoleText`, the stage view API,
- * the linter endpoint and the CLI jar download.
+ * Jenkins' HTTP side for curl and the browser: the REST API with Basic auth (a password or a signed-in browser
+ * session needs a CSRF crumb on POST, an API token does not), `config.xml`, `consoleText`, the stage view API,
+ * the linter endpoint and the CLI jar download. Page models for the web UI come from `web.ts`.
  */
+import { wantsPage } from '../../browser';
 import type { HttpResult, Request } from '../../net';
 import type { SimState } from '../../state';
 import { authenticate, createJob, crumbFor, deleteJob, getJobXml, JenkinsError, lint, newToken, requireRead, setDisabled, startBuild, target, updateJob, updateNode, Who, node as nodeOf } from './api';
@@ -11,6 +12,7 @@ import { buildJson, computerJson, computersJson, jobJson, queueJson, rootJson, w
 import { nodeXml } from './xml';
 import type { JenkinsBuild, JenkinsState } from './types';
 import type { Target } from './run';
+import { jenkinsWeb, sessionUser, signIn, signOut } from './web';
 
 /** What `curl -O …/jnlpJars/jenkins-cli.jar` saves (the simulated `java -jar` checks for it). */
 export const CLI_JAR = 'PK\u0003\u0004 opsipelago jenkins-cli.jar (simulated): run it with java -jar jenkins-cli.jar -s URL -auth user:token COMMAND\n';
@@ -26,12 +28,20 @@ const text = (status: number, body: string, type = 'text/plain;charset=utf-8', h
 
 /** The path of the request being answered (Jetty's error page shows it). */
 let currentUri = '/';
+/** Did the page's script ask (Accept: application/json)? Errors and redirects then answer in JSON. */
+let currentJson = false;
 
 function errorPage(status: number, message: string, who?: Who): HttpResult {
   const title = { 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 409: 'Conflict' }[status] ?? 'Error';
   const headers: Record<string, string> = who ? { 'X-You-Are-Authenticated-As': who.user } : {};
   if (status === 401) headers['WWW-Authenticate'] = 'Basic realm="Jenkins"';
+  if (currentJson) return json(status, { status, message }, headers);
   return text(status, `<html>\n<head>\n<meta http-equiv="Content-Type" content="text/html;charset=utf-8"/>\n<title>Error ${status} ${title}</title>\n</head>\n<body><h2>HTTP ERROR ${status} ${message}</h2>\n<table>\n<tr><th>URI:</th><td>${currentUri}</td></tr>\n<tr><th>STATUS:</th><td>${status}</td></tr>\n<tr><th>MESSAGE:</th><td>${message}</td></tr>\n</table>\n</body>\n</html>\n`, 'text/html;charset=iso-8859-1', headers);
+}
+
+/** A 302 for curl; the page's script gets JSON saying where to go. */
+function moved(location: string): HttpResult {
+  return currentJson ? json(200, { redirect: location }) : text(302, '', 'text/plain', { Location: location });
 }
 
 function basic(req: Request): { user?: string; secret?: string } {
@@ -53,7 +63,7 @@ function form(body: string | undefined): URLSearchParams {
 }
 
 /** The build a path segment names: a number, or lastBuild / lastSuccessfulBuild / … */
-function pickBuild(t: Target, seg: string, now: number): JenkinsBuild | undefined {
+export function pickBuild(t: Target, seg: string, now: number): JenkinsBuild | undefined {
   const builds = t.job.builds;
   const done = builds.filter((b) => !isBuilding(b, now));
   switch (seg) {
@@ -89,22 +99,29 @@ export function jenkinsHttp(state: SimState, req: Request): HttpResult | undefin
   settleJenkins(state);
   const url = new URL(req.key);
   currentUri = url.pathname;
+  currentJson = (req.headers?.accept ?? '').startsWith('application/json');
   const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   const q = url.searchParams;
   const now = state.clock;
   let who: Who;
   const cred = basic(req);
+  // The sign-in form and sign-out need no crumb (they start or end the session).
+  if (parts[0] === 'j_spring_security_check' && req.method === 'POST') return signIn(j, req, url);
+  if (parts[0] === 'logout') return signOut(j, req);
   try {
-    who = authenticate(j, cred.user, cred.secret);
+    who = cred.user !== undefined ? authenticate(j, cred.user, cred.secret) : sessionUser(j, req) ?? { user: 'anonymous' };
   } catch (e) {
     return errorPage(401, (e as Error).message);
   }
-  // CSRF: a POST signed in with a password needs the crumb; an API token does not.
-  if (req.method === 'POST' && who.via === 'password') {
+  // CSRF: a POST signed in with a password (or a browser session) needs the crumb; an API token does not.
+  if (req.method === 'POST' && (who.via === 'password' || who.via === 'session')) {
     const crumb = req.headers?.['jenkins-crumb'];
     if (!crumb || crumb !== j.crumbs[who.user]) return errorPage(403, 'No valid crumb was included in the request', who);
   }
   try {
+    if (req.method === 'GET' && wantsPage(req.headers)) return jenkinsWeb(state, j, who, url);
+    const ui = req.method === 'POST' ? jenkinsWeb(state, j, who, url, req) : undefined;
+    if (ui) return ui;
     if (parts[0] === 'jnlpJars' && parts[1] === 'jenkins-cli.jar') return text(200, CLI_JAR, 'application/java-archive');
     if (parts[0] === 'login') return text(200, '<!DOCTYPE html><html><head><title>Sign in [Jenkins]</title></head><body><h1>Sign in to Jenkins</h1><form method="post" action="j_spring_security_check"><input name="j_username"/><input name="j_password" type="password"/><button>Sign in</button></form></body></html>\n', 'text/html;charset=utf-8');
     if (parts[0] === 'whoAmI' && parts[1] === 'api') return json(200, { _class: 'hudson.security.WhoAmI', anonymous: who.user === 'anonymous', authenticated: who.user !== 'anonymous', authorities: who.user === 'anonymous' ? ['anonymous'] : ['authenticated'], name: who.user, toString: `Authentication: ${who.user}` });
@@ -194,17 +211,18 @@ function jobRoute(state: SimState, j: JenkinsState, who: Who, req: Request, part
       if (!t.job.params.length && t.job.type !== 'multibranch') return errorPage(400, `${t.fullName} is not parameterized`, who);
     } else if (t.job.params.length) return errorPage(400, 'Nothing is submitted', who);
     const r = startBuild(state, who, name, params, `Started by user ${who.info?.fullName ?? who.user}`, 5);
-    if (r.scanned) return text(200, '');
+    if (r.scanned) return currentJson ? json(200, { scanned: true }) : text(200, '');
+    if (currentJson) return json(201, { queueItem: r.item.id, build: r.build.number }, { Location: `${j.url}queue/item/${r.item.id}/` });
     return text(201, '', 'text/plain', { Location: `${j.url}queue/item/${r.item.id}/` });
   }
   if (a === 'indexing' && t.job.type === 'multibranch') return text(200, (t.job.indexLog ?? []).join('\n') + '\n');
   if (a === 'doDelete' && post) {
     deleteJob(j, who, name);
-    return text(302, '', 'text/plain', { Location: j.url });
+    return moved(t.parent ? `${j.url}job/${encodeURIComponent(t.parent.name)}/` : j.url);
   }
   if ((a === 'disable' || a === 'enable') && post) {
     setDisabled(j, who, name, a === 'disable');
-    return text(302, '', 'text/plain', { Location: `${j.url}${t.urlPath}` });
+    return moved(`${j.url}${t.urlPath}`);
   }
   if (a === 'wfapi' && b === 'runs') return json(200, [...t.job.builds].reverse().map((x) => wfapiDescribe(t, x, now)));
   const build = pickBuild(t, a, now);

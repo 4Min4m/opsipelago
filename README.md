@@ -19,7 +19,7 @@ touches a real system.
   `docker`, `git`, `kubectl`, `helm`, `terraform`, `aws`, `ansible`, `promtool` and more. Each command answers with
   the real tool's output and errors.
 - **Use web consoles** in a built-in browser: metrics, dashboards, a cloud console, GitOps, a cluster explorer,
-  secrets and code hosting, all simulated and wired to the same machines as the terminal.
+  secrets, code hosting and an automation server, all simulated and wired to the same machines as the terminal.
 - **Fight bosses**: a broken system, a pager going off and no hints.
 - **Follow a path** for a role, take **capstone projects** that build one system stage by stage, sit **exam-style
   practice** with a clock, and keep your skills fresh with **spaced recall** and a **daily mission**.
@@ -46,23 +46,23 @@ Counted from the content when the README is generated (`npm run readme`), never 
 | | |
 |---|---|
 | Career paths | 7 |
-| Lessons (one shared library) | 96 |
-| Hands-on missions | 287 |
-| Boss fights (a broken system, no hints) | 76 |
-| Knowledge checks | 102 |
+| Lessons (one shared library) | 98 |
+| Hands-on missions | 295 |
+| Boss fights (a broken system, no hints) | 78 |
+| Knowledge checks | 104 |
 | Capstone projects | 5 |
 | Practice exams | 8 |
 | Exam simulators | 3 |
-| Simulated commands | 239 |
-| Simulated web consoles | 7 |
+| Simulated commands | 240 |
+| Simulated web consoles | 8 |
 <!-- /generated:numbers -->
 
 Paths share one library of lessons, so a lesson can belong to more than one path:
 
 <!-- generated:paths -->
-- **DevOps Engineer**: 71 lessons
-- **Site Reliability Engineer**: 29 lessons
-- **Platform Engineer**: 38 lessons
+- **DevOps Engineer**: 72 lessons
+- **Site Reliability Engineer**: 30 lessons
+- **Platform Engineer**: 39 lessons
 - **Cloud Engineer**: 26 lessons
 - **Linux System Administrator**: 19 lessons
 - **DevSecOps Engineer**: 33 lessons
@@ -72,7 +72,7 @@ Paths share one library of lessons, so a lesson can belong to more than one path
 Every console is labelled as a simulation:
 
 <!-- generated:consoles -->
-- In the Browser: Metrics Console (simulated Prometheus), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub).
+- In the Browser: Metrics Console (simulated Prometheus), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Automation Server Console (simulated Jenkins).
 - Beside the terminal: Containers Console (simulated Docker), Cluster Console (simulated Kubernetes), Cloud Network Console (simulated AWS), Chart Console (simulated Prometheus queries).
 <!-- /generated:consoles -->
 

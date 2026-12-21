@@ -877,3 +877,172 @@
   display: block;
   overflow-wrap: anywhere;
 }
+
+/* ---------- step 171: Tempo in Explore (search builder, traces table, trace view) ---------- */
+.graf-tracesearch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.graf-tracesearch-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--g-muted);
+  font-size: 12px;
+}
+
+.graf-tracetable td,
+.graf-tracetable th {
+  white-space: nowrap;
+}
+
+.graf-tracetable-spans td {
+  white-space: normal;
+}
+
+.graf-tracetable-spans ul {
+  margin: 2px 0 6px;
+  padding-left: 16px;
+}
+
+.graf-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 4px;
+  font-size: 11px;
+  background: var(--g-hover);
+  border-radius: var(--dq-radius-xs);
+}
+
+.graf-trace-head {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--g-border);
+}
+
+.graf-trace-head h4 {
+  margin: 0 0 6px;
+  font-weight: 500;
+  font-size: 15px;
+}
+
+.graf-trace-head dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.graf-trace-head dt {
+  color: var(--g-muted);
+}
+
+.graf-trace-head dd {
+  margin: 0 10px 0 0;
+}
+
+.graf-wf {
+  font-size: 12px;
+}
+
+.graf-wf-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 36%) 1fr 64px;
+  min-height: 24px;
+  border-bottom: 1px solid var(--g-hover);
+}
+
+.graf-wf-row.error {
+  background: color-mix(in srgb, var(--dq-danger) 8%, transparent);
+}
+
+.graf-wf-name {
+  overflow: clip;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-left: 3px solid transparent;
+  padding: 3px 4px;
+}
+
+.graf-wf-name button {
+  color: var(--g-text);
+  white-space: nowrap;
+}
+
+.graf-wf-err {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--dq-danger);
+  color: var(--dq-on-primary);
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+}
+
+.graf-wf-track {
+  position: relative;
+  margin: 0 18px 0 6px;
+}
+
+.graf-wf-ticks .graf-wf-track span {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  color: var(--g-muted);
+  font-size: 11px;
+}
+
+.graf-wf-ticks {
+  color: var(--g-muted);
+}
+
+.graf-wf-bar {
+  position: absolute;
+  top: 7px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.graf-wf-dur {
+  padding: 4px 4px 0 0;
+  text-align: right;
+  font-size: 11px;
+  color: var(--g-muted);
+}
+
+.graf-wf-detail {
+  padding: 6px 10px 8px;
+  background: var(--g-panel);
+  border-bottom: 1px solid var(--g-border);
+}
+
+.graf-wf-detail p {
+  margin: 0 0 4px;
+}
+
+.graf-wf-detail h5 {
+  margin: 6px 0 2px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.graf-attrs th {
+  width: 40%;
+  text-align: left;
+  font-weight: 400;
+}
+
+.graf-attrs td,
+.graf-attrs th {
+  overflow-wrap: anywhere;
+}
+
+.graf-scroll {
+  overflow-x: auto;
+}

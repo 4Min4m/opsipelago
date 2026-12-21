@@ -234,6 +234,7 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
       break;
     case 'promqlMatches':
     case 'logqlMatches':
+    case 'traceqlMatches':
       needs('file');
       needs('reference');
       break;

@@ -8,7 +8,7 @@ import type { SimState } from '../state';
 import type { DashboardModel, DataSource, DsRef, GrafanaState, Panel, Variable } from './types';
 import { parseTime, type LogRow, type PanelData, type SeriesData } from './units';
 
-export const SUPPORTED_DS = ['prometheus', 'loki'];
+export const SUPPORTED_DS = ['prometheus', 'loki', 'tempo'];
 /** Grafana's default maximum number of lines a Loki log query returns ("Line limit"). */
 export const LOKI_LINE_LIMIT = 1000;
 
@@ -165,7 +165,8 @@ export function runQuery(state: SimState, q: QueryInput, from: number, to: numbe
     const rows = (data?.result as { metric: Record<string, string>; values: [number, string][] }[]) ?? [];
     return { series: rows.map((x) => ({ name: legend(q.legendFormat, x.metric, q.expr), labels: x.metric, points: x.values.map(([t, v]) => [t, Number(v)] as [number, number]) })) };
   }
-  return { series: [], error: `plugin unavailable: the ${q.ds.type} data source is not simulated in Opsipelago (Prometheus and Loki are)` };
+  if (q.ds.type === 'tempo') return { series: [], error: 'opsipelago: Tempo queries in dashboard panels are not simulated; search traces in Explore' };
+  return { series: [], error: `plugin unavailable: the ${q.ds.type} data source is not simulated in Opsipelago (Prometheus, Loki and Tempo are)` };
 }
 
 /** Run a panel's visible queries. */
@@ -306,6 +307,13 @@ export function healthCheck(state: SimState, ds: DataSource): { status: 'OK' | '
     if (!ds.url) return { status: 'ERROR', message: 'Unable to connect with Loki. Please check the server logs for more details.' };
     const r = dsRequest(state, ds, 'GET', '/loki/api/v1/labels');
     return r.ok ? { status: 'OK', message: 'Data source successfully connected.' } : { status: 'ERROR', message: `Unable to connect with Loki. Please check the server logs for more details. (${r.error})` };
+  }
+  if (ds.type === 'tempo') {
+    if (!ds.url) return { status: 'ERROR', message: 'Tempo URL is required' };
+    const r = dsRequest(state, ds, 'GET', '/api/echo');
+    // /api/echo answers plain text, which dsRequest cannot parse as JSON: that still means Tempo answered.
+    const ok = r.ok || /looking for beginning of value/.test(r.error);
+    return ok ? { status: 'OK', message: 'Data source is working' } : { status: 'ERROR', message: `Failed to connect to Tempo: ${r.error}` };
   }
   return { status: 'ERROR', message: `Plugin health check failed: the ${ds.type} plugin is not simulated in Opsipelago` };
 }

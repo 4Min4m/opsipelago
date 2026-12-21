@@ -4,9 +4,13 @@ import { QUICK_RANGES } from '../../../../sim/grafana/units';
 import { LinePlot } from '../../../views/LinePlot';
 import { dsLabel, Notice, type Ctx, type Of } from './common';
 import { LogsView, VolumeChart } from './ExploreLogs';
+import { TraceSearch, TraceTable, TraceWaterfall } from './ExploreTraces';
 import { PanelView } from './PanelView';
 
-/** Explore: one query against a data source; for Loki a label browser, the logs volume and the lines. */
+/**
+ * Explore: one query against a data source; for Loki a label browser, the logs volume and the lines; for Tempo a
+ * search builder, the traces a TraceQL query matches, and the trace view of one trace (its id as the query).
+ */
 export function Explore({ p, ctx }: { p: Of<'explore'>; ctx: Ctx }) {
   const [expr, setExpr] = useState(p.expr);
   const [browser, setBrowser] = useState(false);
@@ -39,15 +43,24 @@ export function Explore({ p, ctx }: { p: Of<'explore'>; ctx: Ctx }) {
         </select>
       </div>
       {!ds ? (
-        <Notice kind="info">Add a Prometheus or Loki data source in Connections → Data sources first.</Notice>
+        <Notice kind="info">Add a Prometheus, Loki or Tempo data source in Connections → Data sources first.</Notice>
       ) : (
         <>
-          {ds.type === 'loki' && (
+          {(ds.type === 'loki' || ds.type === 'tempo') && (
             <div className="graf-explore-tools">
               <button type="button" aria-expanded={browser} onClick={() => setBrowser(!browser)}>
-                Label browser {browser ? '▴' : '▾'}
+                {ds.type === 'tempo' ? 'Search builder' : 'Label browser'} {browser ? '▴' : '▾'}
               </button>
             </div>
+          )}
+          {ds.type === 'tempo' && browser && p.tempo && (
+            <TraceSearch
+              names={p.tempo}
+              onUse={(q) => {
+                setBrowser(false);
+                go({ expr: q });
+              }}
+            />
           )}
           {ds.type === 'loki' && browser && (
             <LabelBrowser
@@ -74,7 +87,7 @@ export function Explore({ p, ctx }: { p: Of<'explore'>; ctx: Ctx }) {
               rows={2}
               spellCheck={false}
               value={expr}
-              placeholder={ds.type === 'loki' ? '{app="checkout"} |= "error"' : 'rate(http_requests_total[5m])'}
+              placeholder={ds.type === 'loki' ? '{app="checkout"} |= "error"' : ds.type === 'tempo' ? 'Enter a TraceQL query or trace ID: { resource.service.name = "checkout" && status = error }' : 'rate(http_requests_total[5m])'}
               onChange={(e) => setExpr(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && e.shiftKey) {
@@ -89,6 +102,9 @@ export function Explore({ p, ctx }: { p: Of<'explore'>; ctx: Ctx }) {
           </form>
         </>
       )}
+      {p.traceError && <Notice kind="error">{p.traceError}</Notice>}
+      {p.trace && <TraceWaterfall key={p.trace.traceID} trace={p.trace} />}
+      {p.traces && (p.traces.error ? <Notice kind="error">{p.traces.error}</Notice> : <TraceTable key={p.expr} rows={p.traces.rows} open={(id) => go({ expr: id })} />)}
       {p.data &&
         (p.data.error ? (
           <Notice kind="error">{p.data.error}</Notice>

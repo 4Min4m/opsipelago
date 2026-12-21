@@ -31,6 +31,7 @@ const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
   headlamp: lazyChunk(() => import('./apps/headlamp')),
   vault: lazyChunk(() => import('./apps/vault')),
   forge: lazyChunk(() => import('./apps/forge')),
+  jenkins: lazyChunk(() => import('./apps/jenkins')),
 };
 
 interface Props {

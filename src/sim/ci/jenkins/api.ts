@@ -19,7 +19,7 @@ export class JenkinsError extends Error {
   }
 }
 
-export type Who = { user: string; info: JenkinsUser; via: 'password' | 'token' } | { user: 'anonymous'; info?: undefined; via?: undefined };
+export type Who = { user: string; info: JenkinsUser; via: 'password' | 'token' | 'session' } | { user: 'anonymous'; info?: undefined; via?: undefined };
 
 /** `user:secret` → who it is (a password or one of the user's API tokens), or a 401. */
 export function authenticate(j: JenkinsState, user: string | undefined, secret: string | undefined): Who {

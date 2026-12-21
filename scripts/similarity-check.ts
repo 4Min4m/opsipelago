@@ -41,12 +41,15 @@ export const SOURCES: Source[] = [
   { repo: 'helm/helm-www', paths: ['/content/en/docs/', '/docs/'], licence: 'Apache-2.0 / CC BY 4.0' },
   { repo: 'grafana/grafana', paths: ['/docs/sources/'], licence: 'AGPL-3.0 (docs: CC BY-SA 4.0)' },
   { repo: 'grafana/loki', paths: ['/docs/sources/'], licence: 'AGPL-3.0 (docs: CC BY-SA 4.0)' },
+  { repo: 'grafana/tempo', paths: ['/docs/sources/'], licence: 'AGPL-3.0' },
+  { repo: 'open-telemetry/opentelemetry.io', paths: ['/content/en/docs/'], licence: 'CC BY 4.0 (docs), Apache-2.0 (code)' },
   {
     repo: 'hashicorp/web-unified-docs',
     paths: (dir) => [newest(dir, 'content/terraform'), newest(dir, 'content/vault'), newest(dir, 'content/packer')],
     licence: 'MPL-2.0 / BUSL-1.1',
   },
   { repo: 'git/git', paths: ['/Documentation/'], licence: 'GPL-2.0' },
+  { repo: 'jenkins-infra/jenkins.io', paths: ['/content/doc/'], licence: 'MIT (code) / CC BY-SA 4.0 (content)' },
 ];
 
 const dirOf = (s: Source) => join(CACHE, s.repo.replace('/', '_'));

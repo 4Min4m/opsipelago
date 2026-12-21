@@ -6,6 +6,22 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-21** · [post] New lesson on the SRE path: **Distributed tracing with Tempo**. Find the span that makes
+  checkout slow in Grafana's trace view, write a TraceQL query for failing fraud checks, fix an OpenTelemetry
+  Collector that silently drops every trace, and jump from a log line to its trace. Its boss is "the slowdown nobody
+  can see": checkout got slower after a release, but at 1 % sampling no trace shows why. The Sandbox's observability
+  preset now has traces too (*Start with* → Observability, then 🌐 Browser → Grafana → Explore → Tempo).
+- **2026-12-21** · [post] New lesson: **CI with Jenkins**, on the DevOps and Platform Engineer paths. Write a first
+  Jenkinsfile and watch the multibranch project pick it up, unstick a build waiting for an agent that doesn't exist,
+  move a token out of the Jenkinsfile into Jenkins credentials, deploy only from `main` and clean the workspace after
+  every build. Its boss is "the pipeline that only fails on Jenkins": the developer swears it works on their machine,
+  and four small differences between a laptop and a Jenkins agent say otherwise.
+- **2026-12-20** · [post] Jenkins now has a **web console** in the 🌐 Browser, the eighth: the *Automation Server
+  Console (simulated Jenkins)*. Sign in, start a build with parameters and watch it run, read each stage's result in
+  the stage view and jump from a red cell to that stage's log, browse branches and pull requests of a multibranch
+  project, take an agent offline, change its labels, and add or update credentials without ever seeing a secret
+  again. Everything you do there is the same Jenkins the CLI and curl talk to. Try it in the Sandbox: *Start with* →
+  Jenkins pipelines, then 🌐 Browser → Jenkins.
 - **2026-12-20** · A **Jenkins** to practise with, in the Sandbox (*Start with* → Jenkins pipelines): a controller
   with an agent, a multibranch pipeline that builds every branch and pull request of the shop repository, and a
   parameterised deploy job. Run builds and read their consoles with the Jenkins CLI (`java -jar jenkins-cli.jar`) or

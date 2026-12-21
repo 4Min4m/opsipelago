@@ -1,0 +1,617 @@
+id: sre-tracing
+title: Distributed tracing with Tempo
+branch: sre-tracing
+prerequisites: [loki-explore]
+sources:
+  - 09-Observability (the three signals)
+  - written for Opsipelago (OpenTelemetry Collector 0.114, Tempo 2.6 + TraceQL in Grafana 11 Explore, played in the Browser view)
+reading:
+  - title: OpenTelemetry — traces
+    url: https://opentelemetry.io/docs/concepts/signals/traces/
+  - title: OpenTelemetry — context propagation
+    url: https://opentelemetry.io/docs/concepts/context-propagation/
+  - title: OpenTelemetry Collector configuration
+    url: https://opentelemetry.io/docs/collector/configuration/
+  - title: TraceQL
+    url: https://grafana.com/docs/tempo/latest/traceql/
+  - title: Construct a TraceQL query
+    url: https://grafana.com/docs/tempo/latest/traceql/construct-traceql-queries/
+  - title: W3C Trace Context
+    url: https://www.w3.org/TR/trace-context/
+theory: |
+  A metric tells you checkout got slow; a log line tells you one request failed. Neither says **where the
+  time went** when one click crosses five services. A **trace** does: it is the story of one request, told
+  by every service it touched.
+
+  **Spans.** Each unit of work is a **span**: a name (`POST /charge`, `UPDATE stock`), a start, a duration,
+  a **status** (`unset`, `ok` or `error`, with a message) and a **kind** (`server` for work done for a caller,
+  `client` for a call out, `internal`, `producer`, `consumer`). Spans carry two sets of key/value pairs:
+  **span attributes** describe the operation (`http.route`, `db.system`, `http.response.status_code`) and
+  **resource attributes** describe who did it (`service.name`, `service.version`, the pod). Every span has
+  a parent except the first, the **root span**; together they form a tree that shares one **trace ID**.
+
+  **How the tree is built across services.** When a service calls the next one it sends the trace ID and
+  its own span ID in a header, `traceparent: 00-<trace id>-<parent span id>-01` (W3C Trace Context). The
+  callee's SDK starts its span as a child of that one. A service that drops the header starts a new trace,
+  and the story breaks in two.
+
+  **The path to storage.**
+
+  ```
+  app (OpenTelemetry SDK) --OTLP :4317--> OpenTelemetry Collector --OTLP--> Tempo :3200 <-- Grafana Explore
+                                          receivers > processors > exporters
+  ```
+
+  The **Collector** is a pipeline defined in YAML: **receivers** accept spans (`otlp` on 4317 gRPC / 4318
+  HTTP), **processors** change them (`batch`, `memory_limiter`, `probabilistic_sampler`), **exporters** send
+  them on (`otlp` to Tempo). A component only runs if a pipeline under `service.pipelines.traces` lists it.
+  An exporter that cannot reach Tempo does not stop the collector: it logs `Exporting failed. Dropping data.`
+  and the spans are gone. `otelcol-contrib validate --config=FILE` catches a broken file before a restart does.
+  (In this lab Tempo listens for OTLP on 4417, because the collector owns 4317 on the same machine.)
+
+  **Sampling.** Keeping every trace costs storage. `probabilistic_sampler` keeps a share of trace IDs, which
+  is cheap but blind: at 1 % the rare slow request is almost never kept. Tail sampling (deciding after a trace
+  ends: keep all errors and slow ones) solves that at the price of buffering; it is not simulated here.
+
+  **TraceQL** is Tempo's query language. A query selects **spans**, and a trace matches when at least one of
+  its spans does:
+
+  | Query | Finds traces with |
+  |---|---|
+  | `{ resource.service.name = "payments" }` | a span from payments |
+  | `{ status = error }` | a failed span |
+  | `{ duration > 1s && span.db.system = "postgresql" }` | a slow database call |
+  | `{ .http.route = "/charge" }` | a span or resource attribute (the `.` looks in both) |
+  | `{ rootName = "POST /api/checkout" }` | a given entry point (also `rootServiceName`, `traceDuration`) |
+  | `{ A } && { B }` | spans matching A and spans matching B in the same trace |
+  | `{ A } >> { B }` | a B span somewhere below an A span (`>` = direct child, `~` = sibling) |
+  | `{ } \| count() > 20` | more than 20 spans (also `avg(duration)`, `max(...)`, `select(...)`) |
+
+  **Reading a trace.** Grafana's trace view lists spans as a waterfall: each bar starts when the span started
+  and is as long as it took, indented under its parent. A parent is always at least as long as the work below
+  it, so the slow span is not the longest bar but the **deepest** one that still holds the time. Errors bubble
+  up the same way: the span that **first** went red, lowest in the tree, is where to look.
+
+  **Joining the signals.** Apps put the trace ID in their log lines (`"trace_id":"..."`); paste it into
+  Explore with the Tempo data source and the trace opens. Going the other way, Prometheus can store
+  **exemplars**: trace IDs attached to histogram samples, so a latency spike on a graph links to a slow trace.
+learn:
+  concept: |
+    Grafana's Tempo data source calls Tempo's HTTP API, which you can call with curl too:
+    `/api/search?q=<TraceQL>` returns the matching traces (newest first, 20 by default, with up to 3 matching
+    spans each), `/api/traces/<trace id>` returns one trace as OTLP JSON, and `/api/v2/search/tag/<tag>/values`
+    feeds the search builder's drop-downs.
+  example:
+    intro: Checkout calls inventory and payments; payments calls a fraud check, which sometimes times out.
+    initialState:
+      observability:
+        collector: true
+        traces:
+          - every: 6
+            from: -3600
+            root:
+              service: frontend
+              name: POST /api/checkout
+              ms: 3
+              attrs: { http.request.method: POST, http.route: /api/checkout, http.response.status_code: 200 }
+              children:
+                - service: checkout
+                  name: PlaceOrder
+                  ms: 4
+                  children:
+                    - { service: inventory, name: ReserveStock, ms: 8 }
+                    - id: charge
+                      service: payments
+                      name: POST /charge
+                      ms: 30
+                      attrs: { http.route: /charge, http.response.status_code: 200 }
+                      children:
+                        - { id: fraud, service: fraud-check, name: POST /score, ms: 22, attrs: { http.route: /score } }
+            phases:
+              - { nth: 10, spans: { fraud: { ms: 800, error: context deadline exceeded }, charge: { error: fraud check failed, attrs: { http.response.status_code: 502 } } } }
+    steps:
+      - cmd: curl -s -G localhost:3200/api/search --data-urlencode 'q={ resource.service.name = "fraud-check" && status = error }' --data-urlencode limit=2 | jq -c '.traces[] | [.rootTraceName, .durationMs, .spanSet.matched]'
+        output: |-
+          ["POST /api/checkout",760,1]
+          ["POST /api/checkout",785,1]
+        note: Two traces (the newest first), each with one matching span. The whole trace took about 0.8 s, the fraud check most of it.
+      - cmd: curl -s -G localhost:3200/api/search --data-urlencode 'q={ name = "PlaceOrder" } >> { status = error }' --data-urlencode limit=100 | jq '.traces | length'
+        output: |-
+          60
+        note: 'Structural: an error anywhere below PlaceOrder. Sixty failed checkouts in the last hour, one in ten (without `limit`, Tempo stops at 20).'
+      - cmd: otelcol-contrib validate --config=/etc/otelcol-contrib/config.yaml && echo valid
+        output: |-
+          valid
+        note: Check a collector configuration without restarting anything.
+      - cmd: journalctl -u otelcol-contrib --no-pager | tail -n 1
+        output: |-
+          Nov 03 09:00:00 opsipelago otelcol-contrib[1204]: 2026-11-03T09:00:00.000Z	info	service@v0.114.0/service.go:261	Everything is ready. Begin running and processing data.
+        note: A collector that exports fine logs nothing more; a broken exporter logs `Exporting failed. Dropping data.` with the reason.
+  cheatsheet:
+    - cmd: '{ resource.service.name = "x" && status = error }'
+      does: traces with a failed span from service x
+    - cmd: '{ duration > 500ms && kind = client }'
+      does: slow calls out (to a database or another service)
+    - cmd: '{ rootName = "POST /api/checkout" } && { status = error }'
+      does: failed requests of one entry point
+    - cmd: '{ name = "A" } >> { status = error }'
+      does: an error anywhere below span A
+    - cmd: curl -s -G localhost:3200/api/search --data-urlencode 'q=QUERY'
+      does: the same search from the terminal (JSON)
+    - cmd: curl -s localhost:3200/api/traces/TRACE_ID
+      does: one whole trace, as OTLP JSON
+    - cmd: otelcol-contrib validate --config=FILE
+      does: check a collector configuration before restarting it
+    - cmd: journalctl -u otelcol-contrib | grep 'Exporting failed'
+      does: why spans don't reach Tempo
+  mistakes:
+    - mistake: Blaming the longest bar in the waterfall.
+      fix: The root is always the longest. Follow the time down to the deepest span that still holds it.
+    - mistake: "`{ service.name = \"payments\" }` finds nothing."
+      fix: "Attributes need a scope: `resource.service.name`, `span.http.route`, or `.name` to look in both."
+    - mistake: Restarting the collector to "see if the config works".
+      fix: "`otelcol-contrib validate --config=...` first; a collector that fails to start drops every span."
+    - mistake: Sampling 1 % of traces to save storage, then looking for a rare slow request.
+      fix: Head sampling keeps a random share. Keep everything while you investigate, or sample by outcome (tail sampling).
+missions:
+  - id: tr-slow
+    title: Where does the time go?
+    type: guided
+    prompt: |
+      Support says "checkout sometimes takes two seconds, but most of the time it's fine". Every service of
+      the shop sends its spans to **Tempo**, and Grafana at `http://localhost:3000` (log in as `admin` /
+      `admin`) has a **Tempo** data source.
+
+      In the 🌐 **Browser**, open 📊 Grafana, **Explore**, choose **Tempo**, and find a slow checkout trace.
+      Which **service** spends the time? Write its name (its `service.name`) to `~/incident/slow.txt`.
+    initialState:
+      observability:
+        traces:
+          - every: 6
+            from: -7200
+            root: &checkout
+              service: frontend
+              name: POST /api/checkout
+              ms: 3
+              attrs: { http.request.method: POST, http.route: /api/checkout, http.response.status_code: 200 }
+              children:
+                - service: checkout
+                  name: PlaceOrder
+                  ms: 4
+                  attrs: { rpc.system: grpc, rpc.service: CheckoutService, rpc.method: PlaceOrder }
+                  children:
+                    - { service: cart, name: GetCart, ms: 3, attrs: { rpc.system: grpc, rpc.method: GetCart } }
+                    - id: stock
+                      service: inventory
+                      name: ReserveStock
+                      ms: 4
+                      children:
+                        - { id: sql, service: inventory, name: UPDATE stock, kind: client, ms: 6, attrs: { db.system: postgresql, db.operation.name: UPDATE, db.collection.name: stock } }
+                    - id: charge
+                      service: payments
+                      name: POST /charge
+                      ms: 30
+                      attrs: { http.request.method: POST, http.route: /charge, http.response.status_code: 200 }
+                      resource: { service.version: 2.3.1 }
+                      children:
+                        - { id: fraud, service: fraud-check, name: POST /score, ms: 22, attrs: { http.request.method: POST, http.route: /score, http.response.status_code: 200 } }
+            phases:
+              - { from: -2700, nth: 7, spans: { sql: { ms: 1900 } } }
+          - every: 3
+            from: -7200
+            root: &browse
+              service: frontend
+              name: GET /api/products
+              ms: 2
+              attrs: { http.request.method: GET, http.route: /api/products, http.response.status_code: 200 }
+              children:
+                - service: catalog
+                  name: ListProducts
+                  ms: 3
+                  children:
+                    - { service: catalog, name: SELECT products, kind: client, ms: 9, attrs: { db.system: postgresql, db.operation.name: SELECT, db.collection.name: products } }
+      grafana: &grafana
+        datasources:
+          - { name: Tempo, uid: tempo, type: tempo, url: "http://localhost:3200", isDefault: true }
+      files: &incident
+        /home/student/incident/README: "Notes for the current incident go in this directory.\n"
+    hints:
+      - text: "Explore → Tempo → **Search builder**: Service name `frontend`, Span name `POST /api/checkout`, Duration more than `1s`. Then click a Trace ID."
+        cost: 5
+      - text: "In the trace view every parent is at least as long as its children. Follow the long bars down: which span at the bottom holds the time?"
+        cost: 5
+      - text: "`echo inventory > ~/incident/slow.txt`"
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/incident/slow.txt
+          text: inventory
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/slow.txt, regex: "frontend|checkout|cart|payments|fraud" }
+          message: Only the service where the time is spent belongs in the file.
+    xp: 50
+    par: 3
+    solution:
+      - curl -s -G localhost:3200/api/search --data-urlencode 'q={ duration > 1s && kind = client }' --data-urlencode limit=1
+      - echo inventory > incident/slow.txt
+    explain: |
+      One checkout in seven since about 45 minutes ago spends almost two seconds in the `UPDATE stock` span of
+      **inventory**, a client span to PostgreSQL (`db.system`). `frontend`, `checkout` and `ReserveStock` are
+      slow too, but only because they wait for it: a parent always lasts as long as the work below it. The next
+      question goes to whoever owns that table (a lock? a missing index?), and the trace already says which
+      statement it is.
+
+  - id: tr-traceql
+    title: A query for the runbook
+    type: guided
+    prompt: |
+      The fraud check sometimes times out, and the on-call runbook needs a saved query that finds **the
+      checkouts that failed because of it**. Refunds call the fraud check too and sometimes fail the same
+      way, but they belong to another team: leave them out. Card declines are not the fraud check's fault
+      either.
+
+      Write a **TraceQL** query that finds exactly those checkout traces and save it (one line) to
+      `~/runbook/fraud-timeouts.traceql`.
+    initialState:
+      observability:
+        traces:
+          - every: 6
+            from: -7200
+            root: *checkout
+            phases:
+              - { nth: 9, spans: { fraud: { ms: 800, error: context deadline exceeded, attrs: { http.response.status_code: 504 } }, charge: { error: fraud check failed, attrs: { http.response.status_code: 502 } } } }
+              - { nth: 13, spans: { charge: { error: card declined, attrs: { http.response.status_code: 402, payment.decline_code: do_not_honor } } } }
+          - every: 3
+            from: -7200
+            root: *browse
+          - every: 20
+            from: -7200
+            root:
+              service: frontend
+              name: POST /api/refunds
+              ms: 3
+              attrs: { http.request.method: POST, http.route: /api/refunds, http.response.status_code: 200 }
+              children:
+                - id: refund
+                  service: payments
+                  name: POST /refund
+                  ms: 25
+                  attrs: { http.request.method: POST, http.route: /refund }
+                  children:
+                    - { id: rfraud, service: fraud-check, name: POST /score, ms: 22, attrs: { http.request.method: POST, http.route: /score } }
+            phases:
+              - { nth: 4, spans: { rfraud: { ms: 800, error: context deadline exceeded }, refund: { error: fraud check failed } } }
+      grafana: *grafana
+      files:
+        /home/student/runbook/README: "Saved queries for the on-call runbook.\n"
+    hints:
+      - text: "Start wide: `{ resource.service.name = \"fraud-check\" && status = error }`. Look at the Name column: two kinds of root."
+        cost: 5
+      - text: "Two conditions on **different spans** of the same trace: `{ A } && { B }`. A trace-level intrinsic helps: `rootName`."
+        cost: 5
+      - text: "`echo '{ rootName = \"POST /api/checkout\" } && { resource.service.name = \"fraud-check\" && status = error }' > ~/runbook/fraud-timeouts.traceql`"
+        cost: 10
+    validator:
+      checks:
+        - type: traceqlMatches
+          file: /home/student/runbook/fraud-timeouts.traceql
+          reference: '{ rootName = "POST /api/checkout" } && { resource.service.name = "fraud-check" && status = error }'
+    xp: 60
+    par: 3
+    solution:
+      - curl -s -G localhost:3200/api/search --data-urlencode 'q={ resource.service.name = "fraud-check" && status = error }' --data-urlencode limit=3
+      - echo '{ rootName = "POST /api/checkout" } && { resource.service.name = "fraud-check" && status = error }' > runbook/fraud-timeouts.traceql
+    explain: |
+      Inside one `{ }` every condition applies to the **same span**, so "a checkout root and a failed fraud
+      check" needs two spansets joined with `&&`, or a trace-level field: `rootName` is the root span's name
+      on every span. The structural form says the same thing: `{ name = "POST /api/checkout" } >> {
+      resource.service.name = "fraud-check" && status = error }` (a failed fraud check somewhere below the
+      checkout). Searching for `status = error` on payments alone would have mixed in the card declines, where
+      the fraud check said yes and the bank said no.
+
+  - id: tr-collector
+    title: The traces stopped
+    type: guided
+    prompt: |
+      Someone "hardened" the OpenTelemetry Collector's configuration about 25 minutes ago, and since then
+      Explore finds no new traces. The apps still send their spans to the collector on `:4317`.
+
+      **Make spans reach Tempo again.** The collector runs as the `otelcol-contrib` service and reads
+      `/etc/otelcol-contrib/config.yaml`.
+    initialState:
+      observability:
+        collector:
+          since: -1500
+          config: |
+            receivers:
+              otlp:
+                protocols:
+                  grpc:
+                    endpoint: 0.0.0.0:4317
+                  http:
+                    endpoint: 0.0.0.0:4318
+
+            processors:
+              batch: {}
+              memory_limiter:
+                check_interval: 1s
+                limit_mib: 400
+
+            exporters:
+              otlp/tempo:
+                endpoint: localhost:4417
+                tls:
+                  insecure: false
+
+            service:
+              pipelines:
+                traces:
+                  receivers: [otlp]
+                  processors: [memory_limiter, batch]
+                  exporters: [otlp/tempo]
+        traces:
+          - { every: 6, from: -7200, root: *checkout }
+          - { every: 3, from: -7200, root: *browse }
+      grafana: *grafana
+    hints:
+      - text: "The collector says why: `journalctl -u otelcol-contrib --no-pager | grep -i export`."
+        cost: 5
+      - text: "`tls: first record does not look like a TLS handshake`: the exporter speaks TLS, Tempo's receiver here doesn't. Set `insecure: true` under the exporter's `tls`."
+        cost: 5
+      - text: "`sudo sed -i 's/insecure: false/insecure: true/' /etc/otelcol-contrib/config.yaml`, `otelcol-contrib validate --config=/etc/otelcol-contrib/config.yaml`, `sudo systemctl restart otelcol-contrib`, then wait a few seconds."
+        cost: 10
+    validator:
+      checks:
+        - type: tracesIngested
+          within: 60
+          min: 5
+          message: New traces should reach Tempo. Restart the collector after the fix, then give the apps a few seconds.
+    xp: 60
+    par: 5
+    solution:
+      - journalctl -u otelcol-contrib --no-pager | grep -c 'Exporting failed'
+      - "sudo sed -i 's/insecure: false/insecure: true/' /etc/otelcol-contrib/config.yaml"
+      - otelcol-contrib validate --config=/etc/otelcol-contrib/config.yaml
+      - sudo systemctl restart otelcol-contrib
+      - sleep 30
+    explain: |
+      The OTLP exporter uses TLS unless told otherwise, and Tempo's receiver in this lab is plain gRPC, so
+      every export failed the handshake and the collector logged `Exporting failed. Dropping data.` while
+      `systemctl status` still said **active**. A running collector is not a working pipeline: watch the
+      exporter's errors (or its `otelcol_exporter_send_failed_spans` metric on :8888). Traces from the 25
+      minutes before the fix are gone for good; the collector does not keep what it could not send.
+
+  - id: tr-logs
+    title: From a log line to its trace
+    type: guided
+    prompt: |
+      A customer writes: "my order **A-7731** failed about 20 minutes ago, my card is fine!". The checkout
+      app's logs are in **Loki** and every line carries the request's `trace_id`; the traces are in **Tempo**.
+      Both are data sources in Grafana.
+
+      Find out why that order failed: write the **payment decline code** you find in its trace to
+      `~/incident/a7731.txt`.
+    initialState:
+      observability:
+        traces:
+          - every: 6
+            from: -7200
+            root: *checkout
+            phases:
+              - { nth: 13, spans: { charge: { error: card declined, attrs: { http.response.status_code: 402, payment.decline_code: do_not_honor } } } }
+              - { only: [1000], spans: { charge: { error: card declined, attrs: { http.response.status_code: 402, payment.decline_code: insufficient_funds } }, fraud: { drop: true } } }
+          - { every: 3, from: -7200, root: *browse }
+        logs:
+          - labels: { app: checkout, env: prod }
+            repeat: { every: 6, from: -7200, to: -1203, lines: ['{"level":"info","msg":"checkout finished","trace_id":"{trace:0}"}'] }
+          - labels: { app: checkout, env: prod }
+            repeat: { every: 6, from: -1194, lines: ['{"level":"info","msg":"checkout finished","trace_id":"{trace:0}"}'] }
+          - labels: { app: checkout, env: prod }
+            lines:
+              - { at: -1199, line: '{"level":"error","msg":"checkout failed","order":"A-7731","error":"payment failed","trace_id":"08b37c997f6f56c1c8f50f31ca03fe6c"}' }
+      grafana:
+        datasources:
+          - { name: Loki, uid: loki, type: loki, url: "http://localhost:3100", isDefault: true }
+          - { name: Tempo, uid: tempo, type: tempo, url: "http://localhost:3200" }
+      files: *incident
+    hints:
+      - text: "Explore → Loki: `{app=\"checkout\"} |= \"A-7731\"`. Click the line: its `trace_id` field."
+        cost: 5
+      - text: "Explore → Tempo, paste the trace ID as the query and run it. Open the span that failed: its attributes."
+        cost: 5
+      - text: "`echo insufficient_funds > ~/incident/a7731.txt`"
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/incident/a7731.txt
+          text: insufficient_funds
+    xp: 60
+    par: 4
+    solution:
+      - logcli query --quiet --since 1h '{app="checkout"} |= "A-7731"'
+      - curl -s localhost:3200/api/traces/08b37c997f6f56c1c8f50f31ca03fe6c | grep -o 'insufficient_funds' | head -n 1
+      - echo insufficient_funds > incident/a7731.txt
+    explain: |
+      The log line says only "payment failed"; the trace says why. Its `POST /charge` span on payments ended
+      with status error `card declined` and the attribute `payment.decline_code=insufficient_funds`, and the
+      fraud check was never called. That is an answer support can give the customer. A trace ID in every log
+      line costs nothing and turns "search the logs of five services" into one click.
+
+  - id: tr-check
+    title: Knowledge check
+    type: quiz
+    prompt: Five questions on spans, TraceQL, the collector and sampling.
+    xp: 40
+    questions:
+      - kind: single
+        prompt: A trace of a slow checkout shows the root span at 2.1 s, `PlaceOrder` at 2.0 s and, under it, `UPDATE stock` at 1.9 s and `POST /charge` at 40 ms. Where do you look first?
+        options:
+          - "`UPDATE stock`: the deepest span that holds the time"
+          - The root span, because it is the longest
+          - "`POST /charge`, because payments is usually slow"
+          - Every span equally
+        answer: 0
+        explain: A parent lasts at least as long as its children. Follow the time down to the lowest span that still accounts for it.
+      - kind: single
+        prompt: "Which query finds traces where **one** span is a checkout entry point and **another** is a failed payments span?"
+        options:
+          - '`{ name = "POST /api/checkout" && resource.service.name = "payments" && status = error }`'
+          - '`{ name = "POST /api/checkout" } && { resource.service.name = "payments" && status = error }`'
+          - '`{ resource.service.name = "payments" } | count() > 1`'
+          - '`{ status = error } || { name = "POST /api/checkout" }`'
+        answer: 1
+        explain: Conditions inside one `{ }` must hold for the same span. Two spansets joined with `&&` must both match somewhere in the trace.
+      - kind: single
+        prompt: The collector is `active (running)`, yet Tempo gets no new traces. What do you read first?
+        options:
+          - The collector's log, for `Exporting failed. Dropping data.` and the exporter's error
+          - Tempo's retention settings
+          - The apps' source code
+          - "Nothing: restart the collector until traces come back"
+        answer: 0
+        explain: A failing exporter doesn't stop the collector; it drops spans and logs why (wrong endpoint, TLS, DNS).
+      - kind: single
+        prompt: How does the payments service know that its span belongs to the trace that checkout started?
+        options:
+          - Checkout sends a `traceparent` header with the trace ID and its span ID
+          - Tempo matches spans by timestamp
+          - Both services share a database table of trace IDs
+          - The collector guesses from the service names
+        answer: 0
+        explain: Context propagation (W3C Trace Context). A service that drops the header starts a new, separate trace.
+      - kind: single
+        prompt: "`probabilistic_sampler` with `sampling_percentage: 1` is set to save storage. What is the catch?"
+        options:
+          - Rare slow or failed requests are almost never kept, because the choice is random
+          - Every trace loses 99 % of its spans
+          - Tempo refuses sampled traces
+          - Nothing; sampling only drops healthy traces
+        answer: 0
+        explain: Head sampling decides before anyone knows how the request ends. Tail sampling keeps errors and slow traces, at the cost of buffering.
+
+  - id: boss-tr-unseen
+    title: "Boss: the slowdown nobody can see"
+    type: boss
+    prompt: |
+      📟 Checkout p99 has been over two seconds for about 40 minutes. The payments team shipped a release
+      today; they say "our dashboards are green, and Tempo shows nothing slow". Last week someone turned
+      down trace sampling "to save storage".
+
+      **Make Tempo keep every trace again, find the service that spends the time and write its name to
+      `~/incident/boss.txt`, and put the shop back on a version that is fast.** Don't delete or scale down
+      any deployment, and don't stop the collector.
+    initialState:
+      kubeImages:
+        ghcr.io/acme/payments:2.3.1:
+          listen: [8080]
+          logs: ["payments 2.3.1 listening on :8080"]
+          http: { "/": { body: "payments 2.3.1\n" } }
+        ghcr.io/acme/payments:2.4.0:
+          listen: [8080]
+          logs: ["payments 2.4.0 listening on :8080", "fraud-check client: timeout=800ms retries=3"]
+          http: { "/": { body: "payments 2.4.0\n" } }
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: payments
+          labels: { app: payments }
+          annotations: { kubernetes.io/change-cause: "deploy 2.3.1" }
+        spec:
+          replicas: 2
+          selector:
+            matchLabels: { app: payments }
+          template:
+            metadata:
+              labels: { app: payments }
+            spec:
+              containers:
+              - name: payments
+                image: ghcr.io/acme/payments:2.3.1
+      setup:
+        - kubectl set image deployment/payments payments=ghcr.io/acme/payments:2.4.0
+        - kubectl annotate deployment/payments kubernetes.io/change-cause="deploy 2.4.0 (resilient fraud-check client)" --overwrite
+      observability:
+        collector:
+          since: -3000
+          config: |
+            receivers:
+              otlp:
+                protocols:
+                  grpc:
+                    endpoint: 0.0.0.0:4317
+
+            processors:
+              batch: {}
+              probabilistic_sampler:
+                sampling_percentage: 1
+
+            exporters:
+              otlp/tempo:
+                endpoint: localhost:4417
+                tls:
+                  insecure: true
+
+            service:
+              pipelines:
+                traces:
+                  receivers: [otlp]
+                  processors: [probabilistic_sampler, batch]
+                  exporters: [otlp/tempo]
+        traces:
+          - every: 6
+            from: -7200
+            root: *checkout
+            phases:
+              - from: -2400
+                when: { deploymentImage: { name: payments, image: "ghcr.io/acme/payments:2.4.0" } }
+                spans:
+                  charge: { resource: { service.version: 2.4.0 } }
+                  fraud: { ms: 2350, attrs: { http.request.resend_count: 2 } }
+          - { every: 3, from: -7200, root: *browse }
+      grafana: *grafana
+      files: *incident
+    hints: []
+    validator:
+      checks:
+        - type: tracesIngested
+          within: 60
+          min: 15
+          message: Tempo should get (almost) every trace again. Look at the collector's processors, restart it, and give it a minute.
+        - type: fileContains
+          path: /home/student/incident/boss.txt
+          text: fraud-check
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/boss.txt, regex: "frontend|inventory|cart|catalog" }
+          message: Only the service where the time is spent belongs in the file.
+        - type: kubeRollout
+          name: payments
+          image: ghcr.io/acme/payments:2.3.1
+          replicas: 2
+      guards:
+        - type: kubeResource
+          kind: Deployment
+          name: payments
+          message: The payments deployment must stay.
+    xp: 150
+    par: 8
+    solution:
+      - "sudo sed -i 's/sampling_percentage: 1$/sampling_percentage: 100/' /etc/otelcol-contrib/config.yaml"
+      - otelcol-contrib validate --config=/etc/otelcol-contrib/config.yaml
+      - sudo systemctl restart otelcol-contrib
+      - sleep 60
+      - curl -s -G localhost:3200/api/search --data-urlencode 'q={ resource.service.name = "payments" } > { duration > 1s }' --data-urlencode limit=1
+      - echo fraud-check > incident/boss.txt
+      - kubectl rollout undo deployment/payments
+      - kubectl rollout status deployment/payments
+    explain: |
+      At 1 % sampling about one checkout an hour reached Tempo, so "Tempo shows nothing slow" was true and
+      meaningless. With every trace kept, the slow ones all look the same: `POST /charge` on payments
+      **`service.version` 2.4.0** waits over two seconds for `POST /score` on **fraud-check**, with
+      `http.request.resend_count=2`: the new "resilient" client retries a slow fraud check instead of failing
+      fast. The time is spent in fraud-check, the cause is the payments release, and `kubectl rollout undo`
+      takes payments back to 2.3.1 (the version attribute on the span is what ties the trace to the deploy).
+      Keep sampling at 100 % while you investigate; afterwards, sample by outcome (keep errors and slow traces)
+      rather than at random.

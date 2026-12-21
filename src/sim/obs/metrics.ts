@@ -60,6 +60,7 @@ export function observe(state: SimState): void {
   const preds: Pred[] = [];
   for (const s of obs.series) for (const ph of s.phases ?? []) if (ph.when) preds.push(ph.when);
   for (const l of obs.logs) if (l.repeat?.when) preds.push(l.repeat.when);
+  for (const t of obs.traces ?? []) for (const ph of t.phases ?? []) if (ph.when) preds.push(ph.when);
   for (const p of preds) {
     const k = predKey(p);
     const log = (obs.predLog[k] ??= []);

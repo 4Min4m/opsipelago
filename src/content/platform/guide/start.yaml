@@ -65,6 +65,8 @@ paths:
       - lesson: github-ui
         note: The same pipeline from the pull request side — checks, reviews, the merge box and branch rules on GitHub's pages.
       - lesson: pipeline-design-gitlab
+      - lesson: jenkins-pipelines
+        note: The same ideas on a Jenkins controller — agents and labels, credentials, multibranch jobs, and the pipeline that only fails there.
       - lesson: deployment-strategies
       - lesson: gitops-argocd
       - lesson: argocd-ui

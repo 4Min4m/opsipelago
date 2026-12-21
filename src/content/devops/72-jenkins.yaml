@@ -1,0 +1,762 @@
+id: jenkins-pipelines
+title: CI with Jenkins
+branch: cicd-jenkins
+prerequisites: [ci-github-actions]
+sources:
+  - written for Opsipelago (Declarative Pipelines on a Jenkins controller with agents, multibranch projects, credentials)
+reading:
+  - title: Jenkins — Pipeline syntax
+    url: https://www.jenkins.io/doc/book/pipeline/syntax/
+  - title: Jenkins — Using a Jenkinsfile
+    url: https://www.jenkins.io/doc/book/pipeline/jenkinsfile/
+  - title: Jenkins — Branches and pull requests (multibranch)
+    url: https://www.jenkins.io/doc/book/pipeline/multibranch/
+  - title: Jenkins — Using credentials
+    url: https://www.jenkins.io/doc/book/using/using-credentials/
+  - title: Jenkins — Managing nodes
+    url: https://www.jenkins.io/doc/book/managing/nodes/
+  - title: Jenkins — Pipeline development tools (the linter)
+    url: https://www.jenkins.io/doc/book/pipeline/development/
+theory: |
+  **Jenkins** is the oldest of the big CI servers and still runs the pipelines of many companies,
+  often next to GitHub Actions or GitLab CI. The ideas are the same — a file in the repository says
+  what to run on each change — but you run Jenkins yourself, so you also own its machines, its
+  plugins and its secrets.
+
+  **The pieces.**
+
+  - The **controller** is the Jenkins server: web UI, REST API, job configuration, the build queue and
+    the credentials store. It should not run builds itself (give the built-in node **0 executors**).
+  - **Agents** (nodes) are the machines that run builds. Each has a number of **executors** (builds
+    at once), a work directory, the tools installed on it and **labels** such as `linux`, `node` or
+    `docker`. An agent can be taken **offline** (by an admin, or because it lost its connection);
+    builds that need it then wait in the queue.
+  - A **job** (item) is something that can be built: a **Pipeline** job builds one branch; a
+    **Multibranch Pipeline** scans a repository and creates one job per branch and pull request that
+    has a `Jenkinsfile` (`shop/main`, `shop/PR-4`).
+  - A **build** is one run of a job, numbered `#1`, `#2`…, with a console log and a result:
+    SUCCESS, UNSTABLE (tests failed but the build finished), FAILURE, ABORTED.
+
+  **A Declarative Pipeline** is a `Jenkinsfile` in the repository:
+
+  ```groovy
+  pipeline {
+    agent { label 'linux && node' }      // any agent that has both labels
+    tools { nodejs 'node-20' }           // a Node.js installation named in Manage Jenkins → Tools
+    options { timeout(time: 10, unit: 'MINUTES') }
+    stages {
+      stage('Install') { steps { sh 'npm ci' } }
+      stage('Test')    { steps { sh 'npm test' } }
+      stage('Deploy') {
+        when { branch 'main' }           // skipped on every other branch
+        environment { DEPLOY_TOKEN = credentials('deploy-token') }
+        steps { sh './scripts/deploy.sh' }
+      }
+    }
+    post {
+      failure { echo 'Read the failing stage above.' }
+      always  { cleanWs() }               // empty the workspace when the build ends
+    }
+  }
+  ```
+
+  `agent` picks where the build runs (`any`, `none`, `{ label '…' }` or `{ docker { image '…' } }`;
+  a stage can have its own). `stages` hold `stage`s, each with `steps`. `when` decides whether a stage
+  runs (`branch`, `environment`, `expression`, `changeRequest`, `allOf`/`anyOf`/`not`). `post` runs
+  after the pipeline or a stage, by outcome: `always`, `success`, `failure`, `unstable`, `changed`,
+  `cleanup`. `environment`, `parameters`, `triggers` and `options` complete the picture.
+
+  **Validated before it runs.** Jenkins compiles the whole Jenkinsfile first. A misspelt section, a
+  step outside `steps`, or a tool name that is not configured fails the build in a second with
+  `WorkflowScript: <line>: …` and nothing runs. Check a Jenkinsfile before pushing it with the
+  linter: `java -jar jenkins-cli.jar declarative-linter < Jenkinsfile`.
+
+  **Credentials.** Secrets live in Jenkins' credentials store (Secret text, Username with password,
+  SSH key, Secret file), each with an **ID**. A pipeline asks for one by ID — `credentials('id')` in
+  `environment`, or `withCredentials([...])` around steps — and Jenkins puts the secret in an
+  environment variable for those steps only and **masks** it as `****` in the log. Write the
+  variable for the shell to expand, in single quotes (`sh 'echo $TOKEN'`); with Groovy
+  interpolation (`sh "echo ${TOKEN}"`) the secret becomes part of the command and Jenkins warns
+  you. A token typed into the Jenkinsfile is in Git for good: rotate it.
+
+  **Why a pipeline fails only on Jenkins.** The build runs on an agent, in a fresh clone of what was
+  **pushed**: not your laptop, not your working copy. The usual suspects:
+
+  | On Jenkins | Look at |
+  |---|---|
+  | Waits forever: *There are no nodes with the label ‘x’* | the `agent` label vs the agents' labels |
+  | Waits forever: *‘agent-1’ is offline* | Nodes: bring it back online |
+  | `WorkflowScript: …` before any stage | the linter; tool names in `tools` |
+  | *Could not find credentials entry with ID ‘x’* | the credential ID (a typo, or another folder) |
+  | `not found` for a file you have | `git status`: is it committed and pushed? |
+  | Passes on a rebuild, fails on a fresh agent | leftovers in a kept workspace; `cleanWs()` |
+
+  **Driving it from a terminal.** The Jenkins CLI (`java -jar jenkins-cli.jar -s URL -auth user:token
+  COMMAND`, or `JENKINS_URL`, `JENKINS_USER_ID`, `JENKINS_API_TOKEN` in the environment) lists jobs,
+  starts builds (`build JOB -s -v` waits and streams the log), prints `console` output, manages nodes
+  and credentials. Every page also has a JSON API (`…/api/json`); writes need an API token (or a
+  CSRF crumb with a password).
+learn:
+  concept: |
+    A Jenkinsfile reads a lot like a GitHub Actions workflow, but where it runs is your business: a
+    build waits for an **agent** with the right **labels**, uses the **tools** an admin configured,
+    and gets its secrets from the **credentials store** by ID. Most "it fails only on Jenkins"
+    problems are a mismatch between what the Jenkinsfile asks for and what the controller has —
+    or between your working copy and what you actually pushed.
+
+    So the first questions are always: did it **start** (queue, labels, offline agents)? Did it
+    **compile** (`WorkflowScript` errors, the linter)? Then read the failing **stage** in the console.
+  example:
+    intro: |
+      A controller with one Linux agent and a pipeline job `shop` that builds the shop repository's
+      Jenkinsfile. The CLI is configured through `JENKINS_URL`, `JENKINS_USER_ID` and
+      `JENKINS_API_TOKEN`.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Initial shop
+          files:
+            package.json: |
+              {
+                "name": "shop",
+                "version": "1.0.0",
+                "scripts": { "test": "jest" }
+              }
+            package-lock.json: |
+              { "name": "shop", "lockfileVersion": 3 }
+            src/cart.js: |
+              export function total(price, discount) {
+                return price - price * discount;
+              }
+            src/cart.test.js: |
+              import { total } from './cart';
+              test('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));
+            Jenkinsfile: |
+              pipeline {
+                agent { label 'linux' }
+                tools { nodejs 'node-20' }
+                stages {
+                  stage('Install') {
+                    steps { sh 'npm ci' }
+                  }
+                  stage('Test') {
+                    steps { sh 'npm test' }
+                  }
+                }
+              }
+      projects:
+        shop:
+          tests:
+            - suite: src/cart.test.js
+              name: cart › applies a 10% discount
+              file: src/cart.js
+              regex: 'price - price \* discount'
+              failure: "expect(received).toBe(expected) // Object.is equality\n\nExpected: 90\nReceived: 110"
+      jenkins:
+        builtInExecutors: 0
+        agents: [{ name: agent-1, labels: [linux, node], executors: 2, node: '20' }]
+        jobs: [{ name: shop, repo: 'https://github.com/acme/shop.git' }]
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+      cwd: /home/student/shop
+    steps:
+      - cmd: java -jar ~/jenkins-cli.jar list-jobs
+        output: |-
+          shop
+        note: The jobs on the controller.
+      - cmd: java -jar ~/jenkins-cli.jar declarative-linter < Jenkinsfile
+        output: |-
+          Jenkinsfile successfully validated.
+        note: Check the Jenkinsfile before pushing it.
+      - cmd: java -jar ~/jenkins-cli.jar build shop -s
+        output: |-
+          Started shop #1
+          Completed shop #1 : SUCCESS
+        note: "`-s` waits for the build to finish; `-v` would also stream its log."
+      - cmd: java -jar ~/jenkins-cli.jar console shop | grep -E 'Running on|^\+ |Tests:|Finished'
+        output: |-
+          Running on agent-1 in /home/jenkins/agent/workspace/shop
+          + npm ci
+          + npm test
+          Tests:       1 passed, 1 total
+          Finished: SUCCESS
+        note: Where it ran, the commands it ran, the result.
+      - cmd: "curl -s -u $JENKINS_USER_ID:$JENKINS_API_TOKEN ${JENKINS_URL}computer/api/json | jq -r '.computer[] | \"\\(.displayName) \\(.offline) \\(.numExecutors)\"'"
+        output: |-
+          Built-In Node false 0
+          agent-1 false 2
+        note: The nodes, whether they are offline, and their executors (the built-in node has 0).
+  cheatsheet:
+    - cmd: java -jar ~/jenkins-cli.jar list-jobs [FOLDER]
+      does: The jobs (a multibranch project's branches with its name)
+    - cmd: java -jar ~/jenkins-cli.jar build JOB -s -v [-p NAME=VALUE]
+      does: Start a build, wait for it and stream its log
+    - cmd: java -jar ~/jenkins-cli.jar console JOB [N]
+      does: Console output of the last (or Nth) build
+    - cmd: java -jar ~/jenkins-cli.jar declarative-linter < Jenkinsfile
+      does: Validate a Declarative Pipeline before pushing it
+    - cmd: java -jar ~/jenkins-cli.jar get-node agent-1
+      does: A node's definition, with its labels and executors
+    - cmd: java -jar ~/jenkins-cli.jar online-node agent-1
+      does: Bring an offline node back (offline-node NAME -m REASON takes it away)
+    - cmd: java -jar ~/jenkins-cli.jar list-credentials system::system::jenkins
+      does: The IDs in the global credentials store (never the secrets)
+    - cmd: curl -s -u $JENKINS_USER_ID:$JENKINS_API_TOKEN ${JENKINS_URL}queue/api/json
+      does: What is waiting, and why
+  mistakes:
+    - mistake: Pushing a Jenkinsfile without checking it, then waiting for a build that fails in a second.
+      fix: Run `declarative-linter` first; it gives Jenkins' own error with the line and column.
+    - mistake: An `agent { label 'x' }` no agent has; the build waits in the queue forever.
+      fix: Ask for labels your agents have (`linux && node`), or have an admin add one to an agent that really has the tool.
+    - mistake: A token typed into the Jenkinsfile or printed with `sh "echo ${TOKEN}"`.
+      fix: Store it as a credential, use `credentials('id')` and single-quoted shell commands; rotate any token that reached Git.
+    - mistake: '"It works on my machine": the script or config file is only in your working copy.'
+      fix: "`git status` before blaming Jenkins: the agent builds what you pushed, nothing else."
+missions:
+  - id: jk-first
+    title: Your first Jenkinsfile
+    type: guided
+    prompt: |
+      The team moved the **acme/shop** repository to Jenkins: a **Multibranch Pipeline** called `shop`
+      scans it, but the repository has no `Jenkinsfile` yet, so there is nothing to build. Your clone
+      is in `~/shop`, and the Jenkins CLI is set up (`java -jar ~/jenkins-cli.jar …`).
+
+      **Write a `Jenkinsfile` that runs on an agent with the label `linux`, uses the Node.js tool
+      `node-20`, and has two stages: `Install` (`npm ci`) and `Test` (`npm test`). Check it with the
+      linter, then commit and push it to `main`.** Jenkins finds the branch on the push; give the
+      build a minute (`sleep 60`) before you read its console.
+    initialState: &start
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Initial shop
+          files: &shopFiles
+            package.json: |
+              {
+                "name": "shop",
+                "version": "1.0.0",
+                "scripts": { "test": "jest" }
+              }
+            package-lock.json: |
+              { "name": "shop", "lockfileVersion": 3 }
+            src/cart.js: |
+              export function total(price, discount) {
+                return price - price * discount;
+              }
+            src/cart.test.js: |
+              import { total } from './cart';
+              test('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));
+            README.md: |
+              # Acme Shop
+
+              The cart and checkout of the Acme shop. `npm test` runs the tests.
+      projects: &shopTests
+        shop:
+          tests:
+            - suite: src/cart.test.js
+              name: cart › applies a 10% discount
+              file: src/cart.js
+              regex: 'price - price \* discount'
+              failure: "expect(received).toBe(expected) // Object.is equality\n\nExpected: 90\nReceived: 110"
+      jenkins: &jenkins
+        builtInExecutors: 0
+        agents: [{ name: agent-1, labels: [linux, node], executors: 2, node: '20' }]
+        credentials: [{ kind: secretText, id: deploy-token, description: Deploy API token, secret: dpl_live_5c81e0a7d2f4 }]
+        jobs: [{ name: shop, type: multibranch, repo: 'https://github.com/acme/shop.git', description: Builds every branch and pull request of acme/shop. }]
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+      cwd: /home/student/shop
+    hints:
+      - text: "Start with `pipeline { agent { label 'linux' } tools { nodejs 'node-20' } stages { … } }`; each stage is `stage('Install') { steps { sh 'npm ci' } }`."
+        cost: 5
+      - text: "`java -jar ~/jenkins-cli.jar declarative-linter < Jenkinsfile` prints `Jenkinsfile successfully validated.` when it is right."
+        cost: 5
+      - text: "`git add Jenkinsfile && git commit -m 'Add Jenkinsfile' && git push`, then `sleep 60` and `java -jar ~/jenkins-cli.jar console shop/main`."
+        cost: 5
+    validator:
+      checks:
+        - { type: jenkinsBuild, job: shop/main, atHead: true, stage: Install }
+        - { type: jenkinsBuild, job: shop/main, atHead: true, stage: Test }
+    xp: 50
+    par: 4
+    solution:
+      - |
+        cat > Jenkinsfile <<'EOF'
+        pipeline {
+          agent { label 'linux' }
+          tools { nodejs 'node-20' }
+          stages {
+            stage('Install') {
+              steps { sh 'npm ci' }
+            }
+            stage('Test') {
+              steps { sh 'npm test' }
+            }
+          }
+        }
+        EOF
+      - java -jar ~/jenkins-cli.jar declarative-linter < Jenkinsfile
+      - git add Jenkinsfile && git commit -qm "Add Jenkinsfile" && git push -q
+      - sleep 60
+    explain: |
+      The multibranch project scanned the repository again when GitHub told it about the push, found
+      a `Jenkinsfile` on `main` and created the job `shop/main` for it, then built it. The console
+      shows the order: *Checkout SCM* (a fresh clone on `agent-1`, in its workspace), the `node-20`
+      tool put on the PATH, then your stages. The linter compiled the same file the controller
+      compiles, so a mistake would have shown up before the push instead of as a red build. Jenkins
+      also reported the result on the commit (`continuous-integration/jenkins/branch`), which a branch
+      rule can require. The same build, its stage view and console are in 🌐 Browser → Jenkins (admin /
+      lab-password).
+
+  - id: jk-queue
+    title: Stuck in the queue
+    type: guided
+    prompt: |
+      Someone changed the shop's `Jenkinsfile` yesterday, and **`shop/main` has been "pending" ever
+      since**: nothing fails, nothing runs.
+
+      **Find out from Jenkins why the build is waiting, then fix the `Jenkinsfile` so the build runs on
+      the team's agents, and push it.** The agents are the right machines: don't change them.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Build in a container
+          files:
+            package.json: |
+              {
+                "name": "shop",
+                "version": "1.0.0",
+                "scripts": { "test": "jest" }
+              }
+            package-lock.json: |
+              { "name": "shop", "lockfileVersion": 3 }
+            src/cart.js: |
+              export function total(price, discount) {
+                return price - price * discount;
+              }
+            src/cart.test.js: |
+              import { total } from './cart';
+              test('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));
+            README.md: |
+              # Acme Shop
+
+              The cart and checkout of the Acme shop. `npm test` runs the tests.
+            Jenkinsfile: |
+              pipeline {
+                agent { label 'docker' }
+                tools { nodejs 'node-20' }
+                stages {
+                  stage('Install') {
+                    steps { sh 'npm ci' }
+                  }
+                  stage('Test') {
+                    steps { sh 'npm test' }
+                  }
+                }
+              }
+      projects: *shopTests
+      jenkins: *jenkins
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+      cwd: /home/student/shop
+    hints:
+      - text: "`curl -s -u $JENKINS_USER_ID:$JENKINS_API_TOKEN ${JENKINS_URL}queue/api/json | jq -r '.items[].why'` says why each queued build waits."
+        cost: 5
+      - text: "`java -jar ~/jenkins-cli.jar get-node agent-1` shows its labels: `linux node`. No agent has `docker`."
+        cost: 5
+      - text: "Change the agent line to `agent { label 'linux && node' }`, commit, push, `sleep 60`."
+        cost: 5
+    validator:
+      checks:
+        - { type: jenkinsBuild, job: shop/main, atHead: true, stage: Test }
+      guards:
+        - type: not
+          check: { type: jenkinsNode, name: agent-1, label: docker }
+          message: "agent-1 has no Docker: giving it the label would only move the failure. Fix the Jenkinsfile."
+    xp: 50
+    par: 4
+    solution:
+      - "curl -s -u $JENKINS_USER_ID:$JENKINS_API_TOKEN ${JENKINS_URL}queue/api/json | jq -r '.items[].why'"
+      - java -jar ~/jenkins-cli.jar get-node agent-1 | grep label
+      - sed -i "s/label 'docker'/label 'linux \&\& node'/" Jenkinsfile && git commit -qam "Build on the Linux agents" && git push -q
+      - sleep 60
+    explain: |
+      A build that asks for a label no node has never fails: Jenkins keeps it in the queue and says
+      *There are no nodes with the label ‘docker’*, in case an agent with that label comes online.
+      `linux && node` is a **label expression** — any agent with both labels qualifies (`||`, `!` and
+      parentheses work too). Adding `docker` to `agent-1` would have started the build on a machine
+      without Docker, trading a waiting build for a failing one; labels are promises about what a
+      machine can do. The old build of the previous commit still waits for a `docker` agent — abort it
+      from its page or leave it, the check looks at the commit you pushed.
+
+  - id: jk-credentials
+    title: Credentials, not secrets in Git
+    type: free
+    prompt: |
+      The shop's `Deploy` stage has the deploy token **typed into the `Jenkinsfile`**, and every build
+      prints it in the log. Security has revoked it and left the new one in **`~/deploy-token.txt`**.
+
+      **Store the new token in Jenkins as a Secret text credential with the ID `deploy-token`, make
+      the pipeline use it instead of the hard-coded one, and push.** The next deploy from `main` must
+      succeed with the token masked in its log, and no token may be left in the `Jenkinsfile`.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Deploy from Jenkins
+          files:
+            package.json: |
+              {
+                "name": "shop",
+                "version": "1.0.0",
+                "scripts": { "test": "jest" }
+              }
+            package-lock.json: |
+              { "name": "shop", "lockfileVersion": 3 }
+            src/cart.js: |
+              export function total(price, discount) {
+                return price - price * discount;
+              }
+            src/cart.test.js: |
+              import { total } from './cart';
+              test('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));
+            README.md: |
+              # Acme Shop
+
+              The cart and checkout of the Acme shop. `npm test` runs the tests.
+            scripts/deploy.sh: |
+              #!/bin/sh
+              set -e
+              : "${DEPLOY_TOKEN:?DEPLOY_TOKEN is not set}"
+              echo "Deploying shop $(git rev-parse --short HEAD) with token $DEPLOY_TOKEN"
+            Jenkinsfile: |
+              pipeline {
+                agent { label 'linux && node' }
+                tools { nodejs 'node-20' }
+                stages {
+                  stage('Install') {
+                    steps { sh 'npm ci' }
+                  }
+                  stage('Test') {
+                    steps { sh 'npm test' }
+                  }
+                  stage('Deploy') {
+                    when { branch 'main' }
+                    environment { DEPLOY_TOKEN = 'dpl_live_0b9e44c1a7f3' }
+                    steps { sh './scripts/deploy.sh' }
+                  }
+                }
+              }
+      projects: *shopTests
+      jenkins:
+        builtInExecutors: 0
+        agents: [{ name: agent-1, labels: [linux, node], executors: 2, node: '20' }]
+        jobs: [{ name: shop, type: multibranch, repo: 'https://github.com/acme/shop.git' }]
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+        - echo dpl_live_6d2a90f3c4e8 > ~/deploy-token.txt
+      cwd: /home/student/shop
+    hints: []
+    validator:
+      checks:
+        - { type: jenkinsCredential, id: deploy-token, kind: secretText }
+        - { type: jenkinsBuild, job: shop/main, atHead: true, stage: Deploy, logContains: 'with token ****', logLacks: dpl_live_6d2a90f3c4e8 }
+        - { type: gitFile, path: /home/student/shop, ref: origin/main, file: Jenkinsfile, regex: '^(?![\s\S]*dpl_)' }
+    xp: 70
+    par: 4
+    solution:
+      - |
+        cat > ~/deploy-token.xml <<EOF
+        <org.jenkinsci.plugins.plaincredentials.impl.StringCredentialsImpl>
+          <scope>GLOBAL</scope>
+          <id>deploy-token</id>
+          <description>Deploy API token</description>
+          <secret>$(cat ~/deploy-token.txt)</secret>
+        </org.jenkinsci.plugins.plaincredentials.impl.StringCredentialsImpl>
+        EOF
+      - java -jar ~/jenkins-cli.jar create-credentials-by-xml system::system::jenkins _ < ~/deploy-token.xml && rm ~/deploy-token.xml
+      - sed -i "s/DEPLOY_TOKEN = 'dpl_live_0b9e44c1a7f3'/DEPLOY_TOKEN = credentials('deploy-token')/" Jenkinsfile && git commit -qam "Read the deploy token from Jenkins credentials" && git push -q
+      - sleep 60
+    explain: |
+      `credentials('deploy-token')` in `environment` binds a Secret text to `DEPLOY_TOKEN` for that
+      stage only, and Jenkins masks the value wherever it shows up in the log — the console now reads
+      `with token ****`. The credential could also be added in Manage Jenkins → Credentials; the CLI's
+      XML is the same object the page saves. (Removing the XML file afterwards keeps the token out of
+      your home directory.) The old token stays in the repository's history forever, which is why it
+      had to be revoked rather than just deleted from the file.
+
+  - id: jk-when-post
+    title: Deploy from main only, clean up always
+    type: guided
+    prompt: |
+      Yesterday a build of the feature branch **`coupons`** deployed half-finished code to production:
+      the `Deploy` stage runs on **every** branch. And builds sometimes pass only because of files a
+      previous build left in the agent's workspace.
+
+      **Make `Deploy` run only on `main` and empty the workspace after every build (`cleanWs()` in an
+      `always` post block). Push it to `main`, then bring the change into `coupons` and push that too.**
+      The `coupons` build must skip `Deploy`; `main` must still deploy.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Deploy from Jenkins
+          files:
+            package.json: |
+              {
+                "name": "shop",
+                "version": "1.0.0",
+                "scripts": { "test": "jest" }
+              }
+            package-lock.json: |
+              { "name": "shop", "lockfileVersion": 3 }
+            src/cart.js: |
+              export function total(price, discount) {
+                return price - price * discount;
+              }
+            src/cart.test.js: |
+              import { total } from './cart';
+              test('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));
+            README.md: |
+              # Acme Shop
+
+              The cart and checkout of the Acme shop. `npm test` runs the tests.
+            scripts/deploy.sh: |
+              #!/bin/sh
+              set -e
+              : "${DEPLOY_TOKEN:?DEPLOY_TOKEN is not set}"
+              echo "Deploying shop $(git rev-parse --short HEAD) with token $DEPLOY_TOKEN"
+            Jenkinsfile: |
+              pipeline {
+                agent { label 'linux && node' }
+                tools { nodejs 'node-20' }
+                stages {
+                  stage('Install') {
+                    steps { sh 'npm ci' }
+                  }
+                  stage('Test') {
+                    steps { sh 'npm test' }
+                  }
+                  stage('Deploy') {
+                    environment { DEPLOY_TOKEN = credentials('deploy-token') }
+                    steps { sh './scripts/deploy.sh' }
+                  }
+                }
+              }
+          branches:
+            - name: coupons
+              message: Coupons, work in progress
+              files:
+                src/coupons.js: |
+                  export function apply(total, code) {
+                    return code === 'WELCOME10' ? total * 0.9 : total;
+                  }
+      projects: *shopTests
+      jenkins: *jenkins
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+      cwd: /home/student/shop
+    hints:
+      - text: "Inside `stage('Deploy') { … }`, before `environment`: `when { branch 'main' }`."
+        cost: 5
+      - text: "After `stages { … }`, still inside `pipeline { … }`: `post { always { cleanWs() } }`. Lint it."
+        cost: 5
+      - text: "Push main, then `git checkout coupons && git merge main && git push`, and `sleep 60`."
+        cost: 5
+    validator:
+      checks:
+        - { type: jenkinsBuild, job: shop/main, atHead: true, stage: Deploy, logContains: '[WS-CLEANUP] done' }
+        - { type: jenkinsBuild, job: shop/coupons, atHead: true, stage: Deploy, stageStatus: SKIPPED, logContains: '[WS-CLEANUP] done' }
+    xp: 60
+    par: 5
+    solution:
+      - |
+        cat > Jenkinsfile <<'EOF'
+        pipeline {
+          agent { label 'linux && node' }
+          tools { nodejs 'node-20' }
+          stages {
+            stage('Install') {
+              steps { sh 'npm ci' }
+            }
+            stage('Test') {
+              steps { sh 'npm test' }
+            }
+            stage('Deploy') {
+              when { branch 'main' }
+              environment { DEPLOY_TOKEN = credentials('deploy-token') }
+              steps { sh './scripts/deploy.sh' }
+            }
+          }
+          post {
+            always { cleanWs() }
+          }
+        }
+        EOF
+      - java -jar ~/jenkins-cli.jar declarative-linter < Jenkinsfile
+      - git commit -qam "Deploy from main only; clean the workspace" && git push -q
+      - git checkout -q coupons && git merge -q --no-edit main && git push -q
+      - sleep 60
+    explain: |
+      `when { branch 'main' }` is evaluated per build: on `shop/coupons` the console says *Stage
+      "Deploy" skipped due to when conditional* and the stage view shows it greyed out, while
+      `shop/main` still deploys. Because the condition lives in the Jenkinsfile, the feature branch
+      needed the change too — each branch job builds its own branch's Jenkinsfile. `post { always {
+      cleanWs() } }` runs whatever the result, so the next build on that agent starts from a fresh
+      clone instead of yesterday's leftovers. (For a stage that should only run on pull requests,
+      `when { changeRequest() }`.)
+
+  - id: jk-check
+    title: Knowledge check
+    type: quiz
+    prompt: Jenkins controllers, agents, pipelines and credentials.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A build has said "There are no nodes with the label ‘arm64’" for an hour. What does Jenkins do next?
+        options:
+          - It fails the build after a timeout
+          - It keeps waiting in the queue until an online agent with that label has a free executor
+          - It runs it on the built-in node
+          - It runs it on any agent
+        answer: 1
+      - kind: single
+        prompt: "The build fails in a second with `WorkflowScript: 3: Tool type \"nodejs\" does not have an install of \"node-18\" configured`. Which stage ran?"
+        options:
+          - Checkout only
+          - None — the Jenkinsfile failed to compile, so no stage ran
+          - Install
+          - All of them
+        answer: 1
+      - kind: single
+        prompt: Which line keeps a Secret text credential out of the log and out of the command line?
+        options:
+          - "sh \"curl -H 'Authorization: Bearer ${TOKEN}' …\""
+          - "sh 'curl -H \"Authorization: Bearer $TOKEN\" …'"
+          - echo TOKEN
+          - "environment { TOKEN = 'dpl_…' }"
+        answer: 1
+      - kind: single
+        prompt: A Multibranch Pipeline shows jobs `main` and `PR-7`, but not the branch `docs`. Why might that be?
+        options:
+          - Branches named docs are always ignored
+          - The `docs` branch has no Jenkinsfile, so it does not meet the criteria
+          - The agent is offline
+          - Pull requests hide branches
+        answer: 1
+      - kind: single
+        prompt: Why give the built-in node (the controller) 0 executors?
+        options:
+          - It makes builds faster
+          - Builds then run only on agents, away from the controller's files, credentials and configuration
+          - The controller cannot run shell steps
+          - Jenkins refuses to start otherwise
+        answer: 1
+
+  - id: boss-jk-only-on-jenkins
+    title: "Boss: the pipeline that only fails on Jenkins"
+    type: boss
+    prompt: |
+      🚨 Release day. **`shop/main` is red**, and the developer who changed the pipeline is on a plane.
+      Their last message: *"Works on my machine — `npm test` and `./scripts/deploy.sh` both pass
+      locally. Jenkins is broken."* You took over their working copy in `~/shop`.
+
+      Over the weekend `agent-1`, the team's only Linux agent, was taken offline for a disk clean-up
+      that finished on Sunday. The deploy token is in Jenkins as **`deploy-token`**.
+
+      **Get a green build of `main` at its latest commit that runs the `Deploy` stage**, with the token
+      masked in the log. Fix what is wrong in the pipeline, the repository and Jenkins — don't put a
+      token in the `Jenkinsfile`, and don't delete the credential.
+    initialState:
+      gitHosted:
+        - url: https://github.com/acme/shop.git
+          message: Deploy on release day
+          files:
+            package.json: |
+              {
+                "name": "shop",
+                "version": "1.0.0",
+                "scripts": { "test": "jest" }
+              }
+            package-lock.json: |
+              { "name": "shop", "lockfileVersion": 3 }
+            src/cart.js: |
+              export function total(price, discount) {
+                return price - price * discount;
+              }
+            src/cart.test.js: |
+              import { total } from './cart';
+              test('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));
+            README.md: |
+              # Acme Shop
+
+              The cart and checkout of the Acme shop. `npm test` runs the tests.
+            Jenkinsfile: |
+              pipeline {
+                agent { label 'linux && node' }
+                tools { nodejs 'node-18' }
+                stages {
+                  stage('Install') {
+                    steps { sh 'npm ci' }
+                  }
+                  stage('Test') {
+                    steps { sh 'npm test' }
+                  }
+                  stage('Deploy') {
+                    when { branch 'main' }
+                    environment { DEPLOY_TOKEN = credentials('deploy_token') }
+                    steps { sh './scripts/deploy.sh' }
+                  }
+                }
+              }
+      projects: *shopTests
+      jenkins:
+        builtInExecutors: 0
+        agents: [{ name: agent-1, labels: [linux, node], executors: 2, node: '20', online: false, offlineReason: 'Disconnected by admin : disk clean-up, back on Sunday' }]
+        credentials: [{ kind: secretText, id: deploy-token, description: Deploy API token, secret: dpl_live_5c81e0a7d2f4 }]
+        jobs: [{ name: shop, type: multibranch, repo: 'https://github.com/acme/shop.git' }]
+      setup:
+        - git clone -q https://github.com/acme/shop.git
+        - mkdir -p shop/scripts
+        - |
+          cat > shop/scripts/deploy.sh <<'EOF'
+          #!/bin/sh
+          set -e
+          : "${DEPLOY_TOKEN:?DEPLOY_TOKEN is not set}"
+          echo "Deploying shop $(git rev-parse --short HEAD) with token $DEPLOY_TOKEN"
+          EOF
+        - chmod +x shop/scripts/deploy.sh
+      cwd: /home/student/shop
+    hints: []
+    validator:
+      checks:
+        - { type: jenkinsNode, name: agent-1, online: true }
+        - { type: jenkinsBuild, job: shop/main, atHead: true, stage: Deploy, logContains: 'with token ****', logLacks: dpl_live_5c81e0a7d2f4 }
+      guards:
+        - { type: jenkinsCredential, id: deploy-token, message: "Keep the deploy-token credential: other jobs use it." }
+        - { type: gitFile, path: /home/student/shop, ref: HEAD, file: Jenkinsfile, regex: '^(?![\s\S]*dpl_)', message: "No tokens in the Jenkinsfile." }
+    xp: 150
+    par: 8
+    solution:
+      - java -jar ~/jenkins-cli.jar console shop/main | grep WorkflowScript
+      - java -jar ~/jenkins-cli.jar declarative-linter < Jenkinsfile || true
+      - sed -i "s/nodejs 'node-18'/nodejs 'node-20'/; s/credentials('deploy_token')/credentials('deploy-token')/" Jenkinsfile
+      - git status --short
+      - git add Jenkinsfile scripts/deploy.sh && git commit -qm "Fix the pipeline and add the deploy script" && git push -q
+      - "curl -s -u $JENKINS_USER_ID:$JENKINS_API_TOKEN ${JENKINS_URL}queue/api/json | jq -r '.items[].why'"
+      - java -jar ~/jenkins-cli.jar online-node agent-1
+      - sleep 60
+    explain: |
+      Four things stood between the developer's laptop and a green build, each hidden behind the one
+      before:
+
+      1. **`node-18`** is not a tool on this controller (the linter says *did you mean "node-20"?*):
+         the Jenkinsfile never compiled, so no stage ran and nothing else was visible.
+      2. **`agent-1` was still offline** after the clean-up, so the fixed build waited with *‘agent-1’
+         is offline*. `online-node` (or *Bring this node back online* on its page) released it.
+      3. **`deploy_token`** is not the credential's ID (`deploy-token`): *Could not find credentials
+         entry with ID ‘deploy_token’* — IDs must match exactly.
+      4. **`scripts/deploy.sh` was never committed.** It worked locally because it existed in the
+         working copy; the agent clones what was pushed, so it said `not found`. `git status` showed
+         it as untracked.
+
+      None of these is "Jenkins is broken": the build ran on a different machine, with a different
+      tool list, credentials store and checkout. Reading the queue, the compile errors and the console
+      — in that order — finds each one.

@@ -1,6 +1,8 @@
 /** Validator checks for observability and security missions. */
 import { activeAlerts, amAlerts, promQuery } from '../sim/obs';
 import { allLines, runLogQL } from '../sim/obs/logql';
+import { searchTraces } from '../sim/obs/tempo';
+import { tracesBetween } from '../sim/obs/traces';
 import { reach } from '../sim/machines';
 import { sshdEffective } from '../sim/security/hardening';
 import { secretFindings } from '../sim/security/gitleaks';
@@ -19,7 +21,7 @@ import { getObj, resourceFor } from '../sim/kube/cluster';
 import { reconcile } from '../sim/kube/controllers';
 import { syncKinds } from '../sim/kube/extensions';
 
-export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'logqlMatches' | 'alertState' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'imageSigned' | 'crossplaneReady' }>;
+export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'logqlMatches' | 'traceqlMatches' | 'tracesIngested' | 'alertState' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'imageSigned' | 'crossplaneReady' }>;
 
 
 const rootVfs = (s: SimState) => new Vfs(s.fs, { name: 'root', groups: ['root'] });
@@ -99,6 +101,29 @@ export function evaluateOps(check: OpsCheck, state: SimState): boolean {
         if (g === undefined || Math.abs(g - v) > Math.max(1e-9, Math.abs(v) * tol)) return false;
       }
       return true;
+    }
+    case 'traceqlMatches': {
+      const text = read(state, check.file);
+      if (text === null) return false;
+      const q = text.split('\n').filter((l) => !l.trim().startsWith('#')).join(' ').trim();
+      if (!q) return false;
+      const ids = (query: string) => {
+        try {
+          return new Set(searchTraces(state, query, state.clock - (check.since ?? 3600) * 1000, state.clock, 100000).map((m) => m.trace.traceId));
+        } catch {
+          return undefined;
+        }
+      };
+      const got = ids(q);
+      const want = ids(check.reference);
+      return !!got && !!want && want.size > 0 && got.size === want.size && [...want].every((id) => got.has(id));
+    }
+    case 'tracesIngested': {
+      let n = 0;
+      for (const tr of tracesBetween(state, state.clock - (check.within ?? 60) * 1000, state.clock)) {
+        if ((!check.service || tr.spans.some((s) => s.service === check.service)) && ++n >= (check.min ?? 1)) return true;
+      }
+      return false;
     }
     case 'alertState': {
       const alerts = activeAlerts(state).filter((a) => a.name === check.name && Object.entries(check.labels ?? {}).every(([k, v]) => a.labels[k] === v));
@@ -192,6 +217,10 @@ export function describeOps(check: OpsCheck): string {
       return `the query in \`${check.file}\` should return the right series and values`;
     case 'logqlMatches':
       return `the LogQL query in \`${check.file}\` should return the right ${/^\s*\{/.test(check.reference) ? 'lines' : 'series and values'}`;
+    case 'traceqlMatches':
+      return `the TraceQL query in \`${check.file}\` should find the right traces`;
+    case 'tracesIngested':
+      return `Tempo should receive ${check.min && check.min > 1 ? `at least ${check.min} ` : ''}new traces${check.service ? ` from \`${check.service}\`` : ''} (in the last ${check.within ?? 60} s)`;
     case 'alertState':
       return `alert \`${check.name}\`${check.labels ? ` (${Object.entries(check.labels).map(([k, v]) => `${k}=${v}`).join(', ')})` : ''} should be ${check.state === 'active' ? 'pending or firing' : check.state ?? 'firing'}`;
     case 'ruleLoaded':

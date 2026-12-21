@@ -1,6 +1,6 @@
 /** Jenkins' REST API JSON (`/api/json`, `/job/x/api/json`, `/job/x/N/api/json`, `/computer/api/json`, `/queue/api/json`, `wfapi`). */
 import { isBuilding, resultAt } from './jobs';
-import { displayName, nodeLabels } from './nodes';
+import { BUILT_IN, displayName, nodeLabels } from './nodes';
 import type { Target } from './run';
 import type { JenkinsBuild, JenkinsJob, JenkinsState } from './types';
 
@@ -180,7 +180,7 @@ export function computersJson(j: JenkinsState): J {
   return {
     _class: 'hudson.model.ComputerSet',
     busyExecutors: busy,
-    computer: j.nodes.map((n) => computerJson(n)),
+    computer: [...j.nodes].sort((a, b) => Number(b.name === BUILT_IN) - Number(a.name === BUILT_IN)).map((n) => computerJson(n)),
     displayName: 'Nodes',
     totalExecutors: j.nodes.filter((n) => n.online).reduce((a, n) => a + n.executors, 0),
   };
