@@ -7,12 +7,12 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-99 lessons in one library across 7 roadmaps (DevOps 73, SRE 31, Platform 40, Cloud 26, Linux 19, DevSecOps 33, ML 14);
-299 hands-on missions, 79 boss fights, 105 knowledge checks; 5 capstones; 8 practice exams; 4 exam simulators (CKA/CKAD/CKS/LFCS
-style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
-forge, Jenkins). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
+100 lessons in one library across 7 roadmaps (DevOps 73, SRE 31, Platform 40, Cloud 26, Linux 19, DevSecOps 33, ML 15);
+303 hands-on missions, 80 boss fights, 106 knowledge checks; 5 capstones; 8 practice exams; 4 exam simulators (CKA/CKAD/CKS/LFCS
+style); 9 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
+forge, Jenkins, MLflow). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
-Known thin spots (from Checkpoints 7–12): the ML roadmap (10 of 14 lessons are theory only), placeholder theory in
+Known thin spots (from Checkpoints 7–12): the ML roadmap (10 of 15 lessons are theory only), placeholder theory in
 DevOps lessons 50–53 (needs the owner's notes), no SRE capstone, no exam simulator for the Linux, Cloud or Terraform
 paths, AWS only (no Azure/GCP),
 Learn prose never reviewed.
@@ -54,7 +54,7 @@ Learn prose never reviewed.
 
 | # | UI | Simulator it sits on | Effort |
 |---|---|---|---|
-| 4.1 | **MLflow UI** (experiments, runs compare, model registry stages) | `ml/server.ts` REST API already exists | M |
+| 4.1 | ✅ **MLflow UI** (step 175: experiments, runs table, compare runs, artifacts, model registry with aliases and tags; lesson `mlflow-ui`) | `ml/server.ts` REST API already exists | M |
 | 4.2 | **Alertmanager UI** (alerts, silences, receivers) | `amtool` + Prometheus alerting exist | S |
 | 4.3 | ✅ **Trace explorer** (step 171: Grafana Explore for Tempo, search table and trace waterfall) | with 2.1 | M |
 | 4.4 | **Kafka UI** (topics, partitions, consumer lag) | `kafka/` exists | M |

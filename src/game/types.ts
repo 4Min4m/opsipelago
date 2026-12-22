@@ -295,10 +295,18 @@ export type Check = CheckBase &
     | { type: 'imageSigned'; ref: string; publicKey: string; attestation?: string; repo?: string; branch?: string }
     | { type: 'certFile'; path: string; minDays?: number; san?: string }
     // ---- ML (MLflow, DVC, model serving)
-    /** At least `minRuns` (default 1) runs in tracking store `store` ("host:port" of a server, or an mlruns path) match: experiment, a metric within min/max, params. */
-    | { type: 'mlRun'; store: string; experiment?: string; minRuns?: number; metric?: string; min?: number; max?: number; params?: Record<string, string> }
-    /** Registered model `name` exists (with `minVersions`); `alias` points at `version` (if given) and that version's run has `metric` ≥ `min`. */
-    | { type: 'mlModel'; store: string; name: string; minVersions?: number; alias?: string; version?: number; metric?: string; min?: number }
+    /**
+     * At least `minRuns` (default 1) active runs in tracking store `store` ("host:port" of a server, or an mlruns path) match:
+     * experiment, a metric within min/max, params, tags; `best`: the run holds the experiment's highest (or lowest) `metric`.
+     * With `maxRuns`, at most that many match (and `minRuns` defaults to 0): `maxRuns: 0` = none left.
+     */
+    | { type: 'mlRun'; store: string; experiment?: string; minRuns?: number; metric?: string; min?: number; max?: number; params?: Record<string, string>; tags?: Record<string, string>; maxRuns?: number; best?: 'highest' | 'lowest' }
+    /**
+     * Registered model `name` exists (with `minVersions`); `alias` points at `version` (if given) and that version's run has
+     * `metric` ≥ `min`. `description`: the model's description contains it; `modelTags`: the model's tags; `versionTags`:
+     * tags by version number; `fromRunParams`: the version (the alias's, else the newest) came from a run with these params.
+     */
+    | { type: 'mlModel'; store: string; name: string; minVersions?: number; alias?: string; version?: number; metric?: string; min?: number; description?: string; modelTags?: Record<string, string>; versionTags?: Record<string, Record<string, string>>; fromRunParams?: Record<string, string> }
     /** DVC tracks `path` (absolute) and the workspace matches it; `remote`: its data is in the default remote; `committed`: the pointer is committed in Git. */
     | { type: 'dvcTracked'; path: string; remote?: boolean; committed?: boolean }
     /** Stage `stage` of the DVC project at `dir` exists and (upToDate, default true) its lock file matches the workspace. */

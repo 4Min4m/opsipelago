@@ -48,7 +48,8 @@ paths:
     icon: 🚀
     goal: You (or your team) train models and want them reproducible, deployed and watched.
     summary: |
-      The hands-on MLOps lessons in order: a notebook, experiment tracking and the model registry, data
+      The hands-on MLOps lessons in order: a notebook, experiment tracking and the model registry (in the
+      terminal, then in MLflow's web UI), data
       and pipeline versioning, serving, and monitoring a served model for drift. A good path for a DevOps
       or platform engineer moving towards ML.
     steps:
@@ -57,6 +58,8 @@ paths:
         note: Enough ML to talk to data scientists.
       - lesson: ml-experiment-tracking
         note: Hands-on — MLflow runs and the model registry.
+      - lesson: mlflow-ui
+        note: Hands-on, in the Browser — the runs table, compare runs and promote a model in MLflow's web UI.
       - lesson: ml-data-versioning
         note: Hands-on — DVC data and pipelines.
       - lesson: ml-model-serving

@@ -1,0 +1,372 @@
+id: mlflow-ui
+title: MLflow in the browser
+branch: experiment-tracking-ui
+prerequisites: [ml-experiment-tracking]
+sources:
+  - written for Opsipelago (MLflow's tracking UI and model registry, played in the Browser view)
+reading:
+  - title: MLflow Tracking (the tracking UI)
+    url: https://mlflow.org/docs/latest/tracking.html
+  - title: Search runs (filter syntax)
+    url: https://mlflow.org/docs/latest/search-runs.html
+  - title: MLflow Model Registry (versions, aliases, tags)
+    url: https://mlflow.org/docs/latest/model-registry.html
+  - title: REST API
+    url: https://mlflow.org/docs/latest/rest-api.html
+theory: |
+  A tracking server is more than an API for scripts: the team **looks** at it. `mlflow server` serves a
+  web UI at its own address (`http://mlflow.internal:5000/`), and that is where people pick the run to
+  ship, compare two runs that should have scored the same, and promote a model. In this lesson you work
+  in it: open the 🌐 **Browser** next to the terminal (the bookmark is *MLflow*).
+
+  **The UI is one more client of the REST API.** It is a single-page app: its address after `#` is the
+  page (`#/experiments/1`, `#/experiments/1/runs/<run id>`, `#/models/churn/versions/2`), and every
+  page and button is a call to `/ajax-api/2.0/mlflow/...` — the same handlers as the `/api/2.0/mlflow/...`
+  that `curl` and the Python client use. Anything you click you can check from the terminal.
+
+  | Page | What it shows | Same thing from the terminal |
+  |---|---|---|
+  | **Experiments** → an experiment | the runs table: one row per run, a column per metric and parameter; sort by clicking a column; **Table / Chart** | `POST runs/search` with `order_by` |
+  | Search box | a filter in MLflow's syntax: `metrics.accuracy > 0.9 and params.C = "1.0"` | `runs/search` `filter` |
+  | A run | **Overview**: parameters, metrics, tags, the models registered from it; **Artifacts**: the files it logged | `runs/get`, `mlflow artifacts list` |
+  | Tick 2+ runs → **Compare** | parameters and metrics side by side; *Show diff only* hides what is equal | — |
+  | **Models** | the Model Registry: each model, its latest version and **aliases** (`@champion`) | `registered-models/search` |
+  | A model version | its aliases, tags, description and the run it came from | `model-versions/get` |
+
+  **Search syntax.** A filter is clauses joined by `and` (no `or`): `metrics.<name>`, `params.<name>`,
+  `tags.<name>` or `attributes.status`, then `=`, `!=`, `<`, `>`, `<=`, `>=` or `LIKE`. Parameters are
+  **strings**, so quote them: `params.C = "1.0"`. A bare `accuracy > 0.9` is an error, not "no runs".
+
+  **Cleaning up.** Deleting a run (tick it → *Delete*) moves it to the trash: the *State* menu's
+  **Deleted** view lists it and *Restore* brings it back; `mlflow gc` empties the trash for good. Deleted
+  runs are not returned by searches, which is what you want for runs that were mistakes.
+
+  **The registry from the UI.** A logged model is a folder in a run's **Artifacts** (it holds an
+  `MLmodel` file); *Register model* gives it the next **version** of a registered model (or creates the
+  model). A version page's **Aliases** move with one click: an alias names exactly one version, so adding
+  `champion` to version 4 takes it away from version 3. Deploys load `models:/churn@champion`.
+  **Tags** (`validation_status: approved`) and descriptions record why a version was promoted, so the
+  next person does not have to guess.
+
+  The old *Staging / Production* stages are deprecated since MLflow 2.9: use aliases and tags.
+missions:
+  - id: mlflow-ui-best
+    title: Find the best run
+    type: guided
+    prompt: |
+      Six training runs of the `churn` experiment are on the team's tracking server. Open the 🌐
+      **Browser** → **MLflow**, then the `churn` experiment.
+
+      **Find the run with the highest `accuracy` and give it the tag `candidate` = `true`.**
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      mlflow: { servers: [mlflow.internal:5000] }
+      files:
+        /home/student/churn/train.py: &train |
+          import mlflow
+          import mlflow.sklearn
+          import pandas as pd
+          import yaml
+          from sklearn.linear_model import LogisticRegression
+          from sklearn.metrics import accuracy_score, f1_score
+          from sklearn.model_selection import train_test_split
+
+          params = yaml.safe_load(open("params.yaml"))["train"]
+
+          df = pd.read_csv("data/churn.csv")
+          X = df.drop(columns=["customer_id", "churned"])
+          y = df["churned"]
+          X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+
+          mlflow.set_experiment("churn")
+          with mlflow.start_run():
+              model = LogisticRegression(C=params["C"], max_iter=params["max_iter"])
+              model.fit(X_train, y_train)
+              pred = model.predict(X_test)
+              acc = accuracy_score(y_test, pred)
+              f1 = f1_score(y_test, pred)
+
+              mlflow.log_params(params)
+              mlflow.log_metrics({"accuracy": acc, "f1": f1})
+              mlflow.sklearn.log_model(model, "model")
+              print(f"accuracy={acc:.4f} f1={f1:.4f}")
+        /home/student/churn/params.yaml: &params |
+          train:
+            C: 1.0
+            max_iter: 200
+      setup: &six
+        - "printf 'train:\n  C: 0.01\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 0.0001\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 1.0\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 0.1\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 0.0001\n  max_iter: 20\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 0.3\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 1.0\n  max_iter: 200\n' > params.yaml"
+    hints:
+      - text: "Click the **Metric accuracy** column header to sort the runs by accuracy (click again to flip the order)."
+        cost: 5
+      - text: "Open the top run, then **Tags → Add tag**: key `candidate`, value `true`."
+        cost: 10
+    validator:
+      checks:
+        - type: mlRun
+          store: mlflow.internal:5000
+          experiment: churn
+          metric: accuracy
+          best: highest
+          tags: { candidate: "true" }
+          message: The run with the best accuracy has no tag `candidate` = `true` yet.
+    xp: 40
+    par: 3
+    solution:
+      - "RUN=$(curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/search -d '{\"experiment_ids\":[\"1\"],\"order_by\":[\"metrics.accuracy DESC\"],\"max_results\":1}' | jq -r '.runs[0].info.run_id')"
+      - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/set-tag -d \"{\\\"run_id\\\":\\\"$RUN\\\",\\\"key\\\":\\\"candidate\\\",\\\"value\\\":\\\"true\\\"}\""
+    explain: |
+      Sorting a metric column is the UI's `order_by: ["metrics.accuracy DESC"]`. A tag is the cheapest
+      way to leave a note on a run that the next person (or a script with `tags.candidate = "true"`)
+      can find again.
+
+  - id: mlflow-ui-cleanup
+    title: Clean up the mistakes
+    type: guided
+    prompt: |
+      Two runs used `C` = `0.0001` by mistake (a typo in the config): they clutter every comparison.
+
+      **Find them with the search box and delete both.** Keep the other four runs.
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      mlflow: { servers: [mlflow.internal:5000] }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+      setup: *six
+    hints:
+      - text: "Parameters are strings: search `params.C = \"0.0001\"` (with the quotes)."
+        cost: 5
+      - text: "Tick both rows (or the header's box), then **Delete**. The *State → Deleted* view shows them afterwards."
+        cost: 10
+    validator:
+      checks:
+        - type: mlRun
+          store: mlflow.internal:5000
+          experiment: churn
+          params: { C: "0.0001" }
+          maxRuns: 0
+          message: A run with C = 0.0001 is still active.
+      guards:
+        - type: mlRun
+          store: mlflow.internal:5000
+          experiment: churn
+          minRuns: 4
+          message: Only the two C = 0.0001 runs should go; four runs must stay.
+    xp: 40
+    par: 4
+    solution:
+      - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/search -d '{\"experiment_ids\":[\"1\"],\"filter\":\"params.C = \\\"0.0001\\\"\"}' | jq -r '.runs[].info.run_id' > /tmp/typos"
+      - "for id in $(cat /tmp/typos); do curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/delete -d \"{\\\"run_id\\\":\\\"$id\\\"}\"; done"
+    explain: |
+      The search box takes MLflow's filter syntax, the same string `runs/search` takes. Deleting is
+      soft: the runs move to the Deleted view (`run_view_type: DELETED_ONLY`) until `mlflow gc` removes
+      them for good, so a wrong click can be restored.
+
+  - id: mlflow-ui-register
+    title: Register the model and crown it
+    type: guided
+    prompt: |
+      Nothing on this server has been registered yet: deploys load `models:/churn@champion` and find
+      nothing.
+
+      **Register the model logged by the best run as the registered model `churn`, and give that version
+      the alias `champion`.**
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      mlflow: { servers: [mlflow.internal:5000] }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+      setup: *six
+    hints:
+      - text: "The best run → **Artifacts** → the `model` folder → **Register model** → *Create New Model*, name `churn`."
+        cost: 5
+      - text: "Then **Models → churn → Version 1 → Add alias**: `champion`, *Save aliases*."
+        cost: 10
+    validator:
+      checks:
+        - type: mlModel
+          store: mlflow.internal:5000
+          name: churn
+          message: No registered model `churn` yet.
+        - type: mlModel
+          store: mlflow.internal:5000
+          name: churn
+          alias: champion
+          fromRunParams: { C: "1.0", max_iter: "200" }
+          message: "`champion` should point at the version registered from the best run."
+    xp: 50
+    par: 5
+    solution:
+      - "RUN=$(curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/search -d '{\"experiment_ids\":[\"1\"],\"order_by\":[\"metrics.accuracy DESC\"],\"max_results\":1}' | jq -r '.runs[0].info.run_id')"
+      - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/registered-models/create -d '{\"name\":\"churn\"}'"
+      - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/model-versions/create -d \"{\\\"name\\\":\\\"churn\\\",\\\"run_id\\\":\\\"$RUN\\\",\\\"source\\\":\\\"runs:/$RUN/model\\\"}\""
+      - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/registered-models/alias -d '{\"name\":\"churn\",\"alias\":\"champion\",\"version\":\"1\"}'"
+    explain: |
+      Registering does not copy the model: the version points at the run's `model` folder
+      (`source`), and the version page links back to the run, so you can always see which data and
+      parameters produced what is in production. The alias is what deploys follow.
+
+  - id: mlflow-ui-compare
+    title: Why did tonight's run score lower?
+    type: free
+    prompt: |
+      The nightly job trains the same code every night. The two newest runs of `churn` are last
+      night's and tonight's: tonight's accuracy dropped, and nobody changed `train.py`.
+
+      **Compare the two runs in the UI and write the name of the parameter that changed into
+      `~/answer.txt`.**
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      mlflow: { servers: [mlflow.internal:5000] }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+      setup:
+        - "printf 'train:\n  C: 0.1\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 0.3\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - sleep 86000
+        - "printf 'train:\n  C: 1.0\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - sleep 86400
+        - "printf 'train:\n  C: 1.0\n  max_iter: 20\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 1.0\n  max_iter: 20\n' > params.yaml"
+    hints: []
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/answer.txt
+          regex: "^\\s*max_iter\\s*$"
+          message: "`~/answer.txt` should hold just the name of the parameter that changed."
+    xp: 50
+    par: 3
+    solution:
+      - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/search -d '{\"experiment_ids\":[\"1\"],\"max_results\":2}' | jq -c '[.runs[].data.params]'"
+      - echo max_iter > ~/answer.txt
+    explain: |
+      Tick both runs → **Compare** → *Show diff only*: only `max_iter` (200 → 20) differs. With 20
+      iterations the solver stops before it converges, so the model is undertrained. The code did not
+      change, the config did, which is why logging every parameter matters.
+
+  - id: mlflow-ui-check
+    title: "Knowledge check: the MLflow UI"
+    type: quiz
+    prompt: What the UI is, and how the registry is driven from it.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: You type `accuracy > 0.9` into the runs search box. What happens?
+        options:
+          - It lists the runs with accuracy above 0.9
+          - "An error: a field needs its kind, as in `metrics.accuracy > 0.9`"
+          - It searches the run names for that text
+          - It lists every run
+        answer: 1
+      - kind: single
+        prompt: Version 3 of `churn` has the alias `champion`. You add `champion` to version 4. What happens to version 3?
+        options:
+          - Both versions are champions
+          - It loses the alias, because an alias names exactly one version
+          - It is deleted
+          - Nothing until you redeploy
+        answer: 1
+      - kind: single
+        prompt: A run deleted in the UI by mistake. Can you get it back?
+        options:
+          - No, deleting is permanent
+          - Yes, from the Deleted view with Restore, until `mlflow gc` empties the trash
+          - Only from a backup of the database
+          - Only by training again
+        answer: 1
+      - kind: multi
+        prompt: Which are true of MLflow's UI?
+        options:
+          - Its pages and buttons call the same REST handlers as the Python client and curl
+          - It can do things the REST API can't
+          - The part of its address after `#` names the page
+          - Comparing runs shows parameters and metrics side by side
+        answers: [0, 2, 3]
+
+  - id: boss-mlflow-ui
+    title: "Boss: the champion nobody validated"
+    type: boss
+    prompt: |
+      🚨 Friday, 17:40. Someone moved `champion` to version 3 of `churn` "to try something" and went
+      home. Version 3 came from a quick experiment; the best run of the week was never registered at
+      all. The weekend deploy loads `models:/churn@champion` at 18:00.
+
+      **Register the best run's model as a new version of `churn` and make it the champion. Tag it
+      `validation_status` = `approved`, and tag version 3 `validation_status` = `rejected` so nobody
+      promotes it again.**
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      mlflow: { servers: [mlflow.internal:5000] }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+      setup:
+        - "printf 'train:\n  C: 0.1\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 0.3\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 1.0\n  max_iter: 200\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 0.0001\n  max_iter: 20\n' > params.yaml && python3 train.py > /dev/null 2>&1"
+        - "printf 'train:\n  C: 1.0\n  max_iter: 200\n' > params.yaml"
+        - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/registered-models/create -d '{\"name\":\"churn\"}' > /dev/null"
+        - "for c in 0.1 0.3 0.0001; do id=$(curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/search -d \"{\\\"experiment_ids\\\":[\\\"1\\\"],\\\"filter\\\":\\\"params.C = '$c'\\\"}\" | jq -r '.runs[0].info.run_id'); curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/model-versions/create -d \"{\\\"name\\\":\\\"churn\\\",\\\"run_id\\\":\\\"$id\\\",\\\"source\\\":\\\"runs:/$id/model\\\"}\" > /dev/null; done"
+        - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/model-versions/set-tag -d '{\"name\":\"churn\",\"version\":\"2\",\"key\":\"validation_status\",\"value\":\"approved\"}' > /dev/null"
+        - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/registered-models/alias -d '{\"name\":\"churn\",\"alias\":\"champion\",\"version\":\"3\"}' > /dev/null"
+    hints: []
+    validator:
+      checks:
+        - type: mlModel
+          store: mlflow.internal:5000
+          name: churn
+          alias: champion
+          fromRunParams: { C: "1.0", max_iter: "200" }
+          message: "`champion` should point at a version registered from the best run."
+        - type: mlModel
+          store: mlflow.internal:5000
+          name: churn
+          alias: champion
+          version: 4
+          versionTags: { "4": { validation_status: approved } }
+          message: The new champion (version 4) needs `validation_status` = `approved`.
+        - type: mlModel
+          store: mlflow.internal:5000
+          name: churn
+          versionTags: { "3": { validation_status: rejected } }
+          message: Version 3 needs `validation_status` = `rejected`.
+    xp: 150
+    par: 7
+    solution:
+      - "RUN=$(curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/search -d '{\"experiment_ids\":[\"1\"],\"order_by\":[\"metrics.accuracy DESC\"],\"max_results\":1}' | jq -r '.runs[0].info.run_id')"
+      - "curl -s \"$MLFLOW_TRACKING_URI/api/2.0/mlflow/model-versions/search?filter=name='churn'\" | jq -r '.model_versions[].run_id' | grep -c $RUN || true"
+      - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/model-versions/create -d \"{\\\"name\\\":\\\"churn\\\",\\\"run_id\\\":\\\"$RUN\\\",\\\"source\\\":\\\"runs:/$RUN/model\\\"}\""
+      - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/registered-models/alias -d '{\"name\":\"churn\",\"alias\":\"champion\",\"version\":\"4\"}'"
+      - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/model-versions/set-tag -d '{\"name\":\"churn\",\"version\":\"4\",\"key\":\"validation_status\",\"value\":\"approved\"}'"
+      - "curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/model-versions/set-tag -d '{\"name\":\"churn\",\"version\":\"3\",\"key\":\"validation_status\",\"value\":\"rejected\"}'"
+    explain: |
+      Sorting the runs by accuracy shows the best run has no registered model (the *Models* column is
+      empty). Its Artifacts tab → *Register model* → `churn` makes version 4; adding `champion` to
+      version 4 moves the alias off version 3 in one step. The tags record the decision where the next
+      person will look: on the version itself.

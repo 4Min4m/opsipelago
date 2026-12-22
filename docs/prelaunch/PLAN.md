@@ -1070,11 +1070,29 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   allows the LFCS's full name. Tests: `systemd/timers.test.ts`, `examSim.test.ts`, `text.test.ts`, `users.test.ts`;
   `examsims.test.ts` plays all 18 solutions and restores a machine exam. Known gaps: `chgrp`, `tar -j`, `chpasswd`,
   `/etc/shadow` are not simulated.
-- [ ] **175 · MLflow UI** (CONTENT_ROADMAP 4.1; the ML path has no web UI). The ninth console, "Experiment Tracking
-  Console (simulated MLflow)", on `ml/server.ts`: experiments, the runs table with metric columns, compare runs
-  (parallel coordinates are not simulated: a metrics table and a line chart), a run's params, metrics, artifacts,
-  the model registry (versions, aliases `@champion`, tags). Web-UI lesson `mlflow-ui` on the ML path (prerequisite
-  `experiment-tracking`). M.
+- [x] **175 · MLflow UI** (CONTENT_ROADMAP 4.1; 2026-12-22). The ninth console, "Experiment Tracking Console
+  (simulated MLflow)" (`config/consoles.ts` id `mlflow`), served by every tracking server at `http://host:port/`.
+  Routing: the real UI is a single-page app routed on the fragment (`/#/experiments/1`), so `browse()` now sends a
+  page-model request's `#/…` route in the header `x-opsipelago-route` (`ROUTE_HEADER`); the server answers `/` with a
+  page model (`sim/ml/web.ts`: experiment runs table with a metric and a param column each, search filter in MLflow's
+  syntax with its error, sort by any column, Active/Deleted, Table/Chart; a run's Overview (details, description,
+  params, metrics, tags, registered versions) and Artifacts (tree, preview, none for a pickle, *Register model* on a
+  folder with an `MLmodel`); compare runs (params/metrics/tags side by side, *Show diff only*, a bar per run for each
+  metric: runs log one value per metric, so no history line; parallel coordinates not simulated); the registry: models
+  (search, latest version, aliases, tags), a model (description, tags, versions), a version (aliases with the "also used
+  by version N" warning, tags, description, source run)); home = the experiment with the newest run. Buttons call
+  `/ajax-api/2.0/mlflow/...` (the same handlers as `/api/...`). REST additions in `server.ts`: `experiments/create`,
+  `runs/update`, `runs/set-tag`/`delete-tag`, `runs/delete`/`restore` (+ `run_view_type`), `registered-models/create`,
+  `set-tag`/`delete-tag`, `model-versions/create` (source `runs:/…` or the artifact URI; refuses a folder with no
+  `MLmodel`), `model-versions/set-tag`/`delete-tag`/`update`, `/get-artifact`; deleted runs leave `mlflow runs list`
+  and the checks. Checks: `mlRun` + `tags`, `best` (holds the experiment's highest/lowest metric), `maxRuns`;
+  `mlModel` + `description`, `modelTags`, `versionTags`, `fromRunParams`. Renderer `src/ui/browser/apps/mlflow/`
+  (`mlflow.css` on tokens, sidebar behind a menu below 760 px). Lesson 15 `mlflow-ui` "MLflow in the browser" (branch
+  `experiment-tracking-ui`, ML roadmap, prerequisite `ml-experiment-tracking`, listed in the ML "Start here" MLOps
+  path and in `WEB_UI_LESSONS`): tag the best run, delete the typo runs by search, register + `@champion`, why
+  tonight's run scored lower (compare), quiz, boss "the champion nobody validated" (register the never-registered best
+  run as version 4, move the alias, approve/reject tags). Sandbox preset `mlflow`. Tests: `ml/web.test.ts`, the preset,
+  e2e `lessons.e2e.ts` (first mission + boss). The light catalog budget in `catalog.test.ts` is now 60 000 characters.
 - [ ] **176 · ML Engineer part 2, notebook missions** (CONTENT_ROADMAP 1.5, first half). Notebook missions for the
   theory lessons (`numpy`, `pandas`, `statistics`, `sklearn-models`, `model-evaluation`, `feature-engineering`),
   with `pyCheck` checks. **Ask first:** this turns theory-only lessons into hands-on ones, which gives each a

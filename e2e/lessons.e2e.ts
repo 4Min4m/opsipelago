@@ -284,3 +284,54 @@ test('cl-console boss: on call with read-only access', async ({ page }) => {
   await expect(ui.getByText('Successfully edited Block Public Access settings for this bucket.')).toBeVisible();
   await solved(page);
 });
+
+test('mlflow-ui first mission: tag the best run', async ({ page }) => {
+  await openMission(page, 'mlflow-ui', 1);
+  const ui = await browser(page, /MLflow/);
+  await ui.getByRole('button', { name: /Metric accuracy/ }).click();
+  await expect(ui.getByRole('columnheader', { name: /accuracy/ })).toHaveAttribute('aria-sort', 'descending');
+  await ui.locator('.mf-table tbody tr').first().getByRole('rowheader').getByRole('button').click();
+  await ui.getByRole('button', { name: 'Add tag' }).click();
+  const dialog = ui.getByRole('dialog');
+  await dialog.getByLabel('Key').fill('candidate');
+  await dialog.getByLabel('Value').fill('true');
+  await dialog.getByRole('button', { name: 'Save tags' }).click();
+  await expect(ui.getByText('candidate: true')).toBeVisible();
+  await solved(page);
+});
+
+test('mlflow-ui boss: the champion nobody validated', async ({ page }) => {
+  await openMission(page, 'mlflow-ui', 6);
+  const ui = await browser(page, /MLflow/);
+  // The newest experiment opens first. Sorted by accuracy, the best run has no registered version.
+  await ui.getByRole('button', { name: /Metric accuracy/ }).click();
+  const best = ui.locator('.mf-table tbody tr').first();
+  await expect(best.getByRole('cell', { name: '1.0', exact: true })).toBeVisible();
+  await best.getByRole('rowheader').getByRole('button').click();
+  await ui.getByRole('tab', { name: 'Artifacts' }).click();
+  await ui.getByRole('button', { name: /model$/ }).click();
+  await ui.getByRole('button', { name: 'Register model' }).click();
+  await ui.getByRole('dialog').getByLabel('Model').selectOption('churn');
+  await ui.getByRole('dialog').getByRole('button', { name: 'Register' }).click();
+  await expect(ui.getByText('Registered churn, version 4.')).toBeVisible();
+  // Version 4: champion moves here, approved.
+  await ui.getByRole('tab', { name: 'Overview' }).click();
+  await ui.getByRole('button', { name: 'churn v4' }).click();
+  await ui.getByRole('button', { name: 'Add alias' }).click();
+  await ui.getByLabel('New alias').fill('champion');
+  await ui.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ui.getByText('The “champion” alias is also being used by version 3.', { exact: false })).toBeVisible();
+  await ui.getByRole('button', { name: 'Save aliases' }).click();
+  await ui.getByRole('button', { name: 'Add tag' }).click();
+  await ui.getByRole('dialog').getByLabel('Key').fill('validation_status');
+  await ui.getByRole('dialog').getByLabel('Value').fill('approved');
+  await ui.getByRole('dialog').getByRole('button', { name: 'Save tags' }).click();
+  // Version 3: rejected.
+  await ui.getByRole('button', { name: 'churn', exact: true }).click();
+  await ui.getByRole('button', { name: 'Version 3' }).click();
+  await ui.getByRole('button', { name: 'Add tag' }).click();
+  await ui.getByRole('dialog').getByLabel('Key').fill('validation_status');
+  await ui.getByRole('dialog').getByLabel('Value').fill('rejected');
+  await ui.getByRole('dialog').getByRole('button', { name: 'Save tags' }).click();
+  await solved(page);
+});

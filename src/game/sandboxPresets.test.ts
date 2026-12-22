@@ -84,4 +84,13 @@ describe('sandbox presets', () => {
     expect(m.run('vault login -method=userpass username=ana password=readonly-pw').code).toBe(0);
     expect(m.run('cat ~/vault-keys.txt').out).toMatch(/^Unseal Key 1: /);
   });
+
+  it('mlflow: a tracking server with runs and a champion, and its UI bookmarked', () => {
+    const m = machine('mlflow');
+    expect(m.apps()).toEqual(['mlflow']);
+    expect(m.run('mlflow runs list --experiment-id 1').out.trim().split('\n')).toHaveLength(7);
+    const model = JSON.parse(m.run('curl -s "$MLFLOW_TRACKING_URI/api/2.0/mlflow/registered-models/get?name=churn"').out).registered_model;
+    expect(model.aliases).toEqual([{ alias: 'champion', version: '3' }]);
+    expect(m.run('python3 train.py').code).toBe(0);
+  });
 });

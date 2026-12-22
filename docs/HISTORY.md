@@ -6,6 +6,11 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-22** · [post] **MLflow in the browser**: the ninth simulated console, Experiment Tracking (simulated
+  MLflow), opens from the 🌐 Browser wherever a tracking server runs. Sort and filter an experiment's runs, open a
+  run's parameters, metrics and artifacts, compare runs side by side, register a model and move its `@champion` alias,
+  tag a version as approved. A new ML Engineer lesson is played there, ending with the boss "the champion nobody
+  validated", and the Sandbox has an MLflow preset.
 - **2026-12-22** · [post] **A Linux administrator exam simulator** (LFCS-style practice): two hours, 18 tasks on a
   workstation and four servers, from finding risky permissions and writing a backup script to sudo rules, a systemd
   timer, nginx, iptables, BIND, a partition mounted by UUID, LVM and swap, scored by domain at the end. It is on the

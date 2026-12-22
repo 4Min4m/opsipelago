@@ -159,6 +159,7 @@ const ML_ENGINEER: Roadmap = {
     { id: 'feature-engineering', title: 'Feature Engineering', icon: '🧪', track: 'ml-classical' },
     { id: 'neural-networks', title: 'Neural Networks', icon: '🕸️', track: 'ml-deep' },
     { id: 'experiment-tracking', title: 'Experiment Tracking (MLflow)', icon: '📓', track: 'ml-ops' },
+    { id: 'experiment-tracking-ui', title: 'MLflow in the Browser', icon: '🧪', track: 'ml-ops' },
     { id: 'data-versioning', title: 'Data & Model Versioning (DVC)', icon: '🗃️', track: 'ml-ops' },
     { id: 'model-serving', title: 'Model Serving', icon: '🚀', track: 'ml-ops' },
     { id: 'model-monitoring', title: 'Monitoring & Drift', icon: '📉', track: 'ml-ops' },

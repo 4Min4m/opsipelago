@@ -46,15 +46,15 @@ Counted from the content when the README is generated (`npm run readme`), never 
 | | |
 |---|---|
 | Career paths | 7 |
-| Lessons (one shared library) | 99 |
-| Hands-on missions | 299 |
-| Boss fights (a broken system, no hints) | 79 |
-| Knowledge checks | 105 |
+| Lessons (one shared library) | 100 |
+| Hands-on missions | 303 |
+| Boss fights (a broken system, no hints) | 80 |
+| Knowledge checks | 106 |
 | Capstone projects | 5 |
 | Practice exams | 8 |
 | Exam simulators | 4 |
 | Simulated commands | 241 |
-| Simulated web consoles | 8 |
+| Simulated web consoles | 9 |
 <!-- /generated:numbers -->
 
 Paths share one library of lessons, so a lesson can belong to more than one path:
@@ -66,13 +66,13 @@ Paths share one library of lessons, so a lesson can belong to more than one path
 - **Cloud Engineer**: 26 lessons
 - **Linux System Administrator**: 19 lessons
 - **DevSecOps Engineer**: 33 lessons
-- **ML Engineer**: 14 lessons
+- **ML Engineer**: 15 lessons
 <!-- /generated:paths -->
 
 Every console is labelled as a simulation:
 
 <!-- generated:consoles -->
-- In the Browser: Metrics Console (simulated Prometheus), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Automation Server Console (simulated Jenkins).
+- In the Browser: Metrics Console (simulated Prometheus), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Automation Server Console (simulated Jenkins), Experiment Tracking Console (simulated MLflow).
 - Beside the terminal: Containers Console (simulated Docker), Cluster Console (simulated Kubernetes), Cloud Network Console (simulated AWS), Chart Console (simulated Prometheus queries).
 <!-- /generated:consoles -->
 

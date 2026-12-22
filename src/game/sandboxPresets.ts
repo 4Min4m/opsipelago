@@ -346,6 +346,33 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
       cwd: '/home/student/shop',
     },
   },
+  {
+    id: 'mlflow',
+    title: 'MLflow tracking server',
+    icon: '🧪',
+    summary: 'A team MLflow tracking server with a churn experiment (five runs) and a registered model with a @champion alias.',
+    tips: [
+      'The project is in \x1b[1m~/churn\x1b[0m: edit \x1b[1mparams.yaml\x1b[0m and run \x1b[1mpython3 train.py\x1b[0m to log another run (MLFLOW_TRACKING_URI is set).',
+      'Try \x1b[1mmlflow runs list --experiment-id 1\x1b[0m, or the REST API: \x1b[1mcurl -s $MLFLOW_TRACKING_URI/api/2.0/mlflow/registered-models/get?name=churn | jq\x1b[0m.',
+      'Open \x1b[1m🌐 Browser\x1b[0m above → 🧪 MLflow: sort and filter the runs, compare two, register a model and move its aliases.',
+    ],
+    spec: {
+      cwd: '/home/student/churn',
+      env: { MLFLOW_TRACKING_URI: 'http://mlflow.internal:5000' },
+      datasets: [{ path: '/home/student/churn/data/churn.csv', rows: 200 }],
+      mlflow: { servers: ['mlflow.internal:5000'] },
+      files: {
+        '/home/student/churn/train.py':
+          'import mlflow\nimport mlflow.sklearn\nimport pandas as pd\nimport yaml\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import accuracy_score, f1_score\nfrom sklearn.model_selection import train_test_split\n\nparams = yaml.safe_load(open("params.yaml"))["train"]\n\ndf = pd.read_csv("data/churn.csv")\nX = df.drop(columns=["customer_id", "churned"])\ny = df["churned"]\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)\n\nmlflow.set_experiment("churn")\nwith mlflow.start_run():\n    model = LogisticRegression(C=params["C"], max_iter=params["max_iter"])\n    model.fit(X_train, y_train)\n    pred = model.predict(X_test)\n    acc = accuracy_score(y_test, pred)\n    f1 = f1_score(y_test, pred)\n\n    mlflow.log_params(params)\n    mlflow.log_metrics({"accuracy": acc, "f1": f1})\n    mlflow.sklearn.log_model(model, "model", registered_model_name="churn")\n    print(f"accuracy={acc:.4f} f1={f1:.4f}")\n',
+        '/home/student/churn/params.yaml': 'train:\n  C: 1.0\n  max_iter: 200\n',
+      },
+      setup: [
+        ...['0.01', '0.1', '1.0', '0.3', '0.001'].map((c) => `printf 'train:\\n  C: ${c}\\n  max_iter: 200\\n' > params.yaml && python3 train.py > /dev/null 2>&1`),
+        "printf 'train:\\n  C: 1.0\\n  max_iter: 200\\n' > params.yaml",
+        `curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/registered-models/alias -d '{"name":"churn","alias":"champion","version":"3"}' > /dev/null`,
+      ],
+    },
+  },
 ];
 
 export const findPreset = (id: string | undefined): SandboxPreset => SANDBOX_PRESETS.find((p) => p.id === id) ?? SANDBOX_PRESETS[0];

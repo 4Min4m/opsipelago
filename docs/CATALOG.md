@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 7 |
-| Lessons in the shared library | 99 |
-| Guided missions | 251 |
-| Free missions | 48 |
-| Boss fights | 79 |
-| Knowledge checks (quizzes) | 105 |
+| Lessons in the shared library | 100 |
+| Guided missions | 254 |
+| Free missions | 49 |
+| Boss fights | 80 |
+| Knowledge checks (quizzes) | 106 |
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 8 |
 | Exam simulators | 4 (69 tasks) |
@@ -462,7 +462,7 @@ Security built into delivery: secret and image scanning, secrets management, wor
 
 Python and data foundations, classical machine learning, deep learning concepts, MLOps and LLM applications.
 
-14 lessons (14 from its own folder, 0 borrowed from the shared library). Projects: none. Practice exams: none. Exam simulators: none.
+15 lessons (15 from its own folder, 0 borrowed from the shared library). Projects: none. Practice exams: none. Exam simulators: none.
 
 **Python & data** — Python, NumPy and pandas in the browser
 
@@ -498,6 +498,7 @@ Python and data foundations, classical machine learning, deep learning concepts,
 | Lesson | Id | Missions |
 |---|---|---|
 | 📓 Experiment tracking and the model registry (MLflow) | `ml-experiment-tracking` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🧪 MLflow in the browser | `mlflow-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🗃️ Versioning data and pipelines (DVC) | `ml-data-versioning` | 3 guided, 1 boss, 1 quiz |
 | 🚀 Serving models in production | `ml-model-serving` | 1 quiz |
 | 📉 Monitoring models and data drift | `ml-model-monitoring` | 2 guided, 1 free, 1 boss, 1 quiz |
@@ -1045,6 +1046,7 @@ The Browser view opens web UIs over the simulated network: the page only loads w
 | ☁️ AWS Console | `aws-console` |
 | 📈 Prometheus | `prometheus` |
 | 📊 Grafana | `grafana` |
+| 🧪 MLflow | `mlflow` |
 | 🔐 Vault | `vault` |
 
 ## 7. For lesson authors: checks and starting state

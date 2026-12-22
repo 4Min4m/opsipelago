@@ -33,13 +33,21 @@ export function evaluateMl(check: MlCheck, state: SimState): boolean {
       const exp = check.experiment ? s.experiments.find((e) => e.name === check.experiment && e.lifecycle === 'active') : undefined;
       if (check.experiment && !exp) return false;
       const runs = s.runs.filter((r) => {
+        if (r.lifecycle === 'deleted') return false;
         if (exp && r.experimentId !== exp.id) return false;
+        if (Object.entries(check.tags ?? {}).some(([k, v]) => r.tags[k] !== v)) return false;
         if (check.metric) {
           const v = r.metrics[check.metric];
           if (v === undefined || (check.min !== undefined && v < check.min) || (check.max !== undefined && v > check.max)) return false;
         }
+        if (check.best && check.metric) {
+          // The run holds the experiment's best value of the metric (highest, or lowest with `lowest`).
+          const vals = s.runs.filter((x) => x.lifecycle !== 'deleted' && (!exp || x.experimentId === exp.id)).map((x) => x.metrics[check.metric!]).filter((x) => x !== undefined);
+          if (r.metrics[check.metric] !== (check.best === 'lowest' ? Math.min(...vals) : Math.max(...vals))) return false;
+        }
         return Object.entries(check.params ?? {}).every(([k, v]) => r.params[k] !== undefined && Number(r.params[k]) === Number(v) || r.params[k] === v);
       });
+      if (check.maxRuns !== undefined) return runs.length <= check.maxRuns && runs.length >= (check.minRuns ?? 0);
       return runs.length >= (check.minRuns ?? 1);
     }
     case 'mlModel': {
@@ -56,6 +64,17 @@ export function evaluateMl(check: MlCheck, state: SimState): boolean {
       if (check.metric) {
         const v = findRun(s, version.runId)?.metrics[check.metric];
         if (v === undefined || v < (check.min ?? -Infinity)) return false;
+      }
+      if (check.description !== undefined && !(m.description ?? '').toLowerCase().includes(check.description.toLowerCase())) return false;
+      if (Object.entries(check.modelTags ?? {}).some(([k, v]) => m.tags?.[k] !== v)) return false;
+      for (const [n, want] of Object.entries(check.versionTags ?? {})) {
+        const v = m.versions.find((x) => x.version === Number(n));
+        if (!v || Object.entries(want).some(([k, val]) => v.tags?.[k] !== val)) return false;
+      }
+      if (check.fromRunParams) {
+        // The version (the alias's, else the newest) comes from a run with these params.
+        const r = findRun(s, version.runId);
+        if (!r || Object.entries(check.fromRunParams).some(([k, v]) => r.params[k] !== v && Number(r.params[k]) !== Number(v))) return false;
       }
       return true;
     }

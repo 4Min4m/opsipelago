@@ -47,7 +47,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | Practice interviews for your path: a broken machine and the interviewer's opening line, then follow-up questions, a score, what a strong answer covers and a debrief. Open to everyone. Below them, a timed replay: 3 random missions you've already solved, 10 minutes, no hints; it opens once you have solved three hands-on missions. |
-| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, HashiCorp Vault, GitHub pull requests, or Jenkins pipelines (the Jenkins CLI, REST API and web console). The web UIs open in the 🌐 Browser view. |
+| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, HashiCorp Vault, GitHub pull requests, Jenkins pipelines (the Jenkins CLI, REST API and web console), or an MLflow tracking server (runs and a registered model, with its web UI). The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
 | **Every lesson** (footer) | Every lesson of every path, by stage, with what each holds; a link opens it. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
@@ -412,6 +412,13 @@ build-docker` turns a registered model into an image you can `docker run`; send 
 `curl -H 'Content-Type: application/json' -d @request.json localhost:5001/invocations`. `dvc` versions
 data and pipelines next to Git. `mlflow server` and `mlflow models serve` run in the foreground, which
 this terminal cannot do: the missions provide the server, and serving goes through Docker.
+
+The tracking server's own web UI opens in the 🌐 Browser (bookmark 🧪 **MLflow**, `http://mlflow.internal:5000/`):
+the runs table of each experiment (sort by any metric or parameter column, a search box in MLflow's filter syntax,
+Table or Chart, Active or Deleted runs), a run's parameters, metrics, tags and artifacts (*Register model* on a logged
+model's folder), *Compare* for two or more ticked runs, and the Model Registry with versions, aliases (`@champion`),
+tags and descriptions. Its address after `#` is the page, as in the real app, and every button is a REST call the
+terminal can repeat. The ML lesson *MLflow in the browser* is played there.
 
 ### Notebook missions
 
