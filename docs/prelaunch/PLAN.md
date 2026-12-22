@@ -1012,6 +1012,74 @@ set. Numbers in posts come from STATUS.md / the README's generated blocks at tha
   the collector and traces. The similarity check also compares with `grafana/tempo` and
   `open-telemetry/opentelemetry.io` (no overlap); accuracy report regenerated. L.
 
+### Content plan, steps 172–187 (planned 2026-12-22)
+
+Planned with the owner after step 171: more lessons, roadmaps, web UIs, exams and interview scenarios, ordered by
+value ÷ effort (job relevance and the thinnest roadmaps first, then cheap reuse, then new simulators). Sizes: S ≈ one
+session, M ≈ one long session, L = split if it grows. **Ask first** marks a step that needs an owner decision before it
+starts (the session rules: rewriting lesson content, a design token, a progress-format change). Items not planned
+here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
+
+- [ ] **172 · `kubectl debug`, `explain`, `diff`, `cp`** (CONTENT_ROADMAP 2.2 + §6; the most used command a cheatsheet
+  names that is not simulated). Ephemeral containers on the kube core (`kubectl debug -it pod --image=busybox
+  --target=…`, `debug node/…`, `--copy-to` with `--set-image`), `kubectl explain` from the kinds' schemas, `kubectl
+  diff` against the live object, `kubectl cp`. Lesson `k8s-debugging` on the DevOps Kubernetes track (prerequisite
+  `k8s-troubleshooting`), borrowed by SRE and Platform: a distroless pod with no shell, a node-level problem, a copy
+  with a different image, quiz, boss. The CKA/CKAD simulators gain one task each that needs it. M.
+- [ ] **173 · Interview scenarios, round 3** (CONTENT_ROADMAP §5). The three still open ("write the postmortem
+  timeline", "noisy neighbour", "the bill tripled") + one for each path or tool added since step 165: Linux SysAdmin
+  "the server is slow" (performance, disks), "the pipeline only fails on Jenkins", SRE "p99 doubled" (traces). 20
+  scenarios in all; every role has at least three. M.
+- [ ] **174 · LFCS-style exam simulator** (CONTENT_ROADMAP 3.2; the Linux SysAdmin path is the only one with no
+  simulator). ~18 tasks over the workstation and two machines: users and sudo, systemd units and timers, storage and
+  LVM, fstab, firewall, DNS, nginx, cron, scripts. Borrowed by DevOps and Cloud. M.
+- [ ] **175 · MLflow UI** (CONTENT_ROADMAP 4.1; the ML path has no web UI). The ninth console, "Experiment Tracking
+  Console (simulated MLflow)", on `ml/server.ts`: experiments, the runs table with metric columns, compare runs
+  (parallel coordinates are not simulated: a metrics table and a line chart), a run's params, metrics, artifacts,
+  the model registry (versions, aliases `@champion`, tags). Web-UI lesson `mlflow-ui` on the ML path (prerequisite
+  `experiment-tracking`). M.
+- [ ] **176 · ML Engineer part 2, notebook missions** (CONTENT_ROADMAP 1.5, first half). Notebook missions for the
+  theory lessons (`numpy`, `pandas`, `statistics`, `sklearn-models`, `model-evaluation`, `feature-engineering`),
+  with `pyCheck` checks. **Ask first:** this turns theory-only lessons into hands-on ones, which gives each a
+  prerequisite and changes what unlocks when; the theory text stays. L (split by lesson if needed).
+- [ ] **177 · MLOps capstone** (CONTENT_ROADMAP 1.5, second half): train → track in MLflow → register → serve in a
+  container → a drift alert in Prometheus → retrain and promote, on one machine. M.
+- [ ] **178 · PostgreSQL depth** (simulator only; CONTENT_ROADMAP §7.2). `JOIN`, `GROUP BY`/`HAVING`, aliases,
+  `EXPLAIN` with sequential vs index scans, `CREATE INDEX CONCURRENTLY`, `pg_stat_activity`/`pg_locks`, a lock wait
+  that blocks, then streaming replication between two machines (`pg_basebackup`, `standby.signal`,
+  `primary_conninfo`, replication slots, `pg_stat_replication` lag, `pg_ctl promote`). Existing missions must play
+  unchanged. L.
+- [ ] **179 · Database Reliability Engineer roadmap** (CONTENT_ROADMAP 1.3). Two own lessons: *replication and
+  failover* (a replica, a broken primary, promote, point the app at the new primary) and *migrations without
+  downtime* (expand/contract, a migration that locks a table, `CONCURRENTLY`, a backfill in batches), borrowing
+  PostgreSQL, Kafka, RDS, storage/LVM, backups, observability, on-call. **Ask first:** its island colour is a new
+  design token. M.
+- [ ] **180 · Database console** (CONTENT_ROADMAP 4.6), "Database Console (simulated PostgreSQL)": a query editor
+  with results, `EXPLAIN` as a plan tree, roles and grants, active sessions with "cancel"/"terminate". Web-UI lesson
+  on the DBRE path, its boss "the query that locks checkout". M.
+- [ ] **181 · SRE "incident week" capstone** (CONTENT_ROADMAP §7.1 #3; SRE has no capstone of its own). Five days on
+  one platform: a noisy alert to tune, a slow endpoint found in traces, a bad deploy rolled back, an SLO burn-rate
+  page, the postmortem. Uses metrics, logs, traces, Grafana Alerting and Argo CD together. L.
+- [ ] **182 · Observability practice exam** (CONTENT_ROADMAP 3.4). PromQL, LogQL, TraceQL, alert rules and
+  recording rules, multiple choice + hands-on tasks drawn from the observability lessons; on SRE and DevOps. S.
+- [ ] **183 · Alertmanager UI** (CONTENT_ROADMAP 4.2) on the existing Prometheus alerting: alerts grouped by
+  receiver, silences (new, expire, matchers preview), status and config. A Prometheus-stack lesson to go with it
+  (routing tree, inhibition, a silence that matched too much). S–M.
+- [ ] **184 · certbot for nginx** (CONTENT_ROADMAP 2.4): `certbot --nginx`, `certonly --webroot`, `renew
+  --dry-run`, the systemd timer, rate limits on the simulated Let's Encrypt; missions added to `https-nginx` or a
+  short lesson after it. S.
+- [ ] **185 · Cloud ops exam simulator** (CONTENT_ROADMAP 3.5; the Cloud path has no simulator): IAM, VPC and
+  routing, ALB + Auto Scaling, RDS, alarms and Lambda, cost, in the CLI and the console. M.
+- [ ] **186 · Terraform exam simulator** (CONTENT_ROADMAP 3.3): state moves and imports, modules, workspaces,
+  `-replace`, drift, a broken backend. On DevOps, Cloud, Platform. M.
+- [ ] **187 · Junior / career-changer roadmap** (CONTENT_ROADMAP 1.4): Base Camp lessons in a gentler order + one
+  orientation lesson (how a team ships software, tickets, on-call etiquette, asking for help), quiz-heavy.
+  **Ask first:** island colour (a design token). S.
+
+Recommended order: as numbered. 172–174 finish the gaps a job interview asks about first (debugging pods, the
+interview scenarios, the LFCS simulator); 175–177 lift the thinnest path (ML); 178–180 add a new role on the
+deepest new simulator; 181–187 fill exams and smaller lessons.
+
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in
 `netlify.toml`, `package.json` 1.0.0, LAUNCH-READINESS "Launch day, in order"), then the owner publishes `v1.0.0`,
 runs the BCP drill with its zip (line 5) and the campaign.

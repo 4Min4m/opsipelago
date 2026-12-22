@@ -13,7 +13,8 @@ style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, 
 forge, Jenkins). Interview Mode offers authored practice interviews (14, steps 164–165) next to a replay of 3 missions you already solved.
 
 Known thin spots (from Checkpoints 7–12): the ML roadmap (10 of 14 lessons are theory only), placeholder theory in
-DevOps lessons 50–53, no traces in observability, AWS only (no Azure/GCP),
+DevOps lessons 50–53 (needs the owner's notes), no SRE capstone, no exam simulator for the Linux, Cloud or Terraform
+paths, AWS only (no Azure/GCP),
 Learn prose never reviewed.
 
 ## 1. New roadmaps (each is mostly a `roadmaps.ts` entry that borrows lessons)
@@ -194,10 +195,30 @@ that.
 - **No backend** is a feature (free, private, offline). Any sync or community feature should keep
   that property.
 
+## Parked (2026-12-22)
+
+Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learners ask for it (GoatCounter page views,
+"Lesson request" issues) or the owner picks it:
+
+- **Needs the owner first:** 2.7 the placeholder theory of lessons 50–53 (from the owner's notes); a review of the
+  Learn prose (the examples are tested, the explanations are not).
+- **Lessons:** 2.5 Redis, 2.6 NFS / RAID / LUKS, Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints),
+  MongoDB, Pulumi.
+- **Web UIs:** 4.4 Kafka UI, 4.5 GitLab-like pipelines view; the AWS Console pages for RDS, Lambda, ELB/ASG, SNS,
+  Logs; Argo CD settings and ApplicationSets; Grafana users and teams.
+- **Large:** 2.8 Azure or GCP (a second cloud API + Terraform provider), a Data Engineer roadmap.
+- **Features (§7.3):** a mistake journal, a lesson editor in the app, translations, optional sync without a server.
+- **Maintenance (§6):** Node.js 20 → 22/24 in the CI lessons and quoting in Learn examples, at the next edit of those
+  lessons.
+
 ## Recommended order after launch
 
-Since 2026-12-20 this order starts before launch, while the date is open: it is planned as steps 162–171 in
-[prelaunch/PLAN.md](prelaunch/PLAN.md) ("Before launch, while the date is open").
+Since 2026-12-20 this order starts before launch, while the date is open: steps 162–171 in
+[prelaunch/PLAN.md](prelaunch/PLAN.md) ("Before launch, while the date is open") did items 1–5 below; since
+2026-12-22 the next round is planned there as steps 172–187 ("Content plan, steps 172–187"), in this order: 2.2
+`kubectl debug`, the last interview scenarios + six new ones, 3.2 LFCS simulator, 4.1 MLflow UI, 1.5 ML part 2
+(notebook missions, MLOps capstone), PostgreSQL depth → 1.3 DBRE roadmap → 4.6 database console, the SRE "incident
+week" capstone, 3.4, 4.2, 2.4, 3.5, 3.3, 1.4. The list below is the order of 2026-12-20, kept.
 
 
 1. **3.1 + 1.2** (cheap, fills obvious gaps), 2. **interview scenarios** (§5), 3. **1.1 DevSecOps** with 2.3,
