@@ -19,6 +19,10 @@ export interface UnitRuntime {
   /** Unit file content as of the last daemon-reload (to detect edits). */
   loadedSource: string | null;
   restarts: number;
+  /** Timers: when the timer was last started, last elapsed, and next elapses (ms). */
+  activatedAt?: number;
+  lastTrigger?: number;
+  nextElapse?: number | null;
 }
 
 export interface JournalEntry {

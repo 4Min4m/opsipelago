@@ -16,3 +16,9 @@ export const appStart: Record<string, (state: SimState) => { ports: number[]; tl
 
 /** A unit started successfully: (state, unit). */
 export const startHooks: ((state: SimState, unit: string) => void)[] = [];
+
+/**
+ * Runs a oneshot service's ExecStart= line as a user, in a shell of that machine (wired by core.ts, which has the
+ * shell): exit code and output lines, which go to the journal.
+ */
+export const scriptRunner: { run?: (state: SimState, user: string, line: string, env: Record<string, string>, cwd?: string) => { code: number; lines: string[] } } = {};

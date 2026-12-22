@@ -8,7 +8,7 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 99 lessons in one library across 7 roadmaps (DevOps 73, SRE 31, Platform 40, Cloud 26, Linux 19, DevSecOps 33, ML 14);
-299 hands-on missions, 79 boss fights, 105 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
+299 hands-on missions, 79 boss fights, 105 knowledge checks; 5 capstones; 8 practice exams; 4 exam simulators (CKA/CKAD/CKS/LFCS
 style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, Jenkins). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
@@ -22,7 +22,7 @@ Learn prose never reviewed.
 | # | Roadmap | Reuses | New content needed | Effort |
 |---|---|---|---|---|
 | 1.1 | ✅ **DevSecOps / Security Engineer** (step 167, the roadmap `devsecops`) | workload security, runtime & supply chain (trivy, cosign, SBOM), Falco, Vault + `vault-ui`, gitleaks, ufw/sshd, IAM least privilege, network policies, RBAC | 2 own lessons: *policy as code* (✅ step 166, `policy-as-code`, Kyverno) and *security in CI* (✅ step 167, `security-in-ci`: secret scanning as a required check, signing in the pipeline, `verifyImages` at admission; the "breach week" boss) | M — best reuse of all |
-| 1.2 | ✅ **Linux System Administrator** (LFCS-style; step 163, the roadmap; its exam simulator is still 3.2) | every Linux, networking, storage/LVM, systemd, cron, users, nginx, DNS, firewall lesson + the build-a-server capstone + LFCS practice exam | an LFCS-style **exam simulator** (3.2) | S |
+| 1.2 | ✅ **Linux System Administrator** (LFCS-style; step 163, the roadmap; its exam simulator step 174) | every Linux, networking, storage/LVM, systemd, cron, users, nginx, DNS, firewall lesson + the build-a-server capstone + LFCS practice exam | ✅ an LFCS-style **exam simulator** (3.2, step 174) | S |
 | 1.3 | **Database Reliability Engineer** | PostgreSQL, Kafka, RDS, backups, storage, observability, on-call | 2 lessons: *Postgres replication & failover* (a replica on a second machine), *migrations without downtime*; a capstone "the slow database" | M |
 | 1.4 | **Junior / career changer** ("first 90 days") | Base Camp lessons in a gentler order + theory lessons | 1 orientation lesson (how teams ship software, tickets, on-call etiquette), quiz-heavy | S |
 | 1.5 | **ML Engineer, part 2 (MLOps)** | existing 4 hands-on ML lessons, MLflow, DVC, docker, kube, monitoring | notebook missions for the 10 theory lessons; an MLOps capstone (train → register → serve → drift alarm) | L |
@@ -45,7 +45,7 @@ Learn prose never reviewed.
 | # | Exam | Notes | Effort |
 |---|---|---|---|
 | 3.1 | ✅ **SRE practice exam** and **Platform practice exam** (step 162) | drawn from those roadmaps' branches, web-UI lessons left out (the exams test the command line) | S |
-| 3.2 | **Linux admin exam simulator** (LFCS-style, ~18 tasks on several machines) | engine exists (`examSim.ts`) | M |
+| 3.2 | ✅ **Linux admin exam simulator** (LFCS-style, step 174: 18 tasks on a workstation and four servers; systemd timers added to the simulator) | engine exists (`examSim.ts`; tasks may name a `host`) | M |
 | 3.3 | **Terraform exam simulator** (hands-on tasks with state, modules, imports) | engine exists | M |
 | 3.4 | **Observability practice exam** (PromQL, LogQL, alerting; Prometheus-Certified-Associate-style multiple choice + hands-on) | quiz engine + checks exist | S |
 | 3.5 | **Cloud ops simulator** (AWS-style hands-on: IAM, VPC, ALB/ASG, RDS, alarms) | engine exists; Cloud roadmap has no simulator today | M |

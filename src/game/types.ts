@@ -382,6 +382,11 @@ export type Check = CheckBase &
     | { type: 'pyCheck'; expr: string }
     /** `user` may (or, with `allowed: false`, may not) run `command` through sudo as `runAs` (default root). */
     | { type: 'sudoCan'; user: string; command: string; runAs?: string; allowed?: boolean }
+    /**
+     * Run a command line on a copy of the machine (nothing it does is kept), as `user` (default: the logged-in user)
+     * in their home directory: its exit code and output (regexes) must match. For scripts the learner writes.
+     */
+    | { type: 'commandResult'; command: string; user?: string; exitCode?: number; stdout?: string; stderr?: string }
     /** A systemd unit is in this state (default "active"). */
     | { type: 'serviceActive'; unit: string; state?: 'active' | 'inactive' | 'failed' }
     | { type: 'serviceEnabled'; unit: string; enabled?: boolean }

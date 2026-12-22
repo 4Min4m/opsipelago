@@ -1,4 +1,18 @@
 /** Parsing of systemd unit files (the subset of keys Opsipelago simulates). */
+import { CalendarError, parseCalendar, parseTimespan } from './calendar';
+
+/** A timer unit's [Timer] section. */
+export interface TimerConfig {
+  onCalendar: string[];
+  /** Monotonic triggers, ms. */
+  onBootSec?: number;
+  onActiveSec?: number;
+  onUnitActiveSec?: number;
+  onUnitInactiveSec?: number;
+  persistent: boolean;
+  /** The unit it activates (default: the timer's name with .service). */
+  unit: string;
+}
 
 export interface UnitConfig {
   description: string;
@@ -15,6 +29,9 @@ export interface UnitConfig {
   workingDirectory?: string;
   limitNofile?: number;
   wantedBy: string[];
+  /** Type=oneshot: stay active (exited) after the program finished. */
+  remainAfterExit?: boolean;
+  timer?: TimerConfig;
   /** Problems systemd logs while loading ("Unknown key name ...", "Missing ExecStart="...). */
   warnings: string[];
   /** Set when systemd refuses to load the unit at all. */
@@ -25,8 +42,9 @@ const KNOWN: Record<string, string[]> = {
   Unit: ['Description', 'After', 'Before', 'Requires', 'Wants', 'Documentation'],
   Service: [
     'ExecStart', 'ExecStartPre', 'ExecReload', 'PIDFile', 'ExecStop', 'Type', 'User', 'Group', 'Restart', 'RestartSec', 'Environment',
-    'EnvironmentFile', 'WorkingDirectory', 'LimitNOFILE', 'TimeoutStopSec', 'StandardOutput', 'StandardError',
+    'EnvironmentFile', 'WorkingDirectory', 'LimitNOFILE', 'TimeoutStopSec', 'StandardOutput', 'StandardError', 'RemainAfterExit',
   ],
+  Timer: ['OnCalendar', 'OnBootSec', 'OnStartupSec', 'OnActiveSec', 'OnUnitActiveSec', 'OnUnitInactiveSec', 'Persistent', 'Unit', 'AccuracySec', 'RandomizedDelaySec', 'WakeSystem', 'FixedRandomDelay'],
   Install: ['WantedBy', 'RequiredBy', 'Alias'],
 };
 
@@ -55,6 +73,7 @@ export function parseUnit(name: string, text: string, path = `/etc/systemd/syste
     wantedBy: [],
     warnings: [],
   };
+  const timer: Partial<TimerConfig> = {};
   let section = '';
   text.split('\n').forEach((raw, i) => {
     const line = raw.trim();
@@ -123,14 +142,59 @@ export function parseUnit(name: string, text: string, path = `/etc/systemd/syste
       case 'WantedBy':
         cfg.wantedBy.push(...value.split(/\s+/));
         break;
+      case 'RemainAfterExit':
+        cfg.remainAfterExit = /^(yes|true|on|1)$/i.test(value);
+        break;
+      case 'OnCalendar':
+        timer.onCalendar ??= [];
+        if (!value) timer.onCalendar = [];
+        else {
+          try {
+            parseCalendar(value);
+            timer.onCalendar.push(value);
+          } catch (e) {
+            if (!(e instanceof CalendarError)) throw e;
+            cfg.warnings.push(`${path}:${i + 1}: Failed to parse calendar specification, ignoring: ${value}`);
+          }
+        }
+        break;
+      case 'OnBootSec':
+      case 'OnStartupSec':
+      case 'OnActiveSec':
+      case 'OnUnitActiveSec':
+      case 'OnUnitInactiveSec': {
+        const ms = parseTimespan(value);
+        if (ms === null) cfg.warnings.push(`${path}:${i + 1}: Failed to parse timer value, ignoring: ${value}`);
+        else timer[key === 'OnStartupSec' ? 'onBootSec' : (`o${key.slice(1, -3)}Sec` as 'onBootSec')] = ms;
+        break;
+      }
+      case 'Persistent':
+        timer.persistent = /^(yes|true|on|1)$/i.test(value);
+        break;
+      case 'Unit':
+        timer.unit = value;
+        break;
     }
   });
+  if (name.endsWith('.timer')) {
+    cfg.timer = { onCalendar: timer.onCalendar ?? [], persistent: timer.persistent ?? false, unit: timer.unit ?? name.replace(/\.timer$/, '.service'), ...pick(timer) };
+    if (!cfg.timer.onCalendar.length && [timer.onBootSec, timer.onActiveSec, timer.onUnitActiveSec, timer.onUnitInactiveSec].every((v) => v === undefined)) {
+      cfg.badSetting = `${name}: Timer unit lacks value setting. Refusing.`;
+    }
+    return cfg;
+  }
   if (!cfg.execStart) {
     cfg.badSetting = `${name}: Service has no ExecStart=, ExecStop=, or SuccessAction=. Refusing.`;
   } else if (!cfg.execStart.startsWith('/')) {
     cfg.badSetting = `${name}: Neither a valid executable name nor an absolute path: ${cfg.execStart.split(/\s+/)[0]}`;
   }
   return cfg;
+}
+
+function pick(t: Partial<TimerConfig>): Partial<TimerConfig> {
+  const out: Partial<TimerConfig> = {};
+  for (const k of ['onBootSec', 'onActiveSec', 'onUnitActiveSec', 'onUnitInactiveSec'] as const) if (t[k] !== undefined) out[k] = t[k];
+  return out;
 }
 
 /** "nginx" → "nginx.service"; other suffixes are kept. */

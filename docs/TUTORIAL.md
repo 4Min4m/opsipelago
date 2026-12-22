@@ -240,8 +240,9 @@ The **Start here** tab has these paths step by step, with your progress and a bu
 7. AWS → Terraform basics → Terraform patterns → Ansible → Packer → Crossplane → FinOps.
 8. Observability → Security → Incident Response, then Vault, PostgreSQL, Kafka and chaos engineering.
 
-**For an exam:** LFCS → the Linux track and the LFCS practice exam. CKA/CKAD/CKS → the Kubernetes track,
-the practice exams, then the **exam simulators** (*Exams → Simulators*), which run in exam conditions.
+**For an exam:** LFCS → the Linux track, the LFCS practice exam, then the LFCS **exam simulator**. CKA/CKAD/CKS →
+the Kubernetes track, the practice exams, then the **exam simulators** (*Exams → Simulators*), which run in exam
+conditions.
 On the SRE and Platform Engineer paths, *Exams* also has a practice exam drawn from that path's own lessons.
 
 Do the theory knowledge checks alongside (they're short), take the daily mission, and run an Interview
@@ -350,7 +351,9 @@ pass mark) with the change since the previous attempt.
 
 At the top of **Exams**, the **exam simulators** come closest to the real thing: CKA (19 tasks, three
 clusters, including a cluster upgrade), CKAD (18 tasks, clusters `dev` and `prod`) and CKS (14 tasks,
-clusters `cks1` and `cks2`). Each is one two-hour sitting on a single workstation with several
+clusters `cks1` and `cks2`), and on the Linux, DevOps and Cloud paths LFCS (18 tasks on a workstation and the
+servers `web1`, `app1`, `ns1` and `mon1`: a task that says *on `web1`* starts with `ssh web1`, or press *copy ssh*).
+Each Kubernetes simulator is one two-hour sitting on a single workstation with several
 **clusters** in your kubeconfig (`kubectl config get-contexts`) and new tasks that are not lesson missions. Each task shows its **weight** and the
 **context** it is about: switch to it first (`kubectl config use-context cluster2`, or press *copy
 use-context*), because work in the wrong cluster does not count. The clusters' nodes are machines you can

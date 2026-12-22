@@ -24,7 +24,9 @@ describe('exam simulator catalog', () => {
         tasks: e.tasks.length,
       })),
     );
-    expect(examSimsOf('devops').map((e) => e.id)).toEqual(['cka-sim', 'ckad-sim', 'cks-sim']);
+    expect(examSimsOf('devops').map((e) => e.id)).toEqual(['cka-sim', 'ckad-sim', 'cks-sim', 'lfcs-sim']);
+    expect(examSimsOf('linux').map((e) => e.id)).toEqual(['lfcs-sim']);
+    expect(examSimsOf('cloud').map((e) => e.id)).toEqual(['lfcs-sim']);
   });
 
   it('loads one simulator on demand', async () => {
@@ -73,6 +75,18 @@ describe.each(examSims.map((e) => [e.id, e] as const))('exam simulator %s', (_id
   it('a saved sitting restores with its clusters, nodes and answers', () =>
     withOnlyPacks(packs, () => {
       const s = new ExamSimSession(exam, undefined, 1000);
+      const stdout = (r: { output: { stream: string; text: string }[] }) => r.output.filter((c) => c.stream === 'stdout').map((c) => c.text).join('');
+      if (!exam.initialState.kubeClusters?.length) {
+        // A machine exam: the servers come back with what was done on them.
+        const host = exam.initialState.machines![0].hostname;
+        s.run(`ssh ${host} 'echo kept | sudo tee /root/mark > /dev/null'`);
+        s.flagged.add(exam.tasks[1].id);
+        const r = new ExamSimSession(exam, JSON.parse(JSON.stringify(s.snapshot(new Date(5000)))));
+        expect([...r.flagged]).toEqual([exam.tasks[1].id]);
+        expect(stdout(r.run(`ssh ${host} sudo cat /root/mark`))).toBe('kept\n');
+        expect(stdout(r.run('lsblk -dn -o NAME'))).toBe(stdout(s.run('lsblk -dn -o NAME')));
+        return;
+      }
       const contexts = s.run('kubectl config get-contexts -o name').output.map((c) => c.text).join('');
       s.run(exam.tasks[0].solution[0]);
       s.flagged.add(exam.tasks[1].id);

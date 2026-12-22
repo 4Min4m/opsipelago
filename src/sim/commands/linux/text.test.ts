@@ -168,6 +168,20 @@ describe('find', () => {
     expect(t.vfs().exists('/home/student/app/logs/a.log')).toBe(false);
   });
 
+  it('-perm (exact, all bits with -, any bit with /; octal or symbolic) and -group', () => {
+    const t = makeShell();
+    t.setup('sudo mkdir -p /srv/p/a', 'sudo touch /srv/p/a/x /srv/p/y /srv/p/z', 'sudo chmod 646 /srv/p/a/x', 'sudo chmod 4755 /srv/p/z', 'sudo groupadd team', 'sudo chown :team /srv/p/y');
+    expect(t.run('find /srv/p -type f -perm -o+w').out).toBe('/srv/p/a/x\n');
+    expect(t.run('find /srv/p -type f -perm -002').out).toBe('/srv/p/a/x\n');
+    expect(t.run('find /srv/p -perm /4000').out).toBe('/srv/p/z\n');
+    expect(t.run('find /srv/p -perm -u+s').out).toBe('/srv/p/z\n');
+    expect(t.run('find /srv/p -type f -perm 644').out).toBe('/srv/p/y\n');
+    expect(t.run('find /srv/p -type f ! -perm -o+w').out).toBe('/srv/p/y\n/srv/p/z\n');
+    expect(t.run('find /srv/p -group team').out).toBe('/srv/p/y\n');
+    expect(t.run('find /srv/p -perm zz')).toMatchObject({ err: "find: invalid mode 'zz'\n", code: 1 });
+    expect(t.run('find /srv/p -group nogroup2')).toMatchObject({ err: "find: 'nogroup2' is not the name of an existing group\n", code: 1 });
+  });
+
   it('reports errors', () => {
     const t = tree();
     expect(t.run('find nope')).toMatchObject({ err: "find: 'nope': No such file or directory\n", code: 1 });

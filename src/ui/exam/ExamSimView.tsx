@@ -271,7 +271,7 @@ function Sitting({ exam, session, resumed, onFinish }: SittingProps) {
     setNow(Date.now());
     saveClock();
   };
-  const useContextLine = task.context ? `kubectl config use-context ${task.context}` : '';
+  const useContextLine = task.context ? `kubectl config use-context ${task.context}` : task.host ? `ssh ${task.host}` : '';
   const copy = () => {
     void navigator.clipboard?.writeText(useContextLine).then(
       () => {
@@ -282,9 +282,14 @@ function Sitting({ exam, session, resumed, onFinish }: SittingProps) {
     );
   };
   const contexts = (exam.initialState.kubeClusters ?? []).map((c) => c.context);
+  const servers = (exam.initialState.machines ?? []).map((m) => m.hostname);
   const banner =
     `\x1b[1m${exam.title}\x1b[0m\n` +
-    (resumed ? 'Continuing your saved sitting.\n' : `One workstation, clusters ${contexts.join(', ')}: switch context for each task (kubectl config use-context NAME).\n`) +
+    (resumed
+      ? 'Continuing your saved sitting.\n'
+      : contexts.length
+        ? `One workstation, clusters ${contexts.join(', ')}: switch context for each task (kubectl config use-context NAME).\n`
+        : `One workstation${servers.length ? ` and the servers ${servers.join(', ')} (ssh NAME; sudo needs no password)` : ''}. Each task says where it runs.\n`) +
     (contexts.length ? `Nodes: ssh <node-name>, e.g. ssh ${contexts[0]}-node1. ` : '') +
     'Answers go to ~/answers/.\n\n';
 
@@ -332,6 +337,15 @@ function Sitting({ exam, session, resumed, onFinish }: SittingProps) {
                     · context <code>{task.context}</code>{' '}
                     <button type="button" className="xs-copy" onClick={copy} title={useContextLine}>
                       {copied ? 'copied ✓' : 'copy use-context'}
+                    </button>
+                  </>
+                )}
+                {task.host && (
+                  <>
+                    {' '}
+                    · on <code>{task.host}</code>{' '}
+                    <button type="button" className="xs-copy" onClick={copy} title={useContextLine}>
+                      {copied ? 'copied ✓' : 'copy ssh'}
                     </button>
                   </>
                 )}

@@ -47,6 +47,8 @@ paths:
       - capstone: build-a-server
         note: Everything from the Linux lessons on one server.
       - exam: lfcs
+      - examSim: lfcs-sim
+        note: Optional — a two-hour sitting that also asks for nginx, iptables and BIND (the Linux path teaches them).
       - lesson: docker-basics
       - lesson: aws-fundamentals
         note: The CLI, IAM users, S3, EC2 and VPC basics on the mock account.

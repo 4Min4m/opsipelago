@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-22** · [post] **A Linux administrator exam simulator** (LFCS-style practice): two hours, 18 tasks on a
+  workstation and four servers, from finding risky permissions and writing a backup script to sudo rules, a systemd
+  timer, nginx, iptables, BIND, a partition mounted by UUID, LVM and swap, scored by domain at the end. It is on the
+  Linux System Administrator path, and the DevOps and Cloud paths list it too. The terminal now runs **systemd
+  timers** (`OnCalendar=`, `Persistent=`, `systemctl list-timers`, `systemd-analyze calendar`), oneshot services that
+  run your script, `find -perm` and `passwd -S`.
 - **2026-12-22** · [post] **Seven new practice interviews**, 21 in all, and every path now has at least three: write
   the postmortem timeline (with a decoy deploy and two time zones), a noisy neighbour on a shared cluster, the AWS
   bill that tripled, the server that is slow every day, green on my laptop but red on Jenkins, p99 doubled overnight

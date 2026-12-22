@@ -28,9 +28,9 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Knowledge checks (quizzes) | 105 |
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 8 |
-| Exam simulators | 3 (51 tasks) |
+| Exam simulators | 4 (69 tasks) |
 | Practice interviews | 21 |
-| Terminal commands | 240 |
+| Terminal commands | 241 |
 | Kubernetes kinds | 61 |
 | Terraform resource types | 52 |
 | Installable packages (apt) | 20 |
@@ -44,7 +44,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-73 lessons (73 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
+73 lessons (73 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -296,7 +296,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 
 AWS accounts done right: IAM least privilege, VPC design, Terraform and golden images, cost control — on a solid Linux base.
 
-26 lessons (6 from its own folder, 20 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: none.
+26 lessons (6 from its own folder, 20 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind cloud architecture. Open any time.
 
@@ -348,7 +348,7 @@ AWS accounts done right: IAM least privilege, VPC design, Terraform and golden i
 
 One Linux server end to end: the shell, services, users and scheduled jobs, disks and LVM, web servers, networks, firewalls and DNS, then automation with Ansible.
 
-19 lessons (0 from its own folder, 19 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: none.
+19 lessons (0 from its own folder, 19 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind running systems. Open any time.
 
@@ -546,6 +546,7 @@ Fixed task sets on kubeadm clusters, scored per task.
 | Kubernetes administrator — exam simulator | `cka-sim` | CKA | 19 | 120 | 66% |
 | Kubernetes application developer — exam simulator | `ckad-sim` | CKAD | 18 | 120 | 66% |
 | Kubernetes security specialist — exam simulator | `cks-sim` | CKS | 14 | 120 | 67% |
+| Linux system administrator — exam simulator | `lfcs-sim` | LFCS | 18 | 120 | 67% |
 
 ### Practice interviews
 
@@ -663,7 +664,7 @@ Shell built-ins, Linux tools, services, networking, users, cron, nginx, DNS, fir
 | `nohup` | run a command immune to hangups (output to nohup.out) |
 | `nproc` | print the number of processing units |
 | `nslookup` | query DNS for a name |
-| `passwd` | lock or unlock an account (-l USER, -u USER); passwords themselves are not simulated |
+| `passwd` | lock, unlock or show an account (-l USER, -u USER, -S USER); passwords themselves are not simulated |
 | `paste` | merge lines of files side by side (-d delimiters, -s serial) |
 | `pgrep` | find process IDs by name (-a: with command line, -f: match full command) |
 | `ping` | send ICMP echo requests (defaults to 4 in opsipelago) |
@@ -691,6 +692,7 @@ Shell built-ins, Linux tools, services, networking, users, cron, nginx, DNS, fir
 | `sudo` | run a command as root or another user, if /etc/sudoers allows it (-l lists what you may run) |
 | `sysctl` | read and set kernel parameters (sysctl KEY, -w KEY=VALUE, -p FILE, --system, -a) |
 | `systemctl` | control systemd services (status, start, stop, enable, daemon-reload...) |
+| `systemd-analyze` | check calendar expressions (systemd-analyze calendar) |
 | `tail` | output the last part of files |
 | `tar` | create, list and extract archives (-c -t -x, -z, -f FILE, -C DIR, -v) |
 | `tee` | copy stdin to stdout and to files (-a to append) |
@@ -1052,7 +1054,7 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 
 | Pack | Check types | `initialState` fields |
 |---|---|---|
-| core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
+| core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `commandResult`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
 | git | `gitRepo`, `gitBranch`, `gitHead`, `gitClean`, `gitCommit`, `gitFile`, `gitHistory`, `gitTracked`, `gitRemote`, `gitStash` | `gitHosted` |
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
 | kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |

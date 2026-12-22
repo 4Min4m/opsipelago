@@ -109,6 +109,8 @@ paths:
       - capstone: build-a-server
       - exam: lfcs
         note: Timed, no hints. Retake it until you pass comfortably.
+      - examSim: lfcs-sim
+        note: Two hours on a workstation and four servers, scored by domain like the real thing.
   - id: cka
     title: Kubernetes administrator (CKA)
     icon: 🎛️

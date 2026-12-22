@@ -4,6 +4,7 @@ import { basename, joinPath } from '../../vfs/path';
 import type { FsNode } from '../../vfs/types';
 import { nodeSize } from '../../vfs/vfs';
 import { errText } from './util';
+import { applyMode } from './chmod';
 
 type Test = (path: string, node: FsNode, depth: number) => boolean;
 
@@ -49,7 +50,7 @@ function parseExpr(ctx: CommandContext, args: string[]): FindPlan | number {
       continue;
     }
     if (UNSUPPORTED.has(a)) {
-      ctx.err(`find: '${a}' is not supported in opsipelago yet (supported: -name -iname -path -type -size -empty -user -maxdepth -mindepth -not -print -delete)\n`);
+      ctx.err(`find: '${a}' is not supported in opsipelago yet (supported: -name -iname -path -type -size -empty -user -group -perm -maxdepth -mindepth -not -print -delete)\n`);
       return 1;
     }
     switch (a) {
@@ -97,6 +98,33 @@ function parseExpr(ctx: CommandContext, args: string[]): FindPlan | number {
           return 1;
         }
         test = (_p, node) => node.owner === v;
+        break;
+      }
+      case '-group': {
+        const v = need();
+        if (v === undefined) return 1;
+        if (!ctx.state.groups.some((g) => g.name === v)) {
+          ctx.err(`find: '${v}' is not the name of an existing group\n`);
+          return 1;
+        }
+        test = (_p, node) => node.group === v;
+        break;
+      }
+      case '-perm': {
+        // MODE exactly, -MODE all of these bits, /MODE any of them; octal or symbolic (u+s, o=w, g+w,o+w).
+        const v = need();
+        if (v === undefined) return 1;
+        const kind = v[0] === '-' || v[0] === '/' ? v[0] : '';
+        const spec = kind ? v.slice(1) : v;
+        const mode = /^[0-7]{1,4}$/.test(spec) ? parseInt(spec, 8) : applyMode(spec, 0, false, 0);
+        if (mode === null || !spec) {
+          ctx.err(`find: invalid mode '${v}'\n`);
+          return 1;
+        }
+        test = (_p, node) => {
+          const m = node.mode & 0o7777;
+          return kind === '-' ? (m & mode) === mode : kind === '/' ? mode === 0 || (m & mode) !== 0 : m === mode;
+        };
         break;
       }
       case '-empty':

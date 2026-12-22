@@ -298,9 +298,26 @@ export const getent: CommandDef = {
 
 export const passwd: CommandDef = {
   name: 'passwd',
-  summary: 'lock or unlock an account (-l USER, -u USER); passwords themselves are not simulated',
+  summary: 'lock, unlock or show an account (-l USER, -u USER, -S USER); passwords themselves are not simulated',
   run(ctx) {
     const [flag, name] = ctx.args;
+    if (flag === '-S') {
+      // passwd -S: login, L (locked) or P (usable password), last change, min, max, warn, inactive days.
+      const who = name ?? ctx.state.user;
+      if (who !== ctx.state.user && ctx.state.user !== 'root') {
+        ctx.err('passwd: You may not view or modify password information for ' + who + '.\n');
+        return 1;
+      }
+      const user = findUser(ctx.state, who);
+      if (!user) {
+        ctx.err(`passwd: user '${who}' does not exist\n`);
+        return 1;
+      }
+      const d = new Date(ctx.state.clock);
+      const date = `${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCDate()).padStart(2, '0')}/${d.getUTCFullYear()}`;
+      ctx.out(`${who} ${user.locked ? 'L' : 'P'} ${date} 0 99999 7 -1\n`);
+      return 0;
+    }
     if ((flag === '-l' || flag === '-u') && name) {
       if (ctx.state.user !== 'root') {
         ctx.err('passwd: Permission denied.\n');
@@ -316,7 +333,7 @@ export const passwd: CommandDef = {
       ctx.out('passwd: password changed.\n');
       return 0;
     }
-    ctx.err('opsipelago: passwords are not simulated (accounts here log in with SSH keys or sudo). passwd supports -l USER and -u USER.\n');
+    ctx.err('opsipelago: passwords are not simulated (accounts here log in with SSH keys or sudo). passwd supports -l USER, -u USER and -S [USER].\n');
     return 1;
   },
 };

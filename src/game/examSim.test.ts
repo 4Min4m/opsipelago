@@ -101,4 +101,46 @@ describe('ExamSimSession', () => {
     r.run('rm out.txt');
     expect(r.scoreTask(exam.tasks[0]).passed).toBe(0);
   });
+
+  it('a task on a server runs its setup there, as root; commandResult runs on a copy and keeps nothing', () => {
+    const onServer: ExamSim = {
+      ...exam,
+      id: 'servers',
+      initialState: { machines: [{ hostname: 'web1', ip: '10.0.9.10', user: 'student' }] },
+      tasks: [
+        {
+          id: 'srv',
+          title: 'On web1',
+          host: 'web1',
+          weight: 50,
+          domain: 'Servers',
+          prompt: 'p',
+          setup: ['mkdir -p /etc/app', 'echo broken > /etc/app/mode'],
+          validator: { checks: [{ type: 'onHost', host: 'web1', check: { type: 'fileContains', path: '/etc/app/mode', text: 'fixed' } }] },
+          solution: ["ssh web1 'echo fixed | sudo tee /etc/app/mode'"],
+        },
+        {
+          id: 'script',
+          title: 'A script',
+          weight: 50,
+          domain: 'Scripts',
+          prompt: 'p',
+          validator: { checks: [{ type: 'commandResult', command: './hello.sh world && touch /home/student/made-by-check', exitCode: 0, stdout: '^hello world\\n$' }] },
+          solution: ["printf '#!/bin/bash\\necho hello $1\\n' > hello.sh", 'chmod +x hello.sh'],
+        },
+      ],
+    };
+    const s = new ExamSimSession(onServer, undefined, 0);
+    const out = (line: string) => s.run(line).output.filter((c) => c.stream === 'stdout').map((c) => c.text).join('');
+    expect(out('ssh web1 cat /etc/app/mode')).toBe('broken\n');
+    expect(out('ssh web1 ls -l /etc/app/mode')).toContain(' root root ');
+    expect(out('ssh web1 history')).not.toContain('broken');
+    expect(s.scoreTask(onServer.tasks[0]).fraction).toBe(0);
+    s.run(onServer.tasks[0].solution[0]);
+    expect(s.scoreTask(onServer.tasks[0]).fraction).toBe(1);
+    expect(s.scoreTask(onServer.tasks[1]).fraction).toBe(0);
+    for (const l of onServer.tasks[1].solution) s.run(l);
+    expect(s.scoreTask(onServer.tasks[1]).fraction).toBe(1);
+    expect(out('ls /home/student')).not.toContain('made-by-check');
+  });
 });

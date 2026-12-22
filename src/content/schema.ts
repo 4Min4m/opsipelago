@@ -110,6 +110,10 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
       needs('user');
       needs('command');
       break;
+    case 'commandResult':
+      needs('command');
+      if (c.exitCode === undefined && c.stdout === undefined && c.stderr === undefined) p.add(where, 'commandResult needs exitCode, stdout or stderr');
+      break;
     case 'serviceActive':
     case 'serviceEnabled':
       needs('unit');
@@ -488,6 +492,8 @@ export function assertExamSim(data: unknown, source: string, roadmap: RoadmapId 
       if (!isObj(t)) return p.add(where, 'task must be an object');
       for (const k of ['id', 'title', 'prompt', 'domain']) if (!isStr(t[k])) p.add(where, `missing '${k}'`);
       if (t.context !== undefined && !isStr(t.context)) p.add(where, "'context' must be a context name");
+      if (t.host !== undefined && !isStr(t.host)) p.add(where, "'host' must be a machine name");
+      if (t.host !== undefined && t.context !== undefined) p.add(where, "a task names a 'context' or a 'host', not both");
       if (ids.has(String(t.id))) p.add(where, `duplicate task id '${String(t.id)}'`);
       ids.add(String(t.id));
       if (typeof t.weight !== 'number' || t.weight <= 0) p.add(where, "'weight' must be a positive number");

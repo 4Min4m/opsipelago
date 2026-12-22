@@ -71,6 +71,11 @@ describe('accounts', () => {
     expect(t.run('sudo su - carol').out).toBe('This account is currently not available.\n');
     t.setup('sudo usermod -U carol');
     expect(t.run('sudo su - carol -c whoami').out).toBe('carol\n');
+    expect(t.run('sudo passwd -S carol').out).toBe('carol P 11/03/2026 0 99999 7 -1\n');
+    t.setup('sudo usermod -L carol');
+    expect(t.run('sudo passwd -S carol').out).toBe('carol L 11/03/2026 0 99999 7 -1\n');
+    expect(t.run('passwd -S').out).toBe('student P 11/03/2026 0 99999 7 -1\n');
+    expect(t.run('passwd -S carol')).toMatchObject({ code: 1, err: 'passwd: You may not view or modify password information for carol.\n' });
     expect(t.run('passwd').err).toContain('passwords are not simulated');
     expect(t.run('su - carol').err).toContain('su: Authentication failure');
   });

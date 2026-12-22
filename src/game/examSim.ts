@@ -6,6 +6,8 @@
  */
 import { createShell } from '../sim/core';
 import { onContext } from '../sim/kubeContext';
+import { findMachine, machineShell } from '../sim/machines';
+import { loginAs } from '../sim/machines/ssh';
 import { PACK_IDS, PackId, withRequired } from '../sim/registry';
 import type { Shell } from '../sim/shell/shell';
 import type { RunResult } from '../sim/shell/types';
@@ -24,6 +26,8 @@ export interface ExamSimTask {
   title: string;
   /** kubeconfig context the task is about (its checks run against that cluster). */
   context?: string;
+  /** Or the server the task is about (`ssh <host>`): its setup lines run there, as root. */
+  host?: string;
   /** Share of the exam's score (all tasks add up to 100). */
   weight: number;
   /** The exam domain (for the report), e.g. "Troubleshooting". */
@@ -198,6 +202,19 @@ export class ExamSimSession {
     };
     for (const t of this.exam.tasks) {
       if (!t.setup?.length) continue;
+      if (t.host) {
+        const m = findMachine(state, t.host);
+        if (!m) throw new Error(`exam ${this.exam.id}/${t.id}: no machine '${t.host}'`);
+        const login = m.user;
+        for (const line of t.setup) {
+          const r = machineShell(loginAs(m, 'root')).run(line);
+          if (r.exitCode !== 0) throw new Error(`exam ${this.exam.id}/${t.id}: setup command failed on ${t.host} (exit ${r.exitCode}): ${line}\n${r.output.map((c) => c.text).join('')}`);
+        }
+        loginAs(m, login);
+        m.history.length = 0;
+        m.commandLog = [];
+        continue;
+      }
       if (t.context) run(`kubectl config use-context ${t.context} > /dev/null`, t.id);
       for (const line of t.setup) run(line, t.id);
     }

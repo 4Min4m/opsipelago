@@ -1049,9 +1049,27 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   warnings when a namespace gets a stricter `enforce` level (existing pods grouped by violations); the HPA applies a
   lowered `maxReplicas` at its next sync (the scale-down window no longer holds it above the maximum). Tests in
   `git.test.ts`, `cks.test.ts`.
-- [ ] **174 · LFCS-style exam simulator** (CONTENT_ROADMAP 3.2; the Linux SysAdmin path is the only one with no
-  simulator). ~18 tasks over the workstation and two machines: users and sudo, systemd units and timers, storage and
-  LVM, fstab, firewall, DNS, nginx, cron, scripts. Borrowed by DevOps and Cloud. M.
+- [x] **174 · LFCS-style exam simulator** (CONTENT_ROADMAP 3.2; 2026-12-22). `src/content/linux/exams/lfcs-sim.yaml`,
+  "Linux system administrator — exam simulator": 120 minutes, pass at 67 %, **18 tasks** on the workstation (two empty
+  disks) and four servers `web1`, `app1`, `ns1`, `mon1` (`ssh NAME` as `student`), five domains: Essential Commands 20
+  (`find -perm`, tar archives, a script with exit codes, a log count), Users and Groups 15 (a team with a setgid share,
+  command-limited sudo, offboarding), Operations Deployment 22 (a systemd timer, a failing service, `/etc/cron.d`,
+  `sysctl.d`), Networking 23 (nginx site + `/api/` proxy, iptables with a source-limited port saved to `rules.v4`, BIND
+  A + CNAME, sshd hardening), Storage 20 (a GPT partition mounted by UUID, LVM grown with `lvextend -r`, swap).
+  Home roadmap Linux (its "Start here" lists it after DNS); DevOps (its LFCS path, after the practice exam) and Cloud
+  (optional, after the LFCS practice exam) borrow it. Engine: an exam task may name a `host` instead of a `context`
+  (its setup runs there as root; the task shows "on `web1`" with a copy-ssh button, the report the host, the banner the
+  servers when there are no clusters). New check `commandResult` (runs a command line on a copy of the machine as a
+  user: exit code, stdout and stderr regexes; nothing is kept). Simulator: **systemd timers** (`[Timer]` with
+  `OnCalendar=` (`calendar.ts`: systemd's calendar events, normalized like `systemd-analyze`), `OnBootSec=`/
+  `OnStartupSec=`, `OnActiveSec=`, `OnUnitActiveSec=`, `OnUnitInactiveSec=`, `Persistent=`, `Unit=`; a tick starts the
+  unit at each elapse, catching up after a `sleep`), oneshot services that run a script (output in the journal,
+  `RemainAfterExit=`), `systemctl list-timers [--all]`, `list-units --type=`, timer and oneshot status (`Trigger:`,
+  `TriggeredBy:`), `systemd-analyze calendar [--iterations=N]`; `find -perm` (octal or symbolic, exact, `-` and `/`)
+  and `-group`; `passwd -S`; cron replays up to a week after a long `sleep` (was two days). The exam wording test
+  allows the LFCS's full name. Tests: `systemd/timers.test.ts`, `examSim.test.ts`, `text.test.ts`, `users.test.ts`;
+  `examsims.test.ts` plays all 18 solutions and restores a machine exam. Known gaps: `chgrp`, `tar -j`, `chpasswd`,
+  `/etc/shadow` are not simulated.
 - [ ] **175 · MLflow UI** (CONTENT_ROADMAP 4.1; the ML path has no web UI). The ninth console, "Experiment Tracking
   Console (simulated MLflow)", on `ml/server.ts`: experiments, the runs table with metric columns, compare runs
   (parallel coordinates are not simulated: a metrics table and a line chart), a run's params, metrics, artifacts,
