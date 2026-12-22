@@ -20,12 +20,12 @@ Everything the app contains and simulates, listed from the source itself. For ho
 
 | What | Count |
 |---|---|
-| Roadmaps (career paths) | 7 |
-| Lessons in the shared library | 100 |
-| Guided missions | 266 |
-| Free missions | 55 |
-| Boss fights | 80 |
-| Knowledge checks (quizzes) | 106 |
+| Roadmaps (career paths) | 8 |
+| Lessons in the shared library | 102 |
+| Guided missions | 272 |
+| Free missions | 56 |
+| Boss fights | 82 |
+| Knowledge checks (quizzes) | 108 |
 | Capstone projects | 6 (33 stages) |
 | Practice exams | 8 |
 | Exam simulators | 4 (69 tasks) |
@@ -458,6 +458,73 @@ Security built into delivery: secret and image scanning, secrets management, wor
 | ☁️ AWS fundamentals | `aws-fundamentals` | 3 guided, 1 free, 1 boss, 1 quiz |
 | ☁️ IAM least privilege | `cl-iam` | 4 guided, 1 boss, 1 quiz |
 
+### 🗄️ Database Reliability Engineer (`dbre`)
+
+Databases that stay up: the servers they run on, PostgreSQL operations, replication and failover, migrations without downtime, Kafka, managed databases, monitoring and on-call.
+
+36 lessons (2 from its own folder, 34 borrowed from the shared library). Projects: `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
+
+**Theory & interviews** — Knowledge checks on storage, databases and reliability. Open any time.
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🧭 Core concepts & culture | `foundations` | 3 quiz |
+| 🧭 Networking fundamentals | `networking` | 5 quiz |
+| 🧭 Storage, databases, caches and queues | `storage-databases` | 4 quiz |
+| 🧭 SRE practices | `sre` | 4 quiz |
+| 🧭 System design interviews | `system-design` | 4 quiz |
+
+**The database server** — The Linux machine under the database: shell, services, disks and the network
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📁 Finding your way around | `linux-basics` | 2 guided |
+| 📁 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
+| 📁 Processes & signals | `processes` | 1 guided, 1 free |
+| 📁 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
+| 🛠️ Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🛠️ Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
+| 🛠️ Performance & disks | `performance` | 2 guided, 2 boss, 1 quiz |
+| 🛠️ Bash scripting | `bash-scripting` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 💽 Users, groups and sudo | `users-sudo` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 💽 Scheduled jobs and log rotation | `cron-logs` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 💽 Disks, LVM & Swap | `storage-lvm` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🧱 Reverse proxies and load balancing | `web-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🧱 Firewalls with iptables | `firewalls` | 2 guided, 1 free, 1 boss, 1 quiz |
+
+**Databases** — PostgreSQL in production: access, backups, replication, failover and migrations
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🐘 Running PostgreSQL | `database-ops` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🔁 Replication and failover | `dbre-replication` | 3 guided, 1 boss, 1 quiz |
+| 🧬 Migrations without downtime | `dbre-migrations` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
+
+**Managed databases** — PostgreSQL on Amazon RDS
+
+| Lesson | Id | Missions |
+|---|---|---|
+| ☁️ AWS fundamentals | `aws-fundamentals` | 3 guided, 1 free, 1 boss, 1 quiz |
+| ☁️ VPC design | `cl-vpc` | 4 guided, 1 boss, 1 quiz |
+| ☁️ Managed databases with RDS | `cl-rds` | 4 guided, 1 free, 1 boss, 1 quiz |
+
+**Observability & on-call** — Containers, metrics and alerts, SLOs and incidents
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📦 Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
+| 📦 Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 📦 Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
+| 📈 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📈 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📟 SLOs and error budgets in Prometheus | `sre-slos` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 📟 On call — from page to postmortem | `sre-oncall` | 4 guided, 1 boss, 1 quiz |
+| 📟 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 📟 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
+
 ### 🧠 ML Engineer (`ml-engineer`)
 
 Python and data foundations, classical machine learning, deep learning concepts, MLOps and LLM applications.
@@ -560,7 +627,7 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 | The bill tripled | `bill-tripled` | Cloud engineer | cloud, devops | 20 | 3 |
 | The build is red | `build-red` | Junior DevOps engineer | devops, platform | 20 | 3 |
 | The release that crash-loops | `crashloop` | Kubernetes administrator | devops, sre, platform | 25 | 3 |
-| Disk full at 2 a.m. | `disk-full` | Junior DevOps engineer | devops, linux, sre | 20 | 3 |
+| Disk full at 2 a.m. | `disk-full` | Junior DevOps engineer | devops, linux, sre, dbre | 20 | 3 |
 | Drift in production | `drift-in-production` | Platform engineer | platform, devops, sre | 25 | 3 |
 | Errors after a deploy | `errors-after-deploy` | Site reliability engineer | sre, devops, platform | 25 | 3 |
 | Green on my laptop, red on Jenkins | `jenkins-only` | Platform engineer | platform, devops | 20 | 3 |
@@ -569,11 +636,11 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 | The noisy neighbour | `noisy-neighbour` | Platform engineer | platform, devops | 20 | 3 |
 | p99 doubled overnight | `p99-doubled` | Site reliability engineer | sre, devops | 25 | 3 |
 | Pods stuck in Pending | `pending-pods` | Kubernetes administrator | devops, platform, sre | 20 | 3 |
-| Write the postmortem timeline | `postmortem-timeline` | Site reliability engineer | sre, devops | 20 | 3 |
+| Write the postmortem timeline | `postmortem-timeline` | Site reliability engineer | sre, devops, dbre | 20 | 3 |
 | The private server can't reach the internet | `private-no-internet` | Cloud engineer | cloud, devops | 25 | 3 |
 | Lock down the namespace | `privileged-pod` | DevSecOps engineer | devsecops, devops, platform | 25 | 3 |
 | The public S3 bucket | `public-bucket` | Cloud engineer | cloud, devops | 20 | 3 |
-| The server is slow | `server-slow` | Junior DevOps engineer | linux, devops, sre | 20 | 3 |
+| The server is slow | `server-slow` | Junior DevOps engineer | linux, devops, sre, dbre | 20 | 3 |
 | A team can't deploy | `team-cant-deploy` | Platform engineer | platform, devops | 20 | 3 |
 | An unsigned image in production | `unsigned-image` | DevSecOps engineer | devops, platform, sre, devsecops | 25 | 3 |
 | The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud | 20 | 3 |

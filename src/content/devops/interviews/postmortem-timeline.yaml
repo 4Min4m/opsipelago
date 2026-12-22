@@ -1,7 +1,7 @@
 id: postmortem-timeline
 title: Write the postmortem timeline
 role: Site reliability engineer
-roadmaps: [sre, devops]
+roadmaps: [sre, devops, dbre]
 minutes: 20
 xp: 150
 summary: Yesterday's checkout incident is over; the postmortem needs its timeline. Rebuild it from four sources that don't agree on time zones, and find what really started it.

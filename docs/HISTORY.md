@@ -6,6 +6,14 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-22** · [post] **A Database Reliability Engineer path**: an eighth island, Database Isle, for keeping
+  databases up. It borrows the Linux server, PostgreSQL, Kafka, RDS, Kubernetes storage, observability and on-call
+  lessons, and adds two of its own. *Replication and failover*: build a standby that streams, find the slot that is
+  filling the primary's disk, promote the standby when the primary dies and point the app at it, then the boss: a
+  replica that quietly stopped streaming after a password rotation and a re-IP. *Migrations without downtime*: a
+  one-line migration that froze checkout behind a forgotten transaction, an index built without blocking writes,
+  renaming a column across two deploys, a 100 000-row backfill in batches under `statement_timeout`, and the boss: a
+  unique index that half-failed on Friday. The path has its own "Start here" and three practice interviews.
 - **2026-12-22** · [post] **A deeper PostgreSQL**: the simulated database now joins tables, groups with `GROUP BY`
   and `HAVING`, and explains its plans with `EXPLAIN` (sequential, index and bitmap scans, hash joins, nested
   loops), so you can watch a query change plan after `CREATE INDEX CONCURRENTLY`. You can see who holds a lock in

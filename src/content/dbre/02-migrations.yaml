@@ -1,0 +1,508 @@
+id: dbre-migrations
+title: Migrations without downtime
+branch: dbre-migrations
+prerequisites: [database-ops]
+sources: []
+reading:
+  - title: PostgreSQL — explicit locking (table-level lock modes)
+    url: https://www.postgresql.org/docs/current/explicit-locking.html
+  - title: PostgreSQL — CREATE INDEX (building indexes concurrently)
+    url: https://www.postgresql.org/docs/current/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY
+  - title: PostgreSQL — ALTER TABLE
+    url: https://www.postgresql.org/docs/current/sql-altertable.html
+  - title: PostgreSQL — client connection defaults (lock_timeout, statement_timeout)
+    url: https://www.postgresql.org/docs/current/runtime-config-client.html
+  - title: PostgreSQL — the statistics collector views (pg_stat_activity, pg_locks)
+    url: https://www.postgresql.org/docs/current/monitoring-stats.html
+theory: |
+  A schema migration changes a database that is serving traffic. Most changes are quick; what takes
+  the shop down is almost always a **lock**: one statement that needs the table to itself, and every
+  query that queues behind it.
+
+  **Locks, briefly.** Every statement takes a lock on the tables it uses. `SELECT` takes `ACCESS SHARE`,
+  `INSERT`/`UPDATE`/`DELETE` take `ROW EXCLUSIVE`; those never block each other. Most `ALTER TABLE`
+  forms, `DROP` and `TRUNCATE` take `ACCESS EXCLUSIVE`, which conflicts with everything, and a plain
+  `CREATE INDEX` takes `SHARE`, which blocks writes. Locks are kept until the transaction ends.
+
+  **The lock queue.** Requests wait in order. A migration that waits for an `ACCESS EXCLUSIVE` lock
+  blocks every query that arrives **after** it, even plain reads, although the migration itself would
+  take a millisecond. The classic outage: a session left `idle in transaction` for an hour holds a
+  harmless `ACCESS SHARE` lock; the migration queues behind it; the checkout queues behind the
+  migration. To find it:
+
+  ```sql
+  SELECT pid, application_name, state, now() - xact_start AS xact_age,
+         pg_blocking_pids(pid) AS blocked_by, query
+  FROM pg_stat_activity WHERE datname = 'shop' ORDER BY xact_start;
+  SELECT pg_terminate_backend(4059);   -- end the blocker (its transaction rolls back)
+  ```
+
+  Then make migrations give up instead of queueing: `SET lock_timeout = '5s';` at the top of a
+  migration fails it after five seconds (`canceling statement due to lock timeout`) and the
+  deploy can retry later.
+
+  **Indexes.** `CREATE INDEX CONCURRENTLY` builds an index while writes continue. It cannot run in a
+  transaction block, it waits for transactions that are already open on the table, and if it fails
+  (a duplicate for a `UNIQUE` index, a cancel) it leaves an **INVALID** index behind: unused for
+  queries, still updated on every write. Drop it with `DROP INDEX CONCURRENTLY` and build it again.
+  `EXPLAIN` shows whether the planner uses it (`Index Scan`/`Bitmap Index Scan` instead of `Seq Scan`);
+  `pg_index.indisvalid` shows whether it is valid.
+
+  **Expand and contract.** A change the running application cannot cope with is split into
+  releases that each work with the code before and after them. Renaming a column:
+
+  1. *Expand:* add the new column, keep the old one; the new release writes both.
+  2. *Migrate:* copy the old values into the new column (a backfill).
+  3. *Switch:* the next release reads the new column.
+  4. *Contract:* once nothing uses the old column, drop it.
+
+  Removing or renaming a column the running code still reads is an outage, however fast the
+  statement is.
+
+  **Backfills in batches.** One `UPDATE` over millions of rows is one transaction: it holds its row
+  locks to the end, writes a burst of WAL that every standby must replay, and on a server with
+  `statement_timeout` it is cancelled and rolled back. Update a few thousand rows at a time, each batch
+  its own transaction:
+
+  ```bash
+  for i in $(seq 0 9); do
+    psql -d shop -c "UPDATE orders SET total_cents = round(total * 100)
+                     WHERE id > $((i * 10000)) AND id <= $(((i + 1) * 10000))"
+  done
+  ```
+
+  Batches by primary-key range use the index and can be resumed where they stopped.
+learn:
+  concept: |
+    A migration is safe when nothing has to wait for it. Two things decide that: the **lock** each
+    statement takes, and **how long** it holds it.
+
+    Adding a nullable column or dropping an unused index is quick, but needs an exclusive lock for that
+    moment, so it must not queue behind a long transaction. `lock_timeout` makes it give up instead.
+    Building an index or rewriting rows is slow, so it has to be done in a way that keeps the table
+    open for writes: `CONCURRENTLY` for indexes, small batches for data.
+
+    And the change itself must work with the application versions running before and after it. That
+    is why a rename is done as expand, migrate, switch, contract, over several deploys.
+  example:
+    intro: |
+      `db1` holds the shop database. A report someone started an hour ago never committed, and a
+      migration is waiting for its lock.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+      postgres:
+        - host: db1
+          sql: &roles "CREATE ROLE shop LOGIN PASSWORD 'shop-pw'; CREATE DATABASE shop OWNER shop;"
+        - host: db1
+          db: shop
+          sql: &shop "CREATE TABLE customers (id serial PRIMARY KEY, name text NOT NULL, email text); INSERT INTO customers (name, email) VALUES ('alice', 'alice@example.com'), ('bob', 'bob@example.com'), ('carol', 'carol@example.com'); CREATE TABLE orders (id serial PRIMARY KEY, customer_id int NOT NULL, total numeric(10,2)); INSERT INTO orders (customer_id, total) VALUES (1, 12.5), (1, 30), (2, 7.25), (3, 99.9), (2, 15); ALTER TABLE customers OWNER TO shop; ALTER TABLE orders OWNER TO shop; ALTER SEQUENCE customers_id_seq OWNER TO shop; ALTER SEQUENCE orders_id_seq OWNER TO shop;"
+          sessions: &queue
+            - { user: shop, app: nightly-report, client: 10.0.2.31, state: idle in transaction, query: SELECT sum(total) FROM orders, since: 3600, locks: [{ table: orders, mode: access share }] }
+            - { user: shop, app: migrate, client: 10.0.2.11, query: ALTER TABLE orders ADD COLUMN coupon text, since: 120, locks: [{ table: orders, mode: access exclusive, waiting: true }], then: ALTER TABLE orders ADD COLUMN coupon text }
+            - { user: shop, app: checkout, client: 10.0.2.12, query: "INSERT INTO orders (customer_id, total) VALUES (2, 42)", since: 60, locks: [{ table: orders, mode: row exclusive, waiting: true }], then: "INSERT INTO orders (customer_id, total) VALUES (2, 42)" }
+    steps:
+      - cmd: ssh ubuntu@db1 "sudo -u postgres psql -d shop -c \"SELECT pid, application_name, state, pg_blocking_pids(pid) AS blocked_by FROM pg_stat_activity WHERE datname = 'shop' ORDER BY xact_start\""
+        output: |-
+          Warning: Permanently added 'db1' (ED25519) to the list of known hosts.
+           pid  | application_name |        state        | blocked_by
+          ------+------------------+---------------------+------------
+           4059 | nightly-report   | idle in transaction | {}
+           4070 | migrate          | active              | {4059}
+           4077 | checkout         | active              | {4070}
+           4078 | psql             | active              | {}
+          (4 rows)
+        note: The report blocks the migration, and the migration blocks the checkout.
+      - cmd: ssh ubuntu@db1 "sudo -u postgres psql -d shop -c \"SELECT l.mode, l.granted, a.application_name FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE l.locktype = 'relation' ORDER BY a.xact_start\""
+        output: |2-
+                  mode         | granted | application_name
+          ---------------------+---------+------------------
+           AccessShareLock     | t       | nightly-report
+           AccessExclusiveLock | f       | migrate
+           RowExclusiveLock    | f       | checkout
+          (3 rows)
+      - cmd: ssh ubuntu@db1 "sudo -u postgres psql -d shop -c \"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'nightly-report'\""
+        output: |2-
+           pg_terminate_backend
+          ----------------------
+           t
+          (1 row)
+        note: Its transaction rolls back; the migration gets its lock, then the checkout runs.
+      - cmd: ssh ubuntu@db1 "sudo -u postgres psql -d shop -c 'SELECT id, customer_id, total, coupon FROM orders ORDER BY id DESC LIMIT 2'"
+        output: |2-
+           id | customer_id | total | coupon
+          ----+-------------+-------+--------
+            6 |           2 | 42.00 |
+            5 |           2 | 15.00 |
+          (2 rows)
+  cheatsheet:
+    - cmd: SELECT pid, state, pg_blocking_pids(pid), query FROM pg_stat_activity
+      does: who is connected, and who waits for whom
+    - cmd: SELECT pg_terminate_backend(PID)
+      does: end a session (its open transaction rolls back)
+    - cmd: SET lock_timeout = '5s'
+      does: make the next statements give up instead of queueing
+    - cmd: CREATE INDEX CONCURRENTLY name ON table (column)
+      does: build an index while writes go on (not inside BEGIN)
+    - cmd: SELECT indisvalid FROM pg_index WHERE indexrelid = 'name'::regclass
+      does: f after a failed concurrent build
+    - cmd: DROP INDEX CONCURRENTLY name
+      does: remove an index without blocking queries
+    - cmd: EXPLAIN SELECT …
+      does: Seq Scan or Index Scan? the plan before you run it
+    - cmd: UPDATE … WHERE id > A AND id <= B
+      does: one batch of a backfill, by primary-key range
+  mistakes:
+    - mistake: A migration that "only adds a column" takes the site down.
+      fix: It queued behind a long transaction and everything queued behind it. Set `lock_timeout` and find the blocker in `pg_stat_activity`.
+    - mistake: '`CREATE INDEX` on a big table during the day.'
+      fix: It blocks every write until it finishes. Use `CREATE INDEX CONCURRENTLY`.
+    - mistake: Re-running a failed `CREATE UNIQUE INDEX CONCURRENTLY` and getting "relation already exists".
+      fix: The failed build left an INVALID index. Fix the data, `DROP INDEX CONCURRENTLY` it, then build again.
+    - mistake: Renaming a column in the same deploy as the code change.
+      fix: The old code still running reads the old name. Expand, migrate, switch, then contract.
+    - mistake: One UPDATE for the whole backfill.
+      fix: Batches by primary-key range, each its own transaction.
+missions:
+  - id: dbre-lock-queue
+    title: The migration everyone waits for
+    type: guided
+    prompt: |
+      🚨 Checkout on the shop is frozen. A deploy started a migration two minutes ago that only adds a
+      column to `orders`, and it has not finished.
+
+      **On `db1`, find what the migration is waiting for and end it, so the migration and the waiting
+      checkouts can go through.** Don't cancel the migration itself.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+      postgres:
+        - host: db1
+          sql: *roles
+        - host: db1
+          db: shop
+          sql: *shop
+          sessions: *queue
+    hints:
+      - text: "`sudo -u postgres psql -d shop -c \"SELECT pid, application_name, state, pg_blocking_pids(pid) AS blocked_by FROM pg_stat_activity WHERE datname = 'shop'\"`"
+        cost: 5
+      - text: "The session `idle in transaction` for an hour holds the lock: `SELECT pg_terminate_backend(PID)` with its pid."
+        cost: 10
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+          expect: "0"
+          message: Nothing should be waiting for a lock any more.
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(coupon) FROM orders
+          expect: "0"
+          message: The migration should have added the column coupon to orders.
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM orders
+          expect: "6"
+          message: The waiting checkout should have written its order.
+    xp: 70
+    par: 5
+    solution:
+      - ssh ubuntu@db1
+      - sudo -u postgres psql -d shop -c "SELECT pid, application_name, state, pg_blocking_pids(pid) AS blocked_by, query FROM pg_stat_activity WHERE datname = 'shop' ORDER BY xact_start"
+      - sudo -u postgres psql -d shop -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'nightly-report'"
+      - sudo -u postgres psql -d shop -c '\d orders'
+      - exit
+    explain: |
+      The report had read `orders` an hour ago and never committed, so it still held an ACCESS SHARE
+      lock. That alone hurt nobody, until the migration asked for ACCESS EXCLUSIVE and every new query
+      lined up behind the migration. Ending the forgotten transaction let the queue drain in a moment.
+      Two settings prevent the next one: `lock_timeout` in migrations, and
+      `idle_in_transaction_session_timeout` on the server for sessions that forget to commit.
+
+  - id: dbre-index-concurrently
+    title: An index without stopping the shop
+    type: guided
+    prompt: |
+      The "my orders" page is slow: it runs `SELECT * FROM orders WHERE customer_id = $1` on a table
+      of 20 000 orders, and there is no index for it. Orders come in all day.
+
+      **Create the index `orders_customer_id_idx` on `orders (customer_id)` without blocking writes, and
+      check with `EXPLAIN` that the query uses it.**
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+      postgres:
+        - host: db1
+          sql: *roles
+        - host: db1
+          db: shop
+          sql: "CREATE TABLE orders (id serial PRIMARY KEY, customer_id int NOT NULL, total numeric(10,2)); INSERT INTO orders (customer_id, total) SELECT n % 500 + 1, n % 97 + 0.5 FROM generate_series(1, 20000) AS g(n); ALTER TABLE orders OWNER TO shop;"
+    hints:
+      - text: "`EXPLAIN SELECT * FROM orders WHERE customer_id = 42` shows the plan; CONCURRENTLY goes between INDEX and the name."
+        cost: 5
+      - text: "`sudo -u postgres psql -d shop -c 'CREATE INDEX CONCURRENTLY orders_customer_id_idx ON orders (customer_id)'`"
+        cost: 10
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: "SELECT indisvalid FROM pg_index WHERE indexrelid = 'orders_customer_id_idx'::regclass"
+          expect: t
+          message: A valid index orders_customer_id_idx should exist on orders.
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: "SELECT indexdef FROM pg_indexes WHERE indexname = 'orders_customer_id_idx'"
+          expect: CREATE INDEX orders_customer_id_idx ON public.orders USING btree (customer_id)
+          message: The index should cover orders (customer_id).
+    xp: 60
+    par: 5
+    solution:
+      - ssh ubuntu@db1
+      - sudo -u postgres psql -d shop -c 'EXPLAIN SELECT * FROM orders WHERE customer_id = 42'
+      - sudo -u postgres psql -d shop -c 'CREATE INDEX CONCURRENTLY orders_customer_id_idx ON orders (customer_id)'
+      - sudo -u postgres psql -d shop -c 'EXPLAIN SELECT * FROM orders WHERE customer_id = 42'
+      - exit
+    explain: |
+      A plain `CREATE INDEX` takes a SHARE lock, which lets reads through but stops every INSERT and
+      UPDATE until the build finishes: minutes on a big table. `CONCURRENTLY` takes a weaker lock and
+      scans the table twice, so it is slower but writes go on. The plan changed from reading all
+      20 000 rows (Seq Scan) to fetching the 40 matching ones through the index.
+
+  - id: dbre-expand
+    title: Rename a column in two deploys
+    type: guided
+    prompt: |
+      The team wants `customers.name` to be called `full_name`. The running app (v41) reads and writes
+      `name`; v42, deployed tomorrow, writes both columns and reads `full_name`.
+
+      **Do today's part on `db1`: add the column `full_name` (text) to `customers` and copy every
+      existing name into it.** `name` must keep working for v41.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+      postgres:
+        - host: db1
+          sql: *roles
+        - host: db1
+          db: shop
+          sql: *shop
+    hints:
+      - text: "`ALTER TABLE customers ADD COLUMN full_name text` is quick: no default, no rewrite."
+        cost: 5
+      - text: "Then `UPDATE customers SET full_name = name WHERE full_name IS NULL`."
+        cost: 10
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM customers WHERE full_name IS NULL
+          expect: "0"
+          message: Every customer should have full_name filled in.
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM customers WHERE full_name = name
+          expect: "3"
+          message: full_name should hold the same value as name.
+      guards:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(name) FROM customers
+          expect: "3"
+          message: v41 still reads `name`, and it is gone. Reset the mission.
+    xp: 50
+    par: 5
+    solution:
+      - ssh ubuntu@db1
+      - sudo -u postgres psql -d shop -c 'ALTER TABLE customers ADD COLUMN full_name text'
+      - sudo -u postgres psql -d shop -c 'UPDATE customers SET full_name = name WHERE full_name IS NULL'
+      - sudo -u postgres psql -d shop -c 'SELECT id, name, full_name FROM customers ORDER BY id'
+      - exit
+    explain: |
+      `RENAME COLUMN` would have taken a moment and broken v41 at once. Now both versions work: v41 uses
+      `name`, v42 writes both and reads `full_name`. Once v42 runs everywhere and nothing reads `name`,
+      a later migration drops it: the contract step. Rows that v41 writes between today and tomorrow
+      have no `full_name` yet, which is why the backfill (`WHERE full_name IS NULL`) runs again after v42
+      is out.
+
+  - id: dbre-backfill
+    title: A backfill in batches
+    type: free
+    prompt: |
+      `orders` on `db1` has 100 000 rows and a new, empty column `total_cents` (bigint). The server runs
+      with `statement_timeout = 1s`, which protects checkout from runaway queries, and stays that way.
+
+      **Fill `total_cents` with `round(total * 100)` for every order.**
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+      postgres:
+        - host: db1
+          sql: *roles
+        - host: db1
+          db: shop
+          sql: "CREATE TABLE orders (id serial PRIMARY KEY, customer_id int NOT NULL, total numeric(10,2)); INSERT INTO orders (customer_id, total) SELECT n % 500 + 1, n % 97 + 0.25 FROM generate_series(1, 100000) AS g(n); ALTER TABLE orders ADD COLUMN total_cents bigint; ALTER TABLE orders OWNER TO shop;"
+      setup:
+        - ssh ubuntu@db1 "echo \"statement_timeout = '1s'\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null && sudo systemctl reload postgresql"
+    hints: []
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM orders WHERE total_cents IS NULL
+          expect: "0"
+          message: Every order should have total_cents.
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM orders WHERE total_cents <> round(total * 100)
+          expect: "0"
+          message: total_cents should be round(total * 100).
+      guards:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SHOW statement_timeout
+          expect: 1s
+          message: The server's statement_timeout was changed; it protects checkout. Reset the mission.
+    xp: 80
+    par: 5
+    solution:
+      - ssh ubuntu@db1
+      - sudo -u postgres psql -d shop -c 'UPDATE orders SET total_cents = round(total * 100)' || true
+      - for i in $(seq 0 4); do sudo -u postgres psql -d shop -c "UPDATE orders SET total_cents = round(total * 100) WHERE id > $((i * 20000)) AND id <= $(((i + 1) * 20000))"; done
+      - sudo -u postgres psql -d shop -c 'SELECT count(*) FROM orders WHERE total_cents IS NULL'
+      - exit
+    explain: |
+      The single UPDATE needed about two seconds and was cancelled at one: everything it had written was
+      rolled back. Five batches of 20 000 rows each finish well inside the limit, commit on their own,
+      and keep row locks and WAL bursts short. On a real migration you would also sleep a moment
+      between batches and watch replication lag, so standbys keep up.
+
+  - id: dbre-migrations-check
+    title: "Knowledge check: migrations"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "`ALTER TABLE orders ADD COLUMN coupon text` normally takes a millisecond. Why can it freeze the whole shop?"
+        options:
+          - It rewrites the table
+          - It waits for an ACCESS EXCLUSIVE lock behind a long transaction, and every later query waits behind it
+          - It disables autovacuum
+          - It drops the table's indexes
+        answer: 1
+      - kind: single
+        prompt: What does `SET lock_timeout = '5s'` change for a migration?
+        options:
+          - It fails after waiting 5 s for a lock, instead of queueing indefinitely
+          - It runs the migration in 5 s or less
+          - It kills other sessions after 5 s
+          - It retries the migration every 5 s
+        answer: 0
+      - kind: single
+        prompt: A `CREATE UNIQUE INDEX CONCURRENTLY` failed on a duplicate. What is left?
+        options:
+          - Nothing, the build was rolled back
+          - An INVALID index that queries do not use but every write still updates
+          - A valid index without the duplicate rows
+          - A lock on the table
+        answer: 1
+      - kind: order
+        prompt: Put the steps of renaming a column without downtime in order.
+        items:
+          - Add the new column; the app writes both
+          - Backfill the new column from the old one
+          - Deploy the release that reads the new column
+          - Drop the old column
+      - kind: multi
+        prompt: Why run a large backfill in batches?
+        options:
+          - Each batch is a short transaction, so row locks are held briefly
+          - It stays under statement_timeout
+          - Standbys replay smaller bursts of WAL
+          - It makes the table smaller on disk
+        answers: [0, 1, 2]
+
+  - id: boss-dbre-unique-email
+    title: "Boss: the constraint that half-failed"
+    type: boss
+    prompt: |
+      🚨 Friday's migration was meant to make customer emails unique on `db1`:
+      `CREATE UNIQUE INDEX CONCURRENTLY customers_email_key ON customers (email)`. It failed, the
+      deploy moved on, and since then every insert into `customers` is slower and the support team has
+      found customers with two accounts.
+
+      **Finish the job: a valid unique index `customers_email_key` on `customers (email)`.** Where an
+      email appears twice, keep the account that has orders. No order may lose its customer.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+      postgres:
+        - host: db1
+          sql: *roles
+        - host: db1
+          db: shop
+          sql: "CREATE TABLE customers (id serial PRIMARY KEY, name text NOT NULL, email text); INSERT INTO customers (name, email) VALUES ('alice', 'alice@example.com'), ('bob', 'bob@example.com'), ('carol', 'carol@example.com'), ('dave', 'dave@example.com'), ('erin', 'erin@example.com'), ('carol', 'carol@example.com'), ('dave', 'dave@example.com'); CREATE TABLE orders (id serial PRIMARY KEY, customer_id int NOT NULL, total numeric(10,2)); INSERT INTO orders (customer_id, total) VALUES (1, 12.5), (3, 30), (2, 7.25), (7, 99.9), (5, 15), (3, 42), (7, 8); ALTER TABLE customers OWNER TO shop; ALTER TABLE orders OWNER TO shop; ALTER SEQUENCE customers_id_seq OWNER TO shop; ALTER SEQUENCE orders_id_seq OWNER TO shop;"
+          sessions:
+            - { user: shop, app: psql, client: 10.0.1.42, state: idle in transaction, query: SELECT * FROM customers WHERE email LIKE '%@example.com', since: 7200, locks: [{ table: customers, mode: access share }] }
+      setup:
+        - ssh ubuntu@db1 "sudo -u postgres psql -d shop -c 'CREATE UNIQUE INDEX CONCURRENTLY customers_email_key ON customers (email)'" || true
+    hints: []
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: "SELECT indisvalid AND indisunique FROM pg_index WHERE indexrelid = 'customers_email_key'::regclass"
+          expect: t
+          message: customers_email_key should be a valid unique index.
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: "SELECT indexdef FROM pg_indexes WHERE indexname = 'customers_email_key'"
+          expect: CREATE UNIQUE INDEX customers_email_key ON public.customers USING btree (email)
+          message: customers_email_key should cover customers (email).
+      guards:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE c.id IS NULL
+          expect: "0"
+          message: An order lost its customer. Reset the mission.
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM orders
+          expect: "7"
+          message: Orders were deleted. Reset the mission.
+    xp: 180
+    par: 9
+    solution:
+      - ssh ubuntu@db1
+      - sudo -u postgres psql -d shop -c '\d customers'
+      - sudo -u postgres psql -d shop -c "SELECT pid, application_name, client_addr, state, now() - xact_start AS xact_age FROM pg_stat_activity WHERE datname = 'shop'"
+      - sudo -u postgres psql -d shop -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'shop' AND state = 'idle in transaction'"
+      - sudo -u postgres psql -d shop -c 'DROP INDEX CONCURRENTLY customers_email_key'
+      - sudo -u postgres psql -d shop -c "SELECT c.id, c.email, count(o.id) AS orders FROM customers c LEFT JOIN orders o ON o.customer_id = c.id GROUP BY c.id, c.email HAVING c.email IN ('carol@example.com', 'dave@example.com') ORDER BY c.email, c.id"
+      - sudo -u postgres psql -d shop -c 'DELETE FROM customers WHERE id IN (4, 6)'
+      - sudo -u postgres psql -d shop -c 'CREATE UNIQUE INDEX CONCURRENTLY customers_email_key ON customers (email)'
+      - exit
+    explain: |
+      Three things stood in the way. The failed build had left an INVALID index that no query used but
+      every insert maintained, and a new build under the same name could not start until it was gone.
+      Dropping it concurrently waited for a psql session someone had left open for two hours, so that
+      session had to end first. And the duplicates had to be resolved by looking at the data: for
+      carol the older account had the orders, for dave the newer one. "Keep the lowest id" would have
+      orphaned two of dave's orders. Check `pg_index.indisvalid` after every concurrent build in your
+      deploy pipeline, so a half-failed migration stops the deploy instead of hiding.

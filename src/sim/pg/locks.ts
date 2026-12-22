@@ -29,13 +29,23 @@ export function lockMode(words: string): LockMode {
 }
 
 /** The time a blocked statement may wait: the smaller of lock_timeout and statement_timeout (ms, 0 = none). */
+/** A time setting (lock_timeout, statement_timeout) in ms: the session's SET, else postgresql.conf; 0 = off. */
+export function settingMs(s: Session, k: string): number {
+  const v = s.settings?.[k] ?? s.cluster.loaded.conf?.[k] ?? '0';
+  if (/^\d+$/.test(v)) return Number(v);
+  const sec = intervalSeconds(v.replace(/(\d)(ms|s|min|h|d)$/, '$1 $2'));
+  return sec === null ? 0 : sec * 1000;
+}
+
+/** A statement that writes `rows` rows takes about 20 µs a row (heap, WAL, index entries); past statement_timeout it is cancelled. */
+export const WRITE_MS_PER_ROW = 0.02;
+export function checkWriteTime(s: Session, rows: number): void {
+  const limit = settingMs(s, 'statement_timeout');
+  if (limit && rows * WRITE_MS_PER_ROW > limit) throw new SqlError('canceling statement due to statement timeout');
+}
+
 function timeoutMs(s: Session): { ms: number; which: 'lock' | 'statement' } | null {
-  const ms = (k: string) => {
-    const v = s.settings?.[k] ?? s.cluster.loaded.conf?.[k] ?? '0';
-    if (/^\d+$/.test(v)) return Number(v);
-    const sec = intervalSeconds(v.replace(/(\d)(ms|s|min|h|d)$/, '$1 $2'));
-    return sec === null ? 0 : sec * 1000;
-  };
+  const ms = (k: string) => settingMs(s, k);
   const lock = ms('lock_timeout'), stmt = ms('statement_timeout');
   if (!lock && !stmt) return null;
   if (lock && (!stmt || lock <= stmt)) return { ms: lock, which: 'lock' };

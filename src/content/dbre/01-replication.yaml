@@ -1,0 +1,500 @@
+id: dbre-replication
+title: Replication and failover
+branch: dbre-replication
+prerequisites: [database-ops]
+sources: []
+reading:
+  - title: PostgreSQL — log-shipping standby servers (streaming replication)
+    url: https://www.postgresql.org/docs/current/warm-standby.html
+  - title: PostgreSQL — pg_basebackup
+    url: https://www.postgresql.org/docs/current/app-pgbasebackup.html
+  - title: PostgreSQL — replication slots
+    url: https://www.postgresql.org/docs/current/warm-standby.html#STREAMING-REPLICATION-SLOTS
+  - title: PostgreSQL — failover
+    url: https://www.postgresql.org/docs/current/warm-standby-failover.html
+  - title: PostgreSQL — monitoring statistics (pg_stat_replication)
+    url: https://www.postgresql.org/docs/current/monitoring-stats.html
+theory: |
+  A single database server is a single point of failure: when its disk or its machine dies, the
+  application stops, and every write since the last backup is gone. **Streaming replication** keeps a
+  second server, the **standby**, a few milliseconds behind the **primary**, ready to take over.
+
+  **How it works.** Every change PostgreSQL makes is first written to its write-ahead log (WAL). A
+  standby connects to the primary with a special *replication connection* and asks for the WAL from a
+  position on: the primary's *walsender* streams it, the standby's *walreceiver* writes it, and the
+  standby **replays** it into its own copy of the data. Positions in the WAL are **LSNs** such as
+  `0/3000148`; the difference between two LSNs is a number of bytes.
+
+  **Building a standby** takes three things on the primary and one command on the standby:
+
+  ```bash
+  # on the primary
+  sudo -u postgres psql -c "CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD '…'"
+  echo 'host replication replicator 10.0.2.22/32 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf
+  # listen_addresses must include the network (a restart), pg_hba.conf needs a reload
+
+  # on the standby: an empty data directory, then a copy of the primary's
+  sudo systemctl stop postgresql
+  sudo rm -rf /var/lib/postgresql/16/main
+  sudo -u postgres PGPASSWORD=… pg_basebackup -h db1 -U replicator \
+      -D /var/lib/postgresql/16/main -R -C -S db2
+  sudo systemctl start postgresql
+  ```
+
+  - In `pg_hba.conf`, the database column `replication` is the only one that matches replication
+    connections: `all` does not.
+  - `pg_basebackup` copies the whole cluster while the primary keeps running. It runs as `postgres`,
+    so the files belong to the user that will start the server; a copy made as root will not start
+    ("data directory has wrong ownership").
+  - `-R` writes `standby.signal` and `primary_conninfo` (how to reach the primary) into
+    `postgresql.auto.conf`. `-C -S db2` creates a **replication slot** named `db2` on the primary.
+  - On Ubuntu, `postgresql.conf` and `pg_hba.conf` live in `/etc/postgresql/16/main`, outside the data
+    directory, so `pg_basebackup` does not copy them: the standby keeps its own.
+
+  **A standby is read-only.** `SELECT pg_is_in_recovery()` returns `t` there, and any write fails with
+  `cannot execute INSERT in a read-only transaction`. It can still serve reports.
+
+  **Watching it.** On the primary, `pg_stat_replication` has one row per standby: `state` (streaming),
+  `sent_lsn` and `replay_lsn`, and `replay_lag`, the time the standby is behind. Bytes behind:
+  `pg_wal_lsn_diff(sent_lsn, replay_lsn)`. On the standby, `pg_stat_wal_receiver` shows the connection, and
+  the log (`journalctl -u postgresql`) says why it is not streaming when it isn't.
+
+  **Slots.** A replication slot makes the primary keep every WAL segment its standby has not received
+  yet, so a standby that was down can catch up instead of being rebuilt. The price: a slot whose standby
+  never comes back keeps WAL **forever**, and the primary's disk fills up. `pg_replication_slots` shows
+  each slot, whether it is `active`, and its `restart_lsn`; retained bytes are
+  `pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)`. Drop a slot that is no longer used
+  (`SELECT pg_drop_replication_slot('name')`) and cap the damage with `max_slot_wal_keep_size` (a
+  reload).
+
+  **Failover.** When the primary is gone, **promote** the standby: `pg_ctlcluster 16 main promote`
+  (Ubuntu), `/usr/lib/postgresql/16/bin/pg_ctl promote -D /var/lib/postgresql/16/main` as `postgres`, or
+  `SELECT pg_promote()`. It stops replaying, starts a new **timeline**, deletes `standby.signal` and
+  accepts writes. Then:
+
+  1. Make it reachable for the application: its own `listen_addresses` and `pg_hba.conf` lines.
+  2. Point the application at it (a config value, a DNS name, a virtual IP).
+  3. Never let the old primary come back as a primary: two servers taking writes ("split brain") is
+     worse than downtime. It returns as a new standby, rebuilt from the new primary.
+
+  Replication is not a backup: a `DROP TABLE` on the primary is replayed on the standby a millisecond
+  later. Keep the backups from the previous lesson.
+learn:
+  concept: |
+    A standby is a second PostgreSQL server that receives the primary's write-ahead log (WAL) over a
+    replication connection and replays it. It is a copy of the whole cluster, minutes or milliseconds
+    behind, and it answers read-only queries.
+
+    Three views tell you whether it works. On the primary, `pg_stat_replication` lists each connected
+    standby with how far it got (`sent_lsn`, `replay_lsn`, `replay_lag`). `pg_replication_slots` lists
+    the slots that make the primary keep WAL for a standby, and whether someone is using each one. On
+    the standby, `pg_is_in_recovery()` is true until it is promoted.
+
+    When the primary dies, you promote the standby and send the application to it. The work that
+    makes this fast happens before: a standby that is known to stream, a runbook, and one setting
+    the application reads.
+  example:
+    intro: |
+      `db1` is the primary of the shop database and `db2` streams from it through the slot `db2`.
+      Look at the pair from both sides.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+        - { hostname: db2, ip: 10.0.2.22, packages: [postgresql] }
+      postgres: &shopdb
+        - host: db1
+          sql: "CREATE ROLE shop LOGIN PASSWORD 'shop-pw'; CREATE DATABASE shop OWNER shop;"
+        - host: db1
+          db: shop
+          sql: "CREATE TABLE customers (id serial PRIMARY KEY, name text NOT NULL); INSERT INTO customers (name) VALUES ('alice'), ('bob'), ('carol'); CREATE TABLE orders (id serial PRIMARY KEY, customer_id int NOT NULL, total numeric(10,2)); INSERT INTO orders (customer_id, total) VALUES (1, 12.5), (1, 30), (2, 7.25), (3, 99.9), (2, 15); ALTER TABLE customers OWNER TO shop; ALTER TABLE orders OWNER TO shop;"
+      setup: &standby
+        - ssh ubuntu@db1 "sudo -u postgres psql -q -c \"CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'rep-pw'\""
+        - ssh ubuntu@db1 "echo \"listen_addresses = '*'\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null"
+        - ssh ubuntu@db1 "echo 'host replication replicator 10.0.2.22/32 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null"
+        - ssh ubuntu@db1 "echo 'host shop shop 10.0.2.0/24 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null"
+        - ssh ubuntu@db1 "sudo systemctl restart postgresql"
+        - ssh ubuntu@db2 "sudo systemctl stop postgresql && sudo rm -rf /var/lib/postgresql/16/main"
+        - ssh ubuntu@db2 "sudo -u postgres PGPASSWORD=rep-pw pg_basebackup -h db1 -U replicator -D /var/lib/postgresql/16/main -R -C -S db2"
+        - ssh ubuntu@db2 "sudo systemctl start postgresql"
+    steps:
+      - cmd: ssh ubuntu@db1 "sudo -u postgres psql -c 'SELECT application_name, client_addr, state, sent_lsn, replay_lsn, sync_state FROM pg_stat_replication'"
+        output: |2-
+           application_name | client_addr |   state   | sent_lsn  | replay_lsn | sync_state
+          ------------------+-------------+-----------+-----------+------------+------------
+           walreceiver      | 10.0.2.22   | streaming | 0/3000BD8 | 0/3000BD8  | async
+          (1 row)
+        note: One row per standby. Streaming, and replayed up to what was sent.
+      - cmd: ssh ubuntu@db1 "sudo -u postgres psql -c 'SELECT slot_name, active, restart_lsn FROM pg_replication_slots'"
+        output: |2-
+           slot_name | active | restart_lsn
+          -----------+--------+-------------
+           db2       | t      | 0/3000BD8
+          (1 row)
+      - cmd: ssh ubuntu@db2 "sudo -u postgres psql -d shop -c 'SELECT pg_is_in_recovery(), count(*) FROM orders'"
+        output: |2-
+           pg_is_in_recovery | count
+          -------------------+-------
+           t                 |     5
+          (1 row)
+        note: The standby has the same data and knows it is in recovery.
+      - cmd: ssh ubuntu@db2 "sudo -u postgres psql -d shop -c 'DELETE FROM orders'"
+        output: |-
+          ERROR:  cannot execute DELETE in a read-only transaction
+        note: Writes go to the primary only.
+      - cmd: ssh ubuntu@db2 "sudo cat /var/lib/postgresql/16/main/postgresql.auto.conf"
+        output: |-
+          # Do not edit this file manually!
+          # It will be overwritten by the ALTER SYSTEM command.
+          primary_conninfo = 'user=replicator password=rep-pw channel_binding=prefer host=db1 port=5432 sslmode=prefer sslcompression=0 sslcertmode=allow sslsni=1 ssl_min_protocol_version=TLSv1.2 gssencmode=prefer krbsrvname=postgres gssdelegation=0 target_session_attrs=any load_balance_hosts=disable'
+          primary_slot_name = 'db2'
+        note: What pg_basebackup -R wrote. The standby reads it at start and on reload.
+  cheatsheet:
+    - cmd: CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD '…'
+      does: a role that may open replication connections
+    - cmd: host replication replicator 10.0.2.22/32 scram-sha-256
+      does: the pg_hba.conf line a standby needs (the `replication` database column)
+    - cmd: sudo -u postgres pg_basebackup -h PRIMARY -U replicator -D DATADIR -R -C -S SLOT
+      does: copy the primary into an empty data directory, write standby.signal, create a slot
+    - cmd: SELECT pg_is_in_recovery()
+      does: t on a standby, f on a primary
+    - cmd: SELECT application_name, state, replay_lag FROM pg_stat_replication
+      does: on the primary, each standby and how far behind it is
+    - cmd: SELECT slot_name, active, restart_lsn FROM pg_replication_slots
+      does: slots and whether a standby is using them
+    - cmd: SELECT pg_drop_replication_slot('NAME')
+      does: drop a slot nobody uses (it frees the WAL it held)
+    - cmd: sudo pg_ctlcluster 16 main promote
+      does: turn a standby into a primary (Ubuntu)
+  mistakes:
+    - mistake: '`no pg_hba.conf entry for replication connection from host ...` with a line for database `all`.'
+      fix: Replication connections only match lines whose database column is `replication`.
+    - mistake: Running pg_basebackup as root, then the server will not start.
+      fix: Run it as postgres (`sudo -u postgres pg_basebackup …`), or `chown -R postgres:postgres` the data directory.
+    - mistake: A slot left behind by a replica that no longer exists.
+      fix: It keeps WAL until the disk is full. Drop it, and set `max_slot_wal_keep_size`.
+    - mistake: Treating the standby as the backup.
+      fix: A dropped table is dropped on the standby too. Keep pg_dump or base backups as well.
+    - mistake: Starting the old primary again after a failover.
+      fix: Rebuild it as a standby of the new primary; two primaries means two diverging databases.
+missions:
+  - id: dbre-standby
+    title: A standby on a second server
+    type: guided
+    prompt: |
+      The shop's database runs on `db1` alone. `db2` (10.0.2.22) has PostgreSQL installed and nothing
+      on it yet.
+
+      **Make `db2` a streaming standby of `db1`**: a role `replicator` with the password `rep-pw`
+      allowed to replicate from `db2` only, and a replication slot named `db2` on the primary.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+        - { hostname: db2, ip: 10.0.2.22, packages: [postgresql] }
+      postgres: *shopdb
+    hints:
+      - text: "On db1: `sudo -u postgres psql -c \"CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'rep-pw'\"`, `listen_addresses = '*'` in postgresql.conf, a `host replication replicator 10.0.2.22/32 scram-sha-256` line in pg_hba.conf, then a restart."
+        cost: 5
+      - text: "On db2: stop PostgreSQL, `sudo rm -rf /var/lib/postgresql/16/main`, then `sudo -u postgres PGPASSWORD=rep-pw pg_basebackup -h db1 -U replicator -D /var/lib/postgresql/16/main -R -C -S db2` and start it again."
+        cost: 10
+    validator:
+      checks:
+        - type: pgQuery
+          host: db2
+          db: postgres
+          sql: SELECT pg_is_in_recovery()
+          expect: t
+          message: db2 should run as a standby (standby.signal in its data directory).
+        - type: pgQuery
+          host: db1
+          db: postgres
+          sql: "SELECT count(*) FROM pg_stat_replication WHERE state = 'streaming'"
+          expect: "1"
+          message: db1 should stream WAL to one standby (pg_stat_replication).
+        - type: pgQuery
+          host: db1
+          db: postgres
+          sql: SELECT slot_name FROM pg_replication_slots WHERE active
+          expect: db2
+          message: The standby should use a replication slot named db2 on db1.
+        - type: pgQuery
+          host: db2
+          db: shop
+          sql: SELECT count(*) FROM orders
+          expect: "5"
+          message: db2 should have the shop's orders.
+    xp: 80
+    par: 15
+    solution:
+      - ssh ubuntu@db1
+      - sudo -u postgres psql -c "CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'rep-pw'"
+      - echo "listen_addresses = '*'" | sudo tee -a /etc/postgresql/16/main/postgresql.conf
+      - echo 'host replication replicator 10.0.2.22/32 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf
+      - sudo systemctl restart postgresql
+      - exit
+      - ssh ubuntu@db2
+      - sudo systemctl stop postgresql
+      - sudo rm -rf /var/lib/postgresql/16/main
+      - sudo -u postgres PGPASSWORD=rep-pw pg_basebackup -h db1 -U replicator -D /var/lib/postgresql/16/main -R -C -S db2
+      - sudo systemctl start postgresql
+      - sudo -u postgres psql -c 'SELECT pg_is_in_recovery()'
+      - exit
+    explain: |
+      The standby started from a copy of the primary and has streamed every change since. The role can
+      do nothing but replicate, and only from db2's address. The slot means a db2 that is down for an
+      hour catches up when it returns instead of needing a new base backup.
+
+  - id: dbre-slots
+    title: The slot that fills the disk
+    type: guided
+    prompt: |
+      The disk alert on `db1` keeps firing: `pg_wal` grows every hour. `db2` streams fine. Months ago
+      there was a second replica for reports; it was switched off, and nobody cleaned up after it.
+
+      **Find what keeps the WAL, remove it without touching `db2`'s slot, and cap how much WAL a slot
+      may ever hold at `10GB`** (`max_slot_wal_keep_size` in postgresql.conf).
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+        - { hostname: db2, ip: 10.0.2.22, packages: [postgresql] }
+      postgres: *shopdb
+      setup:
+        - ssh ubuntu@db1 "sudo -u postgres psql -q -c \"CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'rep-pw'\""
+        - ssh ubuntu@db1 "sudo -u postgres psql -q -c \"SELECT pg_create_physical_replication_slot('reports', true)\""
+        - ssh ubuntu@db1 "echo \"listen_addresses = '*'\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null"
+        - ssh ubuntu@db1 "echo 'host replication replicator 10.0.2.22/32 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null"
+        - ssh ubuntu@db1 "sudo systemctl restart postgresql"
+        - ssh ubuntu@db1 "sudo -u postgres psql -q -c 'SELECT pg_switch_wal() FROM generate_series(1, 120)'"
+        - ssh ubuntu@db2 "sudo systemctl stop postgresql && sudo rm -rf /var/lib/postgresql/16/main"
+        - ssh ubuntu@db2 "sudo -u postgres PGPASSWORD=rep-pw pg_basebackup -h db1 -U replicator -D /var/lib/postgresql/16/main -R -C -S db2"
+        - ssh ubuntu@db2 "sudo systemctl start postgresql"
+    hints:
+      - text: "`SELECT slot_name, active, pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained FROM pg_replication_slots` on db1."
+        cost: 5
+      - text: "`SELECT pg_drop_replication_slot('reports')`, then `max_slot_wal_keep_size = 10GB` in /etc/postgresql/16/main/postgresql.conf and `sudo systemctl reload postgresql`."
+        cost: 10
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: postgres
+          sql: SELECT string_agg(slot_name, ',') FROM pg_replication_slots
+          expect: db2
+          message: Only db2's slot should be left on db1.
+        - type: pgQuery
+          host: db1
+          db: postgres
+          sql: SHOW max_slot_wal_keep_size
+          expect: 10GB
+          message: db1 should run with max_slot_wal_keep_size = 10GB (postgresql.conf, then a reload).
+      guards:
+        - type: pgQuery
+          host: db1
+          db: postgres
+          sql: "SELECT count(*) FROM pg_replication_slots WHERE slot_name = 'db2'"
+          expect: "1"
+          message: You dropped db2's slot, the one the working standby uses. Reset the mission.
+    xp: 70
+    par: 7
+    solution:
+      - ssh ubuntu@db1
+      - sudo -u postgres psql -c 'SELECT slot_name, active, pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained FROM pg_replication_slots'
+      - sudo -u postgres psql -c "SELECT pg_drop_replication_slot('reports')"
+      - echo 'max_slot_wal_keep_size = 10GB' | sudo tee -a /etc/postgresql/16/main/postgresql.conf
+      - sudo systemctl reload postgresql
+      - sudo -u postgres psql -c 'SHOW max_slot_wal_keep_size'
+      - exit
+    explain: |
+      The `reports` slot was inactive and had held every WAL segment since the day its replica was
+      switched off. Dropping it lets PostgreSQL recycle that WAL at the next checkpoint. The cap is the
+      safety net: if a standby disappears again, the primary gives up on it after 10 GB instead of
+      filling its disk, and the standby will need a new base backup.
+
+  - id: dbre-failover
+    title: The primary is gone
+    type: guided
+    prompt: |
+      🚨 `db1`, the primary, stopped answering: its host had a hardware fault and will not be back
+      today. `db2` is its streaming standby. The application on `app1` reads its database host from
+      `/etc/shop/db.env`.
+
+      **Promote `db2`, let the shop app (role `shop`, password `shop-pw`, from the 10.0.2.0/24 subnet)
+      connect to it, and point the app at it.**
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql], downAfterSetup: true }
+        - { hostname: db2, ip: 10.0.2.22, packages: [postgresql] }
+        - hostname: app1
+          ip: 10.0.2.11
+          files:
+            /etc/shop/db.env: |
+              DB_HOST=db1
+              DB_NAME=shop
+              DB_USER=shop
+      postgres: *shopdb
+      setup: *standby
+    hints:
+      - text: "On db2: `sudo pg_ctlcluster 16 main promote`. The standby kept its own /etc/postgresql: it still listens on localhost only and has no line for the app."
+        cost: 5
+      - text: "`listen_addresses = '*'` and `host shop shop 10.0.2.0/24 scram-sha-256` on db2, restart, then `sed -i 's/^DB_HOST=db1$/DB_HOST=db2/' /etc/shop/db.env` on app1 (sudo)."
+        cost: 10
+    validator:
+      checks:
+        - type: pgQuery
+          host: db2
+          db: postgres
+          sql: SELECT pg_is_in_recovery()
+          expect: f
+          message: db2 should be promoted (pg_is_in_recovery() = f).
+        - type: pgConnect
+          host: db2
+          from: app1
+          db: shop
+          user: shop
+          password: shop-pw
+          message: The app on app1 should be able to connect to the shop database on db2.
+        - type: onHost
+          host: app1
+          check: { type: fileContains, path: /etc/shop/db.env, regex: "DB_HOST=db2\\b" }
+          message: /etc/shop/db.env on app1 should point the app at db2.
+    xp: 90
+    par: 10
+    solution:
+      - ssh ubuntu@db2
+      - sudo pg_ctlcluster 16 main promote
+      - echo "listen_addresses = '*'" | sudo tee -a /etc/postgresql/16/main/postgresql.conf
+      - echo 'host shop shop 10.0.2.0/24 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf
+      - sudo systemctl restart postgresql
+      - exit
+      - ssh ubuntu@app1 "sudo sed -i 's/^DB_HOST=db1$/DB_HOST=db2/' /etc/shop/db.env"
+      - ssh ubuntu@app1 "PGPASSWORD=shop-pw psql -h db2 -U shop -d shop -c 'SELECT count(*) FROM orders'"
+    explain: |
+      Promotion took a second; the rest was the part runbooks forget. The standby's own configuration
+      never had to accept the application, because nobody connected to it. Keep both servers'
+      `postgresql.conf` and `pg_hba.conf` alike (Ansible), or the first failover turns into a second
+      outage. When db1 is repaired, it comes back as a standby of db2, built with pg_basebackup.
+
+  - id: dbre-replication-check
+    title: "Knowledge check: replication"
+    type: quiz
+    prompt: Check the ideas before the boss fight.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "pg_hba.conf has `host all replicator 10.0.2.22/32 scram-sha-256`, yet pg_basebackup from 10.0.2.22 fails with \"no pg_hba.conf entry for replication connection\". Why?"
+        options:
+          - The password is wrong
+          - Replication connections only match lines whose database column is `replication`
+          - pg_hba.conf needs a restart, not a reload
+          - The replicator role must be a superuser
+        answer: 1
+      - kind: single
+        prompt: A slot shows `active = f` and its restart_lsn is 300 GB behind the current WAL position. What happens if nobody acts?
+        options:
+          - Nothing, inactive slots are ignored
+          - The primary keeps all that WAL, and more, until its disk fills up (unless max_slot_wal_keep_size is set)
+          - The standby is promoted automatically
+          - PostgreSQL drops the slot after a day
+        answer: 1
+      - kind: single
+        prompt: Someone ran `DROP TABLE orders` on the primary. Where do you get the table back?
+        options:
+          - From the standby, it still has it
+          - From a backup; the standby replayed the DROP a moment later
+          - From pg_replication_slots
+          - By promoting the standby
+        answer: 1
+      - kind: multi
+        prompt: The primary died and you promoted the standby. What else belongs to the failover?
+        options:
+          - Let the application's clients connect to the new primary (listen_addresses, pg_hba.conf)
+          - Point the application at the new primary
+          - Keep the old primary from starting as a primary again
+          - Start the old primary as soon as it boots, so both take writes
+        answers: [0, 1, 2]
+      - kind: single
+        prompt: "`SELECT pg_current_wal_lsn()` on a server answers `ERROR:  recovery is in progress`. What does that tell you?"
+        options:
+          - The server is a standby
+          - The WAL is corrupt
+          - The server is shutting down
+          - You need superuser rights
+        answer: 0
+
+  - id: boss-dbre-replica
+    title: "Boss: the replica nobody watched"
+    type: boss
+    prompt: |
+      🚨 Tonight's planned failover test is cancelled before it starts: the reporting team says `db2`,
+      the standby of `db1`, shows yesterday's numbers. Read `~/handover.md` first.
+
+      **Get `db2` streaming from `db1` again and caught up**, as a standby, through its slot `db2`,
+      without undoing the password rotation.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+        - { hostname: db2, ip: 10.0.2.22, packages: [postgresql] }
+      files:
+        /home/student/handover.md: |
+          # On-call handover
+
+          - Mon: SEC-114, the `replicator` password was rotated. New password: `rep-pw-2`
+            (keep it; the old one leaked in a CI log). Done on db1 only, primary is fine.
+          - Tue: tidied pg_hba.conf on db1 after the old reports replica (10.0.2.23) was switched off.
+          - Wed: nothing to report.
+      postgres: *shopdb
+      setup:
+        - ssh ubuntu@db1 "sudo -u postgres psql -q -c \"CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'rep-pw'\""
+        - ssh ubuntu@db1 "echo \"listen_addresses = '*'\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null"
+        - ssh ubuntu@db1 "echo 'host replication replicator 10.0.2.22/32 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null"
+        - ssh ubuntu@db1 "sudo systemctl restart postgresql"
+        - ssh ubuntu@db2 "sudo systemctl stop postgresql && sudo rm -rf /var/lib/postgresql/16/main"
+        - ssh ubuntu@db2 "sudo -u postgres PGPASSWORD=rep-pw pg_basebackup -h db1 -U replicator -D /var/lib/postgresql/16/main -R -C -S db2"
+        - ssh ubuntu@db2 "sudo systemctl start postgresql"
+        - ssh ubuntu@db1 "sudo -u postgres psql -q -c \"ALTER ROLE replicator PASSWORD 'rep-pw-2'\""
+        - ssh ubuntu@db1 "sudo sed -i 's#10.0.2.22/32#10.0.2.23/32#' /etc/postgresql/16/main/pg_hba.conf && sudo systemctl reload postgresql"
+        - ssh ubuntu@db2 "sudo systemctl restart postgresql"
+        - "ssh ubuntu@db1 \"sudo -u postgres psql -q -d shop -c 'INSERT INTO orders (customer_id, total) SELECT n % 3 + 1, n FROM generate_series(1, 40) AS g(n)'\""
+    hints: []
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: postgres
+          sql: "SELECT count(*) FROM pg_stat_replication WHERE state = 'streaming'"
+          expect: "1"
+          message: db1 should stream to its standby again (pg_stat_replication).
+        - type: pgQuery
+          host: db2
+          db: shop
+          sql: SELECT count(*) FROM orders
+          expect: "45"
+          message: db2 should have caught up with db1's orders.
+      guards:
+        - type: pgQuery
+          host: db2
+          db: postgres
+          sql: SELECT pg_is_in_recovery()
+          expect: t
+          message: You promoted db2, so the shop now has two primaries. Reset the mission.
+        - type: pgQuery
+          host: db1
+          db: postgres
+          sql: "SELECT count(*) FROM pg_replication_slots WHERE slot_name = 'db2'"
+          expect: "1"
+          message: The slot db2 is gone; the standby needs it. Reset the mission.
+    xp: 180
+    par: 9
+    solution:
+      - cat ~/handover.md
+      - ssh ubuntu@db2 "sudo journalctl -u postgresql -n 3 --no-pager"
+      - ssh ubuntu@db1 "sudo sed -i 's#10.0.2.23/32#10.0.2.22/32#' /etc/postgresql/16/main/pg_hba.conf && sudo systemctl reload postgresql"
+      - ssh ubuntu@db2 "sudo journalctl -u postgresql -n 1 --no-pager"
+      - ssh ubuntu@db2 "sudo sed -i 's/password=rep-pw /password=rep-pw-2 /' /var/lib/postgresql/16/main/postgresql.auto.conf && sudo systemctl reload postgresql"
+      - ssh ubuntu@db1 "sudo -u postgres psql -c 'SELECT application_name, client_addr, state, replay_lag FROM pg_stat_replication'"
+    explain: |
+      Two well-meant changes broke replication, and nothing paged anyone. The pg_hba.conf "tidy-up"
+      changed the wrong address, so db1 refused db2 before it even asked for a password. Behind it waited
+      the second error: db2 still sent the old password from `primary_conninfo`. A reload applies a new
+      `primary_conninfo` (PostgreSQL 13 and later), and the slot had kept every WAL segment db2 missed,
+      so it caught up without a new base backup. The real fix is an alert on `pg_stat_replication`
+      (no row, or a growing `replay_lag`), so the next one is found in minutes, not by the reporting team.

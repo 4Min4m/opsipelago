@@ -1,9 +1,9 @@
 /** Executes parsed SQL against a cluster as a role, with PostgreSQL's privilege rules and messages. */
 import { evalExpr, Row, stamp, test } from './expr';
 import { createIndex, dropIndex, uniqueViolation } from './indexes';
-import { acquire, lockMode } from './locks';
+import { acquire, checkWriteTime, lockMode } from './locks';
 import { countScans, explain } from './plan';
-import { backendHooks, endTransaction, LSN0 } from './txn';
+import { backendHooks, endTransaction, LSN0, walHooks } from './txn';
 import { select } from './select';
 import { parse, Privilege, splitStatements, SqlError, Stmt } from './sql';
 import type { Column, Database, PgCluster, Role, Table, Value } from './types';
@@ -239,6 +239,7 @@ export function execute(s: Session, st: Stmt): Result {
     const rows = Number(/ (\d+)$/.exec(r.tag ?? '')?.[1] ?? 1);
     s.cluster.wal = (s.cluster.wal ?? LSN0) + 152 + 72 * Math.max(1, rows);
     s.cluster.lastCommit = s.now;
+    for (const h of walHooks) h(s);
   }
   return r;
 }
@@ -305,9 +306,11 @@ function run(s: Session, st: Stmt): Result {
       acquire(s, t.name, 'RowExclusiveLock');
       let n = 0;
       const scope = t.columns.map((col) => ({ rel: t.name, table: t.name, col }));
-      for (const vals of t.rows) {
+      // A big UPDATE takes time: past statement_timeout it is cancelled and changes nothing.
+      const hit = st.where ? t.rows.filter((vals) => test(s, st.where!, { scope, vals })) : t.rows;
+      checkWriteTime(s, hit.length);
+      for (const vals of hit) {
         const r: Row = { scope, vals };
-        if (st.where && !test(s, st.where, r)) continue;
         for (const [c, e] of st.sets) {
           const i = t.columns.findIndex((x) => x.name === c);
           if (i < 0) throw new SqlError(`column "${c}" of relation "${t.name}" does not exist`);
@@ -324,7 +327,9 @@ function run(s: Session, st: Stmt): Result {
       acquire(s, t.name, 'RowExclusiveLock');
       const before = t.rows.length;
       const scope = t.columns.map((col) => ({ rel: t.name, table: t.name, col }));
-      t.rows = t.rows.filter((vals) => st.where && !test(s, st.where, { scope, vals }));
+      const kept = t.rows.filter((vals) => st.where && !test(s, st.where, { scope, vals }));
+      checkWriteTime(s, before - kept.length);
+      t.rows = kept;
       return { tag: `DELETE ${before - t.rows.length}` };
     }
     case 'truncate':

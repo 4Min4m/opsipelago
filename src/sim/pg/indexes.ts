@@ -77,6 +77,8 @@ export function dropIndex(s: Session, st: Extract<Stmt, { kind: 'dropIndex' }>):
     if (n === `${t.name}_pkey`) throw new SqlError(`cannot drop index ${n} because constraint ${n} on table ${t.name} requires it`, undefined, `You can drop constraint ${n} on table ${t.name} instead.`);
     if (!s.role.superuser && t.owner !== s.role.name) throw new SqlError(`must be owner of index ${n}`);
     acquire(s, t.name, st.concurrently ? 'ShareUpdateExclusiveLock' : 'AccessExclusiveLock');
+    // CONCURRENTLY does not block other sessions, but waits until every transaction that touched the table has ended.
+    if (st.concurrently) waitForOlderTransactions(s, t.name);
     t.indexes = (t.indexes ?? []).filter((i) => i.name !== n);
   }
   return { tag: 'DROP INDEX' };
@@ -126,6 +128,17 @@ systemRelations.pg_indexes = (s) => ({
 systemRelations.pg_stat_user_indexes = (s) => ({
   columns: [['relid', 'oid'], ['indexrelid', 'oid'], ['schemaname', 'name'], ['relname', 'name'], ['indexrelname', 'name'], ['idx_scan', 'bigint'], ['idx_tup_read', 'bigint'], ['idx_tup_fetch', 'bigint']],
   rows: Object.values(s.db.tables).flatMap((t) => allIndexes(t).map((i, n) => [relOid(s.db, t.name), (relOid(s.db, t.name) ?? 0) + 1 + n, 'public', t.name, i.name, t.indexes?.find((x) => x.name === i.name)?.scans ?? 0, 0, 0] as Value[])),
+});
+
+/** pg_index: one row per index; `indisvalid` is false after a failed CREATE INDEX CONCURRENTLY. Compare with `'name'::regclass`. */
+systemRelations.pg_index = (s) => ({
+  columns: [['indexrelid', 'regclass'], ['indrelid', 'regclass'], ['indnatts', 'smallint'], ['indisunique', 'boolean'], ['indisprimary', 'boolean'], ['indisvalid', 'boolean'], ['indisready', 'boolean'], ['indislive', 'boolean']],
+  rows: Object.values(s.db.tables).flatMap((t) =>
+    allIndexes(t).map((i) => {
+      const primary = i.name === `${t.name}_pkey` && !t.indexes?.some((x) => x.name === i.name);
+      return [i.name, t.name, i.columns.length, i.unique, primary, i.valid, true, true] as Value[];
+    }),
+  ),
 });
 
 systemRelations.pg_stat_user_tables = (s) => ({

@@ -206,6 +206,10 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
     state.history = [];
     state.commandLog = [];
     state.lastExit = 0;
+    for (const m of spec.machines ?? []) {
+      const ms = state.machines?.[m.hostname];
+      if (m.downAfterSetup && ms?.machine) ms.machine.up = false;
+    }
     state.clock += (spec.setupAge ?? 300) * 1000;
     state.cwd = spec.cwd ? normalize(spec.cwd) : state.vars.HOME;
     state.vars.PWD = state.cwd;

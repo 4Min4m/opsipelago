@@ -6,7 +6,7 @@
  * lessons instead of copying them. Progress is shared by every role (`src/game/library.ts`).
  */
 
-export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'linux' | 'devsecops' | 'ml-engineer';
+export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'linux' | 'devsecops' | 'dbre' | 'ml-engineer';
 
 export interface Track {
   id: string;
@@ -348,7 +348,44 @@ const DEVSECOPS: Roadmap = {
   examSims: ['cks-sim'],
 };
 
-export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, LINUX, DEVSECOPS, ML_ENGINEER];
+/**
+ * Database Reliability Engineer (step 179, CONTENT_ROADMAP 1.3): the Linux servers PostgreSQL runs on,
+ * PostgreSQL itself, Kafka, managed databases on AWS, then observability and on-call, plus its own
+ * lessons in `src/content/dbre/` (replication and failover, migrations without downtime).
+ */
+const DBRE: Roadmap = {
+  id: 'dbre',
+  title: 'Database Reliability Engineer',
+  icon: '🗄️',
+  description: 'Databases that stay up: the servers they run on, PostgreSQL operations, replication and failover, migrations without downtime, Kafka, managed databases, monitoring and on-call.',
+  tracks: [
+    { id: 'dbre-theory', title: 'Theory & interviews', description: 'Knowledge checks on storage, databases and reliability. Open any time.' },
+    { id: 'dbre-linux', title: 'The database server', description: 'The Linux machine under the database: shell, services, disks and the network' },
+    { id: 'dbre-db', title: 'Databases', description: 'PostgreSQL in production: access, backups, replication, failover and migrations' },
+    { id: 'dbre-cloud', title: 'Managed databases', description: 'PostgreSQL on Amazon RDS' },
+    { id: 'dbre-ops', title: 'Observability & on-call', description: 'Containers, metrics and alerts, SLOs and incidents' },
+  ],
+  branches: [
+    { id: 'dbre-concepts', title: 'Core Concepts', icon: '🧭', track: 'dbre-theory', lessons: ['foundations', 'networking', 'storage-databases', 'sre', 'system-design'] },
+    { id: 'dbre-shell', title: 'The Shell', icon: '📁', track: 'dbre-linux', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
+    { id: 'dbre-services', title: 'Services & Performance', icon: '🛠️', track: 'dbre-linux', lessons: ['systemd', 'network-tools', 'performance', 'bash-scripting'] },
+    { id: 'dbre-admin', title: 'Users, Jobs & Disks', icon: '💽', track: 'dbre-linux', lessons: ['users-sudo', 'cron-logs', 'storage-lvm'] },
+    { id: 'dbre-network', title: 'Proxies & Firewalls', icon: '🧱', track: 'dbre-linux', lessons: ['web-servers', 'firewalls'] },
+    { id: 'dbre-postgres', title: 'Running PostgreSQL', icon: '🐘', track: 'dbre-db', lessons: ['database-ops'] },
+    { id: 'dbre-replication', title: 'Replication & Failover', icon: '🔁', track: 'dbre-db', lessons: ['dbre-replication'] },
+    { id: 'dbre-migrations', title: 'Migrations without Downtime', icon: '🧬', track: 'dbre-db', lessons: ['dbre-migrations'] },
+    { id: 'dbre-streaming', title: 'Event Streaming', icon: '📨', track: 'dbre-db', lessons: ['kafka'] },
+    { id: 'dbre-rds', title: 'Amazon RDS', icon: '☁️', track: 'dbre-cloud', lessons: ['aws-fundamentals', 'cl-vpc', 'cl-rds'] },
+    { id: 'dbre-containers', title: 'Containers & Kubernetes', icon: '📦', track: 'dbre-ops', lessons: ['docker-basics', 'k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting', 'k8s-storage'] },
+    { id: 'dbre-observability', title: 'Metrics, Logs & Dashboards', icon: '📈', track: 'dbre-ops', lessons: ['observability', 'grafana-dashboards'] },
+    { id: 'dbre-oncall', title: 'SLOs & On-call', icon: '📟', track: 'dbre-ops', lessons: ['sre-slos', 'sre-oncall', 'security', 'incident-response'] },
+  ],
+  capstones: ['build-a-server', 'three-tier'],
+  exams: ['lfcs', 'aws'],
+  examSims: ['lfcs-sim'],
+};
+
+export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, LINUX, DEVSECOPS, DBRE, ML_ENGINEER];
 export const DEFAULT_ROADMAP: RoadmapId = 'devops';
 
 export function findRoadmap(id: string | undefined): Roadmap {

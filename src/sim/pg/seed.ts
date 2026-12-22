@@ -3,7 +3,7 @@ import type { LockMode } from './locks';
 import type { SimState } from '../state';
 import { copyIn, execute, Session } from './engine';
 import { render } from './format';
-import { clusterOf } from './server';
+import { beforeConnect, clusterOf } from './server';
 import { parse, splitStatements, SqlError } from './sql';
 
 function session(m: SimState, db: string): Session | null {
@@ -27,6 +27,8 @@ export function seedSql(m: SimState, db: string, sql: string): void {
 
 /** The -tA output of one query run as postgres, or null if it fails. */
 export function superSql(m: SimState, db: string, sql: string): string | null {
+  // A standby catches up with its primary first, as it would for any client.
+  for (const h of beforeConnect) h(m);
   const s = session(m, db);
   if (!s) return null;
   try {

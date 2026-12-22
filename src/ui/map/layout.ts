@@ -25,6 +25,8 @@ export const ISLAND_PLACES: Record<IslandId, IslandPlace> = {
   linux: { left: 36.5, top: 2, width: 27, height: 25, shape: 4 },
   // Step 167: the middle of the left edge, between DevOps and Cloud, beside Base Camp.
   devsecops: { left: 3.5, top: 39, width: 30, height: 22, shape: 5 },
+  // Step 179: the middle of the right edge, between SRE and Platform, opposite DevSecOps.
+  dbre: { left: 66.5, top: 39, width: 30, height: 22, shape: 1 },
 };
 
 /** The centre of an island, in sea units (the SVG's viewBox). */

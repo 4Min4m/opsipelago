@@ -215,15 +215,29 @@ export function relOid(db: Database | undefined, table: string): number | null {
   return i < 0 ? null : 16385 + i * 3;
 }
 
+/** Every index of a database with its OID: the primary key's first, then the others (after the table's). */
+export function indexOids(db: Database): { table: string; name: string; oid: number }[] {
+  return Object.values(db.tables).flatMap((t) => {
+    const pk = t.columns.some((c) => c.primaryKey) ? [`${t.name}_pkey`] : [];
+    return [...pk, ...(t.indexes ?? []).map((i) => i.name)].map((name, n) => ({ table: t.name, name, oid: relOid(db, t.name)! + 1 + n }));
+  });
+}
+
 function regclass(s: Session, v: Value): Value {
   if (v === null) return null;
   if (typeof v === 'number' || /^\d+$/.test(String(v))) {
-    const name = Object.keys(s.db.tables).find((t) => relOid(s.db, t) === Number(v));
+    const name = Object.keys(s.db.tables).find((t) => relOid(s.db, t) === Number(v)) ?? indexOids(s.db).find((i) => i.oid === Number(v))?.name;
     return name ?? String(v);
   }
   const name = String(v).replace(/^public\./, '');
-  if (!s.db.tables[name] && !(name in s.db.sequences)) throw new SqlError(`relation "${v}" does not exist`);
+  if (!s.db.tables[name] && !(name in s.db.sequences) && !indexOids(s.db).some((i) => i.name === name)) throw new SqlError(`relation "${v}" does not exist`);
   return name;
+}
+
+function relationOid(s: Session, v: Value): Value {
+  if (v === null) return null;
+  const name = String(v);
+  return relOid(s.db, name) ?? indexOids(s.db).find((i) => i.name === name)?.oid ?? (/^\d+$/.test(name) ? Number(name) : null);
 }
 
 // ---------------------------------------------------------------- values
@@ -453,7 +467,10 @@ export function evalExpr(s: Session, e: Expr, row?: Row): Value {
       return v === null ? null : -toNumber(v, '-');
     }
     case 'cast':
-      return /^regclass/.test(e.type) ? regclass(s, evalExpr(s, e.a, row)) : cast(evalExpr(s, e.a, row), e.type);
+      if (/^regclass/.test(e.type)) return regclass(s, evalExpr(s, e.a, row));
+      // 'name'::regclass::oid is the relation's oid.
+      if (/^oid$/.test(e.type) && e.a.k === 'cast' && /^regclass/.test(e.a.type)) return relationOid(s, evalExpr(s, e.a, row));
+      return cast(evalExpr(s, e.a, row), e.type);
     case 'cond':
       return test(s, e.c, row ?? { scope: [], vals: [] });
     case 'case': {

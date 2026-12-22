@@ -23,7 +23,7 @@ export interface Pair {
 
 export const MIN: Record<Kind, number> = { text: 4.5, large: 3, ui: 3 };
 
-const ISLANDS = ['basecamp', 'devops', 'cloud', 'sre', 'platform', 'linux', 'devsecops', 'ml'];
+const ISLANDS = ['basecamp', 'devops', 'cloud', 'sre', 'platform', 'linux', 'devsecops', 'dbre', 'ml'];
 
 /** The pairs, from components.md and the screens. Background `console` = the console panel's literal colour. */
 export const PAIRS: Pair[] = [

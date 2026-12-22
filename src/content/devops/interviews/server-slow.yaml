@@ -1,7 +1,7 @@
 id: server-slow
 title: The server is slow
 role: Junior DevOps engineer
-roadmaps: [linux, devops, sre]
+roadmaps: [linux, devops, sre, dbre]
 minutes: 20
 xp: 150
 summary: The shop's server has been getting slower for days and nobody changed the code. Read the load, find what eats the machine, stop it safely, and make sure it doesn't start again tomorrow.

@@ -649,6 +649,8 @@ export interface InitialStateSpec {
     packages?: string[];
     files?: Record<string, string>;
     up?: boolean;
+    /** The machine goes down once `setup` has run (a server that died: connections time out, ssh too). */
+    downAfterSetup?: boolean;
     hosts?: boolean;
     aptUpdated?: boolean;
     /** Routed networks: the machine's links (name, CIDR addresses, up), routes and IPv4 forwarding. */

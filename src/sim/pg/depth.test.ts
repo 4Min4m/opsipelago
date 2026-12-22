@@ -232,3 +232,68 @@ describe('streaming replication', () => {
     );
   });
 });
+
+describe('migrations: reload, statement_timeout, invalid indexes (step 179)', () => {
+  it('a reload applies changed settings, keeps restart-only ones and says so in the log', () => {
+    const t = world();
+    t.setup(`ssh ubuntu@db1 "echo \\"work_mem = '64MB'\\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null && echo 'max_connections = 50' | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null"`);
+    t.setup('ssh ubuntu@db1 "sudo systemctl reload postgresql"');
+    const log = t.run('ssh ubuntu@db1 "sudo journalctl -u postgresql --no-pager | tail -n 4"').out;
+    expect(log).toContain('LOG:  parameter "work_mem" changed to "64MB"');
+    expect(log).toContain('LOG:  parameter "max_connections" cannot be changed without restarting the server');
+    expect(sql(t, 'SHOW work_mem;').out).toContain(' 64MB\n');
+    expect(sql(t, 'SHOW max_connections;').out).toContain(' 100\n');
+    t.setup('ssh ubuntu@db1 "sudo systemctl restart postgresql"');
+    expect(sql(t, 'SHOW max_connections;').out).toContain(' 50\n');
+  });
+
+  it('statement_timeout cancels a large UPDATE or DELETE and rolls it back; batches fit', () => {
+    const t = world();
+    sql(t, 'INSERT INTO orders (customer_id, total) SELECT 1, n FROM generate_series(1, 100000) n;');
+    expect(sql(t, "SET statement_timeout = '1s';\nUPDATE orders SET status = 'x';").err).toBe('ERROR:  canceling statement due to statement timeout\n');
+    expect(sql(t, "SELECT count(*) FROM orders WHERE status = 'x';").out).toContain('     0\n');
+    expect(sql(t, "SET statement_timeout = '1s';\nDELETE FROM orders WHERE total > 0;").err).toBe('ERROR:  canceling statement due to statement timeout\n');
+    expect(sql(t, "SET statement_timeout = '1s';\nUPDATE orders SET status = 'x' WHERE id <= 30000;").out).toBe('SET\nUPDATE 30000\n');
+    expect(sql(t, "UPDATE orders SET status = 'y';").out).toBe('UPDATE 100004\n');
+  });
+
+  it('a failed CREATE UNIQUE INDEX CONCURRENTLY leaves an INVALID index; DROP INDEX CONCURRENTLY waits for open transactions', () => {
+    const u = world();
+    sql(u, "INSERT INTO customers (name) VALUES ('alice');");
+    expect(sql(u, 'CREATE UNIQUE INDEX CONCURRENTLY customers_name_key ON customers (name);').err).toBe('ERROR:  could not create unique index "customers_name_key"\nDETAIL:  Key (name)=(alice) is duplicated.\n');
+    const t = world(
+      { setup: [`ssh ubuntu@db1 "sudo -u postgres psql -d shop -c \\"INSERT INTO customers (name) VALUES ('alice')\\" -c 'CREATE UNIQUE INDEX CONCURRENTLY customers_name_key ON customers (name)'" || true`] },
+      [{ user: 'shop', app: 'psql', state: 'idle in transaction', query: 'SELECT 1', since: 600, locks: [{ table: 'customers', mode: 'access share' }] }],
+    );
+    expect(sql(t, "SELECT indisunique, indisvalid, indisprimary FROM pg_index WHERE indexrelid = 'customers_name_key'::regclass;").out).toContain(' t           | f          | f\n');
+    expect(sql(t, "SELECT 'customers_name_key'::regclass, 'customers_pkey'::regclass::oid > 0 AS has_oid;").out).toContain(' customers_name_key | t\n');
+    expect(sql(t, 'SELECT count(*) FROM pg_index;').out).toContain('     3\n');
+    expect(sql(t, 'DROP INDEX CONCURRENTLY customers_name_key;').err).toContain('waits for a lock on "customers"');
+    sql(t, "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE state = 'idle in transaction';");
+    expect(sql(t, 'DROP INDEX CONCURRENTLY customers_name_key;').out).toBe('DROP INDEX\n');
+  });
+});
+
+describe('a standby follows reloads of primary_conninfo (step 179)', () => {
+  it('a wrong password is retried in the log until a reload fixes it; writes reach the standby at once', () => {
+    const t = world();
+    t.setup(`ssh ubuntu@db1 "sudo -u postgres psql -c \\"CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'rep-pw'\\""`);
+    t.setup(`ssh ubuntu@db1 "echo \\"listen_addresses = '*'\\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null && echo 'host replication replicator 10.0.2.22/32 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null && sudo systemctl restart postgresql"`);
+    t.setup(`ssh ubuntu@db2 "sudo systemctl stop postgresql && sudo -u postgres bash -c 'rm -rf /var/lib/postgresql/16/main/* && PGPASSWORD=rep-pw pg_basebackup -h 10.0.2.21 -U replicator -D /var/lib/postgresql/16/main -R -C -S db2' && sudo systemctl start postgresql"`);
+    t.setup(`ssh ubuntu@db1 "sudo -u postgres psql -c \\"ALTER ROLE replicator PASSWORD 'rep-pw-2'\\""`);
+    sql(t, "INSERT INTO customers (name) VALUES ('erin');");
+    expect(t.run('ssh ubuntu@db2 "sudo journalctl -u postgresql --no-pager | tail -n 1"').out).toContain('FATAL:  could not connect to the primary server');
+    expect(sql(t, 'SELECT count(*) FROM customers;', 'db2').out).toContain('     4\n');
+    t.setup(`ssh ubuntu@db2 "sudo sed -i 's/password=rep-pw /password=rep-pw-2 /' /var/lib/postgresql/16/main/postgresql.auto.conf && sudo systemctl reload postgresql"`);
+    const log = t.run('ssh ubuntu@db2 "sudo journalctl -u postgresql --no-pager | tail -n 3"').out;
+    expect(log).toContain('FATAL:  terminating walreceiver process due to administrator command');
+    expect(log).toContain('LOG:  started streaming WAL from primary');
+    expect(sql(t, 'SELECT count(*) FROM customers;', 'db2').out).toContain('     5\n');
+    expect(sql(t, 'SELECT count(*) FROM pg_stat_replication;', 'db1', 'postgres').out).toContain('     1\n');
+  });
+
+  it('downAfterSetup: a machine prepared by the setup is down when the mission starts', () => {
+    const t = makeShell(buildInitialState({ machines: [{ hostname: 'db1', ip: '10.0.2.21', packages: ['postgresql'], downAfterSetup: true }], setup: ['ssh ubuntu@db1 "sudo touch /root/was-here"'] }));
+    expect(t.run('ssh ubuntu@db1 true').err).toContain('db1');
+  });
+});

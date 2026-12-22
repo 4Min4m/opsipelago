@@ -12,6 +12,9 @@ export function endTransaction(s: Session): void {
 export const backendHooks: { run?: (c: PgCluster, b: Backend, now: number) => void } = {};
 
 /** Where a new cluster's WAL starts (pg_current_wal_lsn() on a fresh server). */
+/** After each write on a server (replication ships it to the server's standbys). */
+export const walHooks: ((s: Session) => void)[] = [];
+
 export const LSN0 = 0x3000148;
 
 /** An LSN as PostgreSQL prints it: 0/3000148. */

@@ -52,6 +52,7 @@
   --dq-island-ml: #b59cf0;        --dq-island-ml-fill: #241d36;
   --dq-island-linux: #7ea6f0;     --dq-island-linux-fill: #18233a;
   --dq-island-devsecops: #4fd1a5; --dq-island-devsecops-fill: #133029;
+  --dq-island-dbre: #e48ae0;      --dq-island-dbre-fill: #351a34;
 
   /* ---------- Typography ---------- */
   --dq-font-sans: "Archivo", system-ui, sans-serif;
@@ -194,6 +195,7 @@
   --dq-island-ml: #5b4bc4;        --dq-island-ml-fill: #e4def8;
   --dq-island-linux: #2d5bb5;     --dq-island-linux-fill: #dde6f7;
   --dq-island-devsecops: #0f6b55; --dq-island-devsecops-fill: #d3ece4;
+  --dq-island-dbre: #9c2f97;      --dq-island-dbre-fill: #f3dcf2;
 
   --dq-shadow-popover: 0 18px 40px -12px rgba(42, 33, 23, 0.35);
   --dq-shadow-dialog: 0 30px 60px -20px rgba(42, 33, 23, 0.35);
@@ -240,6 +242,7 @@
     --dq-island-ml: #5b4bc4;        --dq-island-ml-fill: #e4def8;
     --dq-island-linux: #2d5bb5;     --dq-island-linux-fill: #dde6f7;
     --dq-island-devsecops: #0f6b55; --dq-island-devsecops-fill: #d3ece4;
+    --dq-island-dbre: #9c2f97;      --dq-island-dbre-fill: #f3dcf2;
   
     --dq-shadow-popover: 0 18px 40px -12px rgba(42, 33, 23, 0.35);
     --dq-shadow-dialog: 0 30px 60px -20px rgba(42, 33, 23, 0.35);

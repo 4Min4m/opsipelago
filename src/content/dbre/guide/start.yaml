@@ -1,0 +1,130 @@
+title: Start here
+intro: |
+  Database reliability engineers keep the data layer up while everything around it changes: servers,
+  versions, schemas, traffic. They know the machine under the database, run PostgreSQL day to day, build
+  standbys and fail over to them, ship schema changes without locking out the application, and are the
+  ones paged when the database is slow. This roadmap takes the Linux, database, cloud and on-call lessons
+  of the shared library and adds two lessons of its own: replication and failover, and migrations
+  without downtime.
+
+  **Progress is shared** between roadmaps: every lesson you finished elsewhere is already done here.
+  Everything runs on simulated servers, clusters and a mock cloud account; nothing costs money.
+howItWorks: |
+  1. **Theory** opens each lesson; **📖 Learn the topic** explains it from scratch with a worked example,
+     and **📚 Further reading** links to free official documentation.
+  2. **Guided missions** state the goal and offer **hints** (each costs a little XP).
+  3. **Free missions and boss fights** only state the goal: a standby that stopped streaming, a
+     migration everyone waits for, an index that half-failed. Investigate before you fix.
+  4. **Check** tells you which goal is still unmet; the simulator also checks after every command.
+  5. **Hearts:** three per lesson. **Stuck?** The walkthrough appears after the last hint or two failed
+     checks.
+  6. **Projects** tie a track together on one machine; **Exams** time you without hints.
+
+  Your progress lives in this browser only: **Profile → Export** now and then.
+paths:
+  - id: first-dbre
+    title: Your first database reliability role
+    icon: 🗄️
+    goal: You know your way around a terminal and want the skills a DBRE or database-minded SRE role asks for.
+    summary: |
+      The Linux server first, because every database problem is also a disk, memory, network or service
+      problem. Then PostgreSQL: access, backups, replication, failover and schema changes that don't take
+      the site down. Then Kafka, the same database on Amazon RDS, and the monitoring and on-call work
+      that tells you something is wrong before the users do. Two projects and a practice exam check you.
+    steps:
+      - lesson: storage-databases
+        note: Storage types, SQL and NoSQL, consistency — the vocabulary of the role. Open any time.
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: systemd
+        note: The database is a service; know how it starts, stops and logs.
+      - lesson: network-tools
+      - lesson: performance
+        note: Load, memory, disk I/O — the first look when "the database is slow".
+      - lesson: storage-lvm
+        note: Growing the volume the data directory lives on, without a reinstall.
+      - lesson: bash-scripting
+      - lesson: users-sudo
+      - lesson: cron-logs
+        note: Nightly backups are cron jobs; their logs say whether they ran.
+      - lesson: web-servers
+      - lesson: firewalls
+        note: Port 5432 open to the application servers, and to nobody else.
+      - lesson: database-ops
+        note: PostgreSQL day to day — roles, pg_hba.conf, backups and restores.
+      - capstone: build-a-server
+      - lesson: dbre-replication
+        note: A standby that streams, a slot that fills the disk, and a failover at 3 a.m.
+      - lesson: dbre-migrations
+        note: Locks, the lock queue, CONCURRENTLY and backfills in batches.
+      - lesson: kafka
+      - exam: lfcs
+        note: Exam-style practice for the Linux half of the path.
+      - lesson: sre
+        note: Reliability as a practice — SLOs, error budgets, toil.
+      - lesson: aws-fundamentals
+      - lesson: cl-vpc
+      - lesson: cl-rds
+        note: The same PostgreSQL as a managed service — private subnets, snapshots, Multi-AZ failover.
+      - capstone: three-tier
+        note: RDS behind an application tier on AWS, with alarms and a game day.
+      - lesson: docker-basics
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: k8s-storage
+        note: Volumes that outlive their pods — where a database in a cluster keeps its data.
+      - lesson: observability
+      - lesson: grafana-dashboards
+      - lesson: sre-slos
+      - lesson: sre-oncall
+      - lesson: security
+      - lesson: incident-response
+      - lesson: system-design
+        note: Read replicas, caches, sharding — the database in the whole system.
+reading:
+  - track: dbre-theory
+    before: |
+      How data is stored and kept consistent decides what a database can promise. Know the trade-offs
+      before you pick or operate one.
+    links:
+      - title: PostgreSQL — tutorial
+        url: https://www.postgresql.org/docs/current/tutorial.html
+      - title: Google SRE book (free online)
+        url: https://sre.google/sre-book/table-of-contents/
+  - track: dbre-linux
+    before: |
+      A database is a process on a Linux server: it needs memory, fast disks with room to grow, a
+      service manager that restarts it, and a network that lets the right clients in.
+    links:
+      - title: The Linux Command Line (free book)
+        url: https://linuxcommand.org/tlcl.php
+  - track: dbre-db
+    before: |
+      Run PostgreSQL the way production needs it: access control, backups you have restored at least
+      once, standbys you can promote, and schema changes that never hold a lock for long.
+    links:
+      - title: PostgreSQL — server administration
+        url: https://www.postgresql.org/docs/current/admin.html
+      - title: PostgreSQL — high availability, load balancing and replication
+        url: https://www.postgresql.org/docs/current/high-availability.html
+      - title: Apache Kafka — documentation
+        url: https://kafka.apache.org/documentation/
+  - track: dbre-cloud
+    before: |
+      A managed database takes over the patching, backups and failover, not the design: subnets,
+      security groups, snapshots and Multi-AZ are still yours to choose.
+    links:
+      - title: Amazon RDS for PostgreSQL — user guide
+        url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_PostgreSQL.html
+  - track: dbre-ops
+    before: |
+      You can't keep up what you can't see. Metrics, dashboards and alerts tied to what users feel, and
+      a calm way to run an incident and learn from it afterwards.
+    links:
+      - title: Prometheus — overview
+        url: https://prometheus.io/docs/introduction/overview/
+      - title: Google SRE workbook — on-call
+        url: https://sre.google/workbook/on-call/

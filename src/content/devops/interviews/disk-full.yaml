@@ -1,7 +1,7 @@
 id: disk-full
 title: Disk full at 2 a.m.
 role: Junior DevOps engineer
-roadmaps: [devops, linux, sre]
+roadmaps: [devops, linux, sre, dbre]
 minutes: 20
 xp: 150
 summary: The orders service died because its server's disk is full. Find what is eating the space, free it without losing anything that matters, and stop it coming back.

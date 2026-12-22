@@ -1143,11 +1143,36 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   timeline). The data directory `/var/lib/postgresql/16/main` is real files whose ownership and mode the server
   checks at start; `psql -x`/`\x`; programs outside `$PATH` run by their full path (`CommandDef.path`). Tests:
   `src/sim/pg/depth.test.ts`; every existing PostgreSQL mission, capstone and exam task plays unchanged.
-- [ ] **179 · Database Reliability Engineer roadmap** (CONTENT_ROADMAP 1.3). Two own lessons: *replication and
+- [x] **179 · Database Reliability Engineer roadmap** (2026-12-22; CONTENT_ROADMAP 1.3). Two own lessons: *replication and
   failover* (a replica, a broken primary, promote, point the app at the new primary) and *migrations without
   downtime* (expand/contract, a migration that locks a table, `CONCURRENTLY`, a backfill in batches), borrowing
   PostgreSQL, Kafka, RDS, storage/LVM, backups, observability, on-call. **Ask first:** its island colour is a new
-  design token. M.
+  design token. M. **Done:** the owner chose **Orchid** (`--dq-island-dbre` `#e48ae0` on `#351a34` dark, `#9c2f97` on
+  `#f3dcf2` light; contrast 407/407 pairs pass). Roadmap `dbre` (36 lessons, 34 borrowed: the Linux track to
+  firewalls, `storage-lvm`, `database-ops`, `kafka`, AWS fundamentals + `cl-vpc` + `cl-rds`, Docker basics, three
+  Kubernetes lessons + `k8s-storage`, observability + `grafana-dashboards`, `sre-slos`, `sre-oncall`, security,
+  incident response, five theory lessons; the build-a-server and three-tier capstones, the LFCS and AWS practice
+  exams, the LFCS simulator), island **Database Isle** in the middle of the right edge of the sea map, its own
+  "Start here" (`src/content/dbre/guide/start.yaml`), three interviews (`disk-full`, `server-slow`,
+  `postmortem-timeline`) list it; it made `incident-response` a Base Camp lesson. Lessons in `src/content/dbre/`:
+  `dbre-replication` (a standby with `pg_basebackup` and a slot, an abandoned slot holding 1.9 GB of WAL +
+  `max_slot_wal_keep_size`, failover when the primary is down: promote, listen/pg_hba on the new primary, the app's
+  env file, quiz, boss "the replica nobody watched": a rotated replicator password and a wrong pg_hba address after a
+  re-IP, fixed with reloads) and `dbre-migrations` (the lock queue behind a forgotten `idle in transaction`
+  report, `CREATE INDEX CONCURRENTLY` with `EXPLAIN` before/after, expand for a rename, a 100k-row backfill under
+  `statement_timeout = 1s` in batches, quiz, boss "the constraint that half-failed": an INVALID unique index, a
+  two-hour-old psql session blocking `DROP INDEX CONCURRENTLY`, duplicates to resolve by their orders). Simulator:
+  writes reach standbys at once (`walHooks` in `pg/txn.ts`); a reload re-reads postgresql.conf and
+  postgresql.auto.conf (changed, restart-only and removed settings logged as PostgreSQL does; `pgReloadHooks`), and a
+  standby's walreceiver restarts on a changed `primary_conninfo`/`primary_slot_name`, logging each failed retry;
+  `statement_timeout` also cancels large `UPDATE`/`DELETE` (0.02 ms per row) and rolls them back; `pg_index`
+  (`indisvalid`, `indisunique`, ...), `'index'::regclass` and `'x'::regclass::oid`; `DROP INDEX CONCURRENTLY` waits
+  for open transactions on the table; checks connect after a standby has synced; `machines[].downAfterSetup` (a
+  machine is prepared by the setup, then down when the mission starts). Path share card: the headline "Database
+  Reliability" (`PATH_HEADLINES` in `scripts/lib/og.ts`: the full title takes three lines at any size). SQL
+  keywords `SET`/`DROP`/`EXPLAIN`/`UPDATE`/`INSERT`/`DELETE` count as cheatsheet snippets. Tests:
+  `src/sim/pg/depth.test.ts` (reload, statement_timeout, invalid indexes, walreceiver retries, `downAfterSetup`);
+  every mission is played by `content.test.ts`; the migrations boss was also played in the browser.
 - [ ] **180 · Database console** (CONTENT_ROADMAP 4.6), "Database Console (simulated PostgreSQL)": a query editor
   with results, `EXPLAIN` as a plan tree, roles and grants, active sessions with "cancel"/"terminate". Web-UI lesson
   on the DBRE path, its boss "the query that locks checkout". M.

@@ -16,9 +16,9 @@ import type { Session } from './engine';
 import { fmtInterval, sqlFunctions, sqlFunctionTypes, stamp } from './expr';
 import { connOpts } from './psql';
 import { systemRelations } from './select';
-import { AUTO_CONF, AUTO_HEADER, beforeConnect, clusterOf, connect, DATA, pgStartHooks, running } from './server';
+import { AUTO_CONF, AUTO_HEADER, beforeConnect, clusterOf, connect, DATA, pgReloadHooks, pgStartHooks, running } from './server';
 import { SqlError } from './sql';
-import { fmtLsn, LSN0, parseLsn } from './txn';
+import { fmtLsn, LSN0, parseLsn, walHooks } from './txn';
 import type { PgCluster, StandbyState, Value } from './types';
 
 const SIGNAL = `${DATA}/standby.signal`;
@@ -53,6 +53,7 @@ export function syncStandby(m: SimState, starting = false): void {
     return;
   }
   syncing.add(m);
+  const was = { error: sb.error, streaming: sb.streaming };
   try {
     if (!sb.host) {
       sb.streaming = false;
@@ -92,10 +93,34 @@ export function syncStandby(m: SimState, starting = false): void {
     }
   } finally {
     syncing.delete(m);
+    // The WAL receiver retries every few seconds and logs each new outcome (the start logs its own).
+    if (!starting && (sb.error !== was.error || sb.streaming !== was.streaming)) {
+      if (sb.streaming) journal(m, [streamLine(c)]);
+      else if (sb.error) journal(m, [`FATAL:  ${sb.error}`], 3);
+    }
   }
 }
 
 beforeConnect.push((m) => syncStandby(m));
+
+/** The primary_* settings of a standby (postgresql.auto.conf overrides postgresql.conf). */
+function standbyState(m: SimState, conf: Record<string, string>, at: number): StandbyState {
+  const ci = parseConninfo(conf.primary_conninfo ?? '');
+  return { conninfo: conf.primary_conninfo ?? '', slot: conf.primary_slot_name || undefined, host: ci.host ?? ci.hostaddr, port: Number(ci.port ?? 5432), user: ci.user, password: ci.password, applicationName: ci.application_name ?? conf.cluster_name, receivedLsn: at, replayedLsn: at, streaming: false, startedAt: m.clock };
+}
+
+const streamLine = (c: PgCluster) => `LOG:  started streaming WAL from primary at ${fmtLsn(Math.floor((c.wal ?? LSN0) / 0x1000000) * 0x1000000)} on timeline ${c.timeline ?? 1}`;
+
+/** Since PostgreSQL 13 a reload applies a new primary_conninfo / primary_slot_name: the WAL receiver restarts. */
+pgReloadHooks.push((m, c, before) => {
+  const sb = c.standby;
+  const conf = c.loaded.conf ?? {};
+  if (!sb || ((conf.primary_conninfo ?? '') === (before.primary_conninfo ?? '') && (conf.primary_slot_name ?? '') === (before.primary_slot_name ?? ''))) return [];
+  const next = standbyState(m, conf, sb.receivedLsn);
+  c.standby = { ...next, replayedLsn: sb.replayedLsn, replayedAt: sb.replayedAt, paused: sb.paused, pausedAt: sb.pausedAt };
+  syncStandby(m);
+  return ['FATAL:  terminating walreceiver process due to administrator command', c.standby.streaming ? streamLine(c) : `FATAL:  ${c.standby.error}`];
+});
 
 /** Read standby.signal and the primary_* settings at start. */
 pgStartHooks.push((m, c, conf) => {
@@ -108,19 +133,17 @@ pgStartHooks.push((m, c, conf) => {
     }
     return;
   }
-  const ci = parseConninfo(conf.primary_conninfo ?? '');
   const at = c.wal ?? LSN0;
-  const sb: StandbyState = { conninfo: conf.primary_conninfo ?? '', slot: conf.primary_slot_name || undefined, host: ci.host ?? ci.hostaddr, port: Number(ci.port ?? 5432), user: ci.user, password: ci.password, applicationName: ci.application_name ?? conf.cluster_name, receivedLsn: at, replayedLsn: at, streaming: false, startedAt: m.clock };
+  const sb = standbyState(m, conf, at);
   c.standby = sb;
   syncStandby(m, true);
-  const segment = fmtLsn(Math.floor((c.wal ?? LSN0) / 0x1000000) * 0x1000000);
   return {
     log: [
       'LOG:  entering standby mode',
       `LOG:  redo starts at ${fmtLsn(at)}`,
       `LOG:  consistent recovery state reached at ${fmtLsn(at)}`,
       'LOG:  database system is ready to accept read-only connections',
-      sb.streaming ? `LOG:  started streaming WAL from primary at ${segment} on timeline ${c.timeline ?? 1}` : `FATAL:  ${sb.error}`,
+      sb.streaming ? streamLine(c) : `FATAL:  ${sb.error}`,
     ],
   };
 });
@@ -156,6 +179,11 @@ function standbysOf(m: SimState): SimState[] {
 }
 
 const machineOf = (s: Session) => s.machine;
+
+// Streaming: a write on a primary reaches its running standbys at once (unless their replay is paused).
+walHooks.push((s) => {
+  if (s.machine && !s.cluster.standby) standbysOf(s.machine);
+});
 const ts = (ms: number | undefined) => (ms === undefined ? null : stamp(ms));
 
 function current(s: Session): number {

@@ -110,6 +110,12 @@ export function writeDataDir(m: SimState, files: Record<string, string> = {}): v
 /** Server start hooks after the files are read (replication: standby.signal). */
 export const pgStartHooks: ((m: SimState, c: PgCluster, conf: Record<string, string>) => { error: string[] } | { log: string[] } | void)[] = [];
 
+/** Reload hooks after the files are re-read (replication: a changed primary_conninfo). */
+export const pgReloadHooks: ((m: SimState, c: PgCluster, before: Record<string, string>) => string[])[] = [];
+
+/** Settings that only a restart changes (context "postmaster"); the rest apply on reload. */
+const RESTART_ONLY = new Set(['listen_addresses', 'port', 'max_connections', 'shared_buffers', 'max_wal_senders', 'max_replication_slots', 'wal_level', 'hot_standby', 'archive_mode', 'shared_preload_libraries', 'data_directory', 'hba_file', 'config_file', 'cluster_name', 'ssl_ciphers']);
+
 /** listen_addresses and port from postgresql.conf. */
 export function parseConf(text: string): { listen: string[]; port: number } {
   const get = (k: string) => {
@@ -259,9 +265,26 @@ export function bindAddresses(listen: string[]): string[] {
 export function reloadCluster(state: SimState): { msg: string; prio: number }[] {
   const c = clusterOf(state);
   const out = [{ msg: 'LOG:  received SIGHUP, reloading configuration files', prio: 6 }];
-  const conf = parseConf(read(state, CONF) ?? DEFAULT_CONF);
+  const text = read(state, CONF) ?? DEFAULT_CONF;
+  const conf = parseConf(text);
   if (conf.listen.join(',') !== c.loaded.listen.join(',')) out.push({ msg: 'LOG:  parameter "listen_addresses" cannot be changed without restarting the server', prio: 6 });
   if (conf.port !== c.loaded.port) out.push({ msg: 'LOG:  parameter "port" cannot be changed without restarting the server', prio: 6 });
+  // Other settings: reloadable ones take their new values now, restart-only ones are reported and kept.
+  const before = { ...(c.loaded.conf ?? {}) };
+  const next = { ...confSettings(text), ...confSettings(read(state, AUTO_CONF) ?? '') };
+  const merged: Record<string, string> = {};
+  for (const k of new Set([...Object.keys(before), ...Object.keys(next)])) {
+    if (k === 'listen_addresses' || k === 'port') continue;
+    if (RESTART_ONLY.has(k)) {
+      if (before[k] !== undefined) merged[k] = before[k];
+      if ((next[k] ?? '') !== (before[k] ?? '')) out.push({ msg: `LOG:  parameter "${k}" cannot be changed without restarting the server`, prio: 6 });
+    } else if (next[k] !== undefined) {
+      merged[k] = next[k];
+      if (next[k] !== before[k]) out.push({ msg: `LOG:  parameter "${k}" changed to "${next[k]}"`, prio: 6 });
+    } else if (before[k] !== undefined) out.push({ msg: `LOG:  parameter "${k}" removed from configuration file, reset to default`, prio: 6 });
+  }
+  c.loaded.conf = merged;
+  for (const h of pgReloadHooks) out.push(...h(state, c, before).map((msg) => ({ msg, prio: 6 })));
   const hba = parseHba(read(state, HBA) ?? DEFAULT_HBA);
   if ('errors' in hba) out.push(...hba.errors.map((msg) => ({ msg: `LOG:  ${msg}`, prio: 3 })), { msg: 'LOG:  pg_hba.conf was not reloaded', prio: 3 });
   else c.loaded.hba = hba.rules;
