@@ -1,0 +1,313 @@
+id: mlops
+title: Train, ship and watch a model
+summary: >-
+  The whole loop on one machine: track experiments in MLflow, promote the best version, serve it in a
+  container, let Prometheus scrape the model server and page on drift, then retrain on the new data and
+  promote again — until the alert resolves.
+intro: |
+  The shop wants to know which customers are about to cancel. The data team handed you a training script
+  and a year of labelled customers; there is an MLflow tracking server on **`mlflow.internal:5000`**
+  (`MLFLOW_TRACKING_URI` is already set) and Prometheus runs on this machine (**`localhost:9090`**).
+  By the end of the project the churn model is served, watched, and has been retrained once because the
+  world changed under it.
+
+  Everything happens on **one machine that keeps its state**: the runs from stage 1 are what you compare
+  in stage 2, the champion from stage 2 is what you serve in stage 3, and that server is what Prometheus
+  scrapes in stage 4. You can leave and come back; the project is saved in this browser.
+
+  - Work in **`~/churn`**: `train.py` reads `params.yaml` and `data/churn.csv`, logs to MLflow and
+    registers each run as a new version of the model `churn`.
+  - `week1.json` and `production.json` are request bodies for the model server (`curl -d @file`).
+  - Prometheus reads `/etc/prometheus/prometheus.yml` and the rule files in `/etc/prometheus/rules/`;
+    `sudo systemctl reload prometheus` applies a change. `promtool check rules FILE` checks one first.
+  - Both web UIs open in the 🌐 Browser too: MLflow at http://mlflow.internal:5000, Prometheus at
+    http://localhost:9090.
+initialState:
+  cwd: /home/student/churn
+  env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+  mlflow: { servers: [mlflow.internal:5000] }
+  datasets:
+    - { path: /home/student/churn/data/churn.csv, rows: 200 }
+    - { path: /home/student/churn/data/week1.csv, rows: 120, seed: 3, json: /home/student/churn/week1.json }
+    - { path: /home/student/churn/data/production.csv, rows: 120, seed: 7, drift: 40, json: /home/student/churn/production.json }
+  files:
+    /home/student/churn/README.md: |
+      # churn
+
+      Predicts which customers cancel. `python3 train.py` trains, logs the run to MLflow and registers
+      a new version of the model `churn`. Hyperparameters live in `params.yaml`.
+    /home/student/churn/train.py: |
+      import json
+      import os
+
+      import joblib
+      import mlflow
+      import mlflow.sklearn
+      import pandas as pd
+      import yaml
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import accuracy_score, f1_score
+      from sklearn.model_selection import train_test_split
+
+      params = yaml.safe_load(open("params.yaml"))["train"]
+
+      df = pd.read_csv("data/churn.csv")
+      X = df.drop(columns=["customer_id", "churned"])
+      y = df["churned"]
+      X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+
+      mlflow.set_experiment("churn")
+      with mlflow.start_run():
+          model = LogisticRegression(C=params["C"], max_iter=params["max_iter"])
+          model.fit(X_train, y_train)
+          pred = model.predict(X_test)
+          acc = accuracy_score(y_test, pred)
+          f1 = f1_score(y_test, pred)
+
+          mlflow.log_params(params)
+          mlflow.log_metrics({"accuracy": acc, "f1": f1})
+          mlflow.sklearn.log_model(model, "model", registered_model_name="churn")
+
+          os.makedirs("models", exist_ok=True)
+          joblib.dump(model, "models/model.pkl")
+          json.dump({"accuracy": acc, "f1": f1}, open("metrics.json", "w"))
+          print(f"accuracy={acc:.4f} f1={f1:.4f}")
+    /home/student/churn/params.yaml: |
+      train:
+        C: 1.0
+        max_iter: 200
+  observability:
+    series: []
+    config: |
+      global:
+        scrape_interval: 15s
+        evaluation_interval: 15s
+
+      alerting:
+        alertmanagers:
+          - static_configs:
+              - targets: ["localhost:9093"]
+
+      rule_files:
+        - "rules/*.yml"
+
+      scrape_configs:
+        - job_name: prometheus
+          static_configs:
+            - targets: ["localhost:9090"]
+stages:
+  - id: track
+    title: Two experiments, both tracked
+    prompt: |
+      Nobody remembers which settings gave which score unless the run is tracked.
+
+      **Train the model twice with `train.py`: once with the regularisation `C: 1.0` (as `params.yaml`
+      has it now) and once with `C: 0.1`. Both runs must end up in the experiment `churn` on the
+      tracking server, each registered as a version of the model `churn`.**
+    hints:
+      - "`python3 train.py` trains and logs one run; `MLFLOW_TRACKING_URI` already points at the server."
+      - "Change the parameter with an editor or `sed -i 's/C: 1.0/C: 0.1/' params.yaml`, then train again."
+      - "`mlflow runs list --experiment-id 1` (or the MLflow UI) shows both runs."
+    validator:
+      checks:
+        - type: mlRun
+          store: mlflow.internal:5000
+          experiment: churn
+          params: { C: "1.0" }
+          metric: accuracy
+          message: A run with C=1.0 should be logged in the experiment `churn` on mlflow.internal:5000, with its accuracy.
+        - type: mlRun
+          store: mlflow.internal:5000
+          experiment: churn
+          params: { C: "0.1" }
+          metric: accuracy
+          message: A run with C=0.1 should be logged in the experiment `churn` too.
+        - type: mlModel
+          store: mlflow.internal:5000
+          name: churn
+          minVersions: 2
+          message: Both runs should be registered as versions of the model `churn`.
+    xp: 80
+    solution:
+      - cat params.yaml
+      - python3 train.py
+      - "sed -i 's/C: 1.0/C: 0.1/' params.yaml"
+      - python3 train.py
+      - mlflow runs list --experiment-id 1
+    explain: |
+      Each run keeps its parameters, metrics and model together, so "which settings made version 2?" has
+      an answer months later. Registering every run is convenient in a lab; in a team you would register
+      only the candidates worth reviewing.
+
+  - id: promote
+    title: Crown a champion
+    prompt: |
+      Serving code should never say "version 2": it asks for whatever the registry calls the champion.
+
+      **Compare the two runs and point the alias `champion` of the model `churn` at the version with the
+      higher accuracy. Put `params.yaml` back to `C: 1.0` if that is the winner, so the next training
+      starts from it.**
+    hints:
+      - "The MLflow UI's Compare page, or `mlflow runs list --experiment-id 1` and the runs' metrics, show which run scored higher."
+      - "Set the alias over the REST API: `curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/registered-models/alias -d '{\"name\":\"churn\",\"alias\":\"champion\",\"version\":\"1\"}'` — or on the model version's page in the UI."
+    validator:
+      checks:
+        - type: mlModel
+          store: mlflow.internal:5000
+          name: churn
+          alias: champion
+          version: 1
+          message: The alias `champion` should point at the version with the higher accuracy.
+        - type: fileContains
+          path: /home/student/churn/params.yaml
+          regex: "C: 1\\.0"
+          message: params.yaml should hold the winning setting again (C 1.0).
+    xp: 60
+    solution:
+      - "curl -s mlflow.internal:5000/api/2.0/mlflow/model-versions/search"
+      - "curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/registered-models/alias -d '{\"name\":\"churn\",\"alias\":\"champion\",\"version\":\"1\"}'"
+      - "sed -i 's/C: 0.1/C: 1.0/' params.yaml"
+    explain: |
+      C = 0.1 regularises harder and underfits here (0.93 against 0.98 accuracy). The alias is the
+      contract between training and serving: promoting or rolling back is moving one pointer, not
+      editing a deployment.
+
+  - id: serve
+    title: Serve the champion
+    prompt: |
+      **Build a container image `churn-model` from `models:/churn@champion`, run it as the container
+      `churn` with the model server on port 5001 of this machine (it listens on 8080 inside), and score
+      last week's requests (`week1.json`).** Look at the server's `/metrics` afterwards.
+    hints:
+      - "`mlflow models build-docker -m models:/churn@champion -n churn-model`."
+      - "`docker run -d --name churn -p 5001:8080 churn-model`."
+      - "`curl -s -H 'Content-Type: application/json' -d @week1.json localhost:5001/invocations`, then `curl -s localhost:5001/metrics`."
+    validator:
+      checks:
+        - type: containerRunning
+          name: churn
+          message: The container `churn` should be running.
+        - type: containerPort
+          name: churn
+          hostPort: 5001
+          containerPort: 8080
+          message: "`churn` should publish the model server's port 8080 on port 5001."
+        - type: containerFile
+          name: churn
+          path: /var/lib/mlserver/stats.json
+          regex: '"requests":[1-9]'
+          message: Score last week's requests with the model first.
+        - type: modelDrift
+          url: http://localhost:5001/metrics
+          feature: monthly_charges
+          max: 1
+          message: The model server should answer /metrics, with last week's traffic scored.
+    xp: 80
+    solution:
+      - mlflow models build-docker -m models:/churn@champion -n churn-model
+      - docker run -d --name churn -p 5001:8080 churn-model
+      - "curl -s -H 'Content-Type: application/json' -d @week1.json localhost:5001/invocations"
+      - curl -s localhost:5001/metrics
+    explain: |
+      The image holds the champion as it was when you built it; moving the alias later changes nothing
+      until you rebuild. `/metrics` keeps, next to the request counters, each feature's mean in the
+      traffic and in the training data: last week looks like the data the model learnt from.
+
+  - id: watch
+    title: A page when the inputs drift
+    setup:
+      - "for i in 1 2 3 4 5; do curl -s -H 'Content-Type: application/json' -d @production.json localhost:5001/invocations > /dev/null; done"
+    prompt: |
+      The shop raised its prices this week, and five batches of new traffic have gone through the model
+      since. Every request still answers 200 — nothing would page anyone.
+
+      **Make Prometheus scrape the model server (a job `churn-model` with the target `localhost:5001`)
+      and add an alerting rule `ModelFeatureDrift` in `/etc/prometheus/rules/model.yml` that fires when
+      any feature's drift z-score is beyond ±1 for 2 minutes. Reload Prometheus and wait for the alert to
+      fire.**
+    hints:
+      - "Under `scrape_configs:` in `/etc/prometheus/prometheus.yml`: `- job_name: churn-model` with `static_configs: [{targets: [\"localhost:5001\"]}]`. Status → Target health in the Prometheus UI shows it UP."
+      - "The rule's expression: `abs(model_feature_drift_zscore) > 1`, with `for: 2m`. `promtool check rules` before `sudo systemctl reload prometheus`."
+      - "An alert is pending first; `sleep 150` lets the 2 minutes pass. `curl -s localhost:9090/api/v1/alerts` shows its state."
+    validator:
+      checks:
+        - type: commandResult
+          command: curl -s localhost:9090/api/v1/targets
+          stdout: '"scrapePool":"churn-model"[^{}]*"health":"up"'
+          message: Prometheus should scrape the job `churn-model` (target localhost:5001) and see it UP.
+        - type: ruleLoaded
+          name: ModelFeatureDrift
+          for: 2m
+          message: Prometheus should have loaded the alerting rule `ModelFeatureDrift` with `for` 2m.
+        - type: alertState
+          name: ModelFeatureDrift
+          labels: { feature: monthly_charges }
+          state: firing
+          message: "`ModelFeatureDrift` should be firing for monthly_charges (wait for the `for` to pass)."
+    xp: 120
+    solution:
+      - curl -s localhost:5001/metrics | grep drift_zscore
+      - "printf '  - job_name: churn-model\\n    static_configs:\\n      - targets: [\"localhost:5001\"]\\n' | sudo tee -a /etc/prometheus/prometheus.yml > /dev/null"
+      - "printf 'groups:\\n  - name: model\\n    rules:\\n      - alert: ModelFeatureDrift\\n        expr: abs(model_feature_drift_zscore) > 1\\n        for: 2m\\n        labels:\\n          severity: warning\\n        annotations:\\n          summary: \"{{ $labels.feature }} drifted (z={{ $value }})\"\\n' | sudo tee /etc/prometheus/rules/model.yml > /dev/null"
+      - promtool check rules /etc/prometheus/rules/model.yml
+      - sudo systemctl reload prometheus
+      - sleep 150
+      - curl -s localhost:9090/api/v1/alerts
+    explain: |
+      The z-score compares the mean of what the server has scored with the training data; customers now
+      pay about 40 more a month, so `monthly_charges` sits more than one standard deviation away. The
+      `for: 2m` keeps one odd batch from paging anyone; a real rule would wait longer.
+
+  - id: retrain
+    title: Retrain, promote, redeploy
+    prompt: |
+      🚨 `ModelFeatureDrift` is firing. The labels for this week's customers have arrived:
+      `data/production.csv` has the `churned` column.
+
+      **Retrain on the training data plus this week's rows, make the new version the champion, rebuild
+      the image from `@champion`, replace the container `churn` and replay this week's traffic
+      (`production.json`) through it, so the alert resolves on its own.** Keep the scrape job and the rule.
+    hints:
+      - "`tail -n +2 data/production.csv >> data/churn.csv` appends the rows without the header; then `python3 train.py`."
+      - "The new run is version 3: move `champion` to it like in stage 2, then `mlflow models build-docker -m models:/churn@champion -n churn-model`."
+      - "`docker rm -f churn` and the same `docker run` as in stage 3, then `curl ... -d @production.json localhost:5001/invocations`."
+    validator:
+      checks:
+        - type: mlModel
+          store: mlflow.internal:5000
+          name: churn
+          alias: champion
+          version: 3
+          message: The retrained version 3 should be the champion.
+        - type: modelDrift
+          url: http://localhost:5001/metrics
+          feature: monthly_charges
+          max: 1
+          message: The redeployed model should score this week's traffic without seeing monthly_charges as drifted.
+        - type: commandResult
+          command: curl -s localhost:9090/api/v1/targets
+          stdout: '"scrapePool":"churn-model"[^{}]*"health":"up"'
+          message: Prometheus should still scrape `churn-model` and see it UP.
+        - type: ruleLoaded
+          name: ModelFeatureDrift
+          message: Keep the rule `ModelFeatureDrift` loaded.
+        - type: alertState
+          name: ModelFeatureDrift
+          state: inactive
+          message: "`ModelFeatureDrift` should have resolved."
+    xp: 140
+    solution:
+      - tail -n +2 data/production.csv >> data/churn.csv
+      - python3 train.py
+      - "curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/registered-models/alias -d '{\"name\":\"churn\",\"alias\":\"champion\",\"version\":\"3\"}'"
+      - mlflow models build-docker -m models:/churn@champion -n churn-model
+      - docker rm -f churn
+      - docker run -d --name churn -p 5001:8080 churn-model
+      - "curl -s -H 'Content-Type: application/json' -d @production.json localhost:5001/invocations"
+      - sleep 30
+      - curl -s localhost:9090/api/v1/alerts
+    explain: |
+      The loop is closed: the registry says which model serves, the image is built from that name, and
+      the metric that paged you is the one that says the fix worked. The new model's training data
+      includes the new prices, so this week's customers no longer look strange to it — while the alert
+      stays ready for the next change nobody announces.

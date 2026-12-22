@@ -8,7 +8,7 @@ to look: the change log is
 [HISTORY.md](HISTORY.md) ("Changes (newest first)"), the launch checklist [LAUNCH-READINESS.md](LAUNCH-READINESS.md),
 the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the code is organised `CLAUDE.md`.
 
-## Status snapshot (2026-12-22, after step 176)
+## Status snapshot (2026-12-22, after step 177)
 
 | | |
 |---|---|
@@ -25,7 +25,7 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | App version | `0.1.0` in `package.json`; no `v*` release yet. |
 | Tags | `last-mit-release` on GitHub (with a release); no `v*` release tags. |
 | `main` | This snapshot describes `main` as of step 167 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge: steps 161–166 in [4Min4m/opsipelago#38](https://github.com/4Min4m/opsipelago/pull/38) (2026-12-20). The monitor's outage path is proven both ways (issue #35 opened and closed itself). The commit each host serves: the drift check. |
-| Tests | Vitest: 183 test files; Playwright: 37 spec files (desktop, Pixel 7, component gallery; since step 158 the journeys also on WebKit desktop, an iPhone and Firefox), run in CI. Lighthouse on the live site and the link check: *Actions → Live checks* (by hand). Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
+| Tests | Vitest: 184 test files; Playwright: 37 spec files (desktop, Pixel 7, component gallery; since step 158 the journeys also on WebKit desktop, an iPhone and Firefox), run in CI. Lighthouse on the live site and the link check: *Actions → Live checks* (by hand). Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
 | First load | 293 kB of 300 kB (94 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
 | Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
 
@@ -43,7 +43,7 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | Hands-on missions | 321 |
 | Boss fights (a broken system, no hints) | 80 |
 | Knowledge checks | 106 |
-| Capstone projects | 5 |
+| Capstone projects | 6 |
 | Practice exams | 8 |
 | Exam simulators | 4 |
 | Simulated commands | 241 |

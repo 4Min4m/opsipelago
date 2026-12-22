@@ -4,6 +4,7 @@ import { diskUsage, mountFor } from '../disk';
 import type { SimState } from '../state';
 import { Vfs } from '../vfs/vfs';
 import type { ObsState, Phase, Pred, SeriesSpec } from './types';
+import { liveSamplesAt, scrapeLive } from './scrape';
 
 export type Labels = Record<string, string>;
 export interface Sample {
@@ -61,6 +62,7 @@ export function observe(state: SimState): void {
   for (const s of obs.series) for (const ph of s.phases ?? []) if (ph.when) preds.push(ph.when);
   for (const l of obs.logs) if (l.repeat?.when) preds.push(l.repeat.when);
   for (const t of obs.traces ?? []) for (const ph of t.phases ?? []) if (ph.when) preds.push(ph.when);
+  scrapeLive(state);
   for (const p of preds) {
     const k = predKey(p);
     const log = (obs.predLog[k] ??= []);
@@ -155,5 +157,6 @@ export function samplesAt(state: SimState, t: number): Sample[] {
       out.push({ labels: { __name__: `${s.name}_sum`, ...base }, value: Math.round(integrate(obs, s, t, (p) => { const l = lat(p); const mu = Math.log(l.p50); const sg = (Math.log(l.p99) - mu) / 2.3263; return (p.rate ?? 0) * Math.exp(mu + (sg * sg) / 2); }) * 1000) / 1000 });
     }
   }
+  out.push(...liveSamplesAt(state, t));
   return out;
 }

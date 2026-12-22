@@ -50,6 +50,8 @@ export interface StackSpec {
   collector?: CollectorSpec | true;
   /** Which services run (default: Prometheus, Alertmanager, Loki; Tempo with traces; the collector with `collector`). */
   services?: Service[];
+  /** prometheus.yml (default: Prometheus itself and the lab's apps checkout, catalog and payments). */
+  config?: string;
   /** Extra rule files: path → YAML. */
   rules?: Record<string, string>;
 }
@@ -64,7 +66,7 @@ export function installStack(state: SimState, spec: StackSpec): void {
     v.writeFile(p, c);
     if (mode) v.chmod(p, mode);
   };
-  write('/etc/prometheus/prometheus.yml', `global:\n  scrape_interval: 15s\n  evaluation_interval: 15s\n\nalerting:\n  alertmanagers:\n    - static_configs:\n        - targets: ["localhost:9093"]\n\nrule_files:\n  - "rules/*.yml"\n\nscrape_configs:\n  - job_name: prometheus\n    static_configs:\n      - targets: ["localhost:9090"]\n  - job_name: apps\n    static_configs:\n      - targets: ["checkout:8080", "catalog:8080", "payments:8080"]\n`);
+  write('/etc/prometheus/prometheus.yml', spec.config ?? `global:\n  scrape_interval: 15s\n  evaluation_interval: 15s\n\nalerting:\n  alertmanagers:\n    - static_configs:\n        - targets: ["localhost:9093"]\n\nrule_files:\n  - "rules/*.yml"\n\nscrape_configs:\n  - job_name: prometheus\n    static_configs:\n      - targets: ["localhost:9090"]\n  - job_name: apps\n    static_configs:\n      - targets: ["checkout:8080", "catalog:8080", "payments:8080"]\n`);
   v.mkdir('/etc/prometheus/rules', { parents: true });
   for (const [p, c] of Object.entries(spec.rules ?? {})) write(p, c);
   write('/etc/alertmanager/alertmanager.yml', 'route:\n  receiver: oncall\n  group_by: [alertname, service]\nreceivers:\n  - name: oncall\n');

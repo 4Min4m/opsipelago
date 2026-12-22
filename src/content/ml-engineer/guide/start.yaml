@@ -50,8 +50,8 @@ paths:
     summary: |
       The hands-on MLOps lessons in order: a notebook, experiment tracking and the model registry (in the
       terminal, then in MLflow's web UI), data
-      and pipeline versioning, serving, and monitoring a served model for drift. A good path for a DevOps
-      or platform engineer moving towards ML.
+      and pipeline versioning, serving, and monitoring a served model for drift — then the MLOps project,
+      the whole loop on one machine. A good path for a DevOps or platform engineer moving towards ML.
     steps:
       - lesson: ml-python-basics
       - lesson: ml-concepts
@@ -65,6 +65,8 @@ paths:
       - lesson: ml-model-serving
       - lesson: ml-model-monitoring
         note: Hands-on — drift metrics on a served model.
+      - capstone: mlops
+        note: The project — track, promote, serve, a Prometheus drift alert, retrain and promote again.
   - id: llm-apps
     title: Building with LLMs
     icon: 💬

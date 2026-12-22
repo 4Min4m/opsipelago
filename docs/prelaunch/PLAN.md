@@ -1108,8 +1108,19 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   scikit-learn models. The ML "Start here": the LLM path adds `ml-sklearn-models` before evaluation; the intro and
   "how it works" say which lessons have notebooks and that their quizzes open with the lesson. Every expected value
   was computed with the self-hosted Pyodide; `notebooks.test.ts` plays all 18. The light catalog budget is 63 000.
-- [ ] **177 · MLOps capstone** (CONTENT_ROADMAP 1.5, second half): train → track in MLflow → register → serve in a
-  container → a drift alert in Prometheus → retrain and promote, on one machine. M.
+- [x] **177 · MLOps capstone** (CONTENT_ROADMAP 1.5, second half; 2026-12-22): train → track in MLflow → register →
+  serve in a container → a drift alert in Prometheus → retrain and promote, on one machine. The capstone `mlops`
+  ("Train, ship and watch a model", `src/content/ml-engineer/capstones/mlops.yaml`, the ML roadmap's first project, at
+  the end of the ML "Start here" MLOps path): two tracked runs (C 1.0 and 0.1) → the `champion` alias on the better
+  one → `mlflow models build-docker` from `@champion`, the container `churn` on 5001 scoring last week → a
+  `churn-model` scrape job and a `ModelFeatureDrift` rule (`for: 2m`) that fires after the price change's traffic →
+  retrain on the labelled week, champion v3, rebuild, replace, replay: the alert resolves. Simulator: Prometheus
+  now **really scrapes** a target no metric model describes (`src/sim/obs/scrape.ts`: over the curl HTTP stack, at
+  most once per scrape interval when Prometheus is consulted, each scrape's values holding until the next, kept in
+  `state.obs.scrapes`; `up`, the Target health page and `/api/v1/targets` follow it, with Prometheus' own
+  connection-refused error; remote names that never answered stay "unknown" as before); `observability.config`
+  replaces the default prometheus.yml. Tests: `scrape.test.ts` (exposition parsing, a drift alert pending → firing
+  from a real model server, DOWN and resolved when it goes away, range history) and `capstones.test.ts`.
 - [ ] **178 · PostgreSQL depth** (simulator only; CONTENT_ROADMAP §7.2). `JOIN`, `GROUP BY`/`HAVING`, aliases,
   `EXPLAIN` with sequential vs index scans, `CREATE INDEX CONCURRENTLY`, `pg_stat_activity`/`pg_locks`, a lock wait
   that blocks, then streaming replication between two machines (`pg_basebackup`, `standby.signal`,

@@ -6,6 +6,11 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-22** · [post] **An MLOps project**: the ML Engineer roadmap has its first project, "Train, ship and watch a
+  model": track two experiments in MLflow, promote the better one, serve it in a container, make Prometheus scrape
+  the model server and page when its inputs drift after a price change, then retrain on the new data and promote
+  again until the alert resolves. Prometheus in the simulator now really scrapes any target you add that the lab
+  did not script, such as a model server or an exporter you started.
 - **2026-12-22** · [post] **Hands-on machine learning**: six ML Engineer lessons that were reading and a quiz now
   have notebook missions in real Python: NumPy (broadcasting, masks, a linear model by hand), pandas (cleaning,
   joins, date features), statistics (mean vs median, an A/B test, why a "95 % accurate" fraud check is mostly wrong),

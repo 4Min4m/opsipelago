@@ -113,6 +113,15 @@ export interface RuleSpec {
   annotations?: Record<string, string>;
 }
 
+/** One live scrape of a target nobody modelled (see scrape.ts). */
+export interface LiveScrape {
+  at: number;
+  up: 0 | 1;
+  /** The exposition text it answered. */
+  text?: string;
+  error?: string;
+}
+
 export interface ObsState {
   /** Clock (ms) when the mission started: relative times are measured from here. */
   epoch: number;
@@ -132,5 +141,7 @@ export interface ObsState {
   loaded?: { pid: number; groups: { name: string; rules: RuleSpec[] }[]; error?: string };
   /** When each rule (alert name + expr) started being evaluated. */
   ruleSince?: Record<string, number>;
+  /** Live scrapes by "job|instance" (targets without a metric model). */
+  scrapes?: Record<string, LiveScrape[]>;
   silences: { id: string; matchers: Record<string, string>; comment: string; createdBy: string; endsAt: number; expired?: boolean }[];
 }

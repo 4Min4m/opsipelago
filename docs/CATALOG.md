@@ -26,7 +26,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Free missions | 55 |
 | Boss fights | 80 |
 | Knowledge checks (quizzes) | 106 |
-| Capstone projects | 5 (28 stages) |
+| Capstone projects | 6 (33 stages) |
 | Practice exams | 8 |
 | Exam simulators | 4 (69 tasks) |
 | Practice interviews | 21 |
@@ -462,7 +462,7 @@ Security built into delivery: secret and image scanning, secrets management, wor
 
 Python and data foundations, classical machine learning, deep learning concepts, MLOps and LLM applications.
 
-15 lessons (15 from its own folder, 0 borrowed from the shared library). Projects: none. Practice exams: none. Exam simulators: none.
+15 lessons (15 from its own folder, 0 borrowed from the shared library). Projects: `mlops`. Practice exams: none. Exam simulators: none.
 
 **Python & data** — Python, NumPy and pandas in the browser
 
@@ -522,6 +522,7 @@ Multi-stage projects on one machine that keeps its state between stages.
 | Stand up a server | `build-a-server` | devops | Accounts and sudo → Lock the doors → Serve the site → HTTPS from the internal CA → Nightly backups → The 2 AM page |
 | Run a Kubernetes platform | `kube-platform` | devops | A namespace for the team → A production-ready deployment → Ingress and isolation → Scale with load, survive maintenance → A ledger that keeps its data → The stuck release |
 | Ship the shop | `ship-the-shop` | devops | Build the image → Publish it from CI → Terraform the infrastructure → Deploy with Argo CD → Add an alert → Survive the incident |
+| Train, ship and watch a model | `mlops` | ml-engineer | Two experiments, both tracked → Crown a champion → Serve the champion → A page when the inputs drift → Retrain, promote, redeploy |
 
 ### Practice exams
 
