@@ -13,6 +13,7 @@ export interface Grid {
 
 export interface FormatOpts {
   tuplesOnly?: boolean;
+  expanded?: boolean;
   unaligned?: boolean;
   sep?: string;
 }
@@ -27,6 +28,7 @@ export function cell(v: Value, scale?: number): string {
 
 export function render(g: Grid, o: FormatOpts = {}): string {
   const text = g.rows.map((r) => r.map((v, i) => cell(v, g.scale?.[i])));
+  if (o.expanded && !o.unaligned) return expanded(g, text, o);
   if (o.unaligned) {
     const sep = o.sep ?? '|';
     const lines = [...(o.tuplesOnly ? [] : [g.columns.join(sep)]), ...text.map((r) => r.join(sep))];
@@ -56,4 +58,19 @@ export function render(g: Grid, o: FormatOpts = {}): string {
   out.push(header, rule, ...rows);
   if (g.footer !== false) out.push(`(${g.rows.length} row${g.rows.length === 1 ? '' : 's'})`);
   return out.map((l) => l + '\n').join('') + '\n';
+}
+
+/** psql's expanded display (\\x, -x): a block per row, column names on the left. */
+function expanded(g: Grid, text: string[][], o: FormatOpts): string {
+  if (!text.length) return o.tuplesOnly ? '' : '(0 rows)\n\n';
+  const kw = Math.max(...g.columns.map((c) => c.length));
+  const vw = Math.max(0, ...text.flatMap((r) => r.map((v) => Math.max(...v.split('\n').map((l) => l.length)))));
+  const out: string[] = [];
+  text.forEach((r, n) => {
+    const head = `-[ RECORD ${n + 1} ]`;
+    if (!o.tuplesOnly) out.push(head.length <= kw + 1 ? head + '-'.repeat(kw + 1 - head.length) + '+' + '-'.repeat(vw + 1) : head + '-'.repeat(Math.max(0, kw + vw + 3 - head.length)));
+    else if (n) out.push('');
+    g.columns.forEach((c, i) => out.push(`${c.padEnd(kw)} | ${r[i]}`.trimEnd()));
+  });
+  return out.map((l) => l + '\n').join('') + (o.tuplesOnly ? '' : '\n');
 }

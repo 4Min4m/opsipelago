@@ -48,7 +48,7 @@ export function tokenize(sql: string): Tok[] {
       i += m[0].length;
     } else {
       const two = sql.slice(i, i + 2);
-      if (['<=', '>=', '<>', '!=', '::'].includes(two)) {
+      if (['<=', '>=', '<>', '!=', '::', '||'].includes(two)) {
         out.push({ t: 'op', v: two });
         i += 2;
       } else {
@@ -86,16 +86,51 @@ export function splitStatements(sql: string): string[] {
 }
 
 export type Expr =
-  | { k: 'lit'; v: Value }
-  | { k: 'col'; name: string }
-  | { k: 'fn'; name: string; args: Expr[]; star?: boolean }
-  | { k: 'star' };
+  | { k: 'lit'; v: Value; num?: 'numeric'; scale?: number }
+  /** A column, optionally qualified by a table name or alias. */
+  | { k: 'col'; name: string; table?: string }
+  | { k: 'fn'; name: string; args: Expr[]; star?: boolean; distinct?: boolean }
+  | { k: 'star'; table?: string }
+  | { k: 'bin'; op: string; a: Expr; b: Expr }
+  | { k: 'neg'; a: Expr }
+  | { k: 'cast'; a: Expr; type: string }
+  | { k: 'case'; whens: [Cond, Expr][]; else?: Expr }
+  /** A condition used as a value (SELECT a > b). */
+  | { k: 'cond'; c: Cond };
 
 export type Cond =
   | { k: 'cmp'; op: string; a: Expr; b: Expr }
   | { k: 'null'; a: Expr; not: boolean }
   | { k: 'and' | 'or'; a: Cond; b: Cond }
-  | { k: 'not'; a: Cond };
+  | { k: 'not'; a: Cond }
+  | { k: 'in'; a: Expr; list: Expr[]; not: boolean }
+  | { k: 'between'; a: Expr; lo: Expr; hi: Expr; not: boolean }
+  /** A boolean expression (a boolean column, a function such as pg_is_in_recovery()). */
+  | { k: 'expr'; a: Expr };
+
+export interface FromItem {
+  table: string;
+  alias?: string;
+  /** How this item joins the ones before it (absent for the first). */
+  join?: 'inner' | 'left' | 'right' | 'full' | 'cross';
+  on?: Cond;
+  /** A set-returning function in FROM (generate_series(1, 1000) AS g(n)): its arguments and column name. */
+  args?: Expr[];
+  column?: string;
+}
+
+export interface SelectStmt {
+  kind: 'select';
+  distinct?: boolean;
+  items: { expr: Expr; alias?: string }[];
+  from: FromItem[];
+  where?: Cond;
+  groupBy: Expr[];
+  having?: Cond;
+  order: { expr: Expr; desc: boolean }[];
+  limit?: number;
+  offset?: number;
+}
 
 export interface ColumnDef {
   name: string;
@@ -103,6 +138,7 @@ export interface ColumnDef {
   notNull: boolean;
   primaryKey: boolean;
   serial: boolean;
+  unique?: boolean;
   defaultValue?: Value;
 }
 
@@ -110,8 +146,14 @@ export type Privilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE' | 'TRUNCATE' |
 
 export type Stmt =
   | { kind: 'createTable'; name: string; cols: ColumnDef[]; ifNotExists: boolean; pk: string[] }
-  | { kind: 'insert'; table: string; cols?: string[]; rows: Expr[][] }
-  | { kind: 'select'; items: { expr: Expr; alias?: string }[]; from?: string; where?: Cond; order: { expr: Expr; desc: boolean }[]; limit?: number }
+  | { kind: 'insert'; table: string; cols?: string[]; rows: Expr[][]; select?: SelectStmt }
+  | SelectStmt
+  | { kind: 'explain'; analyze: boolean; verbose: boolean; costs: boolean; stmt: Stmt }
+  | { kind: 'createIndex'; name?: string; table: string; cols: string[]; unique: boolean; concurrently: boolean; ifNotExists: boolean; constraint?: boolean }
+  | { kind: 'dropIndex'; names: string[]; ifExists: boolean; concurrently: boolean }
+  | { kind: 'lock'; tables: string[]; mode: string; nowait: boolean }
+  | { kind: 'txn'; tag: 'BEGIN' | 'START TRANSACTION' | 'COMMIT' | 'ROLLBACK' }
+  | { kind: 'set'; name: string; value: string }
   | { kind: 'update'; table: string; sets: [string, Expr][]; where?: Cond }
   | { kind: 'delete'; table: string; where?: Cond }
   | { kind: 'truncate'; tables: string[] }
@@ -124,6 +166,8 @@ export type Stmt =
   | { kind: 'createSequence'; name: string }
   | { kind: 'setDefault'; table: string; column: string; sequence: string }
   | { kind: 'addPrimaryKey'; table: string; cols: string[] }
+  | { kind: 'addColumn'; table: string; col: ColumnDef; ifNotExists: boolean }
+  | { kind: 'dropColumn'; table: string; column: string; ifExists: boolean }
   | { kind: 'copy'; table: string; cols: string[] }
   | { kind: 'noop'; tag: string }
   | { kind: 'show'; name: string };
@@ -133,7 +177,14 @@ export interface RoleOpts {
   superuser?: boolean;
   createdb?: boolean;
   createrole?: boolean;
+  replication?: boolean;
   password?: string | null;
+}
+
+function numLit(raw: string, sign: number): Expr {
+  const v = sign * Number(raw);
+  if (!/[.e]/i.test(raw)) return { k: 'lit', v };
+  return { k: 'lit', v, num: 'numeric', scale: /\.(\d+)$/.exec(raw)?.[1].length ?? 0 };
 }
 
 /** Strip "public." and quotes from a table name. */
@@ -203,13 +254,53 @@ class Parser {
   }
 
   // ---------------------------------------------------------------- expressions
+  expr(): Expr {
+    let a = this.mul();
+    for (;;) {
+      const t = this.peek();
+      if (t?.t === 'op' && ['+', '-', '||'].includes(t.v)) {
+        this.i++;
+        a = { k: 'bin', op: t.v, a, b: this.mul() };
+      } else return a;
+    }
+  }
+  mul(): Expr {
+    let a = this.unary();
+    for (;;) {
+      const t = this.peek();
+      if (t?.t === 'op' && ['*', '/', '%'].includes(t.v)) {
+        this.i++;
+        a = { k: 'bin', op: t.v, a, b: this.unary() };
+      } else return a;
+    }
+  }
+  unary(): Expr {
+    if (this.is('-') && this.peek(1)?.t !== 'num') {
+      this.i++;
+      return { k: 'neg', a: this.unary() };
+    }
+    return this.primary();
+  }
+  typeName(): string {
+    let type = this.ident();
+    if (type === 'character' && this.eat('varying')) type = 'character varying';
+    if (type === 'double' && this.eat('precision')) type = 'double precision';
+    if (type === 'timestamp' && this.eat('with', 'time', 'zone')) type = 'timestamp with time zone';
+    if (this.eat('without', 'time', 'zone')) type += ' without time zone';
+    if (this.eat('(')) {
+      type += `(${this.list(() => this.token()).join(',')})`;
+      this.expect(')');
+    }
+    return type;
+  }
+
   primary(): Expr {
     const t = this.peek();
     if (!t) this.syntax();
     let e: Expr;
     if (t.t === 'num') {
       this.i++;
-      e = { k: 'lit', v: Number(t.v) };
+      e = numLit(t.v, 1);
     } else if (t.t === 'str') {
       this.i++;
       e = { k: 'lit', v: t.v };
@@ -218,29 +309,61 @@ class Parser {
       e = { k: 'star' };
     } else if (t.t === 'op' && t.v === '-' && this.peek(1)?.t === 'num') {
       this.i += 2;
-      e = { k: 'lit', v: -Number(this.toks[this.i - 1].v) };
+      e = numLit(this.toks[this.i - 1].v, -1);
     } else if (t.t === 'op' && t.v === '(') {
       this.i++;
-      e = this.primary();
+      e = this.looksLikeCond(true) ? { k: 'cond', c: this.cond() } : this.expr();
       this.expect(')');
     } else if (t.t === 'id' && ['null', 'true', 'false'].includes(t.v)) {
       this.i++;
       e = { k: 'lit', v: t.v === 'null' ? null : t.v === 'true' };
+    } else if (t.t === 'id' && t.v === 'case') {
+      this.i++;
+      const subject = this.is('when') ? undefined : this.expr();
+      const whens: [Cond, Expr][] = [];
+      while (this.eat('when')) {
+        const c: Cond = subject ? { k: 'cmp', op: '=', a: subject, b: this.expr() } : this.cond();
+        this.expect('then');
+        whens.push([c, this.expr()]);
+      }
+      const other = this.eat('else') ? this.expr() : undefined;
+      this.expect('end');
+      e = { k: 'case', whens, else: other };
+    } else if (t.t === 'id' && ['interval', 'timestamp', 'date', 'timestamptz'].includes(t.v) && this.peek(1)?.t === 'str') {
+      this.i++;
+      e = { k: 'cast', a: { k: 'lit', v: this.str() }, type: t.v };
     } else if (t.t === 'id' || t.t === 'qid') {
-      const name = this.ident();
-      if (this.eat('(')) {
-        if (this.eat('*')) {
-          this.expect(')');
-          e = { k: 'fn', name: name.replace(/^pg_catalog\./, ''), args: [], star: true };
-        } else {
-          const args = this.is(')') ? [] : this.list(() => this.primary());
-          this.expect(')');
-          e = { k: 'fn', name: name.replace(/^pg_catalog\./, ''), args };
+      const first = this.token();
+      // table.column, table.*, schema.function(...)
+      if (this.is('.') && this.peek(1)?.t === 'op' && this.peek(1)!.v === '*') {
+        this.i += 2;
+        e = { k: 'star', table: first };
+      } else {
+        let parts = [first];
+        while (this.is('.')) {
+          this.i++;
+          parts.push(this.token());
         }
-      } else if (['current_user', 'session_user', 'current_date', 'current_timestamp'].includes(name)) e = { k: 'fn', name, args: [] };
-      else e = { k: 'col', name: name.includes('.') ? name.split('.').pop()! : name };
+        const name = parts.join('.');
+        if (this.eat('(')) {
+          const fname = name.replace(/^pg_catalog\./, '');
+          if (this.eat('*')) {
+            this.expect(')');
+            e = { k: 'fn', name: fname, args: [], star: true };
+          } else {
+            const distinct = this.eat('distinct');
+            const args = this.is(')') ? [] : this.list(() => this.expr());
+            this.expect(')');
+            e = { k: 'fn', name: fname, args, ...(distinct ? { distinct } : {}) };
+          }
+        } else if (parts.length === 1 && ['current_user', 'session_user', 'current_date', 'current_timestamp'].includes(name)) e = { k: 'fn', name, args: [] };
+        else {
+          parts = parts.filter((x, i) => !(i === 0 && parts.length === 3 && x === 'public'));
+          e = parts.length > 1 ? { k: 'col', name: parts[parts.length - 1], table: parts[parts.length - 2] } : { k: 'col', name };
+        }
+      }
     } else this.syntax();
-    while (this.eat('::')) this.ident();
+    while (this.eat('::')) e = { k: 'cast', a: e, type: this.typeName() };
     return e;
   }
 
@@ -262,9 +385,11 @@ class Parser {
       this.expect(')');
       return c;
     }
-    const a = this.primary();
+    const a = this.expr();
     if (this.eat('is')) {
       const not = this.eat('not');
+      if (this.eat('true')) return not ? { k: 'not', a: { k: 'expr', a } } : { k: 'expr', a };
+      if (this.eat('false')) return not ? { k: 'expr', a } : { k: 'not', a: { k: 'expr', a } };
       this.expect('null');
       return { k: 'null', a, not };
     }
@@ -272,20 +397,38 @@ class Parser {
     const ops = ['=', '<>', '!=', '<', '>', '<=', '>='];
     if (t && t.t === 'op' && ops.includes(t.v)) {
       this.i++;
-      return { k: 'cmp', op: t.v === '!=' ? '<>' : t.v, a, b: this.primary() };
+      return { k: 'cmp', op: t.v === '!=' ? '<>' : t.v, a, b: this.expr() };
     }
-    if (this.eat('like')) return { k: 'cmp', op: 'like', a, b: this.primary() };
-    if (this.eat('ilike')) return { k: 'cmp', op: 'ilike', a, b: this.primary() };
-    this.syntax();
+    const not = this.eat('not');
+    if (this.eat('like')) return this.negate({ k: 'cmp', op: 'like', a, b: this.expr() }, not);
+    if (this.eat('ilike')) return this.negate({ k: 'cmp', op: 'ilike', a, b: this.expr() }, not);
+    if (this.eat('in')) {
+      this.expect('(');
+      const list = this.list(() => this.expr());
+      this.expect(')');
+      return { k: 'in', a, list, not };
+    }
+    if (this.eat('between')) {
+      const lo = this.expr();
+      this.expect('and');
+      return { k: 'between', a, lo, hi: this.expr(), not };
+    }
+    if (not) this.syntax();
+    return { k: 'expr', a };
   }
-  looksLikeCond(): boolean {
-    let depth = 0;
+  negate(c: Cond, not: boolean): Cond {
+    return not ? { k: 'not', a: c } : c;
+  }
+  /** Whether the parenthesised group starting here is a condition rather than a value. */
+  looksLikeCond(inside = false): boolean {
+    let depth = inside ? 1 : 0;
     for (let j = this.i; j < this.toks.length; j++) {
       const t = this.toks[j];
       if (t.v === '(') depth++;
       else if (t.v === ')' && --depth === 0) return false;
-      else if (depth === 1 && t.t === 'id' && ['and', 'or', 'is', 'like'].includes(t.v)) return true;
+      else if (depth === 1 && t.t === 'id' && ['and', 'or', 'is', 'like', 'ilike', 'in', 'between', 'not'].includes(t.v)) return true;
       else if (depth === 1 && t.t === 'op' && ['=', '<', '>', '<=', '>=', '<>', '!='].includes(t.v)) return true;
+      if (depth === 0) return false;
     }
     return false;
   }
@@ -299,6 +442,38 @@ class Parser {
 
   inner(): Stmt {
     if (this.eat('select')) return this.select();
+    if (this.eat('explain')) {
+      const o = { analyze: false, verbose: false, costs: true };
+      if (this.eat('(')) {
+        do {
+          const k = this.ident();
+          const v = this.is(',') || this.is(')') ? 'true' : this.token();
+          const on = !['false', 'off', '0'].includes(v);
+          if (k === 'analyze') o.analyze = on;
+          else if (k === 'verbose') o.verbose = on;
+          else if (k === 'costs') o.costs = on;
+          else if (!['buffers', 'timing', 'summary', 'settings', 'wal', 'format'].includes(k)) throw new SqlError(`unrecognized EXPLAIN option "${k}"`);
+          else if (k === 'format' && v !== 'text') throw new SqlError('opsipelago: EXPLAIN (FORMAT ...) other than text is not simulated');
+        } while (this.eat(','));
+        this.expect(')');
+      } else {
+        if (this.eat('analyze') || this.eat('analyse')) o.analyze = true;
+        if (this.eat('verbose')) o.verbose = true;
+      }
+      return { kind: 'explain', ...o, stmt: this.inner() };
+    }
+    if (this.eat('lock')) {
+      this.eat('table');
+      const tables = this.list(() => bare(this.ident()));
+      let mode = 'access exclusive';
+      if (this.eat('in')) {
+        const words: string[] = [];
+        while (!this.is('mode')) words.push(this.token());
+        this.expect('mode');
+        mode = words.join(' ');
+      }
+      return { kind: 'lock', tables, mode, nowait: this.eat('nowait') };
+    }
     if (this.eat('insert', 'into')) return this.insert();
     if (this.eat('update')) {
       const table = bare(this.ident());
@@ -306,7 +481,7 @@ class Parser {
       const sets = this.list((): [string, Expr] => {
         const c = this.ident();
         this.expect('=');
-        return [c, this.primary()];
+        return [c, this.expr()];
       });
       return { kind: 'update', table, sets, where: this.eat('where') ? this.cond() : undefined };
     }
@@ -319,6 +494,13 @@ class Parser {
       return { kind: 'truncate', tables: this.list(() => bare(this.ident())) };
     }
     if (this.eat('create')) return this.create();
+    if (this.eat('drop', 'index')) {
+      const concurrently = this.eat('concurrently');
+      const ifExists = this.eat('if', 'exists');
+      const names = this.list(() => bare(this.ident()));
+      this.eat('cascade') || this.eat('restrict');
+      return { kind: 'dropIndex', names, ifExists, concurrently };
+    }
     if (this.eat('drop')) {
       const what = this.eat('table') ? 'table' : this.eat('database') ? 'database' : this.eat('role') || this.eat('user') ? 'role' : this.eat('sequence') ? 'sequence' : this.syntax();
       const ifExists = this.eat('if', 'exists');
@@ -337,15 +519,23 @@ class Parser {
       if (!this.eat('stdin')) throw new SqlError('opsipelago: COPY ... FROM a file is not simulated (use FROM stdin)');
       return { kind: 'copy', table, cols };
     }
-    for (const [w, tag] of [['begin', 'BEGIN'], ['start', 'START TRANSACTION'], ['commit', 'COMMIT'], ['end', 'COMMIT'], ['rollback', 'ROLLBACK']] as const) {
+    for (const [w, tag] of [['begin', 'BEGIN'], ['start', 'START TRANSACTION'], ['commit', 'COMMIT'], ['end', 'COMMIT'], ['rollback', 'ROLLBACK'], ['abort', 'ROLLBACK']] as const) {
       if (this.eat(w)) {
         while (!this.end()) this.i++;
-        return { kind: 'noop', tag };
+        return { kind: 'txn', tag };
       }
     }
     if (this.eat('set')) {
-      while (!this.end()) this.i++;
-      return { kind: 'noop', tag: 'SET' };
+      this.eat('session') || this.eat('local');
+      if (this.is('transaction') || this.is('role') || this.is('session', 'authorization')) {
+        while (!this.end()) this.i++;
+        return { kind: 'noop', tag: 'SET' };
+      }
+      const name = this.ident();
+      if (!this.eat('to')) this.eat('=');
+      const parts: string[] = [];
+      while (!this.end()) parts.push(this.token());
+      return { kind: 'set', name, value: parts.join(' ') };
     }
     if (this.eat('show')) return { kind: 'show', name: this.ident() };
     if (this.eat('comment')) {
@@ -356,29 +546,118 @@ class Parser {
   }
 
   select(): Stmt {
+    const distinct = this.eat('distinct');
+    if (!distinct) this.eat('all');
+    const STOP = ['from', 'where', 'order', 'limit', 'offset', 'group', 'having', 'union', 'into'];
     const items = this.list(() => {
-      const expr = this.primary();
+      // A comparison is a value too (SELECT a > b AS late).
+      const c = this.cond();
+      const expr: Expr = c.k === 'expr' ? c.a : { k: 'cond', c };
       let alias: string | undefined;
       if (this.eat('as')) alias = this.ident();
-      else if (this.peek()?.t === 'id' && !['from', 'where', 'order', 'limit'].includes(this.peek()!.v)) alias = this.ident();
+      else if ((this.peek()?.t === 'id' && !STOP.includes(this.peek()!.v)) || this.peek()?.t === 'qid') alias = this.token();
       return { expr, alias };
     });
-    const from = this.eat('from') ? bare(this.ident()) : undefined;
+    const from: FromItem[] = [];
+    if (this.eat('from')) {
+      from.push(this.fromItem());
+      for (;;) {
+        if (this.eat(',')) from.push({ ...this.fromItem(), join: 'cross' });
+        else if (this.eat('cross', 'join')) from.push({ ...this.fromItem(), join: 'cross' });
+        else {
+          const join = this.eat('join') || this.eat('inner', 'join') ? 'inner' : this.eat('left', 'join') || this.eat('left', 'outer', 'join') ? 'left' : this.eat('right', 'join') || this.eat('right', 'outer', 'join') ? 'right' : this.eat('full', 'join') || this.eat('full', 'outer', 'join') ? 'full' : undefined;
+          if (!join) break;
+          const item = this.fromItem();
+          if (this.eat('using')) {
+            this.expect('(');
+            const cols = this.list(() => this.ident());
+            this.expect(')');
+            const left = from[from.length - 1];
+            const on = cols.map((c): Cond => ({ k: 'cmp', op: '=', a: { k: 'col', name: c, table: left.alias ?? left.table }, b: { k: 'col', name: c, table: item.alias ?? item.table } })).reduce((a, b) => ({ k: 'and', a, b }));
+            from.push({ ...item, join, on });
+          } else {
+            this.expect('on');
+            from.push({ ...item, join, on: this.cond() });
+          }
+        }
+      }
+    }
     const where = this.eat('where') ? this.cond() : undefined;
+    const groupBy = this.eat('group', 'by') ? this.list(() => this.expr()) : [];
+    const having = this.eat('having') ? this.cond() : undefined;
     const order: { expr: Expr; desc: boolean }[] = [];
     if (this.eat('order', 'by')) {
       order.push(
         ...this.list(() => {
-          const expr = this.primary();
+          const expr = this.expr();
           const desc = this.eat('desc');
           if (!desc) this.eat('asc');
+          if (this.eat('nulls')) this.eat('first') || this.eat('last');
           return { expr, desc };
         }),
       );
     }
     let limit: number | undefined;
-    if (this.eat('limit')) limit = Number(this.token());
-    return { kind: 'select', items, from, where, order, limit };
+    let offset: number | undefined;
+    for (let k = 0; k < 2; k++) {
+      if (this.eat('limit')) limit = this.eat('all') ? undefined : Number(this.token());
+      if (this.eat('offset')) {
+        offset = Number(this.token());
+        this.eat('rows') || this.eat('row');
+      }
+    }
+    return { kind: 'select', ...(distinct ? { distinct } : {}), items, from, where, groupBy, having, order, limit, offset };
+  }
+
+  fromItem(): FromItem {
+    const table = bare(this.ident()).replace(/^pg_catalog\./, '');
+    let args: Expr[] | undefined;
+    if (this.eat('(')) {
+      if (table !== 'generate_series') throw new SqlError(`opsipelago: function ${table}() in FROM not simulated (generate_series is)`);
+      args = this.list(() => this.expr());
+      this.expect(')');
+    }
+    let alias: string | undefined;
+    const JOIN = ['where', 'join', 'inner', 'left', 'right', 'full', 'cross', 'on', 'using', 'group', 'order', 'limit', 'offset', 'having'];
+    if (this.eat('as')) alias = this.ident();
+    else if (this.peek()?.t === 'id' && !JOIN.includes(this.peek()!.v)) alias = this.ident();
+    let column: string | undefined;
+    if (alias && args && this.eat('(')) {
+      column = this.ident();
+      this.expect(')');
+    }
+    if (args) column ??= alias ?? table;
+    return { table, ...(alias ? { alias } : {}), ...(args ? { args, column } : {}) };
+  }
+
+  columnDef(): ColumnDef {
+    const cname = this.ident();
+    let type = this.ident();
+    if (this.eat('(')) {
+      type += `(${this.list(() => this.token()).join(',')})`;
+      this.expect(')');
+    }
+    if (type === 'character' && this.eat('varying')) type = 'character varying';
+    if (type === 'double' && this.eat('precision')) type = 'double precision';
+    if (type === 'timestamp' && this.eat('with', 'time', 'zone')) type = 'timestamp with time zone';
+    if (this.eat('without', 'time', 'zone')) type += ' without time zone';
+    const col: ColumnDef = { name: cname, type, notNull: false, primaryKey: false, serial: /^(big|small)?serial$/.test(type) };
+    for (;;) {
+      if (this.eat('not', 'null')) col.notNull = true;
+      else if (this.eat('null')) col.notNull = false;
+      else if (this.eat('primary', 'key')) col.primaryKey = col.notNull = true;
+      else if (this.eat('unique')) col.unique = true;
+      else if (this.eat('default')) {
+        const e = this.primary();
+        if (e.k === 'lit') col.defaultValue = e.v;
+        else if (e.k === 'fn' && e.name === 'now') col.defaultValue = 'now()';
+      } else break;
+    }
+    if (col.serial) {
+      col.notNull = true;
+      col.type = type === 'bigserial' ? 'bigint' : type === 'smallserial' ? 'smallint' : 'integer';
+    }
+    return col;
   }
 
   insert(): Stmt {
@@ -388,10 +667,11 @@ class Parser {
       cols = this.list(() => this.ident());
       this.expect(')');
     }
+    if (this.eat('select')) return { kind: 'insert', table, cols, rows: [], select: this.select() as SelectStmt };
     this.expect('values');
     const rows = this.list(() => {
       this.expect('(');
-      const r = this.list(() => this.primary());
+      const r = this.list(() => this.expr());
       this.expect(')');
       return r;
     });
@@ -419,32 +699,7 @@ class Parser {
           this.expect(')');
           continue;
         }
-        const cname = this.ident();
-        let type = this.ident();
-        if (this.eat('(')) {
-          type += `(${this.list(() => this.token()).join(',')})`;
-          this.expect(')');
-        }
-        if (type === 'character' && this.eat('varying')) type = 'character varying';
-        if (type === 'double' && this.eat('precision')) type = 'double precision';
-        if (this.eat('without', 'time', 'zone')) type += ' without time zone';
-        const col: ColumnDef = { name: cname, type, notNull: false, primaryKey: false, serial: /^(big|small)?serial$/.test(type) };
-        for (;;) {
-          if (this.eat('not', 'null')) col.notNull = true;
-          else if (this.eat('null')) col.notNull = false;
-          else if (this.eat('primary', 'key')) col.primaryKey = col.notNull = true;
-          else if (this.eat('unique')) continue;
-          else if (this.eat('default')) {
-            const e = this.primary();
-            if (e.k === 'lit') col.defaultValue = e.v;
-            else if (e.k === 'fn' && e.name === 'now') col.defaultValue = 'now()';
-          } else break;
-        }
-        if (col.serial) {
-          col.notNull = true;
-          col.type = type === 'bigserial' ? 'bigint' : type === 'smallserial' ? 'smallint' : 'integer';
-        }
-        cols.push(col);
+        cols.push(this.columnDef());
       } while (this.eat(','));
       this.expect(')');
       return { kind: 'createTable', name, cols, ifNotExists, pk };
@@ -470,9 +725,33 @@ class Parser {
       while (!this.end()) this.i++;
       return { kind: 'createSequence', name };
     }
-    if (this.eat('index') || this.eat('unique', 'index') || this.eat('extension') || this.eat('schema')) {
+    const unique = this.eat('unique');
+    if (this.eat('index')) {
+      const concurrently = this.eat('concurrently');
+      const ifNotExists = this.eat('if', 'not', 'exists');
+      const name = this.is('on') ? undefined : this.ident();
+      this.expect('on');
+      this.eat('only');
+      const table = bare(this.ident());
+      if (this.eat('using')) {
+        const method = this.ident();
+        if (method !== 'btree') throw new SqlError(`opsipelago: ${method} indexes are not simulated (btree only)`);
+      }
+      this.expect('(');
+      const cols = this.list(() => {
+        const c = this.ident();
+        this.eat('asc') || this.eat('desc');
+        return c;
+      });
+      this.expect(')');
+      if (!this.end()) throw new SqlError('opsipelago: INCLUDE, WHERE and WITH on CREATE INDEX are not simulated');
+      return { kind: 'createIndex', name, table, cols, unique, concurrently, ifNotExists };
+    }
+    if (unique) this.syntax();
+    if (this.is('extension') || this.is('schema')) {
+      const tag = `CREATE ${this.token().toUpperCase()}`;
       while (!this.end()) this.i++;
-      return { kind: 'noop', tag: 'CREATE INDEX' };
+      return { kind: 'noop', tag };
     }
     this.syntax();
   }
@@ -489,6 +768,8 @@ class Parser {
       else if (this.eat('nocreatedb')) o.createdb = false;
       else if (this.eat('createrole')) o.createrole = true;
       else if (this.eat('nocreaterole')) o.createrole = false;
+      else if (this.eat('replication')) o.replication = true;
+      else if (this.eat('noreplication')) o.replication = false;
       else if (this.eat('encrypted') || this.eat('inherit') || this.eat('noinherit')) continue;
       else if (this.eat('password')) o.password = this.eat('null') ? null : this.str();
       else this.syntax();
@@ -510,11 +791,28 @@ class Parser {
       const column = this.ident();
       this.expect('set', 'default');
       const e = this.primary();
-      const seq = e.k === 'fn' && e.name === 'nextval' && e.args[0]?.k === 'lit' ? bare(String(e.args[0].v)) : '';
+      const arg = e.k === 'fn' && e.name === 'nextval' ? (e.args[0]?.k === 'cast' ? e.args[0].a : e.args[0]) : undefined;
+      const seq = arg?.k === 'lit' ? bare(String(arg.v)) : '';
       return { kind: 'setDefault', table: name, column, sequence: seq };
     }
+    if (what === 'table' && this.is('add') && !this.is('add', 'constraint')) {
+      this.eat('add');
+      this.eat('column');
+      const ifNotExists = this.eat('if', 'not', 'exists');
+      return { kind: 'addColumn', table: name, col: this.columnDef(), ifNotExists };
+    }
+    if (what === 'table' && this.eat('drop')) {
+      this.eat('column');
+      const ifExists = this.eat('if', 'exists');
+      return { kind: 'dropColumn', table: name, column: this.ident(), ifExists };
+    }
     if (what === 'table' && this.eat('add', 'constraint')) {
-      this.ident();
+      const cname = this.ident();
+      if (this.eat('unique', '(')) {
+        const cols = this.list(() => this.ident());
+        this.expect(')');
+        return { kind: 'createIndex', name: cname, table: name, cols, unique: true, concurrently: false, ifNotExists: false, constraint: true };
+      }
       this.expect('primary', 'key', '(');
       const cols = this.list(() => this.ident());
       this.expect(')');

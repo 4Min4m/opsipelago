@@ -12,7 +12,7 @@ export const appHandlers: Record<string, (state: SimState, req: Request & { body
  * Programs that read their own configuration when they start (nginx, named): check it, and either
  * fail the start with the program's log lines or say which ports it listens on. Keyed by BinarySpec.app.
  */
-export const appStart: Record<string, (state: SimState) => { ports: number[]; tlsPorts?: Record<string, Record<string, string>>; bind?: Record<number, string[]> } | { error: string[] }> = {};
+export const appStart: Record<string, (state: SimState) => { ports: number[]; tlsPorts?: Record<string, Record<string, string>>; bind?: Record<number, string[]>; /** Start log lines, in place of the package's startLog. */ log?: string[] } | { error: string[] }> = {};
 
 /** A unit started successfully: (state, unit). */
 export const startHooks: ((state: SimState, unit: string) => void)[] = [];

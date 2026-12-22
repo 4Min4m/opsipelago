@@ -765,9 +765,15 @@ export class Shell {
     const fn = state.functions?.[name];
     // `exit` at the main prompt keeps its friendly message; shells an image lacks are not builtins there.
     const isBuiltin = !fn && (name !== 'exit' || this.depth.script > 0) && !(state.context?.lacks ?? []).includes(name);
-    const script = !fn && name.includes('/') && this.isExecutable(name, vfs);
+    // A program outside $PATH, called by its full path (/usr/lib/postgresql/16/bin/pg_ctl).
+    const byPath = !fn && name.includes('/') ? this.commands.get(name.split('/').pop()!) : undefined;
+    const pathProgram = byPath?.path && byPath.path === resolvePath(state.cwd, name) && this.isExecutable(name, vfs) ? byPath : undefined;
+    const script = !fn && !pathProgram && name.includes('/') && this.isExecutable(name, vfs);
     const builtin: Builtin | undefined = script ? (sh, args) => runExecutable(sh, name, args) : isBuiltin ? BUILTINS[name] : undefined;
-    const def = this.commands.get(name);
+    let def = this.commands.get(name);
+    // A program outside $PATH runs only by its full path, and only where it is installed.
+    if (def?.path) def = undefined;
+    if (pathProgram) def = pathProgram;
     let code: number;
     if (fn || builtin) {
       // Functions and shell builtins run inside the shell: their commands share this command's redirections.

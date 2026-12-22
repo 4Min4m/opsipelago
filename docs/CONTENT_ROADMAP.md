@@ -118,7 +118,9 @@ What is thinner, in order of impact:
 
 - **Commands:** `watch`, `rsync`, ~~`zip`~~ (✅ `zip`/`unzip`), `yq`, `python3 -c`, `kubectl explain/debug/diff/cp`, `select`
   and `>(cmd)` in the shell; `read` cannot prompt. Errors inside scripts say `bash:` instead of
-  `./script.sh: line N:`. PostgreSQL: single-table `SELECT` only (no JOIN, GROUP BY, table aliases).
+  `./script.sh: line N:`. PostgreSQL: ~~single-table `SELECT` only~~ (✅ step 178: joins, GROUP BY/HAVING, aliases,
+  EXPLAIN, indexes, locks, streaming replication); not simulated: subqueries and CTEs, window functions, views,
+  logical replication, synchronous standbys.
   `dig` cannot query SOA records. Not simulated: `docker history`, `column`, `kubectl run --overrides`,
   `kubectl get managed`/`crd`, `kubectl api-resources --api-group`; the `alpine` image has no `wget`.
   (The Learn examples work around all of these; fixing them lets the examples show the usual command.)

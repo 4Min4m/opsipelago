@@ -1121,11 +1121,28 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   connection-refused error; remote names that never answered stay "unknown" as before); `observability.config`
   replaces the default prometheus.yml. Tests: `scrape.test.ts` (exposition parsing, a drift alert pending → firing
   from a real model server, DOWN and resolved when it goes away, range history) and `capstones.test.ts`.
-- [ ] **178 · PostgreSQL depth** (simulator only; CONTENT_ROADMAP §7.2). `JOIN`, `GROUP BY`/`HAVING`, aliases,
+- [x] **178 · PostgreSQL depth** (2026-12-22; simulator only; CONTENT_ROADMAP §7.2). `JOIN`, `GROUP BY`/`HAVING`, aliases,
   `EXPLAIN` with sequential vs index scans, `CREATE INDEX CONCURRENTLY`, `pg_stat_activity`/`pg_locks`, a lock wait
   that blocks, then streaming replication between two machines (`pg_basebackup`, `standby.signal`,
   `primary_conninfo`, replication slots, `pg_stat_replication` lag, `pg_ctl promote`). Existing missions must play
-  unchanged. L.
+  unchanged. L. **Done:** new modules in `src/sim/pg/`: `expr.ts` (expressions, scopes and PostgreSQL's column errors:
+  ambiguous, missing FROM-clause entry, the alias hint, GROUP BY; aggregates, CASE, casts, date/size functions),
+  `select.ts` (inner/left/right/full/cross joins, `USING`, `generate_series`, GROUP BY/HAVING, DISTINCT, ORDER BY by
+  alias or position, OFFSET/LIMIT; `INSERT ... SELECT`; system views registry), `plan.ts` (`EXPLAIN [ANALYZE]` with
+  PostgreSQL's cost model: Seq/Index/Bitmap scans, Hash Join, Nested Loop with an inner index scan, HashAggregate,
+  Sort, Limit; scan counters), `indexes.ts` (CREATE [UNIQUE] INDEX [CONCURRENTLY] [IF NOT EXISTS], DROP INDEX, UNIQUE
+  constraints, an INVALID index after a failed concurrent build, `pg_indexes`, `pg_stat_user_indexes/tables`, size
+  functions, `\d`/`\di`, pg_dump), `locks.ts` (backends, the lock conflict matrix, a queue of waiters, `LOCK TABLE`,
+  `lock_timeout`/`statement_timeout`, `pg_stat_activity`, `pg_locks`, `pg_blocking_pids`,
+  `pg_terminate_backend`/`pg_cancel_backend`; seeded sessions `postgres[].sessions` that hold or wait for locks and
+  run their statement once granted), `txn.ts` (BEGIN/COMMIT/ROLLBACK, aborted transactions), `replication.ts`
+  (`pg_basebackup -R -C -S`, `standby.signal`, `primary_conninfo` in postgresql.auto.conf, `replication` lines in
+  pg_hba.conf and `REPLICATION` roles, a read-only standby that streams from its primary, slots that keep WAL,
+  `pg_stat_replication` with replay lag, `pg_stat_wal_receiver`, `pg_wal_replay_pause/resume`, promotion by
+  `pg_ctl promote` (by its full path, not as root), `pg_ctlcluster 16 main promote` or `pg_promote()`, a new
+  timeline). The data directory `/var/lib/postgresql/16/main` is real files whose ownership and mode the server
+  checks at start; `psql -x`/`\x`; programs outside `$PATH` run by their full path (`CommandDef.path`). Tests:
+  `src/sim/pg/depth.test.ts`; every existing PostgreSQL mission, capstone and exam task plays unchanged.
 - [ ] **179 · Database Reliability Engineer roadmap** (CONTENT_ROADMAP 1.3). Two own lessons: *replication and
   failover* (a replica, a broken primary, promote, point the app at the new primary) and *migrations without
   downtime* (expand/contract, a migration that locks a table, `CONCURRENTLY`, a backfill in batches), borrowing

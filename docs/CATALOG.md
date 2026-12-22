@@ -30,7 +30,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Practice exams | 8 |
 | Exam simulators | 4 (69 tasks) |
 | Practice interviews | 21 |
-| Terminal commands | 241 |
+| Terminal commands | 244 |
 | Kubernetes kinds | 61 |
 | Terraform resource types | 52 |
 | Installable packages (apt) | 20 |
@@ -825,6 +825,9 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `kafka-console-producer.sh` | write records from stdin to a Kafka topic |
 | `kafka-consumer-groups.sh` | list, describe and reset Kafka consumer groups |
 | `kafka-topics.sh` | create, list, describe, alter and delete Kafka topics |
+| `pg_basebackup` | take a base backup of a running PostgreSQL server (streaming replication) |
+| `pg_ctl` | initialize, start, stop, promote or control a PostgreSQL server |
+| `pg_ctlcluster` | start, stop, restart, reload or promote a PostgreSQL cluster (Ubuntu) |
 | `pg_dump` | back up a PostgreSQL database (plain SQL or custom format) |
 | `pg_isready` | check the connection status of a PostgreSQL server |
 | `pg_lsclusters` | show information about all PostgreSQL clusters |

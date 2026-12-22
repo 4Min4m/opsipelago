@@ -269,7 +269,7 @@ export class Systemd {
       ...(bind ? { bind } : {}),
     };
     this.state.processes.push(proc);
-    for (const l of spec.startLog ?? []) lines.push({ ident, msg: l.replace('{port}', String(port)), prio: 6 });
+    for (const l of (own && 'log' in own && own.log) || spec.startLog || []) lines.push({ ident, msg: l.replace('{port}', String(port)), prio: 6 });
     return { pid, lines };
   }
 

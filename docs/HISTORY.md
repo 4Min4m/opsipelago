@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-22** · [post] **A deeper PostgreSQL**: the simulated database now joins tables, groups with `GROUP BY`
+  and `HAVING`, and explains its plans with `EXPLAIN` (sequential, index and bitmap scans, hash joins, nested
+  loops), so you can watch a query change plan after `CREATE INDEX CONCURRENTLY`. You can see who holds a lock in
+  `pg_stat_activity` and `pg_locks`, watch a statement wait behind a migration, and end the blocker with
+  `pg_terminate_backend`. Two servers can replicate: `pg_basebackup` makes a standby, `pg_stat_replication` shows
+  its lag, a replication slot keeps WAL while it is down, and `pg_ctl promote` turns it into the new primary.
 - **2026-12-22** · [post] **An MLOps project**: the ML Engineer roadmap has its first project, "Train, ship and watch a
   model": track two experiments in MLflow, promote the better one, serve it in a container, make Prometheus scrape
   the model server and page when its inputs drift after a price change, then retrain on the new data and promote

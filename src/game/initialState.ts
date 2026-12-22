@@ -212,7 +212,7 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
     delete state.oldCwd;
   }
 
-  seed('after', ['ops', 'git', 'kube'], state, spec);
+  seed('after', ['ops', 'git', 'kube', 'platform'], state, spec);
 
   // Sanity check: the learner must be able to stand in the starting directory.
   const learner = new Vfs(state.fs, identityOf(state));

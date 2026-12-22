@@ -769,7 +769,13 @@ export interface InitialStateSpec {
     groups?: { name: string; topic: string; at: 'start' | 'end' | number[] }[];
   };
   /** SQL run as the postgres superuser on a machine running PostgreSQL (after machines are created, before setup). */
-  postgres?: { host: string; db?: string; sql: string }[];
+  postgres?: {
+    host: string;
+    db?: string;
+    sql: string;
+    /** Client connections already open (pg_stat_activity), holding or waiting for table locks; see SessionSeed in sim/pg/seed.ts. */
+    sessions?: import('../sim/pg/seed').SessionSeed[];
+  }[];
   vault?: { servers: { addr: string; dev?: boolean; sealed?: boolean; initialized?: boolean; shares?: number; threshold?: number; tls?: boolean; ip?: string; env?: boolean | 'token'; keysFile?: string }[] };
   /** Simulated seconds that pass after setup (so containers look "Up 5 minutes"). Default 300. */
   setupAge?: number;
