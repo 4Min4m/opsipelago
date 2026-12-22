@@ -1,0 +1,185 @@
+id: postmortem-timeline
+title: Write the postmortem timeline
+role: Site reliability engineer
+roadmaps: [sre, devops]
+minutes: 20
+xp: 150
+summary: Yesterday's checkout incident is over; the postmortem needs its timeline. Rebuild it from four sources that don't agree on time zones, and find what really started it.
+opening: |
+  "Yesterday afternoon checkout failed for about half an hour. It's fixed, and the review is tomorrow.
+  Everything we have is in `~/incident/`: the alert history, the deploy log, the feature-flag audit, the
+  incident channel and the error rate per minute. Before anyone argues about the cause, I want a timeline
+  we all agree on. Talk me through how you'd build it."
+prompt: |
+  **Write the timeline in `~/incident/timeline.md`.** One event per line, each line starting with its
+  time **in UTC** as `HH:MM`, in time order. At least: when the change that caused it happened, when
+  customers were first affected, when the page fired, when it was mitigated, and when the error rate
+  was back to normal.
+
+  Below the events, add three lines:
+
+  - `Trigger:` the change that started it
+  - `Time to detect:` minutes from the first affected minute to the page
+  - `Duration of impact:` minutes from the first affected minute to the error rate back to normal
+
+  Don't edit the evidence files.
+initialState:
+  files:
+    /home/student/incident/README: |
+      Checkout incident, 2026-11-02. Evidence (read-only copies):
+        alerts.log       Alertmanager notifications (UTC)
+        deploys.log      deploys from the CI pipeline (UTC)
+        flags.log        feature-flag audit log (UTC)
+        chat.txt         #incident-checkout export (CET, UTC+1)
+        errors.csv       checkout error ratio per minute (UTC)
+      Write the timeline to timeline.md.
+    /home/student/incident/alerts.log: |
+      2026-11-02T14:01:10Z FIRING   CheckoutErrorRate    severity=page    error ratio 12.4% > 2% for 5m
+      2026-11-02T14:09:40Z FIRING   PaymentsLatencyHigh  severity=ticket  p99 2.8s > 1.5s for 10m
+      2026-11-02T14:24:10Z RESOLVED CheckoutErrorRate    severity=page
+      2026-11-02T14:31:40Z RESOLVED PaymentsLatencyHigh  severity=ticket
+    /home/student/incident/deploys.log: |
+      2026-11-02T11:20:03Z  catalog   3.4.1  pipeline #8812  ok
+      2026-11-02T14:05:47Z  checkout  7.9.0  pipeline #8817  ok
+      2026-11-02T14:10:55Z  checkout  7.8.2  pipeline #8818  rollback
+    /home/student/incident/flags.log: |
+      2026-11-02T09:14:00Z  search.typo_tolerance       off -> on   rollout 10%
+      2026-11-02T13:52:18Z  checkout.new_tax_service    off -> on   rollout 100%
+      2026-11-02T14:19:02Z  checkout.new_tax_service    on -> off
+    /home/student/incident/chat.txt: |
+      # #incident-checkout, times in CET (UTC+1)
+      15:02 maya: paged for CheckoutErrorRate, looking
+      15:06 maya: checkout 7.9.0 went out a minute ago, that must be it. rolling back
+      15:11 joe: rollback to 7.8.2 done
+      15:13 maya: errors unchanged after the rollback
+      15:16 maya: logs say "tax-service: 503 Service Unavailable". tax-service is behind checkout.new_tax_service
+      15:19 joe: flag turned off
+      15:21 maya: error ratio dropping
+      15:25 maya: alert resolved, declaring it mitigated. thanks all
+    /home/student/incident/errors.csv: |
+      minute_utc,error_ratio
+      13:49,0.002
+      13:50,0.001
+      13:51,0.002
+      13:52,0.003
+      13:53,0.118
+      13:54,0.124
+      13:55,0.121
+      13:56,0.126
+      13:57,0.119
+      13:58,0.123
+      13:59,0.125
+      14:00,0.122
+      14:01,0.124
+      14:05,0.127
+      14:10,0.125
+      14:15,0.123
+      14:18,0.121
+      14:19,0.064
+      14:20,0.004
+      14:21,0.002
+      14:22,0.001
+      14:25,0.002
+  setup:
+    - chmod 444 incident/alerts.log incident/deploys.log incident/flags.log incident/chat.txt incident/errors.csv
+validator:
+  checks:
+    - type: fileContains
+      path: /home/student/incident/timeline.md
+      regex: "(^|\\n)13:52[^\\n]*(new_tax_service|flag)"
+      message: The timeline should start with the change that caused it, at its UTC time.
+    - type: fileContains
+      path: /home/student/incident/timeline.md
+      regex: "(^|\\n)13:53"
+      message: Find the first minute customers were affected (the error ratio per minute).
+    - type: fileContains
+      path: /home/student/incident/timeline.md
+      regex: "(^|\\n)14:01[^\\n]*(pag|alert|CheckoutErrorRate|fir)"
+      message: When did the page fire?
+    - type: fileContains
+      path: /home/student/incident/timeline.md
+      regex: "(^|\\n)14:19[^\\n]*(flag|off|mitigat)"
+      message: When was it mitigated, and by what?
+    - type: fileContains
+      path: /home/student/incident/timeline.md
+      regex: "(^|\\n)14:20"
+      message: When was the error rate back to normal?
+    - type: fileContains
+      path: /home/student/incident/timeline.md
+      regex: "13:52[\\s\\S]*13:53[\\s\\S]*14:01[\\s\\S]*14:19[\\s\\S]*14:20"
+      message: Put the events in time order.
+    - type: not
+      check: { type: fileContains, path: /home/student/incident/timeline.md, regex: "(^|\\n)15:[0-2][0-9]" }
+      message: The chat is in CET (UTC+1). Every time in the timeline should be UTC.
+    - type: fileContains
+      path: /home/student/incident/timeline.md
+      regex: "Trigger:[^\\n]*new_tax_service"
+      message: The Trigger line should name the change that started it.
+    - type: not
+      check: { type: fileContains, path: /home/student/incident/timeline.md, regex: "Trigger:[^\\n]*7\\.9\\.0" }
+      message: The 7.9.0 deploy came after the errors started; it can't be the trigger.
+    - type: fileContains
+      path: /home/student/incident/timeline.md
+      regex: "Time to detect:\\D*8\\b"
+      message: Time to detect = first affected minute to the page.
+    - type: fileContains
+      path: /home/student/incident/timeline.md
+      regex: "Duration of impact:\\D*27\\b"
+      message: Duration of impact = first affected minute to the error rate back to normal.
+  guards:
+    - type: fileContains
+      path: /home/student/incident/chat.txt
+      text: "15:19 joe: flag turned off"
+      message: The evidence files are read-only copies; don't change them.
+par: 8
+solution:
+  - cat incident/README
+  - sort incident/alerts.log incident/deploys.log incident/flags.log
+  - awk -F, '$2 > 0.02' incident/errors.csv | head -n 3
+  - awk -F, 'NR > 1 && $2 < 0.02' incident/errors.csv | tail -n 4
+  - "printf '%s\\n' '13:52 flag checkout.new_tax_service turned on for 100% (trigger)' '13:53 first minute with errors: 11.8% of checkouts fail (tax-service 503)' '14:01 CheckoutErrorRate pages on-call' '14:05 checkout 7.9.0 deployed (unrelated, after the start)' '14:10 checkout rolled back to 7.8.2; errors unchanged' '14:16 logs show tax-service 503, behind the new_tax_service flag' '14:19 flag turned off (mitigation)' '14:20 error ratio back to normal (0.4%)' '14:24 CheckoutErrorRate resolved' '' 'Trigger: the checkout.new_tax_service flag turned on at 100% at 13:52' 'Time to detect: 8 minutes' 'Duration of impact: 27 minutes' > incident/timeline.md"
+  - cat incident/timeline.md
+followUps:
+  - kind: single
+    prompt: The on-call engineer rolled back checkout 7.9.0 first. Was that a mistake?
+    options:
+      - "Not a bad first move: it lined up in time from the chat, and a rollback is cheap. The timeline in UTC shows it came 13 minutes after the errors started, so it could not have been the cause."
+      - "Yes: you should never roll back during an incident"
+      - "Yes: the deploy caused the incident and the rollback made it worse"
+      - "No: the rollback fixed the incident"
+    answer: 0
+    explain: "Rolling back the most recent change is a reasonable, reversible guess. The timeline's job is to show, afterwards, what actually lined up: errors at 13:53, the deploy at 14:05. The flag change at 13:52 is the only change before the first bad minute."
+  - kind: single
+    prompt: Why write every time in one time zone, and why UTC?
+    options:
+      - "Sources disagree (the chat was CET); one zone makes the order unambiguous, and UTC has no daylight-saving jumps and matches the systems' logs"
+      - "Because UTC is shorter to write"
+      - "Postmortems are legally required to be in UTC"
+      - "It doesn't matter as long as each line says its zone"
+    answer: 0
+    explain: "Read in local time, the chat seemed to start the incident at 15:02, an hour after the systems say it began. Mixed zones are how timelines put a deploy before the errors it didn't cause."
+  - kind: single
+    prompt: "Time to detect was 8 minutes, and 5 of them were the alert's `for: 5m`. What would you suggest in the action items?"
+    options:
+      - "Alert on error-budget burn rate (fast and slow windows), and make flag changes show up as annotations on the dashboards and in the deploy log"
+      - "Remove `for:` from every alert"
+      - "Page on every single failed request"
+      - "Stop using feature flags"
+    answer: 0
+    explain: "A fast-burn rule pages within a couple of minutes for a 12% error ratio without paging on blips. And the flag change was invisible to the people looking at deploys: changes of every kind belong on one timeline."
+rubric:
+  - "Converted every source to one time zone (UTC) before ordering anything."
+  - "Took the start of impact from the error data (13:53), not from when people noticed."
+  - "Noticed the deploy came after the errors started, and named the flag change as the trigger."
+  - "Wrote times to detect and impact as numbers taken from the timeline."
+  - "Kept it blameless: what happened and when, not who."
+debrief: |
+  The flag `checkout.new_tax_service` went to 100% at 13:52 UTC; a minute later 12% of checkouts failed
+  because the new tax service answered 503. The page came at 14:01, the deploy of checkout 7.9.0 at 14:05
+  looked like the cause in the chat (which was in CET), and its rollback changed nothing. Turning the
+  flag off at 14:19 ended it at 14:20.
+
+  A good timeline is boring on purpose: one zone, one line per fact, each fact from a source. It is what
+  lets the review talk about conditions (a flag rolled out to 100% at once, flag changes not shown next to
+  deploys) instead of arguing about what happened. Interviewers listen for the time-zone check and for
+  "impact started before anyone noticed".

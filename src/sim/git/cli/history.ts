@@ -14,6 +14,7 @@ import {
   ignoreRules,
   inSpec,
   isIgnored,
+  matchingRule,
   mergeBase,
   mustResolve,
   readWorktree,
@@ -610,3 +611,35 @@ export function gitLsFiles(g: GitCtx): number {
 }
 
 export { flatten };
+
+// ------------------------------------------------------------------ check-ignore
+
+/** `git check-ignore [-v] [-q] [-n] [--no-index] <pathname>...`: which .gitignore rule hides a path. */
+export function gitCheckIgnore(g: GitCtx): number {
+  const p = parseArgs(g.args, { bool: ['v', 'verbose', 'q', 'quiet', 'n', 'non-matching', 'no-index', 'stdin'], alias: { verbose: 'v', quiet: 'q', 'non-matching': 'n' } }, 'usage: git check-ignore [<options>] <pathname>...');
+  if (p.flags.stdin) throw new GitError("opsipelago: 'git check-ignore --stdin' is not simulated; give the paths as arguments", 1);
+  const names = [...p.args, ...p.paths];
+  if (!names.length) throw new GitError('fatal: no path specified', 128);
+  if (p.flags.q && names.length > 1) throw new GitError('fatal: --quiet is only valid with a single pathname', 128);
+  if (p.flags.n && !p.flags.v) throw new GitError('fatal: --non-matching is only valid with --verbose', 128);
+  if (p.flags.q && p.flags.v) throw new GitError('fatal: cannot have both --quiet and --verbose', 128);
+  const repo = repoOf(g);
+  const cwd = g.ctx.state.cwd;
+  const work = readWorktree(g.ctx.vfs, repo);
+  const rules = ignoreRules(work);
+  let found = 0;
+  for (const name of names) {
+    const path = repoPath(repo, cwd, name).replace(/\/$/, '');
+    const isDir = name.endsWith('/') || Object.keys(work).some((f) => f.startsWith(path + '/'));
+    // Tracked files are not subject to the ignore rules (unless --no-index).
+    let rule = !p.flags['no-index'] && path in repo.index ? undefined : matchingRule(rules, path, isDir);
+    // Without -v a negated match ("!pattern") means not ignored, so nothing is printed.
+    if (rule?.negate && !p.flags.v) rule = undefined;
+    if (rule) found++;
+    if (p.flags.q) continue;
+    if (rule && p.flags.v) g.out(`${rule.source}:${rule.line}:${rule.negate ? '!' : ''}${rule.pattern.replace(/^!/, '')}\t${name}\n`);
+    else if (rule) g.out(`${name}\n`);
+    else if (p.flags.n) g.out(`::\t${name}\n`);
+  }
+  return found ? 0 : 1;
+}

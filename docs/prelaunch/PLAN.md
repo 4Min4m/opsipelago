@@ -1034,10 +1034,21 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   Platform; guided: no shell in the box, crashing before you can look (`--copy-to` + `kubectl cp`), know before you
   apply (`explain` + `diff`); free: only on one node; quiz; boss "the pod that won't talk"). CKA simulator task
   `cka-sim-debug` (19 tasks), CKAD `ckad-sim-debug-copy` (18). Tests: `kube/debug.test.ts`.
-- [ ] **173 · Interview scenarios, round 3** (CONTENT_ROADMAP §5). The three still open ("write the postmortem
-  timeline", "noisy neighbour", "the bill tripled") + one for each path or tool added since step 165: Linux SysAdmin
-  "the server is slow" (performance, disks), "the pipeline only fails on Jenkins", SRE "p99 doubled" (traces). 20
-  scenarios in all; every role has at least three. M.
+- [x] **173 · Interview scenarios, round 3** (CONTENT_ROADMAP §5; 2026-12-22). The three still open + one per path
+  or tool added since step 165, + a third DevSecOps one (the six planned left DevSecOps at two): **21 scenarios**,
+  every role and every path at least three (`interviews.test.ts`). New in `src/content/devops/interviews/`:
+  `postmortem-timeline` (SRE: evidence in UTC and CET, a decoy deploy, time to detect and duration of impact),
+  `noisy-neighbour` (Platform: an autoscaler with no ceiling starves another namespace; quota + HPA max),
+  `bill-tripled` (Cloud: an untagged m5.4xlarge hides from the tag report; stop not terminate, orphaned volumes and
+  Elastic IPs, a budget), `server-slow` (Junior DevOps, also Linux: load and I/O wait from overlapping backups, cron
+  back to nightly + `flock -n`), `jenkins-only` "Green on my laptop, red on Jenkins" (Platform: a `*.json` ignore rule
+  hides the lock file and a fixture), `p99-doubled` (SRE: a trace shows a refused cache call; a cost-saver scaled
+  redis to zero through a copied `tier=dev` label), `privileged-pod` (DevSecOps: enforce restricted on prod, move a
+  privileged log shipper to its own namespace). Simulator: `git status --ignored`, `git check-ignore [-v -n -q
+  --no-index]` (rules keep their file and line); `kubectl label --dry-run=server|client` and the API server's
+  warnings when a namespace gets a stricter `enforce` level (existing pods grouped by violations); the HPA applies a
+  lowered `maxReplicas` at its next sync (the scale-down window no longer holds it above the maximum). Tests in
+  `git.test.ts`, `cks.test.ts`.
 - [ ] **174 · LFCS-style exam simulator** (CONTENT_ROADMAP 3.2; the Linux SysAdmin path is the only one with no
   simulator). ~18 tasks over the workstation and two machines: users and sudo, systemd units and timers, storage and
   LVM, fstab, firewall, DNS, nginx, cron, scripts. Borrowed by DevOps and Cloud. M.

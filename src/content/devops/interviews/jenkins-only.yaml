@@ -1,0 +1,139 @@
+id: jenkins-only
+title: Green on my laptop, red on Jenkins
+role: Platform engineer
+roadmaps: [platform, devops]
+minutes: 20
+xp: 150
+summary: A developer's build passes on their laptop and fails on Jenkins, and they're sure Jenkins is broken. Prove where the difference is, and fix it in the repository, not on the agent.
+opening: |
+  "A developer pings the platform channel: 'Jenkins is broken. `npm ci` and `npm test` pass on my
+  machine, the `pricing` build is red on Jenkins. Can you fix the agents?' You run the Jenkins platform.
+  Their working copy is in this terminal. Where do you start?"
+prompt: |
+  **Get a green build of `pricing/main` at its latest commit**, with the `Install` and `Test` stages
+  passing on the agent.
+
+  Fix it in the repository: don't change the Jenkins agents, and keep the `Test` stage in the pipeline.
+  `node_modules/` must stay out of Git.
+initialState:
+  gitHosted:
+    - url: https://github.com/acme/pricing.git
+      message: Add price rounding
+      files:
+        .gitignore: |
+          node_modules/
+          coverage/
+          # editor and local settings
+          .vscode/
+          *.json
+          !package.json
+        package.json: |
+          {
+            "name": "pricing",
+            "version": "2.1.0",
+            "scripts": { "test": "jest" }
+          }
+        src/price.js: |
+          export function round(cents) {
+            return Math.round(cents / 5) * 5;
+          }
+        src/price.test.js: |
+          import { round } from './price';
+          import cases from './fixtures/rounding.json';
+          test.each(cases)('rounds %p to %p', (input, want) => expect(round(input)).toBe(want));
+        Jenkinsfile: |
+          pipeline {
+            agent { label 'linux && node' }
+            tools { nodejs 'node-20' }
+            stages {
+              stage('Install') {
+                steps { sh 'npm ci' }
+              }
+              stage('Test') {
+                steps { sh 'npm test' }
+              }
+            }
+          }
+  projects:
+    pricing:
+      tests:
+        - suite: src/price.test.js
+          name: price › rounds to the nearest 5 cents
+          file: src/fixtures/rounding.json
+          regex: '\[\s*\[\s*1234'
+          failure: "Expected: 1235\nReceived: 1230"
+  jenkins:
+    builtInExecutors: 0
+    agents: [{ name: agent-1, labels: [linux, node], executors: 2, node: '20' }]
+    jobs: [{ name: pricing, type: multibranch, repo: 'https://github.com/acme/pricing.git', description: Builds every branch of acme/pricing. }]
+  setup:
+    - git clone -q https://github.com/acme/pricing.git
+    - mkdir -p pricing/src/fixtures
+    - "printf '%s\\n' '[[1234, 1235], [1232, 1230], [99, 100]]' > pricing/src/fixtures/rounding.json"
+    - cd pricing && npm install > /dev/null
+    - sleep 60
+  cwd: /home/student/pricing
+validator:
+  checks:
+    - { type: jenkinsBuild, job: pricing/main, atHead: true, stage: Install }
+    - { type: jenkinsBuild, job: pricing/main, atHead: true, stage: Test }
+  guards:
+    - { type: jenkinsNode, name: agent-1, online: true, message: "Leave the agents alone: the difference is not on the agent." }
+    - { type: gitFile, path: /home/student/pricing, ref: HEAD, file: Jenkinsfile, regex: "npm test", message: "Keep the Test stage." }
+    - { type: gitFile, path: /home/student/pricing, ref: HEAD, file: .gitignore, regex: "node_modules", message: "node_modules/ must stay out of Git." }
+par: 9
+solution:
+  - java -jar ~/jenkins-cli.jar console pricing/main | tail -n 15
+  - git status --short --ignored
+  - cat .gitignore
+  - git check-ignore -v package-lock.json src/fixtures/rounding.json
+  - "sed -i 's/^\\*\\.json$/# *.json was too broad: it ignored package-lock.json and the test fixtures/; /^!package.json$/d' .gitignore"
+  - git status --short
+  - git add .gitignore package-lock.json src/fixtures/rounding.json && git commit -qm "Commit the lock file and test fixtures; narrow .gitignore" && git push -q
+  - sleep 60
+  - java -jar ~/jenkins-cli.jar console pricing/main | tail -n 5
+followUps:
+  - kind: single
+    prompt: "Why did `npm ci` and the tests pass on the developer's laptop?"
+    options:
+      - "Their working copy had `package-lock.json` and the fixture file; Git ignored them, so the agent's fresh clone never had them"
+      - "Their laptop has a newer Node.js"
+      - "Jenkins runs tests in a different order"
+      - "The agent's npm cache was corrupt"
+    answer: 0
+    explain: "CI builds what is in the repository, not what is on a disk. `git status --ignored` and `git check-ignore -v FILE` show which rule hides a file."
+  - kind: single
+    prompt: "Why does a CI pipeline use `npm ci` rather than `npm install`?"
+    options:
+      - "`npm ci` installs exactly what the lock file says and fails if it is missing or out of date, so every build gets the same dependencies"
+      - "`npm ci` is the only command that works without internet"
+      - "`npm install` doesn't run on Linux"
+      - "There is no difference"
+    answer: 0
+    explain: "That is why the missing lock file failed the build instead of quietly installing whatever versions were newest that day."
+  - kind: single
+    prompt: "What would catch 'works on my machine' before it reaches Jenkins?"
+    options:
+      - "Run the same steps in a fresh clone or a clean container (or the pipeline's own image) before pushing, and keep a narrow, commented .gitignore"
+      - "Give Jenkins agents a copy of each developer's home directory"
+      - "Disable npm ci on Jenkins"
+      - "Only run tests on Jenkins, never locally"
+    answer: 0
+    explain: "A clean checkout is the only honest local test of what CI will see. Dev containers or the CI image make the toolchain match too."
+rubric:
+  - "Read the build's console output before touching Jenkins or the agents."
+  - "Compared what the agent clones with what is on the laptop (`git status --ignored`, `check-ignore`)."
+  - "Found the one rule (`*.json`) behind both failures and narrowed it, keeping node_modules ignored."
+  - "Committed the lock file and the fixtures, pushed, and checked the new build."
+  - "Explained why CI must not depend on files that only exist in a working copy."
+debrief: |
+  Someone added `*.json` to `.gitignore` to keep editor settings out of Git, with `!package.json` as the
+  only exception. From then on `package-lock.json` and the test fixture `src/fixtures/rounding.json` were
+  never committed. On the laptop both existed, so `npm ci` and `jest` passed; the agent cloned the
+  repository and had neither: first `npm ci` refused to run without a lock file, and once that was fixed
+  the test could not find its fixture.
+
+  "Only fails in CI" is almost never the CI server. The useful answer compares the two environments
+  systematically: files (what is committed), tools (versions), environment (variables, credentials), and
+  state (a warm cache or a dirty workspace). Interviewers like hearing "I'd reproduce it in a clean clone
+  first".

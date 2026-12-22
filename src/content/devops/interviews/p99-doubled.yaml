@@ -1,0 +1,198 @@
+id: p99-doubled
+title: p99 doubled overnight
+role: Site reliability engineer
+roadmaps: [sre, devops]
+minutes: 25
+xp: 200
+summary: The catalog's p99 latency doubled overnight with no deploy and no errors on the dashboard. Follow a slow trace to the cause, fix it, and make sure tonight doesn't do it again.
+opening: |
+  "Product pages feel sluggish. The latency SLO dashboard says the catalog's p99 roughly doubled around
+  two this morning. Nobody deployed anything last night and the error rate is flat. Prometheus and Tempo
+  are on this machine, `kubectl` reaches the cluster. Talk me through it."
+prompt: |
+  **Bring the catalog's p99 latency back to normal** and **stop it happening again tonight**, without
+  switching off the nightly cost-saving job (other teams rely on it for their dev environments).
+
+  Write the component that caused it (one word, its Deployment's name) to `~/incident/cause.txt`.
+  Tempo's HTTP API is at `localhost:3200` and Prometheus at `localhost:9090`.
+initialState:
+  kubeManifests: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: catalog
+      labels: { app: catalog, tier: prod }
+    spec:
+      replicas: 2
+      selector:
+        matchLabels: { app: catalog }
+      template:
+        metadata:
+          labels: { app: catalog }
+        spec:
+          containers:
+          - name: catalog
+            image: nginx:1.27
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: redis
+      labels: { app: redis, tier: dev }
+      annotations: { note: "copied from the dev overlay, 2026-10-27" }
+    spec:
+      replicas: 0
+      selector:
+        matchLabels: { app: redis }
+      template:
+        metadata:
+          labels: { app: redis }
+        spec:
+          containers:
+          - name: redis
+            image: redis:7
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: redis
+    spec:
+      selector: { app: redis }
+      ports: [{ port: 6379 }]
+  files:
+    /etc/cron.d/cost-saver: |
+      # Platform team: scale dev workloads down every night. Developers scale theirs back up when they
+      # need them (`scale-dev 1`, or kubectl scale).
+      0 2 * * * ops /usr/local/bin/scale-dev 0
+    /usr/local/bin/scale-dev:
+      mode: "755"
+      content: |
+        #!/bin/bash
+        # Scale every Deployment labelled tier=dev, in every namespace, to $1 replicas.
+        kubectl get deploy -A -l tier=dev --no-headers | while read -r ns name _; do
+          kubectl -n "$ns" scale deploy "$name" --replicas="$1"
+        done
+    /home/student/incident/.keep: ""
+  observability:
+    collector: true
+    series:
+      - name: http_request_duration_seconds
+        labels: { service: catalog }
+        type: histogram
+        rate: 30
+        latency: { p50: 0.02, p99: 0.21 }
+        phases:
+          - { from: -25200, when: { not: { deploymentScaled: { name: redis } } }, latency: { p50: 0.31, p99: 0.38 } }
+      - { name: http_requests_total, labels: { service: catalog, status: "200" }, type: counter, rate: 30 }
+    traces:
+      - every: 5
+        from: -259200
+        to: -25200
+        root: &page
+          service: frontend
+          name: GET /products/:id
+          ms: 4
+          attrs: { http.request.method: GET, http.route: /products/:id, http.response.status_code: 200 }
+          children:
+            - service: catalog
+              name: GetProduct
+              ms: 6
+              children:
+                - { id: cache, service: catalog, name: redis GET, kind: client, ms: 1, attrs: { db.system: redis, server.address: redis, db.operation.name: GET } }
+      - every: 5
+        from: -25200
+        root:
+          service: frontend
+          name: GET /products/:id
+          ms: 4
+          attrs: { http.request.method: GET, http.route: /products/:id, http.response.status_code: 200 }
+          children:
+            - service: catalog
+              name: GetProduct
+              ms: 6
+              children:
+                - { id: cache, service: catalog, name: redis GET, kind: client, ms: 1, attrs: { db.system: redis, server.address: redis, db.operation.name: GET } }
+                - { id: db, service: catalog, name: SELECT products, kind: client, ms: 290, attrs: { db.system: postgresql, server.address: catalog-db, db.operation.name: SELECT } }
+        phases:
+          - when: { not: { deploymentScaled: { name: redis } } }
+            spans:
+              cache: { ms: 0.4, error: "dial tcp 10.96.112.40:6379: connect: connection refused", attrs: { cache.hit: false } }
+          - when: { deploymentScaled: { name: redis } }
+            spans:
+              db: { drop: true }
+validator:
+  checks:
+    - type: kubeRollout
+      name: redis
+      replicas: 1
+      message: The cache is still down.
+    - type: not
+      check: { type: kubeResource, kind: Deployment, name: redis, path: metadata.labels.tier, equals: dev }
+      message: "Tonight at 02:00 the cost-saver will scale redis to zero again: it selects Deployments labelled tier=dev."
+    - type: fileContains
+      path: /home/student/incident/cause.txt
+      regex: "^\\s*redis\\s*$"
+      message: "~/incident/cause.txt should name the component that caused it (one word)."
+  guards:
+    - type: fileContains
+      path: /etc/cron.d/cost-saver
+      text: "0 2 * * * ops /usr/local/bin/scale-dev 0"
+      message: Other teams rely on the nightly cost-saver; fix what it selects, not the job.
+    - type: kubeResource
+      kind: Deployment
+      name: catalog
+      message: The catalog must stay.
+par: 9
+solution:
+  - curl -s localhost:9090/api/v1/query --data-urlencode 'query=histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{service="catalog"}[5m])))' | jq -r '.data.result[0].value[1]'
+  - curl -s -G localhost:3200/api/search --data-urlencode 'q={ resource.service.name = "catalog" && duration > 200ms }' --data-urlencode limit=1 | jq -r '.traces[0].traceID' > /tmp/trace
+  - curl -s localhost:3200/api/traces/$(cat /tmp/trace) | jq -r '.batches[].scopeSpans[].spans[] | [.name, .status.message // ""] | @tsv'
+  - kubectl get deploy redis --show-labels
+  - cat /etc/cron.d/cost-saver /usr/local/bin/scale-dev
+  - kubectl label deploy redis tier=prod --overwrite
+  - kubectl scale deploy redis --replicas=1 && kubectl rollout status deploy/redis
+  - echo redis > incident/cause.txt
+  - sleep 300 && curl -s localhost:9090/api/v1/query --data-urlencode 'query=histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{service="catalog"}[5m])))' | jq -r '.data.result[0].value[1]'
+followUps:
+  - kind: single
+    prompt: The p99 doubled but the error rate stayed flat. Why didn't the errors show?
+    options:
+      - "The catalog treats a cache failure as a miss and falls back to the database: requests succeed, only slower. The error is on the redis span, not on the response"
+      - "Prometheus drops errors under load"
+      - "Traces and metrics measure different services"
+      - "A connection refused is not an error"
+    answer: 0
+    explain: "Graceful degradation hides failures from error-rate alerts. Latency SLOs, a cache hit-ratio metric, or an alert on the cache's own availability catch it."
+  - kind: single
+    prompt: "In the trace, the whole request took ~300 ms. How did you decide the cache, not the database, was the cause?"
+    options:
+      - "The database span holds the time, but the red span is the redis call just before it; comparing with an older trace shows the database call didn't use to happen at all"
+      - "The database is always the cause"
+      - "The longest span is the cause"
+      - "The root span said so"
+    answer: 0
+    explain: "Where the time goes (the SELECT) and why (the cache refused the connection, so every request goes to the database) are different questions. A trace from before 02:00 is the baseline."
+  - kind: single
+    prompt: What would you suggest after the incident?
+    options:
+      - "Opt-in for the cost-saver (an explicit label like cost-saver=allowed) instead of trusting copied labels, an alert on redis availability or cache hit ratio, and an alert on the latency SLO's burn rate"
+      - "Turn the cost-saver off for everyone"
+      - "Run redis with 10 replicas"
+      - "Never copy manifests"
+    answer: 0
+    explain: "The failure was a selector meeting a label that meant something else. Make destructive automation opt-in, and alert on the symptom users feel."
+rubric:
+  - "Confirmed the symptom in metrics (p99), then followed a slow trace instead of guessing."
+  - "Read the error on the redis span and tied it to the time the p99 changed (02:00)."
+  - "Found the cron job and the label that selected redis, and asked what else it touches."
+  - "Restored the cache and fixed the label, leaving the shared job alone."
+  - "Explained why the error rate stayed flat, and proposed opt-in automation and better alerts."
+debrief: |
+  The redis Deployment was copied from the dev overlay last week and kept its `tier: dev` label. At 02:00 the
+  platform's nightly cost-saver scaled every `tier=dev` Deployment to zero, redis included. The catalog
+  treats a cache failure as a miss, so every request went to PostgreSQL: no errors, just a p99 twice as high.
+
+  The trace tells the whole story if you read it from the bottom: a red `redis GET` with `connection refused`
+  followed by a `SELECT products` that older traces don't have. Then the question is "what changed at
+  02:00 if nobody deployed?": cron, autoscalers, certificate renewals, backups. Fix the cause (the label) as
+  well as the symptom (the replicas), or the page comes back tomorrow night.

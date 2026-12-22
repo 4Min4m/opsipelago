@@ -10,7 +10,7 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 99 lessons in one library across 7 roadmaps (DevOps 73, SRE 31, Platform 40, Cloud 26, Linux 19, DevSecOps 33, ML 14);
 299 hands-on missions, 79 boss fights, 105 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
 style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
-forge, Jenkins). Interview Mode offers authored practice interviews (14, steps 164–165) next to a replay of 3 missions you already solved.
+forge, Jenkins). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
 Known thin spots (from Checkpoints 7–12): the ML roadmap (10 of 14 lessons are theory only), placeholder theory in
 DevOps lessons 50–53 (needs the owner's notes), no SRE capstone, no exam simulator for the Linux, Cloud or Terraform
@@ -67,17 +67,17 @@ All of them use the original "simulated console" language from the redesign, the
 
 ## 5. Interview scenarios (authored, not random)
 
-✅ **Done in steps 164 (engine + 2) and 165 (12 more).** Each is a broken starting state + an interviewer's opening
+✅ **Done in steps 164 (engine + 2), 165 (12 more) and 173 (7 more: 21, at least three per role and per path).** Each is a broken starting state + an interviewer's opening
 line + follow-up questions (one answer each) + a rubric and a debrief at the end, in `src/content/<roadmap>/interviews/`;
-Interview Mode lists the active path's scenarios by role above the random replay. The list below is marked: ✅ written,
-⏳ still open (S each, whenever wanted):
+Interview Mode lists the active path's scenarios by role above the random replay. All written (✅); new ideas are
+S each, whenever wanted:
 
-- **Junior DevOps:** ✅ "the website is down" (nginx + systemd), ✅ "the build is red" (CI secret), ✅ "disk full at 2 a.m."
-- **SRE:** ✅ "errors after a deploy" (metrics + logs + rollback), ✅ "the alert that never fired", ⏳ "write the postmortem timeline"
-- **Platform:** ✅ "a team can't deploy" (quota + LimitRange), ✅ "drift in production" (Argo CD), ⏳ "noisy neighbour"
-- **Cloud:** ⏳ "the bill tripled" (FinOps), ✅ "the private server can't reach the internet" (NAT route), ✅ "the public S3 bucket"
+- **Junior DevOps:** ✅ "the website is down" (nginx + systemd), ✅ "the build is red" (CI secret), ✅ "disk full at 2 a.m.", ✅ "the server is slow" (load, I/O wait, cron; also Linux, step 173)
+- **SRE:** ✅ "errors after a deploy" (metrics + logs + rollback), ✅ "the alert that never fired", ✅ "write the postmortem timeline", ✅ "p99 doubled overnight" (traces; step 173)
+- **Platform:** ✅ "a team can't deploy" (quota + LimitRange), ✅ "drift in production" (Argo CD), ✅ "noisy neighbour", ✅ "green on my laptop, red on Jenkins" (step 173)
+- **Cloud:** ✅ "the bill tripled" (FinOps; step 173), ✅ "the private server can't reach the internet" (NAT route), ✅ "the public S3 bucket"
 - **Kubernetes:** ✅ "CrashLoopBackOff" (as "the release that crash-loops"), ✅ "pods stuck in Pending" (cordon + taint), ✅ "the Service with no endpoints"
-- **Security:** ✅ "a cloud key pushed to GitHub", ✅ "an unsigned image in production"
+- **Security:** ✅ "a cloud key pushed to GitHub", ✅ "an unsigned image in production", ✅ "lock down the namespace" (Pod Security; step 173)
 
 Effort: M for the engine and the first 6, then S per scenario. This is the most job-relevant feature after launch.
 

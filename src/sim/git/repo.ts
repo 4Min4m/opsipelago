@@ -383,12 +383,16 @@ function globRe(pattern: string, anchored: boolean): RegExp {
   return new RegExp(anchored ? `^${re}$` : `(?:^|/)${re}$`);
 }
 
-interface IgnoreRule {
+export interface IgnoreRule {
   re: RegExp;
   negate: boolean;
   dirOnly: boolean;
   /** Directory of the .gitignore that holds the rule ('' for the top level). */
   base: string;
+  /** Where it was written, for `git check-ignore -v`: the file, its line number and the pattern as written. */
+  source: string;
+  line: number;
+  pattern: string;
 }
 
 /** Rules from every .gitignore in the work tree; a nested file's rules apply below its directory. */
@@ -399,8 +403,9 @@ export function ignoreRules(files: Record<string, WorkFile>): IgnoreRule[] {
     .sort((a, b) => a.split('/').length - b.split('/').length);
   for (const src of sources) {
     const base = src === '.gitignore' ? '' : src.slice(0, -'/.gitignore'.length);
-    for (const raw of (files[src]?.content ?? '').split('\n')) {
+    for (const [n, raw] of (files[src]?.content ?? '').split('\n').entries()) {
       let line = raw.replace(/\s+$/, '');
+      const pattern = line;
       if (!line || line.startsWith('#')) continue;
       const negate = line.startsWith('!');
       if (negate) line = line.slice(1);
@@ -408,7 +413,7 @@ export function ignoreRules(files: Record<string, WorkFile>): IgnoreRule[] {
       if (dirOnly) line = line.slice(0, -1);
       const anchored = line.includes('/');
       if (line.startsWith('/')) line = line.slice(1);
-      rules.push({ re: globRe(line, anchored), negate, dirOnly, base });
+      rules.push({ re: globRe(line, anchored), negate, dirOnly, base, source: src, line: n + 1, pattern });
     }
   }
   return rules;
@@ -416,19 +421,29 @@ export function ignoreRules(files: Record<string, WorkFile>): IgnoreRule[] {
 
 /** Is a file (or any directory above it) ignored? */
 export function isIgnored(rules: IgnoreRule[], path: string): boolean {
+  const m = matchingRule(rules, path);
+  return !!m && !m.negate;
+}
+
+/**
+ * The rule that decides a path: a rule that ignores a directory above it, else the last rule matching the
+ * path itself (which may be a negation, `!pattern`). `isDir`: the path itself is a directory.
+ */
+export function matchingRule(rules: IgnoreRule[], path: string, isDir = false): IgnoreRule | undefined {
   const parts = path.split('/');
   for (let i = 1; i <= parts.length; i++) {
     const sub = parts.slice(0, i).join('/');
-    const isDir = i < parts.length;
-    let ignored = false;
+    const dir = i < parts.length || isDir;
+    let last: IgnoreRule | undefined;
     for (const r of rules) {
-      if (r.dirOnly && !isDir) continue;
+      if (r.dirOnly && !dir) continue;
       if (r.base && !sub.startsWith(r.base + '/')) continue;
-      if (r.re.test(r.base ? sub.slice(r.base.length + 1) : sub)) ignored = !r.negate;
+      if (r.re.test(r.base ? sub.slice(r.base.length + 1) : sub)) last = r;
     }
-    if (ignored) return true;
+    if (last && !last.negate) return last;
+    if (i === parts.length) return last;
   }
-  return false;
+  return undefined;
 }
 
 // ------------------------------------------------------------------ status
@@ -437,6 +452,8 @@ export interface Status {
   staged: { path: string; kind: 'new file' | 'modified' | 'deleted' | 'renamed'; from?: string }[];
   unstaged: { path: string; kind: 'modified' | 'deleted' }[];
   untracked: string[];
+  /** Untracked files that .gitignore hides, shown once per directory that holds nothing else (`git status --ignored`). */
+  ignored: string[];
   conflicted: { path: string; kind: string }[];
   worktree: Record<string, WorkFile>;
 }
@@ -477,6 +494,22 @@ export function computeStatus(vfs: Vfs, repo: Repo, opts: { collapseUntracked?: 
   }
   const rules = ignoreRules(work);
   const untrackedFiles = Object.keys(work).filter((p) => !(p in index) && !isConflict(p) && !isIgnored(rules, p));
+  const ignoredFiles = Object.keys(work).filter((p) => !(p in index) && !isConflict(p) && isIgnored(rules, p));
+  const ignoredSet = new Set<string>();
+  for (const p of ignoredFiles) {
+    // A directory shows once ("node_modules/") when nothing in it is tracked or merely untracked.
+    const parts = p.split('/');
+    let shown = p;
+    for (let k = 1; k < parts.length; k++) {
+      const dir = parts.slice(0, k).join('/') + '/';
+      if (!Object.keys(index).some((t) => t.startsWith(dir)) && !untrackedFiles.some((u) => u.startsWith(dir))) {
+        shown = dir;
+        break;
+      }
+    }
+    ignoredSet.add(shown);
+  }
+  const ignored = [...ignoredSet].sort();
   let untracked = untrackedFiles;
   if (opts.collapseUntracked !== false) {
     // Show a directory once ("logs/") when nothing inside it is tracked.
@@ -496,7 +529,7 @@ export function computeStatus(vfs: Vfs, repo: Repo, opts: { collapseUntracked?: 
     }
     untracked = [...set].sort();
   }
-  return { staged, unstaged, untracked, conflicted, worktree: work };
+  return { staged, unstaged, untracked, ignored, conflicted, worktree: work };
 }
 
 export function isClean(st: Status): boolean {

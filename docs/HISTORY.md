@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-22** · [post] **Seven new practice interviews**, 21 in all, and every path now has at least three: write
+  the postmortem timeline (with a decoy deploy and two time zones), a noisy neighbour on a shared cluster, the AWS
+  bill that tripled, the server that is slow every day, green on my laptop but red on Jenkins, p99 doubled overnight
+  (follow the trace), and lock down a namespace with Pod Security. The terminal also learned `git check-ignore`,
+  `git status --ignored`, and `kubectl label --dry-run=server`, which warns which running pods a stricter Pod
+  Security level would refuse.
 - **2026-12-22** · [post] New lesson: **Debugging pods and nodes**, on the DevOps, SRE and Platform Engineer paths.
   `kubectl debug`, `kubectl cp`, `kubectl explain` and `kubectl diff` now work in the terminal. Read the config of a
   distroless pod that has no shell, look inside a pod that crashes too fast to exec into, fix a node that can't reach

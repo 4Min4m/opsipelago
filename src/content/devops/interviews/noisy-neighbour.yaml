@@ -1,0 +1,173 @@
+id: noisy-neighbour
+title: The noisy neighbour
+role: Platform engineer
+roadmaps: [platform, devops]
+minutes: 20
+xp: 150
+summary: On a shared cluster, checkout can't scale because another team's autoscaled batch job took every free CPU. Make room now, and make sure one tenant can't do it again.
+opening: |
+  "We run one cluster for several teams. This morning the shop team can't get checkout to three replicas:
+  the new pods sit in Pending. Nobody in shop changed anything. The search team started a big re-index
+  last night. You're on the platform team: what's going on, and what do you change so it can't happen
+  again?"
+prompt: |
+  **Get all three `checkout` replicas in `shop` running, and give the `search` namespace a ResourceQuota
+  named `search-quota` that caps its CPU requests at `2` CPUs.**
+
+  The search team's autoscaler stays (the re-index needs it), and don't change `checkout`.
+initialState:
+  kubeImages:
+    ghcr.io/acme/indexer:5.2:
+      listen: [8080]
+      logs: ["indexer 5.2: re-indexing catalog (12,400,000 documents)"]
+      http: { "/": { body: "indexer\n" } }
+      cpuM: 20
+      memMi: 80
+    ghcr.io/acme/checkout:7.8:
+      listen: [8080]
+      logs: ["checkout 7.8 ready on :8080"]
+      http: { "/": { body: "checkout ok\n" } }
+      cpuM: 10
+      memMi: 60
+  kubeLoad:
+    search/indexer: 9000
+  kubeManifests: |
+    apiVersion: v1
+    kind: Namespace
+    metadata: { name: search, labels: { team: search } }
+    ---
+    apiVersion: v1
+    kind: Namespace
+    metadata: { name: shop, labels: { team: shop } }
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata: { name: indexer, namespace: search, labels: { app: indexer } }
+    spec:
+      replicas: 1
+      selector: { matchLabels: { app: indexer } }
+      template:
+        metadata: { labels: { app: indexer } }
+        spec:
+          containers:
+          - name: indexer
+            image: ghcr.io/acme/indexer:5.2
+            resources: { requests: { cpu: 500m, memory: 256Mi } }
+    ---
+    apiVersion: autoscaling/v2
+    kind: HorizontalPodAutoscaler
+    metadata: { name: indexer, namespace: search }
+    spec:
+      scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: indexer }
+      minReplicas: 1
+      maxReplicas: 12
+      metrics:
+      - type: Resource
+        resource: { name: cpu, target: { type: Utilization, averageUtilization: 60 } }
+  setup:
+    - sleep 180
+    - |
+      kubectl apply -f - <<'EOF'
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: checkout, namespace: shop, labels: { app: checkout } }
+      spec:
+        replicas: 3
+        selector: { matchLabels: { app: checkout } }
+        template:
+          metadata: { labels: { app: checkout } }
+          spec:
+            containers:
+            - name: checkout
+              image: ghcr.io/acme/checkout:7.8
+              resources: { requests: { cpu: 400m, memory: 128Mi } }
+      EOF
+    - sleep 30
+validator:
+  checks:
+    - type: kubePods
+      selector: app=checkout
+      namespace: shop
+      ready: 3
+      message: All three checkout replicas should be running.
+    - type: kubeResource
+      kind: ResourceQuota
+      name: search-quota
+      namespace: search
+      path: spec.hard.requests\.cpu
+      equals: "2"
+      message: "`search` should get a ResourceQuota named search-quota with requests.cpu: 2."
+    - type: kubeResource
+      kind: HorizontalPodAutoscaler
+      name: indexer
+      namespace: search
+      path: spec.maxReplicas
+      regex: "^[1-4]$"
+      message: The autoscaler will scale indexer back up past what the quota allows; its maximum should fit the quota (2 CPUs / 500m = 4 pods).
+  guards:
+    - type: kubeResource
+      kind: HorizontalPodAutoscaler
+      name: indexer
+      namespace: search
+      message: The search team's autoscaler stays; change it, don't delete it.
+    - type: kubeResource
+      kind: Deployment
+      name: checkout
+      namespace: shop
+      path: spec.template.spec.containers.0.resources.requests.cpu
+      equals: 400m
+      message: Don't change checkout; the problem isn't there.
+par: 9
+solution:
+  - kubectl -n shop get pods
+  - kubectl -n shop describe pod -l app=checkout | grep -A2 FailedScheduling || true
+  - kubectl describe nodes | grep -A6 'Allocated resources'
+  - kubectl -n search get deploy,hpa
+  - kubectl -n search create quota search-quota --hard=requests.cpu=2
+  - "kubectl -n search patch hpa indexer -p '{\"spec\":{\"maxReplicas\":4}}'"
+  - sleep 30
+  - kubectl -n search get hpa,pods
+  - kubectl -n shop get pods
+followUps:
+  - kind: single
+    prompt: "A colleague ran `kubectl -n search scale deployment indexer --replicas=2` first. A minute later it was back at 12. Why?"
+    options:
+      - "The HorizontalPodAutoscaler owns the replica count: it sets it from the metrics on every sync, so a manual scale is overwritten"
+      - "The quota scaled it back up"
+      - "Deployments ignore `kubectl scale`"
+      - "The scheduler restarts deleted pods"
+    answer: 0
+    explain: "With an HPA, change its `minReplicas`/`maxReplicas` (or the target), not the Deployment's replicas. That is also why the quota alone wasn't enough: a quota only stops new pods, and the HPA keeps asking for more."
+  - kind: single
+    prompt: What does a ResourceQuota on `requests.cpu` do to pods that already run when you create it?
+    options:
+      - "Nothing: it only refuses new pods that would go over it; existing pods keep running"
+      - "It evicts pods until the namespace is under the quota"
+      - "It lowers every pod's requests to fit"
+      - "It blocks the namespace until an admin approves"
+    answer: 0
+    explain: "That is why the fix has two parts: the quota for the future, and lowering the HPA's maximum so the Deployment shrinks now."
+  - kind: single
+    prompt: "Besides quotas, what keeps a batch job from starving user-facing services on a shared cluster?"
+    options:
+      - "A lower PriorityClass for batch work (preempted first) and, where it matters, separate node pools with taints for batch"
+      - "Giving every pod a CPU limit of 100m"
+      - "Turning off autoscaling everywhere"
+      - "Running batch jobs only on the control plane"
+    answer: 0
+    explain: "Quotas share the cluster fairly; priorities decide who gives way when it is full. Many platforms give each tenant a quota by default and batch workloads a low priority class."
+rubric:
+  - "Read the scheduler's reason (`Insufficient cpu`) before changing anything."
+  - "Found what holds the CPU (requests per node, the search namespace) rather than adding nodes."
+  - "Noticed the autoscaler drives the indexer and changed it, not the Deployment's replicas."
+  - "Added the quota as the lasting fix and explained it doesn't touch running pods."
+  - "Talked about agreeing the budget with the search team, and about priorities for batch work."
+debrief: |
+  The indexer's autoscaler had a high CPU target and a maximum of 12: overnight it scaled to as many
+  500m pods as the cluster could fit, and nothing on the platform said "this tenant may use at most X".
+  Checkout's 400m pods had nowhere to go.
+
+  The quota on `search` is the lasting fix, but on its own it changes nothing for pods already running,
+  and a manual scale-down is undone by the HPA within a minute. Lowering the autoscaler's maximum to what
+  the quota allows frees the CPU now. A strong answer also says what comes next: a default quota for every
+  tenant namespace, and a low PriorityClass for batch jobs so they give way first.

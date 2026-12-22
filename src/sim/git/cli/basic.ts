@@ -167,7 +167,7 @@ export function trackingText(repo: Repo): string {
   return `Your branch and '${u.name}' have diverged,\nand have ${u.ahead} and ${u.behind} different commits each, respectively.\n  (use "git pull" if you want to integrate the remote branch with yours)\n`;
 }
 
-export function longStatus(g: GitCtx, repo: Repo, st: Status): string {
+export function longStatus(g: GitCtx, repo: Repo, st: Status, ignored = false): string {
   const cwd = g.ctx.state.cwd;
   const d = (p: string) => displayPath(repo, cwd, p);
   let out = '';
@@ -222,6 +222,11 @@ export function longStatus(g: GitCtx, repo: Repo, st: Status): string {
     for (const u of st.untracked) out += `\t${d(u)}\n`;
     out += '\n';
   }
+  if (ignored && st.ignored.length) {
+    out += 'Ignored files:\n  (use "git add -f <file>..." to include in what will be committed)\n';
+    for (const u of st.ignored) out += `\t${d(u)}\n`;
+    out += '\n';
+  }
   if (st.conflicted.length) return out;
   if (!st.staged.length) {
     if (st.unstaged.length) out += 'no changes added to commit (use "git add" and/or "git commit -a")\n';
@@ -232,7 +237,7 @@ export function longStatus(g: GitCtx, repo: Repo, st: Status): string {
   return out;
 }
 
-function shortStatus(g: GitCtx, repo: Repo, st: Status, branch: boolean): string {
+function shortStatus(g: GitCtx, repo: Repo, st: Status, branch: boolean, ignored = false): string {
   const d = (p: string) => displayPath(repo, g.ctx.state.cwd, p);
   let out = '';
   if (branch) {
@@ -266,15 +271,16 @@ function shortStatus(g: GitCtx, repo: Repo, st: Status, branch: boolean): string
   }
   for (const [, r] of [...rows].sort(([a], [b]) => (a < b ? -1 : 1))) out += `${r[0]}${r[1]} ${r[2]}\n`;
   for (const u of st.untracked) out += `?? ${d(u)}\n`;
+  if (ignored) for (const u of st.ignored) out += `!! ${d(u)}\n`;
   return out;
 }
 
 export function gitStatus(g: GitCtx): number {
-  const p = parseArgs(g.args, { bool: ['s', 'short', 'b', 'branch', 'porcelain', 'u', 'untracked-files'], alias: { s: 'short', b: 'branch' } }, 'usage: git status [<options>] [--] [<pathspec>...]');
+  const p = parseArgs(g.args, { bool: ['s', 'short', 'b', 'branch', 'porcelain', 'u', 'untracked-files', 'ignored'], alias: { s: 'short', b: 'branch' } }, 'usage: git status [<options>] [--] [<pathspec>...]');
   const repo = repoOf(g);
   const st = computeStatus(g.ctx.vfs, repo, { collapseUntracked: !p.flags.u });
-  if (p.flags.short || p.flags.porcelain) g.out(shortStatus(g, repo, st, !!p.flags.branch));
-  else g.out(longStatus(g, repo, st));
+  if (p.flags.short || p.flags.porcelain) g.out(shortStatus(g, repo, st, !!p.flags.branch, !!p.flags.ignored));
+  else g.out(longStatus(g, repo, st, !!p.flags.ignored));
   return 0;
 }
 

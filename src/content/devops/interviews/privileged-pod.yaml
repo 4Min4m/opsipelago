@@ -1,0 +1,181 @@
+id: privileged-pod
+title: Lock down the namespace
+role: DevSecOps engineer
+roadmaps: [devsecops, devops, platform]
+minutes: 25
+xp: 200
+summary: A security review found that anything can run in the production namespace, privileged pods included. Enforce the restricted Pod Security level without breaking the app or the log shipper that really does need the host.
+opening: |
+  "Last week's security review has one red finding: the `prod` namespace has no Pod Security level, and
+  one of its workloads runs privileged with the node's filesystem mounted. The app team says 'just don't
+  break the shop'. The observability team says their log shipper needs that access. What do you do?"
+prompt: |
+  **Make the `prod` namespace enforce the `restricted` Pod Security Standard**, with the `web` app still
+  running its two replicas there, compliant.
+
+  The `log-shipper` DaemonSet really needs to read the nodes' logs: move it to a namespace of its own,
+  **`logging`**, whose label says explicitly that it allows privileged pods. The manifests are in
+  `~/manifests/`.
+initialState:
+  kubeImages:
+    ghcr.io/acme/web:4.2:
+      listen: [8080]
+      user: 101
+      logs: ["web 4.2 listening on :8080 as uid 101"]
+      http: { "/": { body: "shop web 4.2\n" } }
+    ghcr.io/acme/log-shipper:1.9:
+      logs: ["log-shipper 1.9: tailing /var/log/pods/*/*/*.log", "log-shipper: shipping to loki.logging:3100"]
+  files:
+    /home/student/manifests/web.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: web
+        namespace: prod
+        labels: { app: web }
+      spec:
+        replicas: 2
+        selector:
+          matchLabels: { app: web }
+        template:
+          metadata:
+            labels: { app: web }
+          spec:
+            containers:
+            - name: web
+              image: ghcr.io/acme/web:4.2
+              ports:
+              - containerPort: 8080
+    /home/student/manifests/log-shipper.yaml: |
+      apiVersion: apps/v1
+      kind: DaemonSet
+      metadata:
+        name: log-shipper
+        namespace: prod
+        labels: { app: log-shipper }
+      spec:
+        selector:
+          matchLabels: { app: log-shipper }
+        template:
+          metadata:
+            labels: { app: log-shipper }
+          spec:
+            containers:
+            - name: log-shipper
+              image: ghcr.io/acme/log-shipper:1.9
+              securityContext:
+                privileged: true
+              volumeMounts:
+              - name: varlog
+                mountPath: /var/log
+                readOnly: true
+            volumes:
+            - name: varlog
+              hostPath:
+                path: /var/log
+  setup:
+    - kubectl create namespace prod
+    - kubectl apply -f manifests/
+    - sleep 20
+validator:
+  checks:
+    - type: kubeResource
+      kind: Namespace
+      name: prod
+      path: 'metadata.labels.pod-security\.kubernetes\.io/enforce'
+      equals: restricted
+      message: "`prod` should enforce the restricted level."
+    - type: kubeRollout
+      name: web
+      namespace: prod
+      replicas: 2
+      message: "`web` should run two ready replicas in prod."
+    - type: kubeResource
+      kind: Deployment
+      name: web
+      namespace: prod
+      path: spec.template.spec
+      regex: "RuntimeDefault"
+      message: "Under restricted, web's pod template needs a seccomp profile (RuntimeDefault)."
+    - type: kubePods
+      selector: app=web
+      namespace: prod
+      allReady: true
+      message: Every web pod should be running and ready.
+    - type: kubeResource
+      kind: DaemonSet
+      name: log-shipper
+      namespace: prod
+      exists: false
+      message: The privileged log-shipper should not run in prod any more.
+    - type: kubeResource
+      kind: Namespace
+      name: logging
+      path: 'metadata.labels.pod-security\.kubernetes\.io/enforce'
+      equals: privileged
+      message: "`logging` should exist and say explicitly that it allows privileged pods (enforce=privileged)."
+    - type: kubePods
+      selector: app=log-shipper
+      namespace: logging
+      allReady: true
+      message: The log-shipper should run (and be ready) in logging.
+  guards:
+    - type: kubeResource
+      kind: Deployment
+      name: web
+      namespace: prod
+      message: The shop must stay.
+par: 10
+solution:
+  - kubectl label --dry-run=server ns prod pod-security.kubernetes.io/enforce=restricted
+  - "sed -i 's/^      containers:/      securityContext:\\n        runAsNonRoot: true\\n        seccompProfile:\\n          type: RuntimeDefault\\n      containers:/' manifests/web.yaml"
+  - "sed -i 's/^        - containerPort: 8080/        - containerPort: 8080\\n        securityContext:\\n          allowPrivilegeEscalation: false\\n          capabilities:\\n            drop: [ALL]/' manifests/web.yaml"
+  - kubectl apply -f manifests/web.yaml && kubectl -n prod rollout status deploy/web
+  - kubectl create namespace logging && kubectl label ns logging pod-security.kubernetes.io/enforce=privileged
+  - "sed -i 's/namespace: prod/namespace: logging/' manifests/log-shipper.yaml"
+  - kubectl apply -f manifests/log-shipper.yaml && kubectl -n prod delete ds log-shipper
+  - kubectl label ns prod pod-security.kubernetes.io/enforce=restricted pod-security.kubernetes.io/warn=restricted
+  - sleep 20
+  - kubectl get pods -n prod && kubectl get pods -n logging
+followUps:
+  - kind: single
+    prompt: What happens to pods that already run in a namespace when you add `enforce=restricted` to it?
+    options:
+      - "They keep running; the API server only warns which ones violate. Enforcement applies when a pod is created, so they fail at their next restart or rollout"
+      - "They are evicted at once"
+      - "They are restarted with a compliant security context"
+      - "The label is refused until every pod complies"
+    answer: 0
+    explain: "That is why `kubectl label --dry-run=server` is the first step: the warnings list what would break, before anything is enforced. The same goes for adding `warn=restricted` and `audit=restricted` for a while."
+  - kind: single
+    prompt: "Why move the log shipper to its own namespace instead of setting `prod` to `privileged`?"
+    options:
+      - "Pod Security is per namespace: one privileged workload would make the whole namespace accept privileged pods. Isolating it keeps prod restricted and makes the exception visible and small"
+      - "DaemonSets can't run in prod"
+      - "Privileged pods are faster in their own namespace"
+      - "Namespaces encrypt their pods"
+    answer: 0
+    explain: "Also restrict who can create pods in `logging` (RBAC), and consider a policy engine (Kyverno, ValidatingAdmissionPolicy) for finer exceptions than three levels allow."
+  - kind: single
+    prompt: "The image already runs as uid 101. What does `runAsNonRoot: true` add?"
+    options:
+      - "The kubelet refuses to start the container if it would run as root: a later image that switches back to root fails closed instead of quietly running as root"
+      - "It changes the user to 101"
+      - "Nothing, it's only documentation"
+      - "It gives the container root inside but not outside"
+    answer: 0
+    explain: "Restricted requires it. With an image that runs as root the pod fails with CreateContainerConfigError (\"container has runAsNonRoot and image will run as root\"), which is the point."
+rubric:
+  - "Checked what would break first (server-side dry run, or `warn`/`audit` labels) before enforcing."
+  - "Made web compliant: non-root, no privilege escalation, all capabilities dropped, RuntimeDefault seccomp."
+  - "Isolated the privileged exception in its own namespace, explicitly labelled, rather than weakening prod."
+  - "Enforced restricted on prod only once everything in it complied, and confirmed the pods run."
+  - "Explained that enforcement applies at pod creation, and mentioned RBAC or policy for the exception."
+debrief: |
+  The `prod` namespace had no Pod Security labels, so the API server accepted anything: here a log shipper
+  running `privileged: true` with the nodes' `/var/log` mounted from the host, next to the shop.
+
+  The order matters. Enforcing first would leave the running pods alone but make the next rollout of either
+  workload fail; `kubectl label --dry-run=server` shows exactly which pods would be refused and why. Make the
+  app compliant, move the real exception into a namespace whose label says so, then enforce. In an
+  interview, say what you would check first and how you avoid breaking production; the YAML is the easy part.
