@@ -243,9 +243,14 @@ appHandlers.prometheus = (state, req) => {
   if (p === '/api/v1/query') {
     const q = url.searchParams.get('query') ?? (req.body ? new URLSearchParams(req.body).get('query') : null);
     if (!q) return json({ status: 'error', errorType: 'bad_data', error: 'invalid parameter "query": unknown position: parse error: no expression found in input' }, 400);
+    const form = new URLSearchParams(url.search);
+    if (req.body) for (const [k, val] of new URLSearchParams(req.body)) form.set(k, val);
+    const tp = form.get('time');
+    const at = tp === null ? now(state) : /^-?\d+(\.\d+)?$/.test(tp) ? Number(tp) : Date.parse(tp) / 1000;
+    if (!Number.isFinite(at)) return json({ status: 'error', errorType: 'bad_data', error: `invalid parameter "time": cannot parse "${tp}" to a valid timestamp` }, 400);
     try {
-      const v = promQuery(state, q);
-      const t = now(state);
+      const v = promQuery(state, q, at);
+      const t = at;
       const result = v.type === 'vector' ? v.v.map((s) => ({ metric: s.labels, value: [t, String(s.value)] })) : v.type === 'scalar' ? [t, String(v.v)] : v.type === 'matrix' ? v.v.map((s) => ({ metric: s.labels, values: s.points.map(([x, y]) => [x, String(y)]) })) : [t, v.v];
       return json({ status: 'success', data: { resultType: v.type, result } });
     } catch (e) {

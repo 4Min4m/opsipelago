@@ -1,0 +1,638 @@
+id: incident-week
+title: A week on call
+summary: >-
+  Five days on one platform as the on-call SRE: tune an alert that cries wolf, find a slow page in the traces,
+  roll back a bad release the GitOps way, write the error-budget page that was missing, and write the
+  postmortem. Metrics, logs, traces, Grafana Alerting and Argo CD, together.
+intro: |
+  This week you carry the pager for the shop. The platform is the one the SRE lessons taught piece by piece,
+  now in one place:
+
+  - a Kubernetes cluster where **Argo CD** deploys the `shop` application (checkout, catalog, reviews) from
+    the Git repository `https://github.com/acme/shop-deploy.git`, with automatic sync, prune and self-heal.
+    Your clone is **`~/shop-deploy`**;
+  - **Prometheus** (`localhost:9090`) with the services' request metrics, **Loki** (`localhost:3100`, `logcli`)
+    with their logs and **Tempo** (`localhost:3200`) with their traces;
+  - **Grafana** (`http://localhost:3000`, `admin` / `admin`) with all three as data sources and the team's
+    alert rules in the folder `Shop`. Pages go to the contact point `oncall`, which mails `student@localhost`:
+    read them with `cat /var/mail/student` (or `grep Subject /var/mail/student`).
+
+  Each stage is one day; the next day starts when you finish one. Everything happens on **one machine that
+  keeps its state**: Tuesday's Git change is in the history on Wednesday, and Friday's postmortem is about
+  what you saw on Wednesday. You can leave and come back; the project is saved in this browser.
+
+  The web UIs open in the 🌐 Browser too: Grafana at http://localhost:3000 (Explore for Loki and Tempo, Alerting
+  for the rules) and Prometheus at http://localhost:9090. Argo CD answers on the command line (`argocd app get
+  shop`).
+initialState:
+  argocd: true
+  gitHosted:
+    - url: https://github.com/acme/shop-deploy.git
+      message: Shop manifests
+      files:
+        apps/shop/checkout.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: checkout
+            labels: { app: checkout }
+          spec:
+            replicas: 2
+            selector:
+              matchLabels: { app: checkout }
+            template:
+              metadata:
+                labels: { app: checkout }
+              spec:
+                containers:
+                - name: checkout
+                  image: ghcr.io/acme/checkout:3.4.0
+                  ports:
+                  - containerPort: 8080
+          ---
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: checkout
+          spec:
+            selector: { app: checkout }
+            ports:
+            - port: 8080
+        apps/shop/catalog.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: catalog
+            labels: { app: catalog }
+          spec:
+            replicas: 2
+            selector:
+              matchLabels: { app: catalog }
+            template:
+              metadata:
+                labels: { app: catalog }
+              spec:
+                containers:
+                - name: catalog
+                  image: ghcr.io/acme/catalog:2.3.1
+                  ports:
+                  - containerPort: 8080
+          ---
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: catalog
+          spec:
+            selector: { app: catalog }
+            ports:
+            - port: 8080
+        apps/shop/reviews.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: reviews
+            labels: { app: reviews }
+          spec:
+            replicas: 1
+            selector:
+              matchLabels: { app: reviews }
+            template:
+              metadata:
+                labels: { app: reviews }
+              spec:
+                containers:
+                - name: reviews
+                  image: ghcr.io/acme/reviews:1.9.0
+                  ports:
+                  - containerPort: 8080
+          ---
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: reviews
+          spec:
+            selector: { app: reviews }
+            ports:
+            - port: 8080
+  kubeImages:
+    "ghcr.io/acme/checkout:*":
+      listen: [8080]
+      http: { "/": { body: "checkout {tag}\n" } }
+    "ghcr.io/acme/catalog:*":
+      listen: [8080]
+      http: { "/": { body: "catalog {tag}\n" } }
+    "ghcr.io/acme/reviews:*":
+      listen: [8080]
+      http: { "/": { body: "reviews {tag}\n" } }
+  registryImages: [ghcr.io/acme/checkout:3.4.0, ghcr.io/acme/catalog:2.3.1, ghcr.io/acme/catalog:2.4.0, ghcr.io/acme/reviews:1.9.0]
+  argoApps: |
+    apiVersion: argoproj.io/v1alpha1
+    kind: Application
+    metadata:
+      name: shop
+      namespace: argocd
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/acme/shop-deploy.git
+        targetRevision: HEAD
+        path: apps/shop
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: shop
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        syncOptions: [CreateNamespace=true]
+  setup:
+    - git clone -q https://github.com/acme/shop-deploy.git
+  setupAge: 600
+  files:
+    /var/lib/lab/reviews-load: "idle\n"
+    /var/lib/lab/payments-provider: "ok\n"
+    /home/student/oncall/README.md: |
+      # On call
+
+      Notes for the week go here. Friday's postmortem template: postmortem.md
+    /home/student/oncall/postmortem.md: |
+      # Postmortem: catalog errors after the 2.4.0 release
+
+      ## Summary
+      TODO
+
+      ## Impact
+      TODO
+
+      ## Detection
+      TODO
+
+      ## Timeline
+      TODO
+
+      ## Root cause
+      TODO
+
+      ## Action items
+      - [ ] TODO
+  observability:
+    series:
+      - { name: up, labels: { job: apps, instance: "checkout:8080" }, type: gauge, value: 1 }
+      - { name: up, labels: { job: apps, instance: "catalog:8080" }, type: gauge, value: 1 }
+      - { name: up, labels: { job: apps, instance: "reviews:8080" }, type: gauge, value: 1 }
+      - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 40 }
+      - name: http_requests_total
+        labels: { service: checkout, status: "500" }
+        type: counter
+        rate: 0.02
+        phases:
+          - { when: { fileContains: { path: /var/lib/lab/payments-provider, text: degraded } }, rate: 2.1 }
+      - { name: http_requests_total, labels: { service: catalog, status: "200" }, type: counter, rate: 120 }
+      - name: http_requests_total
+        labels: { service: catalog, status: "500" }
+        type: counter
+        rate: 0.05
+        phases:
+          - { when: { deploymentImage: { name: catalog, namespace: shop, image: "ghcr.io/acme/catalog:2.4.0" } }, rate: 30 }
+      - { name: http_requests_total, labels: { service: reviews, status: "200" }, type: counter, rate: 25 }
+      - name: http_request_duration_seconds
+        labels: { service: checkout }
+        type: histogram
+        rate: 40
+        latency: { p50: 0.08, p99: 0.24 }
+        phases:
+          - { from: -21000, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: -20910, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: -18780, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: -18690, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: -16560, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: -16470, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: -14340, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: -14250, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: -12120, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: -12030, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: -9900, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: -9810, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: -7680, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: -7590, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: -5460, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: -5370, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: -3240, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: -3150, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: -1020, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: -930, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 1200, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 1290, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 3420, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 3510, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 5640, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 5730, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 7860, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 7950, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 10080, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 10170, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 12300, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 12390, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 14520, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 14610, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 16740, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 16830, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 18960, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 19050, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 21180, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 21270, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 23400, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 23490, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 25620, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 25710, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 27840, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 27930, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 30060, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 30150, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 32280, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 32370, latency: { p50: 0.08, p99: 0.24 } }
+          - { from: 34500, latency: { p50: 0.09, p99: 0.62 } }
+          - { from: 34590, latency: { p50: 0.08, p99: 0.24 } }
+      - name: http_request_duration_seconds
+        labels: { service: frontend, route: "/products/{id}" }
+        type: histogram
+        rate: 25
+        latency: { p50: 0.03, p99: 0.09 }
+        phases:
+          - { when: { fileContains: { path: /var/lib/lab/reviews-load, text: busy } }, latency: { p50: 0.04, p99: 2.6 } }
+          - { when: { deploymentScaled: { name: reviews, namespace: shop, min: 3 } }, latency: { p50: 0.03, p99: 0.09 } }
+    logs:
+      - labels: { app: catalog, env: prod }
+        repeat: { every: 10, from: -21600, lines: ['level=info msg="request served" route=/api/products status=200'] }
+      - labels: { app: catalog, env: prod }
+        repeat:
+          every: 4
+          from: -21600
+          when: { deploymentImage: { name: catalog, namespace: shop, image: "ghcr.io/acme/catalog:2.4.0" } }
+          lines: ['level=error msg="query failed" version=2.4.0 route=/api/products err="pq: column \"rating_avg\" does not exist"']
+      - labels: { app: checkout, env: prod }
+        repeat: { every: 6, from: -21600, lines: ['level=info msg="order placed" provider=acme-pay status=200 trace_id={trace:0}'] }
+      - labels: { app: checkout, env: prod }
+        repeat:
+          every: 5
+          from: -21600
+          when: { fileContains: { path: /var/lib/lab/payments-provider, text: degraded } }
+          lines: ['level=error msg="charge failed" provider=acme-pay err="upstream timeout after 3s" status=502']
+    traces:
+      - every: 6
+        from: -7200
+        root:
+          service: frontend
+          name: POST /api/checkout
+          ms: 3
+          attrs: { http.request.method: POST, http.route: /api/checkout, http.response.status_code: 200 }
+          children:
+            - service: checkout
+              name: PlaceOrder
+              ms: 5
+              children:
+                - { service: payments, name: POST /charge, ms: 40, attrs: { http.route: /charge } }
+      - every: 3
+        from: -7200
+        root:
+          service: frontend
+          name: GET /products/{id}
+          ms: 2
+          attrs: { http.request.method: GET, http.route: "/products/{id}", http.response.status_code: 200 }
+          children:
+            - service: catalog
+              name: GetProduct
+              ms: 3
+              children:
+                - { service: catalog, name: SELECT products, kind: client, ms: 4, attrs: { db.system: postgresql, db.operation.name: SELECT } }
+                - { id: reviews, service: reviews, name: GET /reviews, ms: 12, attrs: { http.request.method: GET, http.route: /reviews } }
+        phases:
+          - { when: { fileContains: { path: /var/lib/lab/reviews-load, text: busy } }, nth: 3, spans: { reviews: { ms: 2400 } } }
+          - { when: { deploymentScaled: { name: reviews, namespace: shop, min: 3 } }, spans: { reviews: { ms: 12 } } }
+  grafana:
+    ini: |
+      [smtp]
+      enabled = true
+    datasources:
+      - { name: Prometheus, uid: prom, url: "http://localhost:9090", isDefault: true }
+      - { name: Loki, uid: loki, type: loki, url: "http://localhost:3100" }
+      - { name: Tempo, uid: tempo, type: tempo, url: "http://localhost:3200" }
+    alerting:
+      history: 21600
+      contactPoints:
+        - { name: oncall, receivers: [{ type: email, settings: { addresses: student@localhost } }] }
+      policy: { receiver: oncall, group_by: [grafana_folder, alertname] }
+      rules:
+        - uid: checkout-latency
+          title: Checkout latency
+          folder: Shop
+          group: latency
+          condition: C
+          for: 0s
+          labels: { severity: page }
+          annotations: { summary: "Checkout p99 is {{ humanize $values.A }} s" }
+          data:
+            - { refId: A, relativeTimeRange: { from: 600, to: 0 }, datasourceUid: prom, model: { expr: 'histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{service="checkout"}[1m])))', instant: true } }
+            - { refId: C, datasourceUid: __expr__, model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0.4] } }] } }
+        - uid: catalog-errors
+          title: Catalog errors
+          folder: Shop
+          group: errors
+          condition: C
+          for: 2m
+          labels: { severity: page }
+          annotations: { summary: "Catalog answers {{ humanize $values.A }} errors per second" }
+          data:
+            - { refId: A, relativeTimeRange: { from: 600, to: 0 }, datasourceUid: prom, model: { expr: 'sum(rate(http_requests_total{service="catalog",status=~"5.."}[5m]))', instant: true } }
+            - { refId: C, datasourceUid: __expr__, model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [1] } }] } }
+stages:
+  - id: monday-noise
+    title: "Monday: the alert that cried wolf"
+    prompt: |
+      Your first night on call. `Checkout latency` paged you again and again, and every time you opened the
+      graph checkout was fine. Look at the pages in `/var/mail/student` and at the rule's query in Grafana:
+      checkout's p99 jumps over 400 ms for a minute or two now and then, and the rule pages on the first
+      evaluation over the threshold. Real slowness lasts.
+
+      **Keep the rule, its query and its 400 ms threshold, but make it page only when p99 stays above 400 ms
+      for 10 minutes** (a pending period of `10m`). Don't pause it: a rule nobody hears is worse than a noisy
+      one.
+    hints:
+      - "`grep -c 'Subject: .*Checkout latency' /var/mail/student` counts the pages. In Grafana: Alerting → Alert rules → `Checkout latency` → the history shows how long each firing lasted."
+      - "Edit the rule: **Pending period** `10m`, then **Save rule and exit**. Through the API: `GET` the rule from `/api/v1/provisioning/alert-rules/checkout-latency`, change `for`, `PUT` it back with `X-Disable-Provenance: true`."
+      - "A blip of 90 seconds can no longer page: it is over long before the pending period ends."
+    validator:
+      checks:
+        - type: grafanaAlertRule
+          title: Checkout latency
+          folder: Shop
+          for: 10m
+          queryContains: 'service="checkout"'
+          paused: false
+          message: "`Checkout latency` should wait 10 minutes (pending period `10m`) before it fires, and stay active."
+        - type: grafanaAlertRule
+          title: Checkout latency
+          state: quiet
+          message: "`Checkout latency` is still firing; with the new pending period the next blip won't page."
+    xp: 60
+    solution:
+      - "grep -c 'Subject: .*Checkout latency' /var/mail/student"
+      - curl -s -u admin:admin localhost:3000/api/v1/provisioning/alert-rules/checkout-latency | jq '.for = "10m"' > /tmp/rule.json
+      - "curl -s -u admin:admin -X PUT -H 'Content-Type: application/json' -H 'X-Disable-Provenance: true' -d @/tmp/rule.json localhost:3000/api/v1/provisioning/alert-rules/checkout-latency | jq -r .for"
+    explain: |
+      The rule asked "is p99 over 400 ms **right now**?" every minute and paged on the first yes. A blip of
+      90 seconds answered yes once or twice, then resolved: a page you can't act on, many times a night, and
+      the next real one gets ignored. The pending period changes the question to "has it been over 400 ms
+      for 10 minutes?". Tuning an alert is not muting it: the threshold and the query are the same, and a
+      real slowdown still pages, ten minutes later.
+
+  - id: tuesday-traces
+    title: "Tuesday: the slow product page"
+    setup:
+      - echo busy | sudo tee /var/lib/lab/reviews-load > /dev/null
+      - sleep 900
+    prompt: |
+      Support forwards complaints: product pages "sometimes take forever". Prometheus agrees: the p99 of
+      `http_request_duration_seconds{service="frontend", route="/products/{id}"}` went from 90 ms to over two
+      seconds this morning, while the median barely moved. Metrics say *that* it is slow; the traces say
+      *where*.
+
+      1. Find the slow product-page traces in Tempo (Grafana → Explore → Tempo, or its API on
+         `localhost:3200`) and the span that takes the time. Save a TraceQL query that finds exactly those
+         slow traces in **`~/oncall/slow-products.traceql`**.
+      2. The service behind that span runs one replica, and requests queue behind it. Its team says three
+         replicas carry the load. **Scale it to 3 replicas so that it stays scaled** (Argo CD self-heals the
+         cluster back to Git).
+    hints:
+      - "`{ duration > 1s }` finds slow traces; open one: which span has most of the time? `curl -s -G localhost:3200/api/search --data-urlencode 'q={ duration > 1s }' | jq`"
+      - "Narrow the query to that span: `{ resource.service.name = \"...\" && duration > 1s }`, and write it into the file."
+      - "`kubectl scale` is undone by self-heal within seconds. Change `replicas:` in `~/shop-deploy/apps/shop/reviews.yaml`, commit, push, then `argocd app get shop --refresh`."
+    validator:
+      checks:
+        - type: traceqlMatches
+          file: /home/student/oncall/slow-products.traceql
+          reference: '{ resource.service.name = "reviews" && duration > 1s }'
+          since: 1800
+          message: "`~/oncall/slow-products.traceql` should find the slow product-page traces (and only those)."
+        - type: kubeRollout
+          name: reviews
+          namespace: shop
+          replicas: 3
+          message: "`reviews` should run 3 replicas."
+        - type: argoApp
+          name: shop
+          sync: Synced
+          health: Healthy
+          atHead: main
+          message: "`shop` should be Synced to the newest commit of `main` and Healthy: the 3 replicas belong in Git."
+      guards:
+        - type: argoApp
+          name: shop
+          automated: true
+          selfHeal: true
+          message: Turning off auto-sync or self-heal hides the next drift too. Change Git instead.
+    xp: 80
+    solution:
+      - "curl -s -G localhost:3200/api/search --data-urlencode 'q={ duration > 1s }' --data-urlencode limit=3 | jq -c '.traces[] | [.rootTraceName, .durationMs]'"
+      - "curl -s -G localhost:3200/api/search --data-urlencode 'q={ resource.service.name = \"reviews\" && duration > 1s }' --data-urlencode limit=1 | jq -c '.traces[0].spanSet.matched'"
+      - "echo '{ resource.service.name = \"reviews\" && duration > 1s }' > ~/oncall/slow-products.traceql"
+      - "sed -i 's/replicas: 1/replicas: 3/' ~/shop-deploy/apps/shop/reviews.yaml"
+      - git -C ~/shop-deploy commit -qam "Scale reviews to 3 replicas"
+      - git -C ~/shop-deploy push -q
+      - argocd app get shop --refresh > /dev/null
+      - argocd app wait shop --sync --health --timeout 180 > /dev/null
+    explain: |
+      One product page in three waited about 2.4 s in a single span, `GET /reviews` in the `reviews` service:
+      requests queued behind its only replica. The median hid it (two pages in three were fast); the p99 and
+      the traces did not. With three replicas from Git, Argo CD rolled them out and keeps them: a `kubectl
+      scale` would have been reverted by self-heal at the next sync. The saved query is the start of a
+      runbook entry: next time, the first look is one TraceQL line.
+
+  - id: wednesday-release
+    title: "Wednesday: the release that broke the catalog"
+    setup:
+      - "(rm -rf /tmp/release-bot && git clone -q https://github.com/acme/shop-deploy.git /tmp/release-bot && cd /tmp/release-bot && sed -i 's#catalog:2.3.1#catalog:2.4.0#' apps/shop/catalog.yaml && git -c user.name=release-bot -c user.email=release-bot@acme.example commit -qam 'Release catalog 2.4.0' && git push -q && rm -rf /tmp/release-bot)"
+      - argocd app get shop --refresh > /dev/null
+      - sleep 420
+    prompt: |
+      14:00: the release bot shipped **catalog 2.4.0** through Git, Argo CD synced it, and a few minutes later
+      `Catalog errors` paged. The pods are Running and Ready, so Argo CD says Healthy, but every fifth catalog
+      request fails.
+
+      **Confirm the cause in the logs, then roll back the GitOps way**: Git must say what runs. When you are
+      done, catalog runs 2.3.1, `shop` is Synced to the newest commit of `main` and Healthy, and `Catalog
+      errors` is back to normal (its window is 5 minutes: give it time).
+    hints:
+      - "`logcli query '{app=\"catalog\"} |= \"level=error\"' --limit 3` (or Explore → Loki). Which version logs the error?"
+      - "Your clone is behind: `git -C ~/shop-deploy pull`. Then `git revert --no-edit HEAD` makes a new commit that undoes the release; push it."
+      - "`argocd app rollback` refuses while auto-sync is on, and a `kubectl rollout undo` would be synced away. After the push: `argocd app get shop --refresh`, `argocd app wait shop --health`, then `sleep 6m`."
+    validator:
+      checks:
+        - type: gitRemote
+          url: https://github.com/acme/shop-deploy.git
+          branch: main
+          pattern: "^Revert"
+          message: The newest commit on `main` should be a revert of the release.
+        - type: kubeRollout
+          name: catalog
+          namespace: shop
+          image: ghcr.io/acme/catalog:2.3.1
+          message: "`catalog` should run ghcr.io/acme/catalog:2.3.1 again."
+        - type: argoApp
+          name: shop
+          sync: Synced
+          health: Healthy
+          atHead: main
+          message: "`shop` should be Synced to the newest commit of `main` and Healthy."
+        - type: grafanaAlertRule
+          title: Catalog errors
+          state: quiet
+          message: "`Catalog errors` is still firing: its 5-minute window still holds 2.4.0's errors. Wait, then check again."
+      guards:
+        - type: argoApp
+          name: shop
+          automated: true
+          selfHeal: true
+          message: Turning off auto-sync to roll back by hand leaves Git saying something the cluster doesn't run. Revert in Git.
+    xp: 80
+    solution:
+      - "logcli query --quiet --limit 2 '{app=\"catalog\"} |= \"level=error\"'"
+      - git -C ~/shop-deploy pull -q
+      - git -C ~/shop-deploy log --oneline -3
+      - git -C ~/shop-deploy revert --no-edit HEAD
+      - git -C ~/shop-deploy push -q
+      - argocd app get shop --refresh > /dev/null
+      - argocd app wait shop --sync --health --timeout 180 > /dev/null
+      - sleep 6m
+    explain: |
+      Synced and Healthy said only that the cluster ran what Git said and the pods answered their probes;
+      the error came from a query against a column the database doesn't have yet (`rating_avg`), on one
+      route. The revert is a new commit, so the history keeps both the release and the rollback, Argo CD
+      synced it within seconds, and nobody touched the cluster by hand. The alert cleared once its 5-minute
+      window held only good requests.
+
+  - id: thursday-burn
+    title: "Thursday: the budget is burning and nobody is paged"
+    setup:
+      - echo degraded | sudo tee /var/lib/lab/payments-provider > /dev/null
+      - sleep 1200
+    prompt: |
+      Checkout's SLO is **99.9 % of requests succeed over 30 days**: an error budget of 0.1 %. For the last
+      twenty minutes about 5 % of checkouts have failed, and nothing paged: the team's rules watch latency and
+      the catalog, nothing watches the budget.
+
+      1. Find the failing dependency in checkout's logs and write its name, as the logs give it, into
+         **`~/oncall/thursday.txt`**.
+      2. Create the page that was missing, a **multi-window burn-rate alert** in Grafana: rule `Checkout SLO
+         burn` in folder `Shop`, a new evaluation group `slo`, label `severity=page`, pending period `2m`:
+         - query **A**: checkout's error ratio over **1 hour** divided by the budget (`0.001`): the 1 h burn rate;
+         - query **B**: the same over **5 minutes**;
+         - expression **C** (Math), the condition: `$A > 14.4 && $B > 14.4`.
+
+      It must fire and page `oncall`.
+    hints:
+      - "`logcli query '{app=\"checkout\"} |= \"level=error\"' --limit 3`"
+      - "Burn rate over 1 h: `(sum(rate(http_requests_total{service=\"checkout\",status=~\"5..\"}[1h])) / sum(rate(http_requests_total{service=\"checkout\"}[1h]))) / 0.001`. 14.4 is the burn that spends 2 % of a 30-day budget in one hour."
+      - "In the rule form: add query B, delete the Reduce/Threshold pair, add an Expression of type **Math** with `$A > 14.4 && $B > 14.4` and make it the alert condition. The email follows a few minutes later."
+    validator:
+      checks:
+        - { type: fileContains, path: /home/student/oncall/thursday.txt, regex: "acme-pay", message: "`~/oncall/thursday.txt` should name the failing dependency as checkout's logs do." }
+        - type: grafanaAlertRule
+          title: Checkout SLO burn
+          folder: Shop
+          group: slo
+          for: 2m
+          labels: { severity: page }
+          queryContains: "[1h]"
+          message: "`Checkout SLO burn` (folder Shop, group slo, pending 2m, severity=page) needs a 1-hour burn-rate query."
+        - type: grafanaAlertRule
+          title: Checkout SLO burn
+          queryContains: "[5m]"
+          message: "`Checkout SLO burn` needs the 5-minute window too: it stops the page soon after a fix."
+        - type: grafanaAlertRule
+          title: Checkout SLO burn
+          state: firing
+          message: "`Checkout SLO burn` isn't firing yet: check the queries in Preview, then give it the pending period."
+        - type: grafanaNotification
+          contactPoint: oncall
+          alertname: Checkout SLO burn
+          status: firing
+          message: The page hasn't reached `oncall` yet.
+    xp: 100
+    solution:
+      - "logcli query --quiet --limit 2 '{app=\"checkout\"} |= \"level=error\"'"
+      - echo acme-pay > ~/oncall/thursday.txt
+      - "F=$(curl -s -u admin:admin localhost:3000/api/folders | jq -r '.[] | select(.title == \"Shop\") | .uid')"
+      - "jq -n --arg f \"$F\" '{title: \"Checkout SLO burn\", folderUID: $f, ruleGroup: \"slo\", condition: \"C\", for: \"2m\", labels: {severity: \"page\"}, data: [{refId: \"A\", relativeTimeRange: {from: 3600, to: 0}, datasourceUid: \"prom\", model: {expr: \"(sum(rate(http_requests_total{service=\\\"checkout\\\",status=~\\\"5..\\\"}[1h])) / sum(rate(http_requests_total{service=\\\"checkout\\\"}[1h]))) / 0.001\", instant: true}}, {refId: \"B\", relativeTimeRange: {from: 300, to: 0}, datasourceUid: \"prom\", model: {expr: \"(sum(rate(http_requests_total{service=\\\"checkout\\\",status=~\\\"5..\\\"}[5m])) / sum(rate(http_requests_total{service=\\\"checkout\\\"}[5m]))) / 0.001\", instant: true}}, {refId: \"C\", datasourceUid: \"__expr__\", model: {type: \"math\", expression: \"$A > 14.4 && $B > 14.4\"}}]}' > /tmp/slo.json"
+      - "curl -s -u admin:admin -H 'Content-Type: application/json' -H 'X-Disable-Provenance: true' -d @/tmp/slo.json localhost:3000/api/v1/provisioning/alert-rules | jq -r .title"
+      - sleep 240
+      - "grep 'Subject: .*Checkout SLO burn' /var/mail/student"
+    explain: |
+      About 5 % of checkouts failed: a burn rate near 50, which empties a 30-day budget in under a day, and no
+      rule noticed because none was about the budget. The 1-hour window keeps the page from firing on a short
+      spike (it needs about 2 % of the month's budget gone); the 5-minute window makes it resolve within
+      minutes of a fix instead of an hour later. This is the fast-burn page of the SRE workbook; a second,
+      slower pair (6 h and 30 min at 6) usually opens a ticket instead of waking someone. The cause was
+      outside the cluster (`acme-pay` timing out), so the page's job was to say so early, with a link to the
+      logs.
+
+  - id: friday-postmortem
+    title: "Friday: write it down"
+    setup:
+      - echo ok | sudo tee /var/lib/lab/payments-provider > /dev/null
+    prompt: |
+      Payments recovered overnight. The team reviews Wednesday's incident this afternoon, and you write the
+      postmortem: **`~/oncall/postmortem.md`**.
+
+      Use what the platform recorded: `argocd app history shop` (what was deployed when), the pages in
+      `/var/mail/student`, Prometheus for the share of failed catalog requests, the commit messages in
+      `~/shop-deploy`.
+
+      **Replace every `TODO`.** The impact gives the failed requests as a percentage; the detection says what
+      paged and when; the timeline has at least three times (HH:MM); the root cause names the version; and at
+      least two action items, as `- [ ] ...` lines. Keep it blameless: conditions, not people.
+    hints:
+      - "`argocd app history shop` lists the deployed revisions with times; `grep -E 'Subject|Date' /var/mail/student | tail` the pages."
+      - "The failed share while 2.4.0 ran: `sum(rate(http_requests_total{service=\"catalog\",status=~\"5..\"}[5m])) / sum(rate(http_requests_total{service=\"catalog\"}[5m]))` at that time, or 30 of every 150 requests per second."
+      - "Action items that would have prevented or shortened it: a canary that watches the error ratio, a migration that runs before the code that needs it, an Argo CD sync hook that runs a smoke test."
+    validator:
+      checks:
+        - type: not
+          check: { type: fileContains, path: /home/student/oncall/postmortem.md, text: TODO }
+          message: Replace every TODO.
+        - type: fileContains
+          path: /home/student/oncall/postmortem.md
+          regex: "## Impact\\n[^#]*\\d+(\\.\\d+)?\\s?%"
+          message: The impact should give the share of failed requests as a percentage.
+        - type: fileContains
+          path: /home/student/oncall/postmortem.md
+          regex: "## Detection\\n[^#]*Catalog errors"
+          message: The detection should name the alert that paged (`Catalog errors`).
+        - type: fileContains
+          path: /home/student/oncall/postmortem.md
+          regex: "## Timeline\\n[^#]*\\d{1,2}:\\d{2}[^#]*\\d{1,2}:\\d{2}[^#]*\\d{1,2}:\\d{2}"
+          message: The timeline should have at least three times (HH:MM).
+        - type: fileContains
+          path: /home/student/oncall/postmortem.md
+          regex: "## Root cause\\n[^#]*2\\.4\\.0"
+          message: The root cause should name the version that caused it.
+        - type: fileContains
+          path: /home/student/oncall/postmortem.md
+          regex: "- \\[ \\] [^\\n]+\\n- \\[ \\] [^\\n]+"
+          message: List at least two action items as "- [ ] ..." lines.
+    xp: 80
+    solution:
+      - argocd app history shop
+      - "grep 'Subject' /var/mail/student | tail -n 3"
+      - sed -i '4s/TODO/Catalog 2.4.0 failed one request in five for about fifteen minutes; a Git revert restored 2.3.1./' ~/oncall/postmortem.md
+      - sed -i '7s/TODO/20% of catalog requests (30 of 150 per second) failed with 500 while 2.4.0 ran; product listings showed errors./' ~/oncall/postmortem.md
+      - sed -i '10s/TODO/Catalog errors paged oncall about three minutes after the sync; the pods stayed Ready, so Argo CD showed Healthy./' ~/oncall/postmortem.md
+      - sed -i '13s/TODO/14:00 release bot pushes catalog 2.4.0, Argo CD syncs; 14:03 Catalog errors pages; 14:07 logs show the missing column, revert pushed; 14:14 alert resolves./' ~/oncall/postmortem.md
+      - sed -i '16s/TODO/Catalog 2.4.0 queried the column rating_avg, which the database migration had not added yet; nothing tested 2.4.0 against the production schema./' ~/oncall/postmortem.md
+      - sed -i 's/- \[ \] TODO/- [ ] Run schema migrations before the release that needs them (expand first)\n- [ ] Roll out catalog as a canary that watches the error ratio/' ~/oncall/postmortem.md
+      - cat ~/oncall/postmortem.md
+    explain: |
+      The week in one document: the alert you tuned on Monday is why Wednesday's page was believed, the
+      rollback was one revert because the platform deploys from Git, and the action items aim at the
+      conditions (a code change that reached production before its schema; a health check that only knew
+      "the process answers") rather than at the person who merged it. Thursday's missing page became an
+      action of its own on Thursday. That is the job: fewer pages, each one real, each one leaving the
+      system a little harder to break.

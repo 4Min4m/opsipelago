@@ -4,7 +4,7 @@ intro: |
   budgets and alerts that page only for real user impact — and they run the incident when it happens.
   This roadmap is mostly the operations half of the DevOps roadmap (Linux, Kubernetes, observability,
   incident response), in an SRE order, plus SRE lessons of its own: **SLOs and error budgets** in
-  Prometheus.
+  Prometheus, on call, distributed tracing, and a project: **a week on call**.
 
   **Progress is shared** between roadmaps: every lesson you finished in the DevOps roadmap is already
   done here. Everything runs on simulated servers and clusters; reset a machine and try again as often
@@ -72,6 +72,8 @@ paths:
       - lesson: incident-response
       - lesson: sre-oncall
         note: A page from start to finish — triage, rollback, verify, postmortem.
+      - capstone: incident-week
+        note: A week on call on one platform — a noisy alert, a slow page in the traces, a GitOps rollback, a burn-rate page, the postmortem. Wednesday rolls back through Argo CD; the DevOps lesson *GitOps with Argo CD* teaches it.
       - lesson: system-design
       - lesson: k8s-storage
       - lesson: k8s-scheduling

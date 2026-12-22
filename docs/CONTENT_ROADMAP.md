@@ -8,7 +8,7 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 103 lessons in one library across 8 roadmaps (DevOps 73, SRE 31, Platform 40, Cloud 26, Linux 19, DevSecOps 33, Database Reliability 37, ML 15);
-332 hands-on missions, 83 boss fights, 109 knowledge checks; 6 capstones; 8 practice exams; 4 exam simulators (CKA/CKAD/CKS/LFCS
+332 hands-on missions, 83 boss fights, 109 knowledge checks; 7 capstones; 8 practice exams; 4 exam simulators (CKA/CKAD/CKS/LFCS
 style); 10 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, Jenkins, MLflow, pgAdmin). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
@@ -108,7 +108,7 @@ What is thinner, in order of impact:
 2. **Placeholder theory** in lessons 50–53 (the Learn sections now cover the gap for learners, but the
    theory should come from your notes).
 3. ~~**No cloud capstone**~~ ✅ the landing zone (step 64) and the three-tier app (step 74). Still no
-   "incident week" capstone for SRE, and no practice exam drawn from the SRE or Platform lessons.
+   ~~"incident week" capstone for SRE~~ (✅ step 181, `incident-week`); ~~no practice exam drawn from the SRE or Platform lessons~~ (✅ step 162).
 4. **Breadth gaps a job may still ask for** (each one lesson or less): observability depth (traces;
    ✅ dashboards: Grafana, step 79), Azure/GCP (only AWS is simulated), Redis/MongoDB, ~~`kubectl debug`/`explain`~~ (✅ step 172), RAID/LUKS/NFS,
    ~~Kyverno~~ (✅ step 166; Gatekeeper not simulated), certbot for nginx.

@@ -6,6 +6,13 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-22** · [post] **A week on call**, the Site Reliability path's own project: five days carrying the pager
+  on one platform. Monday, an alert that pages ten times a night for nothing gets a pending period; Tuesday, a slow
+  product page is traced to one service in Tempo and fixed in Git; Wednesday, a bad release is rolled back with
+  `git revert` through Argo CD; Thursday, the error budget burns and nothing pages, so you write the multi-window
+  burn-rate alert in Grafana; Friday, the postmortem. Also fixed on the way: Grafana's replayed alert history and
+  Prometheus instant queries for a past moment now see that moment (they saw "now"), alert emails carry the time they
+  were sent, and a rollout that happens while you `sleep` shows in the graphs from when it happened.
 - **2026-12-22** · [post] **A database console**: pgAdmin 4, simulated, in the 🌐 Browser. Install it on a server
   with `setup-web.sh`, sign in, register a PostgreSQL server, browse its tables and roles, run queries in the Query
   Tool and read `EXPLAIN` as a plan tree, create a read-only login through the Grant Wizard, and cancel or terminate

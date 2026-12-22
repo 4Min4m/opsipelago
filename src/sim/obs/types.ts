@@ -6,7 +6,8 @@ export type Pred =
   | { deploymentImage: { name: string; image: string; namespace?: string } }
   | { fileContains: { path: string; text: string } }
   | { diskUsageBelow: { mount: string; percent: number } }
-  | { deploymentScaled: { name: string; namespace?: string } }
+  /** The Deployment asks for at least `min` replicas (default 1). */
+  | { deploymentScaled: { name: string; namespace?: string; min?: number } }
   | { not: Pred };
 
 export interface Phase {

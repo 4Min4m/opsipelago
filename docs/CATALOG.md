@@ -26,7 +26,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Free missions | 57 |
 | Boss fights | 83 |
 | Knowledge checks (quizzes) | 109 |
-| Capstone projects | 6 (33 stages) |
+| Capstone projects | 7 (38 stages) |
 | Practice exams | 8 |
 | Exam simulators | 4 (69 tasks) |
 | Practice interviews | 21 |
@@ -163,7 +163,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-31 lessons (3 from its own folder, 28 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
+31 lessons (3 from its own folder, 28 borrowed from the shared library). Projects: `incident-week`, `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
@@ -591,6 +591,7 @@ Multi-stage projects on one machine that keeps its state between stages.
 | Run a Kubernetes platform | `kube-platform` | devops | A namespace for the team → A production-ready deployment → Ingress and isolation → Scale with load, survive maintenance → A ledger that keeps its data → The stuck release |
 | Ship the shop | `ship-the-shop` | devops | Build the image → Publish it from CI → Terraform the infrastructure → Deploy with Argo CD → Add an alert → Survive the incident |
 | Train, ship and watch a model | `mlops` | ml-engineer | Two experiments, both tracked → Crown a champion → Serve the champion → A page when the inputs drift → Retrain, promote, redeploy |
+| A week on call | `incident-week` | sre | Monday: the alert that cried wolf → Tuesday: the slow product page → Wednesday: the release that broke the catalog → Thursday: the budget is burning and nobody is paged → Friday: write it down |
 
 ### Practice exams
 

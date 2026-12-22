@@ -1,5 +1,7 @@
 /** Metric time series computed from their models: counters integrate rates, histograms follow a log-normal latency. */
 import { clusterOf, getObj } from '../kube/cluster';
+import { registerController } from '../kube/extensions';
+import { settle } from '../kube/controllers';
 import { diskUsage, mountFor } from '../disk';
 import type { SimState } from '../state';
 import { Vfs } from '../vfs/vfs';
@@ -34,7 +36,7 @@ function evalPred(state: SimState, p: Pred): boolean {
   if ('deploymentScaled' in p) {
     try {
       const d = getObj(clusterOf(state), 'Deployment', p.deploymentScaled.namespace ?? 'default', p.deploymentScaled.name) as { spec?: { replicas?: number } } | undefined;
-      return !!d && (d.spec?.replicas ?? 1) > 0;
+      return !!d && (d.spec?.replicas ?? 1) >= (p.deploymentScaled.min ?? 1);
     } catch {
       return false;
     }
@@ -56,21 +58,38 @@ const predKey = (p: Pred) => JSON.stringify(p);
 
 /** Record predicate truth now (call before evaluating queries). */
 export function observe(state: SimState): void {
+  if (!state.obs) return;
+  scrapeLive(state);
+  observePreds(state, state.clock);
+}
+
+/**
+ * Record the predicates' truth values as of `at` (ms). Also called by the cluster's controllers on every step
+ * (below), so a rollout that happens during a long `sleep` is dated when it happened, not when someone next
+ * looked at a graph.
+ */
+export function observePreds(state: SimState, at: number): void {
   const obs = state.obs;
   if (!obs) return;
+  // A cluster catches up lazily (at the next kubectl): let it run to now first, so what it did during a
+  // `sleep` is recorded at the time it happened (the controller hook below). A no-op inside that hook.
+  if (state.kube) settle(state);
   const preds: Pred[] = [];
   for (const s of obs.series) for (const ph of s.phases ?? []) if (ph.when) preds.push(ph.when);
   for (const l of obs.logs) if (l.repeat?.when) preds.push(l.repeat.when);
   for (const t of obs.traces ?? []) for (const ph of t.phases ?? []) if (ph.when) preds.push(ph.when);
-  scrapeLive(state);
   for (const p of preds) {
     const k = predKey(p);
     const log = (obs.predLog[k] ??= []);
     const v = evalPred(state, p);
     if (!log.length) log.push({ at: obs.epoch - HISTORY * 1000, v });
-    else if (log[log.length - 1].v !== v) log.push({ at: Math.max(state.clock, log[log.length - 1].at + 1), v });
+    else if (log[log.length - 1].v !== v) log.push({ at: Math.max(at, log[log.length - 1].at + 1), v });
   }
 }
+
+registerController((host, _ks, now) => {
+  if (host.obs?.series.length || host.obs?.logs.length || host.obs?.traces?.length) observePreds(host, now);
+});
 
 /** Truth of a predicate at time t (ms). */
 export function predAt(obs: ObsState, p: Pred, t: number): boolean {

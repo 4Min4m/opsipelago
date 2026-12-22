@@ -40,6 +40,7 @@ describe('capstone catalog', () => {
     );
     expect(capstonesOf('devops').map((c) => c.id)).toEqual(['build-a-server', 'kube-platform', 'ship-the-shop']);
     expect(capstonesOf('ml-engineer').map((c) => c.id)).toEqual(['mlops']);
+    expect(capstonesOf('sre').map((c) => c.id)).toEqual(['incident-week', 'build-a-server', 'kube-platform']);
     expect(new Set(capstones.map((c) => c.id)).size).toBe(capstones.length);
   });
 

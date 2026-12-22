@@ -1201,9 +1201,31 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   Explorer drawer). Tests: `src/sim/pgadmin/web.test.ts`, three new tests in `pg/depth.test.ts`, e2e
   `e2e/pgadmin.e2e.ts` (desktop + phone) and the boss in `lessons.e2e.ts`; screens checked at phone and desktop width
   in both themes.
-- [ ] **181 · SRE "incident week" capstone** (CONTENT_ROADMAP §7.1 #3; SRE has no capstone of its own). Five days on
+- [x] **181 · SRE "incident week" capstone** (2026-12-22; CONTENT_ROADMAP §7.1 #3; SRE has no capstone of its own). Five days on
   one platform: a noisy alert to tune, a slow endpoint found in traces, a bad deploy rolled back, an SLO burn-rate
-  page, the postmortem. Uses metrics, logs, traces, Grafana Alerting and Argo CD together. L.
+  page, the postmortem. Uses metrics, logs, traces, Grafana Alerting and Argo CD together. L. **Done:** project
+  `incident-week`, "A week on call" (`src/content/sre/capstones/incident-week.yaml`, the SRE roadmap's own, in its
+  "Start here" after `sre-oncall`). One machine: a kind cluster where Argo CD deploys `shop` (checkout, catalog,
+  reviews) from `acme/shop-deploy` with auto-sync, prune and self-heal; Prometheus, Loki, Tempo; Grafana with the
+  three data sources, the `oncall` email contact point and two rules evaluated over the previous 6 hours.
+  *Monday*: `Checkout latency` paged ten times overnight on 90-second blips; give it a 10-minute pending period
+  without pausing it. *Tuesday*: product pages slow (p99 2.6 s); a TraceQL query for the slow `reviews` span
+  saved to a file (`traceqlMatches`), and 3 replicas through Git, since self-heal undoes `kubectl scale`.
+  *Wednesday*: the release bot ships catalog 2.4.0 through Git; `Catalog errors` pages; the logs show a missing
+  column; `git pull` + `git revert` + push, Argo CD syncs, the alert resolves (guards: auto-sync and self-heal stay
+  on). *Thursday*: 5 % of checkouts fail (an upstream timing out, named in the logs) and nothing pages; a
+  multi-window burn-rate rule (1 h and 5 m burn over 14.4, Math `$A > 14.4 && $B > 14.4`) that fires and mails
+  `oncall`. *Friday*: the postmortem of Wednesday (impact %, detection, three times, root cause 2.4.0, two action
+  items). Each day starts from a hidden setup (marker files in `/var/lib/lab/` that the models' `fileContains`
+  predicates read, a release commit, `sleep`). Simulator fixes found on the way: Prometheus's `/api/v1/query` now
+  evaluates at its `time` parameter (Grafana's replayed rule history had evaluated every past minute at
+  "now"); model predicates are recorded on every cluster controller step (`observePreds`), so a rollout during a
+  `sleep` changes metrics, logs and traces from when it happened, not from the next query; Grafana's emails carry
+  the time the Alertmanager sent them; `deploymentScaled` takes `min`. Tests: `capstones.test.ts` plays all five
+  days with a save and restore after each; `obs.test.ts` (instant `time`, a rollout during a sleep, `min`),
+  `alerting.test.ts` (mail dates); e2e: Monday played in Grafana's rule editor (`grafana-alerting.e2e.ts`). The
+  SRE path gains no lesson: Wednesday's hints give the GitOps commands, and the guide points to the DevOps lesson
+  *GitOps with Argo CD* (shared progress).
 - [ ] **182 · Observability practice exam** (CONTENT_ROADMAP 3.4). PromQL, LogQL, TraceQL, alert rules and
   recording rules, multiple choice + hands-on tasks drawn from the observability lessons; on SRE and DevOps. S.
 - [ ] **183 · Alertmanager UI** (CONTENT_ROADMAP 4.2) on the existing Prometheus alerting: alerts grouped by

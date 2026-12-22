@@ -84,3 +84,18 @@ test('Alerting in Grafana, boss: the pager that never rang, fixed in the UI', as
   await ui.getByRole('button', { name: 'Alert rules' }).click();
   await expect(page.getByText(/Boss defeated|Mission complete/).first()).toBeVisible({ timeout: 30_000 });
 });
+
+test('A week on call, Monday: the noisy alert gets a pending period in the rule editor', async ({ page }) => {
+  await page.goto('/projects/incident-week');
+  await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
+  await expect(page.getByText('Monday: the alert that cried wolf').first()).toBeVisible();
+  // The night's pages are in the mailbox.
+  expect(Number(await capture(page, "grep -c 'Subject: \\[FIRING:1\\] Checkout latency' /var/mail/student"))).toBeGreaterThan(3);
+  const ui = await login(page);
+  await ui.getByRole('button', { name: 'Checkout latency', exact: true }).click();
+  await ui.getByRole('button', { name: 'Edit', exact: true }).click();
+  await ui.getByLabel('Pending period').fill('10m');
+  await ui.getByRole('button', { name: 'Save rule and exit' }).last().click();
+  await expect(ui.getByRole('heading', { name: 'Checkout latency' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Stage complete/ })).toBeVisible({ timeout: 30_000 });
+});
