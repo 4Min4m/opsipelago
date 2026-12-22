@@ -20,6 +20,7 @@ const CNCF = 'the Cloud Native Computing Foundation';
 export const CONSOLES: Record<string, ConsoleLabel> = {
   // Web apps in the 🌐 Browser
   prometheus: { name: 'Metrics', simulates: 'Prometheus', owner: `the Prometheus project or ${CNCF}` },
+  alertmanager: { name: 'Alert Routing', simulates: 'Alertmanager', owner: `the Prometheus project or ${CNCF}` },
   grafana: { name: 'Dashboards', simulates: 'Grafana', owner: 'Grafana Labs' },
   'aws-console': { name: 'Cloud', simulates: 'AWS Management Console', owner: 'Amazon Web Services' },
   argocd: { name: 'GitOps', simulates: 'Argo CD', owner: `the Argo project or ${CNCF}` },

@@ -63,12 +63,12 @@ learn:
       - cmd: amtool alert
         output: |-
           Alertname                 Starts At                Summary                                 State
-          PaymentsDBReplicationLag  2026-11-03 08:53:46 UTC  replica is 142.835s behind              active
-          CheckoutHighErrorRate     2026-11-03 08:53:46 UTC  checkout is failing 11.76% of requests  active
+          PaymentsDBReplicationLag  2026-11-03 08:58:46 UTC  replica is 142.835s behind              active
+          CheckoutHighErrorRate     2026-11-03 08:58:46 UTC  checkout is failing 11.76% of requests  active
       - cmd: amtool alert query severity=page
         output: |-
           Alertname              Starts At                Summary                                 State
-          CheckoutHighErrorRate  2026-11-03 08:53:47 UTC  checkout is failing 11.76% of requests  active
+          CheckoutHighErrorRate  2026-11-03 08:58:46 UTC  checkout is failing 11.76% of requests  active
         note: This team pages on `severity=page` — the checkout errors are a real incident; the replication lag is the expected warning.
       - cmd: amtool silence query
         output: |-

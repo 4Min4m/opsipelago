@@ -47,7 +47,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | Practice interviews for your path: a broken machine and the interviewer's opening line, then follow-up questions, a score, what a strong answer covers and a debrief. Open to everyone. Below them, a timed replay: 3 random missions you've already solved, 10 minutes, no hints; it opens once you have solved three hands-on missions. |
-| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, HashiCorp Vault, GitHub pull requests, Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), or a PostgreSQL server with pgAdmin (the Database Console). The web UIs open in the 🌐 Browser view. |
+| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces, Alertmanager and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, HashiCorp Vault, GitHub pull requests, Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), or a PostgreSQL server with pgAdmin (the Database Console). The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
 | **Every lesson** (footer) | Every lesson of every path, by stage, with what each holds; a link opens it. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
@@ -385,7 +385,14 @@ a bookmark for each running web app. Pages travel over the simulated network, so
 *This site can’t be reached* and a fix shows on the next reload. The first web UI is 🔥 **Prometheus**
 (`http://localhost:9090`): run PromQL as a table or a graph, and see Alerts, Target health, Rule health,
 Configuration and Runtime information, just as the real UI shows them (the DevOps lesson *The Prometheus web UI* is
-played there; like the real one, the UI only reads, so fixes go in the rule files and a reload). 📊 **Grafana**
+played there; like the real one, the UI only reads, so fixes go in the rule files and a reload). 🔔 **Alertmanager**
+(`http://localhost:9093/`, wherever Prometheus runs) lists the alerts it holds, grouped by receiver, with a filter
+box (`{alertname="NodeDown"}`), a receiver menu and the *Silenced* and *Inhibited* boxes; *Silence* on an alert opens
+**New Silence** with its labels filled in, and **Preview Alerts** shows what the matchers would mute before you
+create it. The Silences page has Active, Pending and Expired tabs with Edit, Recreate and Expire; Status shows the
+running config. Routes and inhibit rules live in `/etc/alertmanager/alertmanager.yml` (check it with `amtool
+check-config`, then `sudo systemctl reload alertmanager`). The lesson *Alertmanager: routing, inhibition and
+silences* is played in the terminal and this UI. 📊 **Grafana**
 (`sudo apt-get install grafana`, then `sudo systemctl start grafana-server`, `http://localhost:3000`, admin/admin)
 has the login (with the "Update your password" step), data sources with *Save & test*, dashboards with a time
 picker, variables, time series, stat, gauge, bar gauge, table, logs and text panels, a panel editor, dashboard

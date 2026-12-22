@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 8 |
-| Lessons in the shared library | 103 |
-| Guided missions | 275 |
+| Lessons in the shared library | 104 |
+| Guided missions | 279 |
 | Free missions | 57 |
-| Boss fights | 83 |
-| Knowledge checks (quizzes) | 109 |
+| Boss fights | 84 |
+| Knowledge checks (quizzes) | 110 |
 | Capstone projects | 7 (38 stages) |
 | Practice exams | 9 |
 | Exam simulators | 4 (69 tasks) |
@@ -44,7 +44,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-73 lessons (73 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `lfcs-sim`.
+74 lessons (74 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -155,6 +155,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🔐 Vault in the browser | `vault-ui` | 4 guided, 1 boss, 1 quiz |
 | 🪵 Logs in Grafana Explore | `loki-explore` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔔 Alerting in Grafana | `grafana-alerting` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🚦 Alertmanager: routing, inhibition and silences | `alertmanager-ui` | 4 guided, 1 boss, 1 quiz |
 | 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
 | 🎲 Chaos engineering | `chaos-engineering` | 3 guided, 1 boss, 1 quiz |
@@ -163,7 +164,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-31 lessons (3 from its own folder, 28 borrowed from the shared library). Projects: `incident-week`, `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `observability`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
+32 lessons (3 from its own folder, 29 borrowed from the shared library). Projects: `incident-week`, `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `observability`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
@@ -206,6 +207,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 |---|---|---|
 | 🔭 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔭 The Prometheus web UI | `prometheus-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🔭 Alertmanager: routing, inhibition and silences | `alertmanager-ui` | 4 guided, 1 boss, 1 quiz |
 | 🔭 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔭 Logs in Grafana Explore | `loki-explore` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔭 Alerting in Grafana | `grafana-alerting` | 3 guided, 1 free, 1 boss, 1 quiz |
@@ -854,7 +856,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 
 | Command | What it does |
 |---|---|
-| `amtool` | Alertmanager CLI: alert query, silence add/query/expire |
+| `amtool` | Alertmanager CLI: alerts, silences, check-config, config routes show/test |
 | `cosign` | sign and verify container images and attestations (key pairs: generate-key-pair, sign, verify, attest) |
 | `crossplane` | the Crossplane CLI (beta trace) |
 | `gitleaks` | detect secrets in git history (gitleaks git / detect) or files (gitleaks dir) |
@@ -1121,6 +1123,7 @@ The Browser view opens web UIs over the simulated network: the page only loads w
 | 🔦 Headlamp | `headlamp` |
 | ☁️ AWS Console | `aws-console` |
 | 📈 Prometheus | `prometheus` |
+| 🔔 Alertmanager | `alertmanager` |
 | 📊 Grafana | `grafana` |
 | 🧪 MLflow | `mlflow` |
 | 🔐 Vault | `vault` |
@@ -1138,7 +1141,7 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
 | kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
-| ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
+| ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |
 | platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `pgadminServer`, `pgadminPref`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages` | `vault`, `postgres`, `kafka`, `pgadmin` |
 | storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo` | `storage` |

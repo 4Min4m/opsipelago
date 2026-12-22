@@ -139,10 +139,91 @@ export interface ObsState {
   /** Observed truth values of predicates: key → transitions (ms). */
   predLog: Record<string, { at: number; v: boolean }[]>;
   /** Rules Prometheus loaded at its last (re)start. */
-  loaded?: { pid: number; groups: { name: string; rules: RuleSpec[] }[]; error?: string };
+  loaded?: { pid: number; groups: { name: string; rules: RuleSpec[] }[]; error?: string; alertmanagers?: string[] };
   /** When each rule (alert name + expr) started being evaluated. */
   ruleSince?: Record<string, number>;
   /** Live scrapes by "job|instance" (targets without a metric model). */
   scrapes?: Record<string, LiveScrape[]>;
-  silences: { id: string; matchers: Record<string, string>; comment: string; createdBy: string; endsAt: number; expired?: boolean }[];
+  /** Alertmanager's silences (kept across its restarts, as in its data directory). Older saves held `matchers` as a record. */
+  silences: AmSilence[];
+  /** Alertmanager's running state (step 183). */
+  am?: AmState;
+}
+
+export interface AmSilenceMatcher {
+  name: string;
+  value: string;
+  isRegex: boolean;
+  isEqual: boolean;
+}
+
+export interface AmSilence {
+  id: string;
+  matchers: AmSilenceMatcher[];
+  /** ms */
+  startsAt: number;
+  endsAt: number;
+  updatedAt: number;
+  createdBy: string;
+  comment: string;
+}
+
+/** An alert Alertmanager holds (from Prometheus's rules or posted to its API). Times in seconds. */
+export interface AmAlertRec {
+  fp: string;
+  labels: Record<string, string>;
+  annotations: Record<string, string>;
+  startsAt: number;
+  /** Set once resolved. */
+  endsAt?: number;
+  /** Last time it was sent (Prometheus resends every evaluation). */
+  seenAt: number;
+  /** The rule series it came from ("alert|expr|labels"); absent for alerts posted to the API. */
+  rule?: string;
+  /** Posted to the API: it resolves at this time unless posted again. */
+  expiresAt?: number;
+  generatorURL: string;
+}
+
+export interface AmGroup {
+  /** The route's key + ":" + the group labels. */
+  key: string;
+  routePath: string;
+  receiver: string;
+  labels: Record<string, string>;
+  fps: string[];
+  /** Next flush (s). */
+  next: number;
+}
+
+export interface AmNotification {
+  at: number;
+  receiver: string;
+  integration: string;
+  status: 'firing' | 'resolved';
+  groupKey: string;
+  alerts: { labels: Record<string, string>; status: 'firing' | 'resolved' }[];
+  error?: string;
+}
+
+export interface AmState {
+  /** The process the running config belongs to. */
+  pid?: number;
+  /** The configuration in use (the last one that loaded) and when it loaded (ms). */
+  config?: string;
+  loadedAt?: number;
+  /** Alertmanager's start time (ms). */
+  startedAt?: number;
+  /** The last reload's error, if it failed. */
+  error?: string;
+  /** Rule evaluation reached this time (s). */
+  evalAt?: number;
+  /** "alert|expr|labels" → since (s): series matching a rule's expression. */
+  pending: Record<string, number>;
+  alerts: Record<string, AmAlertRec>;
+  groups: AmGroup[];
+  /** "groupKey|receiver" → the firing alerts last notified and when (s). Kept across restarts. */
+  nflog: Record<string, { at: number; firing: string[] }>;
+  /** Notifications sent or failed, newest last (at most 200). */
+  sent: AmNotification[];
 }

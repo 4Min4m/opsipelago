@@ -1,5 +1,10 @@
 /** Validator checks for observability and security missions. */
 import { activeAlerts, amAlerts, promQuery } from '../sim/obs';
+import { advanceAm, amAlertViews, runningConfig, silences } from '../sim/obs/alertmanager';
+import { silenceMatchers, silenceState } from '../sim/obs/alertmanager/engine';
+import { matchesAll, routesFor } from '../sim/obs/alertmanager/config';
+
+const labelText = (l: Record<string, string>) => Object.entries(l).map(([k, v]) => `${k}=${v}`).join(', ');
 import { allLines, runLogQL } from '../sim/obs/logql';
 import { searchTraces } from '../sim/obs/tempo';
 import { tracesBetween } from '../sim/obs/traces';
@@ -21,7 +26,7 @@ import { getObj, resourceFor } from '../sim/kube/cluster';
 import { reconcile } from '../sim/kube/controllers';
 import { syncKinds } from '../sim/kube/extensions';
 
-export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'logqlMatches' | 'traceqlMatches' | 'tracesIngested' | 'alertState' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'imageSigned' | 'crossplaneReady' }>;
+export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'logqlMatches' | 'traceqlMatches' | 'tracesIngested' | 'alertState' | 'amRoute' | 'amAlert' | 'amSilence' | 'amNotified' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'imageSigned' | 'crossplaneReady' }>;
 
 
 const rootVfs = (s: SimState) => new Vfs(s.fs, { name: 'root', groups: ['root'] });
@@ -133,6 +138,29 @@ export function evaluateOps(check: OpsCheck, state: SimState): boolean {
       if (want === 'active') return alerts.length > 0;
       return alerts.some((a) => a.state === want);
     }
+    case 'amRoute': {
+      const c = runningConfig(state);
+      if (!c) return false;
+      const got = [...new Set(routesFor(c, check.labels).map((r) => r.receiver))].sort();
+      return got.join() === [...check.receivers].sort().join();
+    }
+    case 'amAlert': {
+      const list = amAlertViews(state).filter((a) => a.labels.alertname === check.name && Object.entries(check.labels ?? {}).every(([k, v]) => a.labels[k] === v));
+      if (check.state === 'absent') return list.length === 0;
+      return list.length > 0 && list.every((a) => (check.state === 'silenced' ? a.silencedBy.length > 0 : check.state === 'inhibited' ? a.inhibitedBy.length > 0 : a.state === check.state));
+    }
+    case 'amSilence': {
+      advanceAm(state);
+      const active = silences(state).filter((x) => silenceState(x, state.clock) === 'active');
+      const covers = (x: (typeof active)[number], labels: Record<string, string>) => matchesAll(silenceMatchers(x), labels);
+      if (check.notMatches?.some((l) => active.some((x) => covers(x, l)))) return false;
+      if (!check.matches) return true;
+      return active.some((x) => covers(x, check.matches!) && (!check.maxHours || x.endsAt - state.clock <= check.maxHours * 3600_000) && (!check.comment || x.comment.toLowerCase().includes(check.comment.toLowerCase())));
+    }
+    case 'amNotified': {
+      advanceAm(state);
+      return (state.obs?.am?.sent ?? []).some((n) => !n.error && n.receiver === check.receiver && (!check.status || n.status === check.status) && (!check.alertname || n.alerts.some((a) => a.labels.alertname === check.alertname && (!check.status || a.status === check.status))));
+    }
     case 'ruleLoaded': {
       activeAlerts(state);
       const rules = (state.obs?.loaded?.groups ?? []).flatMap((g) => g.rules);
@@ -223,6 +251,14 @@ export function describeOps(check: OpsCheck): string {
       return `Tempo should receive ${check.min && check.min > 1 ? `at least ${check.min} ` : ''}new traces${check.service ? ` from \`${check.service}\`` : ''} (in the last ${check.within ?? 60} s)`;
     case 'alertState':
       return `alert \`${check.name}\`${check.labels ? ` (${Object.entries(check.labels).map(([k, v]) => `${k}=${v}`).join(', ')})` : ''} should be ${check.state === 'active' ? 'pending or firing' : check.state ?? 'firing'}`;
+    case 'amRoute':
+      return `Alertmanager should route alerts with ${labelText(check.labels)} to ${check.receivers.map((r) => `\`${r}\``).join(' and ')}${check.receivers.length > 1 ? '' : ' only'}`;
+    case 'amAlert':
+      return check.state === 'absent' ? `Alertmanager should hold no \`${check.name}\` alert${check.labels ? ` with ${labelText(check.labels)}` : ''}` : `Alertmanager's \`${check.name}\` alert${check.labels ? ` (${labelText(check.labels)})` : ''} should be ${check.state}`;
+    case 'amSilence':
+      return [check.matches && `an active silence should cover ${labelText(check.matches)}${check.maxHours ? ` for at most ${check.maxHours} h` : ''}${check.comment ? ` with \`${check.comment}\` in its comment` : ''}`, check.notMatches?.length && `no active silence should cover ${check.notMatches.map(labelText).join(' or ')}`].filter(Boolean).join('; ');
+    case 'amNotified':
+      return `receiver \`${check.receiver}\` should get a notification${check.alertname ? ` about \`${check.alertname}\`` : ''}${check.status ? ` (${check.status})` : ''}`;
     case 'ruleLoaded':
       return `Prometheus should have loaded the rule \`${check.name}\``;
     case 'trivyClean':

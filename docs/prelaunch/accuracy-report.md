@@ -5,18 +5,18 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## ShellCheck
 
-582 scripts (3047 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
+588 scripts (3074 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
 
 | Level | Findings |
 |---|---|
 | error | 0 |
-| warning | 50 |
+| warning | 51 |
 | info | 136 |
 | style | 0 |
 
 ### warning
 
-**SC2046** (45×): Quote this to prevent word splitting.
+**SC2046** (46×): Quote this to prevent word splitting.
 
 - cl-elb / alb-unhealthy: `curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)`
 - cl-elb / alb-path-routing: `aws elbv2 register-targets --target-group-arn $API --targets Id=$(aws ec2 describe-instances --filters Name=tag:Name,Values=api --query 'Res`
@@ -55,6 +55,7 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - grafana-alerting / boss-ga-quiet: `curl -s -u admin:admin -X DELETE localhost:3000/api/alertmanager/grafana/api/v2/silence/$(curl -s -u admin:admin localhost:3000/api/alertman`
 - k8s-debugging / dbg-copy: `kubectl debug $(kubectl get pod -l app=worker -o name) -it --copy-to=worker-debug --container=worker -- sh`
 - k8s-debugging / boss-pod-wont-talk: `kubectl debug -it $(kubectl get pod -l app=checkout -o name | head -n 1) --image=busybox:1.37 --target=checkout`
+- alertmanager-ui / am-silence-too-much: `amtool silence expire $(amtool silence query -q severity=critical)`
 - landing-zone / drift: `aws ec2 replace-route --route-table-id $(aws ec2 describe-route-tables --filters Name=tag:Name,Values=landing-private --query 'RouteTables[0`
 - landing-zone / drift: `aws ec2 replace-route --route-table-id $(aws ec2 describe-route-tables --filters Name=tag:Name,Values=landing-private --query 'RouteTables[0`
 - three-tier / app: `aws elbv2 wait target-in-service --target-group-arn $(aws elbv2 describe-target-groups --names shop --query 'TargetGroups[0].TargetGroupArn'`
@@ -119,7 +120,7 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## Cheatsheets
 
-537 entries are shell commands, 187 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
+543 entries are shell commands, 189 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
 
 ### Answered with a `opsipelago:` note (8)
 

@@ -1,0 +1,601 @@
+id: alertmanager-ui
+title: "Alertmanager: routing, inhibition and silences"
+branch: alertmanager-ui
+prerequisites: [observability]
+sources:
+  - 09-Observability/04-Alerting
+  - written for Opsipelago (Alertmanager 0.27 and its web UI, played in the terminal and the Browser view)
+reading:
+  - title: Alertmanager overview
+    url: https://prometheus.io/docs/alerting/latest/alertmanager/
+  - title: Alertmanager configuration
+    url: https://prometheus.io/docs/alerting/latest/configuration/
+  - title: amtool (Alertmanager README)
+    url: https://github.com/prometheus/alertmanager#amtool
+theory: |
+  Prometheus decides **that** something is wrong: an alerting rule's expression is true for long enough
+  (`for:`) and the alert fires. It does not decide **who hears about it**. Every 15 seconds it sends its firing
+  alerts to the Alertmanagers listed under `alerting:` in `prometheus.yml`, and Alertmanager does the rest:
+  it groups them, routes them to receivers, holds some back, and sends the notifications.
+
+  **The routing tree.** `route:` in `alertmanager.yml` is a tree. The root route names the default
+  `receiver`; child `routes:` have `matchers` (`team="db"`, `severity=~"warn.*"`). An alert walks down from the
+  root and takes the **first** child that matches, then that child's children, and so on. It stops at the
+  first match unless the route says `continue: true`, which lets it try the next sibling as well. An alert that
+  matches no child stays with its parent's receiver. Order matters: a broad route above a narrow one catches
+  everything the narrow one was meant for.
+
+  **Grouping and timing.** Alerts that share the values of a route's `group_by` labels go out together in one
+  notification. `group_wait` is how long a new group waits for more alerts before its first notification,
+  `group_interval` how long it waits before telling you about changes, and `repeat_interval` how often an
+  unchanged firing group is sent again.
+
+  **Inhibition.** An `inhibit_rules` entry mutes **target** alerts while a matching **source** alert fires,
+  for example warnings on a node that is already down. `equal:` lists labels that must be the same on both: with
+  `equal: [node]`, only that node's warnings are muted. Without `equal`, one critical alert anywhere mutes every
+  warning everywhere.
+
+  **Silences.** A silence mutes alerts that match **all** its matchers, from a start to an end time, with an
+  author and a comment. The alert keeps firing in Prometheus and still shows in Alertmanager (as *suppressed*);
+  only the notifications stop. A silence is the tool for planned work and known noise. Keep it narrow (the
+  service, the instance, the environment), keep it short, and say why in the comment. A silence on
+  `severity="critical"` alone silences every critical alert you have, including the ones nobody expected.
+
+  **The web UI** on port 9093 shows the alerts Alertmanager holds, grouped by receiver, with filters and the
+  silenced and inhibited ones on request; the Silences page lists active, pending and expired silences, and
+  **New Silence** has a **Preview Alerts** button that shows what a silence would match before you create it.
+  The UI does not edit `alertmanager.yml`: you change the file, check it with `amtool check-config`, and reload
+  (`systemctl reload alertmanager` sends SIGHUP). A file with a mistake is refused, and Alertmanager **keeps the
+  configuration it was running**.
+learn:
+  concept: |
+    `amtool` reads the same API the web UI does. `amtool check-config` validates a file before a reload,
+    `amtool config routes test LABELS...` prints the receivers an alert with those labels would reach, and
+    `amtool alert query` and `amtool silence query` list what the Alerts and Silences pages show.
+  example:
+    intro: An Alertmanager with a team route for the database team. The terminal asks where alerts would go.
+    initialState:
+      observability:
+        series:
+          - { name: pg_replication_lag_seconds, labels: { instance: "db-2:9187" }, type: gauge, value: 95 }
+        rules:
+          /etc/prometheus/rules/db.yml: |
+            groups:
+              - name: db
+                rules:
+                  - alert: DBReplicationLag
+                    expr: pg_replication_lag_seconds > 30
+                    labels: { severity: critical, team: db }
+                    annotations: { summary: "replica {{ $labels.instance }} is behind" }
+        alertmanager: |
+          route:
+            receiver: oncall
+            group_by: [alertname]
+            routes:
+              - matchers: ['team="db"']
+                receiver: dba
+          receivers:
+            - name: oncall
+            - name: dba
+    steps:
+      - cmd: amtool check-config /etc/alertmanager/alertmanager.yml
+        output: |-
+          Checking '/etc/alertmanager/alertmanager.yml'  SUCCESS
+          Found:
+           - global config
+           - route
+           - 0 inhibit rules
+           - 2 receivers
+           - 0 templates
+        note: Validate a file before reloading it.
+      - cmd: amtool config routes show
+        output: |-
+          Routing tree:
+          └── default-route  receiver: oncall
+              └── {team="db"}  receiver: dba
+        note: The routing tree, as Alertmanager reads it.
+      - cmd: amtool config routes test team=db severity=critical
+        output: |-
+          dba
+        note: Where an alert with these labels goes.
+      - cmd: amtool alert query
+        output: |-
+          Alertname         Starts At                Summary                      State
+          DBReplicationLag  2026-11-03 09:00:02 UTC  replica db-2:9187 is behind  active
+        note: What the Alerts page lists.
+  cheatsheet:
+    - cmd: http://localhost:9093/#/alerts
+      does: the alerts Alertmanager holds, grouped by receiver
+    - cmd: http://localhost:9093/#/silences/new
+      does: a new silence, with Preview Alerts
+    - cmd: amtool check-config /etc/alertmanager/alertmanager.yml
+      does: validate the file before a reload
+    - cmd: amtool config routes test team=db severity=critical
+      does: which receivers these labels reach
+    - cmd: amtool silence add service=checkout -d 2h -c "CHG-1 upgrade"
+      does: a narrow, short silence with a reason
+    - cmd: amtool silence query · amtool silence expire ID
+      does: list active silences · end one now
+    - cmd: sudo systemctl reload alertmanager
+      does: re-read alertmanager.yml (a bad file is refused)
+  mistakes:
+    - mistake: Putting a broad route (`severity="critical"`) above a team's route.
+      fix: "The first matching child wins. Put the narrow route first, or add `continue: true` where an alert should reach both."
+    - mistake: An inhibit rule without `equal`.
+      fix: "List the labels both alerts must share (`equal: [node]`), or one alert mutes unrelated ones everywhere."
+    - mistake: Silencing on one label like `severity="critical"`.
+      fix: Preview the alerts first and match the service, instance or environment as well.
+    - mistake: Reloading without checking the file.
+      fix: Run `amtool check-config` first; a refused reload keeps the old routing and only says so in the journal.
+missions:
+  - id: am-route
+    title: The DBA team's own pager
+    type: guided
+    prompt: |
+      The database team has its own receiver, `dba` (a webhook on `http://localhost:9000/dba`), but every
+      alert still goes to `oncall`.
+
+      Add a route to `/etc/alertmanager/alertmanager.yml` so that alerts with **`team="db"` go to `dba`**
+      (and not to `oncall`), while everything else keeps going to `oncall`. Check the file, reload Alertmanager,
+      and wait until `dba` gets its first notification about `DBReplicationLag`.
+    initialState:
+      observability:
+        webhookReceiver: true
+        series:
+          - { name: pg_replication_lag_seconds, labels: { instance: "db-2:9187" }, type: gauge, value: 95 }
+          - { name: http_requests_total, labels: { service: checkout, status: "200" }, type: counter, rate: 40 }
+          - { name: http_requests_total, labels: { service: checkout, status: "500" }, type: counter, rate: 6 }
+        rules:
+          /etc/prometheus/rules/shop.yml: |
+            groups:
+              - name: shop
+                rules:
+                  - alert: DBReplicationLag
+                    expr: pg_replication_lag_seconds > 30
+                    labels: { severity: critical, team: db }
+                    annotations: { summary: "replica {{ $labels.instance }} is behind" }
+                  - alert: HighErrorRate
+                    expr: sum by (service) (rate(http_requests_total{status=~"5.."}[5m])) / sum by (service) (rate(http_requests_total[5m])) > 0.05
+                    labels: { severity: page }
+                    annotations: { summary: "{{ $labels.service }} is failing" }
+        alertmanager: |
+          route:
+            receiver: oncall
+            group_by: [alertname]
+            group_wait: 10s
+            group_interval: 1m
+          receivers:
+            - name: oncall
+              webhook_configs:
+                - url: http://localhost:9000/oncall
+            - name: dba
+              webhook_configs:
+                - url: http://localhost:9000/dba
+    hints:
+      - text: "Under `route:`, add `routes:` with one child: `- matchers: ['team=\"db\"']` and `receiver: dba`."
+        cost: 5
+      - text: "`amtool check-config /etc/alertmanager/alertmanager.yml`, then `sudo systemctl reload alertmanager`. `amtool config routes test team=db` should print `dba`."
+        cost: 5
+      - text: "The first notification goes out after `group_wait` (10 s); the receiver logs it in `/var/log/webhook-receiver/requests.log`."
+        cost: 10
+    validator:
+      checks:
+        - type: amRoute
+          labels: { alertname: DBReplicationLag, severity: critical, team: db }
+          receivers: [dba]
+        - type: amRoute
+          labels: { alertname: HighErrorRate, severity: page, service: checkout }
+          receivers: [oncall]
+        - type: amNotified
+          receiver: dba
+          alertname: DBReplicationLag
+    xp: 60
+    par: 6
+    solution:
+      - |
+        sudo tee /etc/alertmanager/alertmanager.yml > /dev/null <<'EOF'
+        route:
+          receiver: oncall
+          group_by: [alertname]
+          group_wait: 10s
+          group_interval: 1m
+          routes:
+            - matchers: ['team="db"']
+              receiver: dba
+        receivers:
+          - name: oncall
+            webhook_configs:
+              - url: http://localhost:9000/oncall
+          - name: dba
+            webhook_configs:
+              - url: http://localhost:9000/dba
+        EOF
+      - amtool check-config /etc/alertmanager/alertmanager.yml
+      - sudo systemctl reload alertmanager
+      - amtool config routes test team=db severity=critical
+      - sleep 15
+    explain: |
+      The new child route matches `team="db"`, so `DBReplicationLag` stops at it and goes to `dba`; an alert
+      without that label matches no child and stays with the root's `oncall`. `amtool config routes test`
+      answers "where would this go?" without waiting for a real alert. After the reload, Alertmanager rebuilt its
+      groups under the new tree, waited `group_wait` and sent the `dba` group's first notification: a POST with
+      the alerts, their labels and the `groupKey` of the route that sent it.
+
+  - id: am-inhibit
+    title: One node down, a dozen pages
+    type: guided
+    prompt: |
+      When `node-1` went down last night, on-call got `NodeDown` **and** a warning for every service on that
+      node. The warnings only repeat what `NodeDown` already says.
+
+      Add an **inhibit rule** so that while `NodeDown` fires for a node, the **warnings on that same node** are
+      muted. Warnings on other nodes must still come through. `node-1` is down right now.
+    initialState:
+      observability:
+        series:
+          - { name: up, labels: { job: node, node: node-1 }, type: gauge, value: 0 }
+          - { name: up, labels: { job: node, node: node-2 }, type: gauge, value: 1 }
+          - { name: probe_duration_seconds, labels: { node: node-1, service: checkout }, type: gauge, value: 4.2 }
+          - { name: probe_duration_seconds, labels: { node: node-1, service: catalog }, type: gauge, value: 3.9 }
+          - { name: probe_duration_seconds, labels: { node: node-2, service: search }, type: gauge, value: 3.1 }
+        rules:
+          /etc/prometheus/rules/nodes.yml: |
+            groups:
+              - name: nodes
+                rules:
+                  - alert: NodeDown
+                    expr: up{job="node"} == 0
+                    labels: { severity: critical }
+                    annotations: { summary: "{{ $labels.node }} is down" }
+                  - alert: ServiceProbeSlow
+                    expr: probe_duration_seconds > 2
+                    labels: { severity: warning }
+                    annotations: { summary: "{{ $labels.service }} on {{ $labels.node }} answers slowly" }
+        alertmanager: |
+          route:
+            receiver: oncall
+            group_by: [alertname, node]
+            group_wait: 10s
+            group_interval: 1m
+          receivers:
+            - name: oncall
+    hints:
+      - text: "Add a top-level `inhibit_rules:` list with `source_matchers`, `target_matchers` and `equal`."
+        cost: 5
+      - text: "Source `alertname=\"NodeDown\"`, target `severity=\"warning\"`, and `equal: [node]` so only the same node's warnings are muted."
+        cost: 10
+      - text: "After a reload, `amtool alert query --inhibited` shows the muted ones; the Alerts page shows them with the Inhibited box ticked."
+        cost: 5
+    validator:
+      checks:
+        - type: amAlert
+          name: ServiceProbeSlow
+          labels: { node: node-1 }
+          state: inhibited
+        - type: amAlert
+          name: ServiceProbeSlow
+          labels: { node: node-2 }
+          state: active
+        - type: amAlert
+          name: NodeDown
+          state: active
+    xp: 60
+    par: 4
+    solution:
+      - |
+        sudo tee -a /etc/alertmanager/alertmanager.yml > /dev/null <<'EOF'
+        inhibit_rules:
+          - source_matchers: ['alertname="NodeDown"']
+            target_matchers: ['severity="warning"']
+            equal: [node]
+        EOF
+      - amtool check-config /etc/alertmanager/alertmanager.yml
+      - sudo systemctl reload alertmanager
+      - amtool alert query --inhibited
+    explain: |
+      While `NodeDown{node="node-1"}` fires, every `severity="warning"` alert with the same `node` value is
+      inhibited: Alertmanager still holds it (the UI shows it when you tick *Inhibited*), but no notification goes
+      out for it. `search` on `node-2` has a different `node` value, so its warning still pages. Without
+      `equal: [node]`, a single node down would have muted every warning on every node.
+
+  - id: am-silence-ui
+    title: A maintenance window, in the browser
+    type: guided
+    prompt: |
+      The checkout database gets a planned upgrade (change **CHG-1042**) for the next **2 hours**, and
+      checkout's latency alert will fire during it. `catalog` is slow too, and that one is real.
+
+      In the 🌐 Browser, open **Alertmanager** and create a silence for **checkout's alert only**, ending
+      within **3 hours**, with `CHG-1042` in the comment. Use **Preview Alerts** before you create it.
+    initialState:
+      observability:
+        series:
+          - { name: http_request_duration_seconds, labels: { service: checkout }, type: histogram, rate: 40, latency: { p50: 0.4, p99: 2.6 } }
+          - { name: http_request_duration_seconds, labels: { service: catalog }, type: histogram, rate: 90, latency: { p50: 0.3, p99: 1.9 } }
+        rules:
+          /etc/prometheus/rules/latency.yml: |
+            groups:
+              - name: latency
+                rules:
+                  - alert: HighLatency
+                    expr: histogram_quantile(0.99, sum by (le, service) (rate(http_request_duration_seconds_bucket[5m]))) > 1
+                    labels: { severity: page }
+                    annotations: { summary: "{{ $labels.service }} p99 is above 1s" }
+        alertmanager: |
+          route:
+            receiver: oncall
+            group_by: [alertname]
+            group_wait: 10s
+            group_interval: 1m
+          receivers:
+            - name: oncall
+    hints:
+      - text: "On the Alerts page, the **Silence** button of checkout's alert opens New Silence with its labels filled in."
+        cost: 5
+      - text: "Set Duration to `2h`, write `CHG-1042 checkout DB upgrade` as the comment, and press Preview Alerts: it should list one alert."
+        cost: 5
+      - text: "From the terminal: `amtool silence add alertname=HighLatency service=checkout -d 2h -c \"CHG-1042 checkout DB upgrade\"`."
+        cost: 10
+    validator:
+      checks:
+        - type: amSilence
+          matches: { alertname: HighLatency, service: checkout, severity: page }
+          notMatches: [{ alertname: HighLatency, service: catalog, severity: page }]
+          maxHours: 3
+          comment: CHG-1042
+        - type: amAlert
+          name: HighLatency
+          labels: { service: checkout }
+          state: silenced
+    xp: 50
+    par: 2
+    solution:
+      - amtool silence add alertname=HighLatency service=checkout -d 2h -c "CHG-1042 checkout DB upgrade"
+      - amtool alert query --silenced
+    explain: |
+      The silence matches `alertname="HighLatency"` **and** `service="checkout"`, so catalog's alert (same name,
+      another service) still pages. Preview Alerts asked Alertmanager which alerts the matchers select before
+      anything was muted. Checkout's alert keeps firing in Prometheus and shows as *suppressed* here; when the
+      silence ends in two hours it pages again if the upgrade left it slow. The comment tells the next person
+      why their pager was quiet.
+
+  - id: am-silence-too-much
+    title: The silence that ate the pager
+    type: guided
+    prompt: |
+      Payments has been down for twenty minutes and nobody was paged. Yesterday Sam silenced the alerts of a
+      **staging** database migration that runs until the end of the week.
+
+      Find out why `PaymentsDown` is quiet, and fix it: **production alerts must page again**, while
+      staging's alerts **stay silenced** until the migration is over. The Silences page in the Browser can
+      **Edit** a silence; the terminal works too.
+    initialState:
+      observability:
+        series:
+          - { name: up, labels: { job: postgres, env: staging, instance: "pg-staging:9187" }, type: gauge, value: 0 }
+          - { name: up, labels: { job: payments, env: production, instance: "payments:8080" }, type: gauge, value: 0 }
+        rules:
+          /etc/prometheus/rules/services.yml: |
+            groups:
+              - name: services
+                rules:
+                  - alert: PostgresDown
+                    expr: up{job="postgres"} == 0
+                    labels: { severity: critical }
+                    annotations: { summary: "{{ $labels.instance }} is down" }
+                  - alert: PaymentsDown
+                    expr: up{job="payments"} == 0
+                    labels: { severity: critical }
+                    annotations: { summary: "payments is down" }
+        alertmanager: |
+          route:
+            receiver: oncall
+            group_by: [alertname]
+            group_wait: 10s
+            group_interval: 1m
+          receivers:
+            - name: oncall
+              webhook_configs:
+                - url: http://localhost:9000/oncall
+        webhookReceiver: true
+      setup:
+        - amtool silence add severity=critical -d 4d --author sam -c "staging DB migration"
+    hints:
+      - text: "The Alerts page with *Silenced* ticked shows which silence mutes `PaymentsDown`: open it from the alert's `silenced` badge."
+        cost: 5
+      - text: "Its only matcher is `severity=\"critical\"`. Edit it and add `env=\"staging\"` (saving expires the old silence and creates a new one), keeping its end time."
+        cost: 5
+      - text: "`amtool silence expire $(amtool silence query -q severity=critical)`, then `amtool silence add severity=critical env=staging -d 4d -c \"staging DB migration\"`."
+        cost: 10
+    validator:
+      checks:
+        - type: amSilence
+          matches: { alertname: PostgresDown, env: staging, severity: critical }
+          notMatches: [{ alertname: PaymentsDown, env: production, severity: critical, job: payments }]
+          comment: staging
+        - type: amAlert
+          name: PaymentsDown
+          state: active
+        - type: amNotified
+          receiver: oncall
+          alertname: PaymentsDown
+    xp: 60
+    par: 4
+    solution:
+      - amtool silence query
+      - amtool silence expire $(amtool silence query -q severity=critical)
+      - amtool silence add severity=critical env=staging -d 4d -c "staging DB migration (narrowed to staging)"
+      - sleep 70
+    explain: |
+      The silence had a single matcher, `severity="critical"`, so it muted **every** critical alert: the staging
+      database it was meant for, and the payments outage nobody expected. A silence cannot be narrowed in place:
+      the UI's Edit and `amtool` both end the old one and create a new one, here with `env="staging"` added. On
+      the group's next `group_interval`, `PaymentsDown` was no longer muted and Alertmanager sent it to on-call.
+      Preview Alerts on the New Silence page would have shown both alerts before the silence was ever created.
+
+  - id: am-quiz
+    title: Routing, inhibition, silences
+    type: quiz
+    prompt: How Alertmanager decides who hears about an alert.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "A route tree has two children: `severity=\"critical\"` (receiver oncall) and then `team=\"db\"` (receiver dba), neither with `continue`. Where does an alert with `severity=\"critical\", team=\"db\"` go?"
+        options:
+          - Only to oncall
+          - Only to dba
+          - To both
+          - To the root route's receiver
+        answer: 0
+      - kind: single
+        prompt: "What does `continue: true` on a route do?"
+        options:
+          - It sends the notification again after `repeat_interval`
+          - It lets a matching alert also try the following sibling routes
+          - It keeps the alert firing after it resolves
+          - It makes the route match every alert
+        answer: 1
+      - kind: single
+        prompt: An inhibit rule has source `alertname="NodeDown"`, target `severity="warning"` and no `equal`. `NodeDown` fires for one node. What happens?
+        options:
+          - Only that node's warnings are muted
+          - Every warning on every node is muted
+          - Nothing, `equal` is required
+          - The NodeDown alert is muted
+        answer: 1
+      - kind: single
+        prompt: An alert is silenced. What still happens?
+        options:
+          - Nothing, the alert is deleted
+          - Prometheus keeps it firing and Alertmanager shows it as suppressed; only notifications stop
+          - Prometheus stops evaluating the rule
+          - Notifications go to the default receiver instead
+        answer: 1
+      - kind: single
+        prompt: You reload Alertmanager with a file that names an undefined receiver. What does it do?
+        options:
+          - It refuses the new file and keeps routing with the previous configuration
+          - It stops and pages everyone
+          - It routes those alerts to the default receiver
+          - It loads the valid parts of the file
+        answer: 0
+      - kind: multi
+        prompt: Which make a safe maintenance silence?
+        options:
+          - Matchers for the service or instance under maintenance
+          - An end time close to the end of the work
+          - A comment with the change or ticket
+          - A single matcher `severity="critical"`
+        answers: [0, 1, 2]
+
+  - id: boss-am-nobody-paged
+    title: "Boss: the night the DBAs slept"
+    type: boss
+    prompt: |
+      🌙 The replica fell behind all night, and the database team heard nothing. On-call says their pager was
+      oddly quiet too. You inherited this Alertmanager this morning.
+
+      Make it right:
+      - alerts with `team="db"` and `severity="critical"` reach **both** `oncall` and `dba`;
+      - a warning is muted **only** while its **own node** is down (`node-1` is down now; `node-2`'s disk
+        warning is real);
+      - `dba` actually **receives** the `DBReplicationLag` notification.
+    initialState:
+      observability:
+        webhookReceiver: true
+        series:
+          - { name: pg_replication_lag_seconds, labels: { node: db-1 }, type: gauge, value: 620 }
+          - { name: up, labels: { job: node, node: node-1 }, type: gauge, value: 0 }
+          - { name: up, labels: { job: node, node: node-2 }, type: gauge, value: 1 }
+          - { name: node_filesystem_used_ratio, labels: { node: node-1 }, type: gauge, value: 0.93 }
+          - { name: node_filesystem_used_ratio, labels: { node: node-2 }, type: gauge, value: 0.96 }
+        config: |
+          global:
+            scrape_interval: 15s
+            evaluation_interval: 15s
+
+          alerting:
+            alertmanagers:
+              - static_configs:
+                  - targets: ["localhost:9039"]
+
+          rule_files:
+            - "rules/*.yml"
+
+          scrape_configs:
+            - job_name: prometheus
+              static_configs:
+                - targets: ["localhost:9090"]
+        rules:
+          /etc/prometheus/rules/ops.yml: |
+            groups:
+              - name: ops
+                rules:
+                  - alert: DBReplicationLag
+                    expr: pg_replication_lag_seconds > 30
+                    labels: { severity: critical, team: db }
+                    annotations: { summary: "replica on {{ $labels.node }} is behind" }
+                  - alert: NodeDown
+                    expr: up{job="node"} == 0
+                    labels: { severity: critical }
+                    annotations: { summary: "{{ $labels.node }} is down" }
+                  - alert: DiskFilling
+                    expr: node_filesystem_used_ratio > 0.9
+                    labels: { severity: warning }
+                    annotations: { summary: "disk on {{ $labels.node }} is filling" }
+        alertmanager: |
+          route:
+            receiver: oncall
+            group_by: [alertname]
+            group_wait: 10s
+            group_interval: 1m
+            routes:
+              - matchers: ['severity="critical"']
+                receiver: oncall
+              - matchers: ['team="db"']
+                receiver: dba
+          receivers:
+            - name: oncall
+              webhook_configs:
+                - url: http://localhost:9000/oncall
+            - name: dba
+              webhook_configs:
+                - url: http://localhost:9000/dba
+          inhibit_rules:
+            - source_matchers: ['severity="critical"']
+              target_matchers: ['severity="warning"']
+    hints: []
+    validator:
+      checks:
+        - type: amRoute
+          labels: { alertname: DBReplicationLag, severity: critical, team: db, node: db-1 }
+          receivers: [oncall, dba]
+        - type: amAlert
+          name: DiskFilling
+          labels: { node: node-2 }
+          state: active
+        - type: amAlert
+          name: DiskFilling
+          labels: { node: node-1 }
+          state: inhibited
+        - type: amNotified
+          receiver: dba
+          alertname: DBReplicationLag
+    xp: 150
+    par: 8
+    solution:
+      - amtool alert query
+      - sudo sed -i 's/localhost:9039/localhost:9093/' /etc/prometheus/prometheus.yml
+      - sudo systemctl reload prometheus
+      - "sudo sed -i 's/^      receiver: oncall$/      receiver: oncall\\n      continue: true/' /etc/alertmanager/alertmanager.yml"
+      - "sudo sed -i 's/^    target_matchers: \\[.severity=\"warning\".\\]$/&\\n    equal: [node]/' /etc/alertmanager/alertmanager.yml"
+      - amtool check-config /etc/alertmanager/alertmanager.yml
+      - sudo systemctl reload alertmanager
+      - sleep 30
+    explain: |
+      Three things were wrong, and each hid the next. Prometheus sent its alerts to `localhost:9039`, a port
+      nothing listens on, so Alertmanager held no alerts at all: the Alerts page was empty, not calm. Once
+      alerts arrived, the `severity="critical"` route caught `DBReplicationLag` first and, without `continue`,
+      it never reached the `team="db"` route; `continue: true` lets it go on to `dba` as well (`amtool config
+      routes test` prints `oncall,dba`). And the inhibit rule had no `equal`, so `NodeDown` on node-1 (or any
+      critical alert) muted node-2's real disk warning; `equal: [node]` limits it to the node that is down.

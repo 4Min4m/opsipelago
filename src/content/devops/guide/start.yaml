@@ -76,6 +76,8 @@ paths:
       - lesson: observability
       - lesson: grafana-dashboards
         note: The same metrics in Grafana's web UI — data sources, dashboards, variables.
+      - lesson: alertmanager-ui
+        note: Who gets paged — Alertmanager's routes, inhibition and silences, in the terminal and its web UI.
       - exam: observability
         note: Queries, rules and alerts, timed — hands-on tasks and multiple-choice questions. Some come from the SRE path's SLO and tracing lessons.
       - lesson: security

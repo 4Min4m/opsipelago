@@ -118,10 +118,11 @@ export function mailTo(state: SimState, from: string, to: string, subject: strin
 
 const SIMULATED = ['email', 'webhook', 'slack', 'discord', 'teams', 'googlechat'];
 
-function post(state: SimState, url: string, body: unknown, method = 'POST', headers: Record<string, string> = {}): string | undefined {
+/** POST (or PUT) JSON over the simulated network; Go's error text, or undefined on a 2xx/3xx answer. */
+export function post(state: SimState, url: string, body: unknown, method = 'POST', headers: Record<string, string> = {}, ua = 'Grafana'): string | undefined {
   const req = parseUrl(url, method);
   if (!url || !req || !/^https?:\/\//.test(url)) return `${method === 'PUT' ? 'Put' : 'Post'} "${url}": unsupported protocol scheme ""`;
-  req.headers = { 'content-type': 'application/json', 'user-agent': 'Grafana', ...headers };
+  req.headers = { 'content-type': 'application/json', 'user-agent': ua, ...headers };
   (req as typeof req & { body?: string }).body = JSON.stringify(body);
   const r = httpRequest(state, req as typeof req & { body?: string }, { silent: false });
   const verb = method === 'PUT' ? 'Put' : 'Post';

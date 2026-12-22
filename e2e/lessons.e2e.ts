@@ -367,3 +367,36 @@ test('pgadmin-ui boss: the query that locks checkout', async ({ page }) => {
   await expect(ui.getByRole('tabpanel', { name: 'Messages' })).toContainText('ALTER TABLE');
   await solved(page);
 });
+
+test('alertmanager-ui: a maintenance silence made in the browser, previewed first', async ({ page }) => {
+  await openMission(page, 'alertmanager-ui', 3);
+  const ui = await browser(page, /Alertmanager/);
+  const checkout = ui.locator('.am-alert').filter({ hasText: 'service="checkout"' });
+  await checkout.getByRole('button', { name: 'Silence' }).click();
+  await expect(ui.getByRole('heading', { name: 'New Silence' })).toBeVisible();
+  await expect(ui.getByLabel('Matcher 2 value')).toHaveValue('checkout');
+  await ui.getByLabel('Comment').fill('CHG-1042 checkout DB upgrade');
+  await ui.getByRole('button', { name: 'Preview Alerts' }).click();
+  await expect(ui.getByRole('heading', { name: '1 affected alert' })).toBeVisible();
+  await ui.getByRole('button', { name: 'Create' }).click();
+  await expect(ui.getByRole('heading', { name: 'Silence', exact: true })).toBeVisible();
+  await solved(page);
+});
+
+test('alertmanager-ui: the silence that matched too much, narrowed in the browser', async ({ page }) => {
+  await openMission(page, 'alertmanager-ui', 4);
+  const ui = await browser(page, /Alertmanager/);
+  await ui.getByRole('checkbox', { name: 'Silenced' }).check();
+  const payments = ui.locator('.am-alert').filter({ hasText: 'alertname="PaymentsDown"' });
+  await payments.getByRole('button', { name: 'silenced' }).click();
+  await expect(ui.getByText('staging DB migration')).toBeVisible();
+  await ui.getByRole('button', { name: 'Edit' }).click();
+  await ui.getByRole('button', { name: 'Add matcher' }).click();
+  await ui.getByLabel('Matcher 2 label').fill('env');
+  await ui.getByLabel('Matcher 2 value').fill('staging');
+  await ui.getByRole('button', { name: 'Update' }).click();
+  await expect(ui.locator('.am-facts').getByText('env="staging"')).toBeVisible();
+  // On-call hears about payments at the group's next interval.
+  await sh(page, 'sleep 70');
+  await solved(page);
+});

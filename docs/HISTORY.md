@@ -6,6 +6,13 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-22** · [post] **Alertmanager, for real, with its web UI** (the Alert Routing Console, simulated, in the
+  🌐 Browser): routing trees, grouping, inhibition, silences and notifications to email and webhooks now behave like
+  Alertmanager's, `amtool` checks configs and tests routes, and the web UI lists alerts by receiver, makes silences
+  with a preview of what they will mute, and shows the running config. A new lesson on the DevOps and Site
+  Reliability paths, *Alertmanager: routing, inhibition and silences*: a pager of its own for the database team, one
+  node down without a dozen pages, a maintenance silence, a silence that muted every critical alert, and the boss
+  "the night the DBAs slept".
 - **2026-12-22** · [post] **Observability practice exam**, on the Site Reliability and DevOps paths: 45 minutes, five
   hands-on tasks (PromQL, LogQL, alerting and recording rules, burn-rate alerts, TraceQL, the OpenTelemetry
   Collector) and ten multiple-choice questions. Practice exams can now mix questions with tasks: the questions have

@@ -275,6 +275,14 @@ export type Check = CheckBase &
     | { type: 'grafanaPassword'; login: string; not?: string; is?: string }
     /** A Prometheus alert's current state (active = pending or firing). */
     | { type: 'alertState'; name: string; state?: 'firing' | 'pending' | 'active' | 'inactive' | 'silenced'; labels?: Record<string, string>; comment?: string }
+    /** Alertmanager's running routing tree sends alerts with these labels to exactly these receivers. */
+    | { type: 'amRoute'; labels: Record<string, string>; receivers: string[] }
+    /** Alertmanager holds an alert by this name (and labels) in this state (`absent`: none; `suppressed`: silenced or inhibited). */
+    | { type: 'amAlert'; name: string; labels?: Record<string, string>; state: 'active' | 'suppressed' | 'silenced' | 'inhibited' | 'absent' }
+    /** An active Alertmanager silence covers alerts with `matches` labels (ending within `maxHours`, its comment containing `comment`), and none covers any of `notMatches`. */
+    | { type: 'amSilence'; matches?: Record<string, string>; notMatches?: Record<string, string>[]; maxHours?: number; comment?: string }
+    /** Alertmanager delivered a notification to this receiver (about `alertname`, with this status). */
+    | { type: 'amNotified'; receiver: string; alertname?: string; status?: 'firing' | 'resolved' }
     /** Prometheus loaded this alerting/recording rule (after a reload). */
     | { type: 'ruleLoaded'; name: string; for?: string; labels?: Record<string, string> }
     /** trivy finds no vulnerabilities of these severities (default HIGH, CRITICAL) in the image. */

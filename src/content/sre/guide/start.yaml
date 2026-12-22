@@ -58,6 +58,8 @@ paths:
         note: PromQL, alerting rules and logs — the tools the SLO lesson builds on.
       - lesson: prometheus-ui
         note: The same Prometheus in its web UI — targets, graphs, rules and a failed reload.
+      - lesson: alertmanager-ui
+        note: Who gets paged — Alertmanager's routing tree, inhibition, silences (and one that matched too much), in the terminal and its web UI.
       - lesson: grafana-dashboards
         note: Dashboards in Grafana's web UI, and getting back into a Grafana nobody can log in to.
       - lesson: loki-explore

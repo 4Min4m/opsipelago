@@ -39,7 +39,7 @@ exam questions and do not predict a result.
 ## Trademarks
 
 - Amazon Web Services, AWS and related marks are trademarks of Amazon.com, Inc. or its affiliates.
-- Kubernetes, Prometheus, Helm, Argo, Argo CD, Istio, Envoy, etcd, containerd, cert-manager, Crossplane, Falco,
+- Kubernetes, Prometheus (including its Alertmanager), Helm, Argo, Argo CD, Istio, Envoy, etcd, containerd, cert-manager, Crossplane, Falco,
   Headlamp, Chaos Mesh, Kustomize and the other Cloud Native Computing Foundation project names are trademarks of
   The Linux Foundation.
 - LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation. MLflow is a trademark of The Linux Foundation.

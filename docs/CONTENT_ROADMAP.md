@@ -55,7 +55,7 @@ Learn prose never reviewed.
 | # | UI | Simulator it sits on | Effort |
 |---|---|---|---|
 | 4.1 | ✅ **MLflow UI** (step 175: experiments, runs table, compare runs, artifacts, model registry with aliases and tags; lesson `mlflow-ui`) | `ml/server.ts` REST API already exists | M |
-| 4.2 | **Alertmanager UI** (alerts, silences, receivers) | `amtool` + Prometheus alerting exist | S |
+| 4.2 | ✅ **Alertmanager UI** (step 183: alerts by receiver, silences with Preview Alerts, status and config, on a real routing, inhibition and notification engine; lesson `alertmanager-ui`) | `amtool` + Prometheus alerting exist | S |
 | 4.3 | ✅ **Trace explorer** (step 171: Grafana Explore for Tempo, search table and trace waterfall) | with 2.1 | M |
 | 4.4 | **Kafka UI** (topics, partitions, consumer lag) | `kafka/` exists | M |
 | 4.5 | **GitLab-like pipelines view** | `ci/` GitLab CI exists; the forge renderer can be reused | M |

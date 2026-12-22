@@ -1240,9 +1240,31 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   "Start here" (SRE after the SLO lesson; DevOps after Grafana dashboards, noting that some tasks come from SRE
   lessons). Tests: `exams.test.ts` (pool, questions per seed and domain, scoring), e2e `exams.e2e.ts` (a sitting with
   questions, desktop and phone).
-- [ ] **183 · Alertmanager UI** (CONTENT_ROADMAP 4.2) on the existing Prometheus alerting: alerts grouped by
+- [x] **183 · Alertmanager UI** (2026-12-22; CONTENT_ROADMAP 4.2) on the existing Prometheus alerting: alerts grouped by
   receiver, silences (new, expire, matchers preview), status and config. A Prometheus-stack lesson to go with it
   (routing tree, inhibition, a silence that matched too much). S–M.
+  **Done:** Alertmanager is a real engine now (`sim/obs/alertmanager/`, it replaced the silence stub in
+  `prometheus.ts`): `config.ts` parses `alertmanager.yml` with Alertmanager's own errors (unknown fields, undefined
+  receivers, missing SMTP settings, bad durations and URLs), the routing tree (first matching child, `continue`,
+  inherited `group_by`/timings) and `amtool`'s tree drawing; `engine.ts` receives what Prometheus sends every 15 s
+  (only when the `alerting:` targets Prometheus last loaded point at :9093; `FiredAt` as the start), groups alerts per
+  route, flushes after `group_wait`/`group_interval`/`repeat_interval`, mutes silenced and inhibited alerts (`equal`
+  labels), and notifies by email (the local MTA; `smtp_require_tls` defaults to true and fails against it) and webhook
+  (version-4 payload), failures in the journal (`Notify for alerts failed`); a reload rebuilds the groups and keeps
+  the old config when the file is bad, a restart forgets alerts but not silences. `api.ts` = API v2 (alerts with
+  filters, groups, silences with their validation, receivers, status, `/-/reload`); `amtool.ts` = `check-config`,
+  `config show`, `config routes show/test`, `alert query/add`, `silence add/query/expire`. The web UI
+  (`web.ts`, renderer `ui/browser/apps/alertmanager/`, "Alert Routing Console"): Alerts (filter, receiver, Silenced and
+  Inhibited, groups, Silence button), Silences (Active/Pending/Expired, Edit/Recreate, Expire), New Silence with
+  Preview Alerts, a silence's page with its affected alerts, Status with the running config. Starting state
+  `observability.alertmanager` and `webhookReceiver`; checks `amRoute`, `amAlert`, `amSilence`, `amNotified`. Lesson
+  74 `alertmanager-ui` (DevOps branch `alertmanager-ui`, SRE Observability branch; a web-UI lesson): a team route
+  for the DBAs, an inhibit rule with `equal`, a maintenance silence made in the browser with Preview Alerts, the
+  over-broad silence narrowed with Edit, a quiz, and the boss "the night the DBAs slept" (Prometheus sending to the
+  wrong port, a route without `continue`, an inhibit rule without `equal`). In both "Start here" guides. Tests:
+  `alertmanager.test.ts`, e2e `lessons.e2e.ts` (the two browser missions); the similarity check now also compares with
+  Alertmanager's own docs. Also: the "How a lesson works" toggle of the "Start here" pages is 44 px tall on phones
+  (it was 28 px; the a11y e2e test caught it).
 - [ ] **184 · certbot for nginx** (CONTENT_ROADMAP 2.4): `certbot --nginx`, `certonly --webroot`, `renew
   --dry-run`, the systemd timer, rate limits on the simulated Let's Encrypt; missions added to `https-nginx` or a
   short lesson after it. S.

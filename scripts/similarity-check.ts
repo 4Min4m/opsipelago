@@ -36,6 +36,7 @@ export const SOURCES: Source[] = [
   { repo: 'docker/docs', paths: ['/content/'], licence: 'Apache-2.0' },
   { repo: 'prometheus/docs', paths: ['/docs/', '/content/'], licence: 'Apache-2.0' },
   { repo: 'prometheus/prometheus', paths: ['/docs/'], licence: 'Apache-2.0' },
+  { repo: 'prometheus/alertmanager', paths: ['/docs/', '/README.md'], licence: 'Apache-2.0' },
   { repo: 'argoproj/argo-cd', paths: ['/docs/'], licence: 'Apache-2.0' },
   { repo: 'ansible/ansible-documentation', paths: ['/docs/docsite/rst/'], licence: 'GPL-3.0 (docs)' },
   { repo: 'helm/helm-www', paths: ['/content/en/docs/', '/docs/'], licence: 'Apache-2.0 / CC BY 4.0' },

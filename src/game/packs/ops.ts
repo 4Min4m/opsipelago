@@ -55,6 +55,8 @@ registerSeeder('ops', {
       state.obs!.epoch = state.clock;
       state.obs!.predLog = {};
       state.obs!.otelLog = undefined;
+      // Alertmanager starts watching with the mission (silences made by the setup stay).
+      state.obs!.am = undefined;
       observeExport(state);
       if (spec.observability.firingSince !== undefined) backdateRules(state, spec.observability.firingSince);
     }
