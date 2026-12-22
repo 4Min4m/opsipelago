@@ -6,6 +6,11 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-22** · [post] New lesson: **Debugging pods and nodes**, on the DevOps, SRE and Platform Engineer paths.
+  `kubectl debug`, `kubectl cp`, `kubectl explain` and `kubectl diff` now work in the terminal. Read the config of a
+  distroless pod that has no shell, look inside a pod that crashes too fast to exec into, fix a node that can't reach
+  the team's registry, and check what an apply will change before you run it. Its boss is "the pod that won't talk".
+  The CKA and CKAD exam simulators each have a new task that needs it.
 - **2026-12-21** · [post] New lesson on the SRE path: **Distributed tracing with Tempo**. Find the span that makes
   checkout slow in Grafana's trace view, write a TraceQL query for failing fraud checks, fix an OpenTelemetry
   Collector that silently drops every trace, and jump from a log line to its trace. Its boss is "the slowdown nobody

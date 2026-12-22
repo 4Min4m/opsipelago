@@ -1,0 +1,627 @@
+id: k8s-debugging
+title: Debugging pods and nodes
+branch: k8s-debugging
+prerequisites: [k8s-troubleshooting]
+sources:
+  - 05-Kubernetes/10-Observability
+reading:
+  - title: Debug running pods (ephemeral containers, copies, node shells)
+    url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+  - title: Ephemeral containers
+    url: https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/
+  - title: Debugging Kubernetes nodes with kubectl
+    url: https://kubernetes.io/docs/tasks/debug/debug-cluster/kubectl-node-debug/
+  - title: kubectl diff
+    url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_diff/
+  - title: kubectl explain
+    url: https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/
+theory: |
+  `kubectl exec` only works when the image has the tool you ask for. Small production images, built
+  **distroless** or `FROM scratch`, have no shell, no `ls`, no `cat`. That makes them safer, and it
+  means you need another way in. `kubectl debug` gives you three:
+
+  | Command | What it makes | Use it when |
+  |---|---|---|
+  | `kubectl debug -it POD --image=busybox --target=APP` | an **ephemeral container** inside the running pod | the pod runs, but its image has no tools |
+  | `kubectl debug POD -it --copy-to=NEW ...` | a **copy** of the pod, changed the way you ask | the pod crashes, or you want a different image or command |
+  | `kubectl debug node/NODE -it --image=busybox` | a pod on that node, with the node's files at `/host` | the problem is on the node, not in the pod |
+
+  **Ephemeral containers** are added to a pod that already exists. With `--target`, the debug container
+  shares the target container's process namespace: `ps` shows the application's process, and
+  `/proc/<pid>/root/` is the application's filesystem. An ephemeral container has no ports, no probes
+  and no resource guarantees, it is never restarted, and it can't be removed: it goes away with the pod.
+
+  **Copies** leave the original alone. `--copy-to=NAME` creates a new pod from the original's spec;
+  `--container=APP -- sh` replaces that container's command (so a crash-looping app stays up), and
+  `--set-image=APP=IMAGE` swaps an image. The copy drops the probes and the labels, so it gets no Service
+  traffic and no liveness kills. Delete it when you are done.
+
+  **Node debugging** runs a pod on the node in the host's PID, network and IPC namespaces, with the
+  node's root filesystem mounted at `/host`: its `/etc/hosts`, the kubelet's configuration in
+  `/var/lib/kubelet/`, container logs under `/var/log/pods/`. What you change there, you change on the
+  node.
+
+  Two more tools help before you `apply`: **`kubectl explain`** prints the schema of any field
+  (`kubectl explain pod.spec.containers.livenessProbe`, `--recursive` for the whole tree), and
+  **`kubectl diff -f FILE`** shows what `apply` would change against the live object, exit code 1 when
+  something differs. **`kubectl cp`** copies files in and out of containers (it runs `tar` inside, so
+  a distroless image can't be copied from: copy from a debug copy instead).
+learn:
+  concept: |
+    Start where `kubectl exec` stops: the image has no shell.
+
+    ```
+    kubectl exec -it api -- sh
+    error: ... exec: "sh": executable file not found in $PATH
+    ```
+
+    **Add an ephemeral container** that brings its own tools and joins the application's processes:
+
+    ```
+    kubectl debug -it api --image=busybox:1.37 --target=api
+    ```
+
+    Inside, `ps aux` lists the application as PID 1, and `/proc/1/root/` is its filesystem. Read its
+    configuration from there.
+
+    When the pod won't stay up, **debug a copy**: `kubectl debug POD -it --copy-to=POD-debug --container=APP -- sh`
+    starts the same pod with a shell instead of the application's command and without probes. When a
+    pod fails only on one node, **look at the node**: `kubectl debug node/NODE -it --image=busybox`
+    mounts the node at `/host`.
+
+    Before you apply a fix, `kubectl explain` tells you where a field goes and `kubectl diff -f FILE`
+    shows exactly what the apply will change.
+  example:
+    intro: The `api` pod runs a distroless image. Read its configuration anyway.
+    from: dbg-ephemeral
+    steps:
+      - cmd: kubectl exec api -- cat /etc/api/config.json
+        output: |-
+          error: Internal error occurred: Internal error occurred: error executing command in container: failed to exec in container: failed to start exec "0004ae6f0004ae6f0004ae6f0004ae6f0004ae6f0004ae6f0004ae6f0004ae6f": OCI runtime exec failed: exec failed: unable to start container process: exec: "cat": executable file not found in $PATH: unknown
+        note: No `cat` in the image, so exec can't run it.
+      - cmd: kubectl debug -it api --image=busybox:1.37 --target=api
+        output: |-
+          Defaulting debug container name to debugger-rt4q6.
+          Targeting container "api". If you don't see processes from this container it may be because the container runtime doesn't support this feature.
+          If you don't see a command prompt, try pressing enter.
+        note: An ephemeral container joins the pod and shares the `api` container's processes.
+      - cmd: ps aux
+        output: |-
+          USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+          root           1  0.2  0.4 712340 18220 ?        Ssl  09:00   0:01 /app/api --config /etc/api/config.json
+          root          40  0.0  0.0  10072  3400 pts/0    R+   09:00   0:00 ps aux
+        note: The application is PID 1 in this namespace.
+      - cmd: cat /proc/1/root/etc/api/config.json
+        output: |-
+          {"listen": ":8080", "db_host": "db-staging.internal", "db_name": "orders"}
+        note: The application's filesystem, seen from the debug container.
+      - cmd: exit
+        output: |-
+          exit
+      - cmd: kubectl get pod api -o jsonpath='{.spec.ephemeralContainers[0].image}'
+        output: |-
+          busybox:1.37
+        note: The ephemeral container stays in the pod spec. It can't be removed.
+  cheatsheet:
+    - cmd: kubectl debug -it POD --image=busybox:1.37 --target=CONTAINER
+      does: ephemeral container sharing CONTAINER's processes (`/proc/1/root` = its filesystem)
+    - cmd: kubectl debug POD -it --copy-to=NEW --container=APP -- sh
+      does: a copy of the pod with APP's command replaced by a shell, no probes
+    - cmd: kubectl debug POD --copy-to=NEW --set-image=APP=IMAGE
+      does: a copy of the pod running another image
+    - cmd: kubectl debug node/NODE -it --image=busybox:1.37
+      does: a pod on NODE with the node's filesystem at /host
+    - cmd: kubectl cp POD:/path ./local
+      does: copy out of a container (needs tar in the image)
+    - cmd: kubectl explain pod.spec.containers.livenessProbe
+      does: the schema of a field and its children
+    - cmd: kubectl explain deployment.spec --recursive
+      does: every field below spec, as a tree
+    - cmd: kubectl diff -f FILE
+      does: what apply would change (exit 1 when something differs)
+  mistakes:
+    - mistake: Trying `kubectl exec` with `sh`, then `bash`, then `/bin/sh` on a distroless pod.
+      fix: The image has no shell at all. Add one with `kubectl debug -it POD --image=busybox --target=APP`.
+    - mistake: Debugging with an ephemeral container but without `--target`.
+      fix: Without it the debug container has its own process namespace and can't see the application or its files.
+    - mistake: Leaving debug copies behind.
+      fix: A copy is a real pod that uses resources. `kubectl delete pod NAME-debug` when you are done.
+    - mistake: Changing a node by hand and forgetting it.
+      fix: A node debug pod writes to the real node. Note the change and move it into how nodes are built.
+missions:
+  - id: dbg-ephemeral
+    title: No shell in the box
+    type: guided
+    prompt: |
+      The `api` pod talks to the wrong database, and the team wants to know which host it was built
+      with. The image is distroless: `kubectl exec` finds no shell and no `cat`.
+
+      **Read the application's `/etc/api/config.json` from an ephemeral debug container** that targets
+      the `api` container, and write the database host it names (just the host) to `~/answer.txt`.
+    initialState:
+      kubeImages:
+        registry.local/api:1.4:
+          listen: [8080]
+          noShell: true
+          process: /app/api --config /etc/api/config.json
+          logs: ['api 1.4 listening on :8080', 'connected to database']
+          files:
+            /etc/api/config.json: |
+              {"listen": ":8080", "db_host": "db-staging.internal", "db_name": "orders"}
+          http:
+            /healthz: { body: "ok\n" }
+      kubeManifests: |
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: api
+          labels: { app: api }
+        spec:
+          containers:
+          - name: api
+            image: registry.local/api:1.4
+            ports:
+            - containerPort: 8080
+    hints:
+      - text: "`kubectl exec` can't help here. `kubectl debug -it api --image=busybox:1.37 --target=api` adds a container with tools."
+        cost: 5
+      - text: Inside the debug container the application is PID 1, and its files are under `/proc/1/root/`.
+        cost: 5
+      - text: "`cat /proc/1/root/etc/api/config.json`, then `exit` and `echo db-staging.internal > ~/answer.txt`."
+        cost: 10
+    validator:
+      checks:
+        - type: kubeResource
+          kind: Pod
+          name: api
+          path: spec.ephemeralContainers.0.targetContainerName
+          equals: api
+          message: Add an ephemeral container that targets the `api` container (`--target=api`).
+        - type: fileContains
+          path: /home/student/answer.txt
+          regex: "^db-staging\\.internal\\s*$"
+          message: Write the database host from the config file to ~/answer.txt.
+    xp: 40
+    par: 6
+    solution:
+      - kubectl exec api -- cat /etc/api/config.json || true
+      - kubectl debug -it api --image=busybox:1.37 --target=api
+      - ps aux
+      - cat /proc/1/root/etc/api/config.json
+      - exit
+      - echo db-staging.internal > ~/answer.txt
+    explain: |
+      The ephemeral container brought `ps` and `cat`; `--target=api` put it in the application's process
+      namespace, so PID 1 was the application and `/proc/1/root/` its root filesystem. The pod kept
+      running the whole time: nothing was restarted, and the debug container stays in the spec as a
+      record of what was done.
+
+  - id: dbg-copy
+    title: Crashing before you can look
+    type: guided
+    prompt: |
+      The `worker` Deployment crash-loops: its logs say the config file is missing, yet the `worker-conf`
+      ConfigMap is mounted. You can't exec into a container that keeps exiting.
+
+      **Debug a copy of the pod** that starts a shell instead of the worker (`--copy-to=worker-debug`),
+      find where the config really is, and **copy the config directory out to `~/worker-conf`** with
+      `kubectl cp`. Then **fix the Deployment** so the worker finds its file, and **delete the copy**.
+    initialState:
+      kubeImages:
+        registry.local/worker:2.3:
+          listen: [8080]
+          requireFiles: [/etc/worker/config.yaml]
+          logs: ['worker 2.3 reading /etc/worker/config.yaml', 'consuming queue jobs']
+          http:
+            /healthz: { body: "ok\n" }
+      kubeManifests: |
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: worker-conf
+        data:
+          config.yaml: |
+            queue: jobs
+            concurrency: 4
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: worker
+          labels: { app: worker }
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: worker }
+          template:
+            metadata:
+              labels: { app: worker }
+            spec:
+              containers:
+              - name: worker
+                image: registry.local/worker:2.3
+                volumeMounts:
+                - name: conf
+                  mountPath: /etc/workers
+              volumes:
+              - name: conf
+                configMap: { name: worker-conf }
+      setup:
+        - sleep 30
+    hints:
+      - text: "`kubectl logs deploy/worker` names the path it wants. The copy: `kubectl debug $(kubectl get pod -l app=worker -o name) -it --copy-to=worker-debug --container=worker -- sh`."
+        cost: 5
+      - text: In the copy, `ls /etc/worker /etc/workers`. Then `exit` and `kubectl cp worker-debug:/etc/workers ./worker-conf`.
+        cost: 5
+      - text: The mountPath says `/etc/workers`; the app reads `/etc/worker`. Patch the mountPath, then `kubectl delete pod worker-debug`.
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/worker-conf/config.yaml
+          text: "queue: jobs"
+          message: Copy the mounted config directory out of the debug copy to ~/worker-conf.
+        - type: kubeRollout
+          name: worker
+          replicas: 1
+        - type: kubeResource
+          kind: Pod
+          name: worker-debug
+          exists: false
+          message: Delete the debug copy when you are done.
+        - type: commandUsed
+          command: kubectl
+          argsInclude: [debug]
+          message: Use `kubectl debug --copy-to` to look inside.
+    xp: 50
+    par: 8
+    solution:
+      - kubectl logs deploy/worker
+      - kubectl debug $(kubectl get pod -l app=worker -o name) -it --copy-to=worker-debug --container=worker -- sh
+      - ls /etc/worker /etc/workers || true
+      - exit
+      - kubectl cp worker-debug:/etc/workers ./worker-conf
+      - kubectl patch deployment worker --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/volumeMounts/0/mountPath","value":"/etc/worker"}]'
+      - kubectl rollout status deployment/worker
+      - kubectl delete pod worker-debug
+    explain: |
+      The copy ran the same image with the same volumes, but with `sh` instead of the worker and without
+      probes, so it stayed up long enough to look around. One letter: the volume was mounted at
+      `/etc/workers` and the program reads `/etc/worker`. `kubectl cp` needs `tar` in the container; this
+      image has one. A distroless image wouldn't, and you'd copy from a debug copy that uses another image.
+
+  - id: dbg-explain-diff
+    title: Know before you apply
+    type: guided
+    prompt: |
+      `~/deploy/web.yaml` is the `web` Deployment as it was last applied. Since then someone scaled `web`
+      to 3 replicas by hand, and that is the right number now.
+
+      The platform team asks for a 60-second **termination grace period** on the `web` pods. **Find the
+      field with `kubectl explain`**, add it to the file, make the file agree with the live replica
+      count, and check with **`kubectl diff`** that the apply will change only what you mean. Then apply.
+    initialState:
+      kubeImages:
+        registry.local/web:5.0:
+          listen: [8080]
+          http:
+            /: { body: "web 5.0\n" }
+      files:
+        /home/student/deploy/web.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: web
+            labels:
+              app: web
+          spec:
+            replicas: 2
+            selector:
+              matchLabels:
+                app: web
+            template:
+              metadata:
+                labels:
+                  app: web
+              spec:
+                containers:
+                - name: web
+                  image: registry.local/web:5.0
+                  ports:
+                  - containerPort: 8080
+      setup:
+        - kubectl apply -f deploy/web.yaml
+        - kubectl scale deployment web --replicas=3
+    hints:
+      - text: "`kubectl explain pod.spec.terminationGracePeriodSeconds` says where it lives: on the pod spec, so `spec.template.spec` in a Deployment."
+        cost: 5
+      - text: "`kubectl diff -f deploy/web.yaml` shows `replicas: 3` turning into `2`. Change the file to 3."
+        cost: 5
+      - text: "`sed -i 's/replicas: 2/replicas: 3/' deploy/web.yaml` and add `terminationGracePeriodSeconds: 60` above `containers:` in the pod spec (same indentation)."
+        cost: 10
+    validator:
+      checks:
+        - type: kubeResource
+          kind: Deployment
+          name: web
+          path: spec.template.spec.terminationGracePeriodSeconds
+          equals: '60'
+          message: The web pods should have a 60-second termination grace period.
+        - type: kubeResource
+          kind: Deployment
+          name: web
+          path: spec.replicas
+          equals: '3'
+          message: Keep the 3 replicas someone scaled to; make the file say 3 before you apply.
+        - type: fileContains
+          path: /home/student/deploy/web.yaml
+          regex: "replicas: 3[\\s\\S]*terminationGracePeriodSeconds: 60"
+          message: Keep the file in step with the cluster.
+        - type: commandUsed
+          command: kubectl
+          argsInclude: [explain]
+          message: Look the field up with `kubectl explain`.
+        - type: commandUsed
+          command: kubectl
+          argsInclude: [diff]
+          message: Check the change with `kubectl diff` before you apply.
+      guards:
+        - type: kubeResource
+          kind: Deployment
+          name: web
+          path: spec.replicas
+          equals: '3'
+          message: An apply set `web` back to 2 replicas. Check with `kubectl diff` first.
+    xp: 50
+    par: 7
+    solution:
+      - kubectl explain pod.spec.terminationGracePeriodSeconds
+      - kubectl diff -f deploy/web.yaml || true
+      - "sed -i 's/replicas: 2/replicas: 3/' deploy/web.yaml"
+      - "sed -i 's/^      containers:/      terminationGracePeriodSeconds: 60\\n      containers:/' deploy/web.yaml"
+      - kubectl diff -f deploy/web.yaml || true
+      - kubectl apply -f deploy/web.yaml
+    explain: |
+      `kubectl explain` answered "where does this field go" from the API's own schema, without a browser.
+      The first `kubectl diff` would have caught the quiet half of the change: applying the old file
+      scales `web` back to 2. After the edit the diff shows one added line, which is exactly what the
+      team asked for. `diff` exits 1 when there is a difference, so scripts and CI can use it as a gate.
+
+  - id: dbg-node
+    title: Only on one node
+    type: free
+    prompt: |
+      The `log-agent` DaemonSet pulls its image from the team's registry `registry.lab`, which isn't in
+      DNS: every node has it in its own `/etc/hosts`. Since `opsipelago-worker2` was rebuilt, the agent
+      on that node can't pull its image.
+
+      **Fix the node** so the agent runs on every worker (`registry.lab` is `172.18.0.50`). Don't take
+      the node out of scheduling.
+    initialState:
+      kubeRegistries:
+        registry.lab: 172.18.0.50
+      kubeNodeFiles:
+        opsipelago-control-plane:
+          /etc/hosts: |
+            127.0.0.1	localhost
+            ::1	localhost ip6-localhost ip6-loopback
+            172.18.0.2	opsipelago-control-plane
+            172.18.0.50	registry.lab
+        opsipelago-worker:
+          /etc/hosts: |
+            127.0.0.1	localhost
+            ::1	localhost ip6-localhost ip6-loopback
+            172.18.0.3	opsipelago-worker
+            172.18.0.50	registry.lab
+      kubeImages:
+        registry.lab/platform/log-agent:1.2:
+          logs: ['log-agent 1.2 shipping /var/log/pods']
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: DaemonSet
+        metadata:
+          name: log-agent
+          labels: { app: log-agent }
+        spec:
+          selector:
+            matchLabels: { app: log-agent }
+          template:
+            metadata:
+              labels: { app: log-agent }
+            spec:
+              containers:
+              - name: agent
+                image: registry.lab/platform/log-agent:1.2
+      setup:
+        - sleep 30
+    hints: []
+    validator:
+      checks:
+        - type: kubeResource
+          kind: DaemonSet
+          name: log-agent
+          path: status.numberReady
+          equals: '2'
+          message: The agent should be ready on both workers.
+        - type: commandUsed
+          command: kubectl
+          argsInclude: [debug]
+          message: Reach the node with `kubectl debug node/...`.
+      guards:
+        - type: kubeResource
+          kind: Node
+          name: opsipelago-worker2
+          path: spec.unschedulable
+          equals: ''
+          message: Don't cordon or drain the node; fix it.
+    xp: 60
+    par: 8
+    solution:
+      - kubectl get pods -l app=log-agent -o wide
+      - kubectl describe pod -l app=log-agent | grep 'no such host'
+      - kubectl debug node/opsipelago-worker2 -it --image=busybox:1.37
+      - cat /host/etc/hosts
+      - echo '172.18.0.50	registry.lab' >> /host/etc/hosts
+      - exit
+      - kubectl delete pod -l app=log-agent --field-selector spec.nodeName=opsipelago-worker2
+      - kubectl rollout status daemonset/log-agent
+    explain: |
+      `kubectl describe` showed the kubelet on `opsipelago-worker2` failing to resolve `registry.lab`.
+      The registry name lived only in each node's `/etc/hosts`, and the rebuild lost it. The node debug
+      pod mounted the node's root at `/host`, so the fix landed on the node itself. A manual fix like
+      this is the stopgap: put the entry in how nodes are built, or the registry in DNS.
+
+  - id: k8s-debugging-check
+    title: "Knowledge check: debugging"
+    type: quiz
+    prompt: Pick the right tool for each situation.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A running pod's image has no shell. How do you look at its files?
+        options:
+          - "`kubectl exec -it POD -- /bin/sh`"
+          - "`kubectl debug -it POD --image=busybox --target=APP`, then `/proc/1/root/`"
+          - Rebuild the image with a shell
+          - "`kubectl attach POD`"
+        answer: 1
+      - kind: single
+        prompt: What does `--target=APP` add to `kubectl debug`?
+        options:
+          - It restarts APP with the debug image
+          - The debug container shares APP's process namespace, so it sees APP's processes and files
+          - It copies the pod
+          - It mounts APP's volumes read-write
+        answer: 1
+      - kind: single
+        prompt: A pod crashes within seconds of starting. Which approach lets you look inside?
+        options:
+          - An ephemeral container in the crashing pod
+          - "`kubectl debug POD -it --copy-to=POD-debug --container=APP -- sh`"
+          - "`kubectl logs -f`"
+          - "`kubectl cp` from the pod"
+        answer: 1
+        explain: The copy runs a shell instead of the app's command and has no probes, so it stays up.
+      - kind: multi
+        prompt: Which statements about ephemeral containers are true?
+        options:
+          - They can be removed from the pod with kubectl
+          - They are never restarted
+          - They have no probes and no ports
+          - They need the pod to be recreated
+        answers: [1, 2]
+      - kind: single
+        prompt: "`kubectl debug node/worker-1 -it --image=busybox`. Where is the node's `/etc/hosts`?"
+        options: ["/etc/hosts", "/host/etc/hosts", "/proc/1/root/etc/hosts", "/node/etc/hosts"]
+        answer: 1
+      - kind: single
+        prompt: "`kubectl diff -f app.yaml` exits with code 1. What does that mean?"
+        options:
+          - The file is invalid
+          - Applying the file would change the live object
+          - The object doesn't exist
+          - kubectl can't reach the cluster
+        answer: 1
+        explain: 0 means no differences, 1 means differences; errors use other exit codes.
+      - kind: single
+        prompt: "`kubectl cp api:/etc/app.conf .` fails on a distroless pod. Why?"
+        options:
+          - "`kubectl cp` runs `tar` inside the container, and the image has none"
+          - Distroless images are read-only
+          - "`cp` needs the pod to be stopped"
+          - The path must be relative
+        answer: 0
+
+  - id: boss-pod-wont-talk
+    title: "Boss: the pod that won't talk"
+    type: boss
+    prompt: |
+      `checkout` was moved to a new distroless image this morning. Both pods are `Running`, neither is
+      ready, and the `checkout` Service has no endpoints. The image has no shell, and the person who
+      built it is on a plane.
+
+      **Get the `checkout` Service answering** from both pods. The readiness probe stays.
+    initialState:
+      kubeImages:
+        registry.local/checkout:4.0:
+          listen: [8081]
+          noShell: true
+          process: /app/checkout --listen=:8081 --config=/etc/checkout/checkout.toml
+          logs: ['checkout 4.0 starting', 'listening on :8081']
+          files:
+            /etc/checkout/checkout.toml: |
+              listen = ":8081"
+              payments_url = "http://payments"
+          http:
+            /healthz: { body: "ok\n" }
+            /: { body: "{\"service\":\"checkout\",\"version\":\"4.0\"}\n" }
+      kubeManifests: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: checkout
+          labels: { app: checkout }
+        spec:
+          replicas: 2
+          selector:
+            matchLabels: { app: checkout }
+          template:
+            metadata:
+              labels: { app: checkout }
+            spec:
+              containers:
+              - name: checkout
+                image: registry.local/checkout:4.0
+                ports:
+                - containerPort: 8080
+                readinessProbe:
+                  tcpSocket: { port: 8080 }
+                  periodSeconds: 5
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: checkout
+        spec:
+          selector: { app: checkout }
+          ports:
+          - port: 80
+            targetPort: 8080
+      setup:
+        - sleep 30
+    hints: []
+    validator:
+      checks:
+        - type: kubeRollout
+          name: checkout
+          replicas: 2
+        - type: kubeEndpoints
+          service: checkout
+          min: 2
+        - type: kubeHttp
+          service: checkout
+          contains: checkout
+      guards:
+        - type: kubeResource
+          kind: Deployment
+          name: checkout
+          path: spec.template.spec.containers.0.readinessProbe
+          regex: "port"
+          message: Keep the readiness probe; fix what it checks.
+    xp: 120
+    par: 9
+    solution:
+      - kubectl describe pod -l app=checkout | grep Readiness
+      - kubectl debug -it $(kubectl get pod -l app=checkout -o name | head -n 1) --image=busybox:1.37 --target=checkout
+      - ps aux
+      - cat /proc/1/root/etc/checkout/checkout.toml
+      - exit
+      - kubectl patch deployment checkout --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/tcpSocket/port","value":8081},{"op":"replace","path":"/spec/template/spec/containers/0/ports/0/containerPort","value":8081}]'
+      - kubectl patch service checkout --type=json -p '[{"op":"replace","path":"/spec/ports/0/targetPort","value":8081}]'
+      - kubectl rollout status deployment/checkout
+    explain: |
+      The probe said "connection refused" on 8080, and the image couldn't tell you more: no shell, no
+      `netstat`, no `cat`. The ephemeral container showed the process line and the config, both saying
+      `:8081`. The new image listened on another port than the old one. The readiness probe was right to
+      keep the pods out of the Service; the fix was the probe's port, the container port and the
+      Service's `targetPort`, all three.

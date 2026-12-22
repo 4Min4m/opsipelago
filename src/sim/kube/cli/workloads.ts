@@ -18,12 +18,12 @@ import { authorize, findOne, Flags, groupResource, KCtx, KubectlError, listFor, 
 
 // ------------------------------------------------------------------ reading manifests
 
-interface Doc {
+export interface Doc {
   source: string;
   doc: J;
 }
 
-function readManifests(k: KCtx, files: string[], recursive: boolean): Doc[] {
+export function readManifests(k: KCtx, files: string[], recursive: boolean): Doc[] {
   const out: Doc[] = [];
   const vfs = k.ctx.vfs;
   const parse = (source: string, text: string) => {
@@ -72,7 +72,7 @@ function readManifests(k: KCtx, files: string[], recursive: boolean): Doc[] {
 }
 
 /** The resources a kustomization directory builds (kubectl kustomize / apply -k / delete -k). */
-function kustomizeDocs(k: KCtx, dir: string): Doc[] {
+export function kustomizeDocs(k: KCtx, dir: string): Doc[] {
   try {
     const docs = kustomizeBuild(k.ctx.vfs, resolvePath(k.ctx.state.cwd, dir));
     if (!docs.length) throw new KubectlError('error: no objects passed to apply');

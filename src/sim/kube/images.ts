@@ -119,8 +119,35 @@ export function imageFs(image: ResolvedImage, now: number): DirNode {
   }
   const alpine = CATALOG.find((c) => c.repository === 'alpine')!;
   const fs = catalogFs(alpine, alpine.tags[0]);
+  // A distroless image keeps /etc and /tmp, but has no shell, /bin or package tools.
+  if (image.spec.noShell) for (const k of ['bin', 'usr', 'home', 'root', 'var']) delete fs.children[k];
   fs.children.app = buildTree({}, 'root', 'root', now);
+  for (const [path, content] of Object.entries(image.spec.files ?? {})) writeInto(fs, path, content, now);
   return fs;
+}
+
+function writeInto(fs: DirNode, path: string, content: string, now: number): void {
+  const parts = path.split('/').filter(Boolean);
+  let dir = fs;
+  for (const seg of parts.slice(0, -1)) {
+    let next = dir.children[seg];
+    if (!next || next.type !== 'dir') {
+      next = buildTree({}, 'root', 'root', now);
+      dir.children[seg] = next;
+    }
+    dir = next;
+  }
+  dir.children[parts[parts.length - 1]] = { type: 'file', content, mode: /\/app\/[^./]+$/.test(path) ? 0o755 : 0o644, owner: 'root', group: 'root', mtime: now };
+}
+
+/** What `ps` shows for the container's main process. */
+export function processLine(image: ResolvedImage, c: { command?: string[]; args?: string[] }): string {
+  const spec = image.spec;
+  if (!c.command && !c.args && spec.process) return spec.process;
+  const full = [...(c.command ?? spec.entrypoint ?? []), ...(c.args ?? (c.command ? [] : spec.cmd ?? []))];
+  if (full.length) return full.join(' ');
+  if (image.catalog?.repository === 'nginx') return 'nginx: master process nginx -g daemon off;';
+  return '/app/server';
 }
 
 /** Shell and missing tools inside the image (for kubectl exec). */
@@ -131,5 +158,6 @@ export function imageShell(image: ResolvedImage): { shells: string[]; lacks: str
     if (cat.hasShell === false) return { shells: [], lacks: cat.lacks };
     return { shells: tag.alpine ? ['sh', 'ash'] : ['sh', 'bash', 'dash'], lacks: cat.lacks };
   }
+  if (image.spec.noShell) return { shells: [], lacks: [] };
   return { shells: ['sh', 'ash'], lacks: ['nano', 'vim'] };
 }

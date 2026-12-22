@@ -4,19 +4,20 @@ import { clusterFor, contextNames, useContext } from '../contexts';
 import { getObj, infoOf, listObjs, removeObj } from '../cluster';
 import { podUsage } from '../extra';
 import { containerEnv, isPodReady } from '../controllers';
-import { resolveImage } from '../images';
+import { imageShell, processLine, resolveImage } from '../images';
 import { podState } from '../podshell';
 import { kyaml, table } from '../printers';
 import type { KObj } from '../types';
 import { authorize, findOne, Flags, KCtx, KubectlError, namespaceOf, parseFlags, podFor, resolveResource, selectorMatches } from './common';
 import { setAttach } from './workloads';
 
-function pickContainer(k: KCtx, pod: KObj, f: Flags, verb: string): string {
+export function pickContainer(k: KCtx, pod: KObj, f: Flags, verb: string): string {
   const names: string[] = pod.spec.containers.map((c: { name: string }) => c.name);
   const initNames: string[] = (pod.spec.initContainers ?? []).map((c: { name: string }) => c.name);
   const want = f.flags.container as string | undefined;
   if (want) {
-    if (!names.includes(want) && !(verb === 'logs' && initNames.includes(want))) throw new KubectlError(`${verb === 'logs' ? 'error: container' : 'Error from server (BadRequest): container'} ${want} is not valid for pod ${pod.metadata.name}`);
+    const ephNames: string[] = (pod.spec.ephemeralContainers ?? []).map((c: { name: string }) => c.name);
+    if (!names.includes(want) && !(verb === 'logs' && (initNames.includes(want) || ephNames.includes(want)))) throw new KubectlError(`${verb === 'logs' ? 'error: container' : 'Error from server (BadRequest): container'} ${want} is not valid for pod ${pod.metadata.name}`);
     return want;
   }
   const dflt = pod.metadata.annotations?.['kubectl.kubernetes.io/default-container'];
@@ -57,6 +58,16 @@ export function kubectlLogs(k: KCtx, argv: string[]): number {
   for (const pod of pods) {
     const containers: string[] = f.flags['all-containers'] ? pod.spec.containers.map((c: { name: string }) => c.name) : [pickContainer(k, pod, f, 'logs')];
     for (const cname of containers) {
+      const eph = k.ks.runtime[pod.metadata.uid]?.ephemeral?.[cname];
+      if (eph || (pod.spec.ephemeralContainers ?? []).some((c: { name: string }) => c.name === cname)) {
+        if (!eph) {
+          k.err(`Error from server (BadRequest): container "${cname}" in pod "${pod.metadata.name}" is waiting to start: ContainerCreating\n`);
+          code = 1;
+          continue;
+        }
+        k.out(eph.logs.map((l) => l.text + '\n').join(''));
+        continue;
+      }
       const init = k.ks.runtime[pod.metadata.uid]?.init?.[cname];
       if (init || (pod.spec.initContainers ?? []).some((c: { name: string }) => c.name === cname)) {
         // Init containers keep the output of their last run.
@@ -102,7 +113,7 @@ export function kubectlLogs(k: KCtx, argv: string[]): number {
 
 // ------------------------------------------------------------------ exec
 
-function containerShell(k: KCtx, pod: KObj, cname: string) {
+export function containerShell(k: KCtx, pod: KObj, cname: string) {
   const c = pod.spec.containers.find((x: { name: string }) => x.name === cname);
   const cs = k.ks.runtime[pod.metadata.uid]?.containers[cname];
   if (!cs || cs.state !== 'running') throw new KubectlError(`error: Internal error occurred: unable to upgrade connection: container not found ("${cname}")`);
@@ -110,10 +121,12 @@ function containerShell(k: KCtx, pod: KObj, cname: string) {
   if (!img.ok) throw new KubectlError(`error: Internal error occurred: unable to upgrade connection: container not found ("${cname}")`);
   const env = containerEnv(k.ks, pod, c, img.image.spec);
   const fs = k.ks.runtime[pod.metadata.uid].fs!;
-  return { state: podState(k.ctx.state, pod, cname, fs, 'env' in env ? env.env : {}, img.image), image: img.image };
+  const state = podState(k.ctx.state, pod, cname, fs, 'env' in env ? env.env : {}, img.image);
+  state.processes[0].command = processLine(img.image, c);
+  return { state, image: img.image };
 }
 
-function execNotFound(cmd: string): KubectlError {
+export function execNotFound(cmd: string): KubectlError {
   return new KubectlError(
     `error: Internal error occurred: Internal error occurred: error executing command in container: failed to exec in container: failed to start exec "${'0'.repeat(0)}${suffixId(cmd)}": OCI runtime exec failed: exec failed: unable to start container process: exec: "${cmd}": executable file not found in $PATH: unknown`,
   );
@@ -137,6 +150,8 @@ export function kubectlExec(k: KCtx, argv: string[]): number {
   const { state, image } = containerShell(k, pod, cname);
   const cmd = f.rest;
   if (!cmd.length) throw new KubectlError("error: you must specify at least one command for the container");
+  // A distroless (or scratch) image has no shell and no tools: nothing but its own binary can start.
+  if (!imageShell(image).shells.length) throw execNotFound(cmd[0]);
   const shells = image.catalog ? (['bash', '/bin/bash'].includes(cmd[0]) && !state.users[0].shell.endsWith('bash') ? [] : SHELLS) : SHELLS;
   if (SHELLS.includes(cmd[0]) && cmd.length === 1) {
     if (!shells.includes(cmd[0])) throw execNotFound(cmd[0]);

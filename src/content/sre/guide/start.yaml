@@ -53,6 +53,7 @@ paths:
       - lesson: k8s-workloads
       - lesson: k8s-services-config
       - lesson: k8s-troubleshooting
+      - lesson: k8s-debugging
       - lesson: observability
         note: PromQL, alerting rules and logs — the tools the SLO lesson builds on.
       - lesson: prometheus-ui

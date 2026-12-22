@@ -3,6 +3,7 @@
  * deployment / replicaset / daemonset / job controllers, the scheduler, kubelets
  * (image pulls, config, crashes and back-off, OOM, probes), endpoints and GC.
  */
+import { nodePullError } from './nodefs';
 import { apiUp, componentUp, kubeletUp } from './nodes/health';
 import { podSecurity } from './podsecurity';
 import { runAdmission, runContainerGates, runStartChecks } from './extensions';
@@ -736,6 +737,8 @@ function startProcess(host: SimState, ks: KubeState, pod: KObj, c: J, image: Res
     // Like curlimages/curl's entrypoint script: `-- curl -s URL` doesn't run `curl curl -s URL`.
     if (!c.command && c.args?.length && app.entrypoint?.length && c.args[0] === app.entrypoint[0]) full = [...c.args];
     const joined = full.join(' ');
+    // A lone shell with stdin kept open (kubectl run -i, kubectl debug) waits for input; without it, it exits at once.
+    if (full.length === 1 && SHELLS.has(full[0]) && c.stdin) return { running: true, listen: [], logs: [] };
     if (!full.length || (full.length === 1 && SHELLS.has(full[0]))) return { running: false, exitCode: 0, listen: [], logs: [] };
     const http = /(?:python3?|python) -m http\.server(?:\s+(\d+))?/.exec(joined);
     if (http) return { running: true, listen: [Number(http[1] ?? 8000)], logs: [`Serving HTTP on 0.0.0.0 port ${http[1] ?? 8000} (http://0.0.0.0:${http[1] ?? 8000}/) ...`], staticRoot: '/' };
@@ -769,6 +772,12 @@ function startProcess(host: SimState, ks: KubeState, pod: KObj, c: J, image: Res
     const r = shell.run(script);
     const text = r.output.map((o) => o.text).join('');
     return { running: false, exitCode: r.exitCode, listen: [], logs: text.split('\n').filter((l, i, a) => l !== '' || i < a.length - 1) };
+  }
+  // The pod replaced the app's command with a shell or a sleep (`kubectl debug --copy-to -- sh`): the app doesn't start.
+  if ((c.command?.length === 1 && SHELLS.has(c.command[0]) && !c.args?.length) || /^(?:\/bin\/)?sleep$/.test(c.command?.[0] ?? '')) {
+    if (app.noShell) return { running: false, exitCode: 128, listen: [], logs: [] };
+    const sleeps = /sleep$/.test(c.command[0]);
+    return sleeps || c.stdin ? { running: true, listen: [], logs: [] } : { running: false, exitCode: 0, listen: [], logs: [] };
   }
   for (const k of app.requireEnv ?? []) {
     if (!env[k]) return { running: false, exitCode: 1, listen: [], logs: expand(app.requireEnvMessage ?? `Error: environment variable ${k} is required but not set`, env, extra).split('\n') };
@@ -974,7 +983,9 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
   }
   for (const [i, c] of (pod.spec.containers ?? []).entries()) {
     const cs = (rt.containers[c.name] ??= emptyContainer());
-    const pulled = resolveImage(ks, c.image);
+    const resolved = resolveImage(ks, c.image);
+    const nodeErr = resolved.ok && !cs.imagePulled ? nodePullError(host, ks, pod.spec.nodeName, c.image, now) : null;
+    const pulled: ReturnType<typeof resolveImage> = nodeErr ? { ok: false, message: nodeErr } : resolved;
     const policy = c.imagePullPolicy ?? (fullRef(c.image).endsWith(':latest') ? 'Always' : 'IfNotPresent');
     // ---- image
     if (!cs.imagePulled) {
@@ -1215,7 +1226,23 @@ function podStatus(_ks: KubeState, pod: KObj, rt: PodRuntime, now: number): void
     ],
     containerStatuses: statuses,
     ...(inits.length ? { initContainerStatuses: inits } : {}),
+    ...ephemeralStatuses(pod, rt),
   };
+}
+
+/** status.ephemeralContainerStatuses for containers `kubectl debug` added (they never restart and are never ready). */
+function ephemeralStatuses(pod: KObj, rt: PodRuntime): J {
+  const list: J[] = (pod.spec.ephemeralContainers ?? []).map((ec: J) => {
+    const r = rt.ephemeral?.[ec.name];
+    const id = `containerd://${suffix(pod.metadata.uid + ec.name, 12)}${suffix(ec.name, 12)}`;
+    const state = !r
+      ? { waiting: { reason: 'ContainerCreating' } }
+      : r.state === 'running'
+        ? { running: { startedAt: iso(r.startedAt) } }
+        : { terminated: { containerID: id, exitCode: r.exitCode ?? 0, finishedAt: iso(r.finishedAt ?? r.startedAt), reason: (r.exitCode ?? 0) === 0 ? 'Completed' : 'Error', startedAt: iso(r.startedAt) } };
+    return { ...(r ? { containerID: id } : {}), image: fullRef(ec.image), imageID: '', lastState: {}, name: ec.name, ready: false, restartCount: 0, state };
+  });
+  return list.length ? { ephemeralContainerStatuses: list } : {};
 }
 
 // ------------------------------------------------------------------ services

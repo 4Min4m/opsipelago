@@ -2,7 +2,7 @@ id: ckad-sim
 title: Kubernetes application developer — exam simulator
 modelledOn: CKAD
 summary: >-
-  A two-hour sitting with two clusters: 17 weighted tasks on building, configuring, deploying,
+  A two-hour sitting with two clusters: 18 weighted tasks on building, configuring, deploying,
   observing, securing and exposing applications (multi-container pods, Jobs, probes, canaries, Helm,
   Ingress, network policies, images), scored at the end with every reference solution.
 minutes: 120
@@ -71,6 +71,15 @@ initialState:
         kind: Service
         metadata: {name: checkout, namespace: apps}
         spec: {selector: {app: checkout}, ports: [{port: 80, targetPort: 80}]}
+        ---
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: report-gen, namespace: apps, labels: {app: report-gen}}
+        spec:
+          containers:
+          - name: report
+            image: registry.internal/report-gen:1.4
+            livenessProbe: {httpGet: {path: /healthz, port: 8080}}
     - context: prod
       workers: 2
       manifests: |
@@ -210,6 +219,11 @@ initialState:
             metadata: {labels: {app: analytics}}
             spec: {containers: [{name: analytics, image: "nginx:1.27", resources: {requests: {cpu: "3", memory: 4Gi}}}]}
   kubeImages:
+    registry.internal/report-gen:1.4:
+      requireFiles: [/etc/report-gen/templates.yaml]
+      listen: [8080]
+      http: {/healthz: {body: "ok\n"}}
+      memMi: 15
     registry.internal/checkout:1.0:
       listen: [8080]
       http: {/: {body: "checkout v1\n"}}
@@ -450,7 +464,7 @@ tasks:
   - id: ckad-sim-config
     title: Configuration from a ConfigMap and a Secret
     context: dev
-    weight: 8
+    weight: 6
     domain: Application Environment, Configuration and Security
     prompt: |
       Use context `dev`.
@@ -603,7 +617,7 @@ tasks:
   - id: ckad-sim-canary
     title: A canary release
     context: prod
-    weight: 8
+    weight: 6
     domain: Application Deployment
     prompt: |
       Use context `prod`.
@@ -866,6 +880,31 @@ tasks:
     explain: |
       `docker build -t NAME:TAG DIR` builds from `DIR/Dockerfile`; `docker save -o` writes the image (and
       its layers) as a tar archive that `docker load -i` (or `ctr images import`) can bring back.
+
+  - id: ckad-sim-debug-copy
+    title: Debug a copy
+    context: dev
+    weight: 4
+    domain: Application Observability and Maintenance
+    prompt: |
+      Use context `dev`.
+
+      Pod `report-gen` in namespace `apps` keeps crashing. Leave it as it is, and create a **copy** of it
+      named `report-gen-debug` (same namespace) in which the container `report` runs `sleep 3600` instead
+      of its own command, so the team can look inside. Use `kubectl debug`.
+    validator:
+      checks:
+        - {type: kubeResource, kind: Pod, namespace: apps, name: report-gen-debug, path: spec.containers.0.command, equals: '["sleep","3600"]'}
+        - {type: kubeResource, kind: Pod, namespace: apps, name: report-gen-debug, path: spec.containers.0.image, equals: 'registry.internal/report-gen:1.4'}
+        - {type: kubeResource, kind: Pod, namespace: apps, name: report-gen, path: spec.containers.0.image, equals: 'registry.internal/report-gen:1.4'}
+    solution:
+      - kubectl config use-context dev
+      - kubectl -n apps debug report-gen --copy-to=report-gen-debug --container=report -- sleep 3600
+      - kubectl -n apps get pod report-gen-debug
+    explain: |
+      `--copy-to` creates a new pod from the original's spec and leaves the original alone;
+      `--container=report -- CMD` replaces that container's command. The copy has no probes and no
+      labels, so the crash, the liveness kills and Service traffic stay out of the way.
 
   - id: ckad-sim-deprecated
     title: A deprecated API

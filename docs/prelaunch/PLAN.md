@@ -1020,12 +1020,20 @@ session, M ≈ one long session, L = split if it grows. **Ask first** marks a st
 starts (the session rules: rewriting lesson content, a design token, a progress-format change). Items not planned
 here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
 
-- [ ] **172 · `kubectl debug`, `explain`, `diff`, `cp`** (CONTENT_ROADMAP 2.2 + §6; the most used command a cheatsheet
-  names that is not simulated). Ephemeral containers on the kube core (`kubectl debug -it pod --image=busybox
-  --target=…`, `debug node/…`, `--copy-to` with `--set-image`), `kubectl explain` from the kinds' schemas, `kubectl
-  diff` against the live object, `kubectl cp`. Lesson `k8s-debugging` on the DevOps Kubernetes track (prerequisite
-  `k8s-troubleshooting`), borrowed by SRE and Platform: a distroless pod with no shell, a node-level problem, a copy
-  with a different image, quiz, boss. The CKA/CKAD simulators gain one task each that needs it. M.
+- [x] **172 · `kubectl debug`, `explain`, `diff`, `cp` (2026-12-22).** CONTENT_ROADMAP 2.2 + §6. Kube core:
+  `cli/debug.ts` (ephemeral containers: `--target` shares the target's processes, PID 1 = its process line, its root
+  at `/proc/1/root`; a command's output becomes the container's log, `ephemeralContainerStatuses`; `--copy-to` with
+  `--container … -- CMD`, `--set-image`, `--share-processes`, `--same-node`, `--replace`, probes and labels dropped
+  unless `--keep-*`; `debug node/NAME` = host namespaces, tolerations, the node at `/host`, its processes), `nodefs.ts`
+  (a kubeadm node's machine files, or a synthesized kind node kept in `ks.nodeFs`: hosts, kubelet config, CRI logs
+  under `/var/log/pods`; `registryHosts` = registries resolved only through a node's `/etc/hosts`, "no such host" pulls),
+  `cli/cp.ts` (tar in the container, distroless refused), `cli/diff.ts` (dry-run admit, `diff -u -N` with
+  LIVE/MERGED paths, exit 1 on changes), `explain.ts` + `cli/explaincmd.ts` (fields, types, `-required-` and own short
+  descriptions for 10 kinds and ~60 types, `--recursive`). Images: `noShell` (distroless), `files`, `process`.
+  initialState `kubeRegistries`, `kubeNodeFiles`. Lesson 73 `k8s-debugging` (DevOps Kubernetes track, also SRE and
+  Platform; guided: no shell in the box, crashing before you can look (`--copy-to` + `kubectl cp`), know before you
+  apply (`explain` + `diff`); free: only on one node; quiz; boss "the pod that won't talk"). CKA simulator task
+  `cka-sim-debug` (19 tasks), CKAD `ckad-sim-debug-copy` (18). Tests: `kube/debug.test.ts`.
 - [ ] **173 · Interview scenarios, round 3** (CONTENT_ROADMAP §5). The three still open ("write the postmortem
   timeline", "noisy neighbour", "the bill tripled") + one for each path or tool added since step 165: Linux SysAdmin
   "the server is slow" (performance, disks), "the pipeline only fails on Jenkins", SRE "p99 doubled" (traces). 20

@@ -42,6 +42,7 @@ paths:
       - lesson: k8s-workloads
       - lesson: k8s-services-config
       - lesson: k8s-troubleshooting
+      - lesson: k8s-debugging
       - lesson: k8s-storage
       - lesson: k8s-scheduling
       - lesson: k8s-quotas

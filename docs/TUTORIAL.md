@@ -348,8 +348,8 @@ pass mark) with the change since the previous attempt.
 
 ### Exam simulators
 
-At the top of **Exams**, the **exam simulators** come closest to the real thing: CKA (18 tasks, three
-clusters, including a cluster upgrade), CKAD (17 tasks, clusters `dev` and `prod`) and CKS (14 tasks,
+At the top of **Exams**, the **exam simulators** come closest to the real thing: CKA (19 tasks, three
+clusters, including a cluster upgrade), CKAD (18 tasks, clusters `dev` and `prod`) and CKS (14 tasks,
 clusters `cks1` and `cks2`). Each is one two-hour sitting on a single workstation with several
 **clusters** in your kubeconfig (`kubectl config get-contexts`) and new tasks that are not lesson missions. Each task shows its **weight** and the
 **context** it is about: switch to it first (`kubectl config use-context cluster2`, or press *copy

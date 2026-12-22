@@ -7,8 +7,8 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-98 lessons in one library across 7 roadmaps (DevOps 72, SRE 30, Platform 39, Cloud 26, Linux 19, DevSecOps 33, ML 14);
-295 hands-on missions, 78 boss fights, 104 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
+99 lessons in one library across 7 roadmaps (DevOps 73, SRE 31, Platform 40, Cloud 26, Linux 19, DevSecOps 33, ML 14);
+299 hands-on missions, 79 boss fights, 105 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
 style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, Jenkins). Interview Mode offers authored practice interviews (14, steps 164–165) next to a replay of 3 missions you already solved.
 
@@ -32,7 +32,7 @@ Learn prose never reviewed.
 | # | Lesson | Roadmap(s) | Simulator work | Effort |
 |---|---|---|---|---|
 | 2.1 | ✅ **Distributed tracing** (OpenTelemetry spans, a trace view, latency by span; step 171, lesson `sre-tracing`: Tempo, TraceQL, the OpenTelemetry Collector) | SRE, DevOps observability | new `obs/traces.ts` model next to metrics/logs + a Tempo/Jaeger-like page in the browser | M |
-| 2.2 | **`kubectl debug` / `explain` / ephemeral containers** | DevOps, SRE, CKA/CKAD | small: kube core already has pods/exec | S |
+| 2.2 | ✅ **`kubectl debug` / `explain` / ephemeral containers** (step 172, lesson `k8s-debugging`; also `kubectl diff` and `kubectl cp`, a task in the CKA and CKAD simulators) | DevOps, SRE, CKA/CKAD | small: kube core already has pods/exec | S |
 | 2.3 | ✅ **Policy as code** (Kyverno; step 166, lesson `policy-as-code`) | Platform, DevSecOps | `sim/kyverno/` on the VAP admission hook; Gatekeeper not simulated | M |
 | 2.4 | **certbot for nginx** (HTTP-01 against the simulated Let's Encrypt) | DevOps Linux/web | reuse cert-manager's ACME + nginx TLS | S |
 | 2.5 | **Redis** (cache, persistence, eviction) | DevOps, DBRE | new small server like `pg/` | M |
@@ -87,7 +87,7 @@ Effort: M for the engine and the first 6, then S per scenario. This is the most 
   Node 20 reached end of life in April 2026. The offline image catalog and the expected outputs change with it.
 - **Quote `$(...)` and `$VAR`** in Learn examples when those lessons are next edited (ShellCheck SC2046/SC2086;
   `docs/prelaunch/accuracy-report.md` lists them).
-- **`kubectl debug`** is the most useful command a cheatsheet mentions that is not simulated (CKA/CKAD material).
+- ~~**`kubectl debug`** is the most useful command a cheatsheet mentions that is not simulated~~ ✅ step 172.
 
 ## 7. Open gaps and larger options (the old `docs/ROADMAP.md`, assessment after step 96)
 
@@ -110,7 +110,7 @@ What is thinner, in order of impact:
 3. ~~**No cloud capstone**~~ ✅ the landing zone (step 64) and the three-tier app (step 74). Still no
    "incident week" capstone for SRE, and no practice exam drawn from the SRE or Platform lessons.
 4. **Breadth gaps a job may still ask for** (each one lesson or less): observability depth (traces;
-   ✅ dashboards: Grafana, step 79), Azure/GCP (only AWS is simulated), Redis/MongoDB, `kubectl debug`/`explain`, RAID/LUKS/NFS,
+   ✅ dashboards: Grafana, step 79), Azure/GCP (only AWS is simulated), Redis/MongoDB, ~~`kubectl debug`/`explain`~~ (✅ step 172), RAID/LUKS/NFS,
    ~~Kyverno~~ (✅ step 166; Gatekeeper not simulated), certbot for nginx.
 5. **Learn prose is untested.** The examples are replayed by the tests; the explanations are not.
 

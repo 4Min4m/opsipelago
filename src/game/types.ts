@@ -728,6 +728,13 @@ export interface InitialStateSpec {
   kubeClusters?: { context: string; workers?: number; manifests?: string }[];
   /** Extra CPU demand (millicores) on workloads, "namespace/deployment" → m (traffic for HPA missions). */
   kubeLoad?: Record<string, number>;
+  /**
+   * Private registries that nodes resolve only through their own /etc/hosts (host → IP): a node whose
+   * /etc/hosts lacks the line can't pull from it ("no such host"). Set the nodes' files with kubeNodeFiles.
+   */
+  kubeRegistries?: Record<string, string>;
+  /** Files on the cluster's nodes, node name → path → content (what `kubectl debug node/NAME` sees under /host). */
+  kubeNodeFiles?: Record<string, Record<string, string>>;
   /** MLflow tracking servers on the network ("host:port", e.g. "mlflow.internal:5000"), empty at the start. */
   mlflow?: { servers: string[] };
   /** Generated CSV datasets (a customer-churn table): path, rows, seed, rows with a missing value, drift. */

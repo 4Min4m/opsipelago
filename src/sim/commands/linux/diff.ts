@@ -43,7 +43,7 @@ function normal(ops: Op[]): string {
   return out;
 }
 
-function unified(ops: Op[], context: number): string {
+export function unified(ops: Op[], context: number): string {
   let out = '';
   const changed = ops.map((o) => o.kind !== '=');
   for (let k = 0; k < ops.length; ) {

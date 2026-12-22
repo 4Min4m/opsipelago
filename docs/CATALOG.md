@@ -21,14 +21,14 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 7 |
-| Lessons in the shared library | 98 |
-| Guided missions | 248 |
-| Free missions | 47 |
-| Boss fights | 78 |
-| Knowledge checks (quizzes) | 104 |
+| Lessons in the shared library | 99 |
+| Guided missions | 251 |
+| Free missions | 48 |
+| Boss fights | 79 |
+| Knowledge checks (quizzes) | 105 |
 | Capstone projects | 5 (28 stages) |
 | Practice exams | 8 |
-| Exam simulators | 3 (49 tasks) |
+| Exam simulators | 3 (51 tasks) |
 | Practice interviews | 14 |
 | Terminal commands | 240 |
 | Kubernetes kinds | 61 |
@@ -44,7 +44,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-72 lessons (72 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
+73 lessons (73 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -103,6 +103,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔗 Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
 | 🩺 Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 🔬 Debugging pods and nodes | `k8s-debugging` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 💾 Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
 | 📈 Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Quotas & limits | `k8s-quotas` | 3 guided, 1 free, 1 boss, 1 quiz |
@@ -162,7 +163,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-30 lessons (3 from its own folder, 27 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
+31 lessons (3 from its own folder, 28 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
@@ -194,6 +195,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 | 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🎛️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
 | 🎛️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Debugging pods and nodes | `k8s-debugging` | 3 guided, 1 free, 1 boss, 1 quiz |
 | ⚖️ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Quotas & limits | `k8s-quotas` | 3 guided, 1 free, 1 boss, 1 quiz |
@@ -218,7 +220,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-39 lessons (2 from its own folder, 37 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`.
+40 lessons (2 from its own folder, 38 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -247,6 +249,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🎛️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
 | 🎛️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Debugging pods and nodes | `k8s-debugging` | 3 guided, 1 free, 1 boss, 1 quiz |
 | ⚖️ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Quotas & limits | `k8s-quotas` | 3 guided, 1 free, 1 boss, 1 quiz |
@@ -540,8 +543,8 @@ Fixed task sets on kubeadm clusters, scored per task.
 
 | Simulator | Id | Modelled on | Tasks | Minutes | Pass |
 |---|---|---|---|---|---|
-| Kubernetes administrator — exam simulator | `cka-sim` | CKA | 18 | 120 | 66% |
-| Kubernetes application developer — exam simulator | `ckad-sim` | CKAD | 17 | 120 | 66% |
+| Kubernetes administrator — exam simulator | `cka-sim` | CKA | 19 | 120 | 66% |
+| Kubernetes application developer — exam simulator | `ckad-sim` | CKAD | 18 | 120 | 66% |
 | Kubernetes security specialist — exam simulator | `cks-sim` | CKS | 14 | 120 | 67% |
 
 ### Practice interviews
@@ -1045,7 +1048,7 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
 | git | `gitRepo`, `gitBranch`, `gitHead`, `gitClean`, `gitCommit`, `gitFile`, `gitHistory`, `gitTracked`, `gitRemote`, `gitStash` | `gitHosted` |
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
-| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |
+| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |
