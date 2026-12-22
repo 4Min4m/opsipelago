@@ -22,8 +22,8 @@ Everything the app contains and simulates, listed from the source itself. For ho
 |---|---|
 | Roadmaps (career paths) | 7 |
 | Lessons in the shared library | 100 |
-| Guided missions | 254 |
-| Free missions | 49 |
+| Guided missions | 266 |
+| Free missions | 55 |
 | Boss fights | 80 |
 | Knowledge checks (quizzes) | 106 |
 | Capstone projects | 5 (28 stages) |
@@ -469,23 +469,23 @@ Python and data foundations, classical machine learning, deep learning concepts,
 | Lesson | Id | Missions |
 |---|---|---|
 | 🐍 Python and data, a first taste | `ml-python-basics` | 3 guided, 1 free, 1 quiz |
-| 🔢 NumPy, arrays not loops | `ml-numpy` | 1 quiz |
-| 🐼 Tables with pandas | `ml-pandas` | 1 quiz |
+| 🔢 NumPy, arrays not loops | `ml-numpy` | 2 guided, 1 free, 1 quiz |
+| 🐼 Tables with pandas | `ml-pandas` | 2 guided, 1 free, 1 quiz |
 
 **Statistics & ML basics** — The ideas every model rests on
 
 | Lesson | Id | Missions |
 |---|---|---|
-| 📐 Statistics for ML | `ml-statistics` | 1 quiz |
+| 📐 Statistics for ML | `ml-statistics` | 2 guided, 1 free, 1 quiz |
 | 🧭 How machine learning works | `ml-concepts` | 1 quiz |
 
 **Classical ML** — scikit-learn from features to evaluation
 
 | Lesson | Id | Missions |
 |---|---|---|
-| 🌳 Models with scikit-learn | `ml-sklearn-models` | 1 quiz |
-| 🎯 Evaluation & tuning | `ml-model-evaluation` | 1 quiz |
-| 🧪 Feature engineering | `ml-feature-engineering` | 1 quiz |
+| 🌳 Models with scikit-learn | `ml-sklearn-models` | 2 guided, 1 free, 1 quiz |
+| 🎯 Evaluation & tuning | `ml-model-evaluation` | 2 guided, 1 free, 1 quiz |
+| 🧪 Feature engineering | `ml-feature-engineering` | 2 guided, 1 free, 1 quiz |
 
 **Deep learning** — Concepts and knowledge checks
 

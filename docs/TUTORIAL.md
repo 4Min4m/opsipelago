@@ -422,8 +422,8 @@ terminal can repeat. The ML lesson *MLflow in the browser* is played there.
 
 ### Notebook missions
 
-Some lessons (the ML Engineer roadmap) use a **notebook** instead of a terminal: real Python runs in your
-browser. Type code in a cell and press **Shift+Enter** (run and go to the next cell) or **Ctrl+Enter** (run
+Some lessons (the ML Engineer roadmap: Python basics, NumPy, pandas, statistics, scikit-learn models, evaluation and
+feature engineering) use a **notebook** instead of a terminal: real Python runs in your browser. Type code in a cell and press **Shift+Enter** (run and go to the next cell) or **Ctrl+Enter** (run
 and stay); Tab indents. Variables live on between cells, the value of a cell's last line is shown, pandas
 tables are drawn as tables and matplotlib figures as images. The first notebook takes a few seconds to
 start Python; packages (numpy, pandas, scikit-learn, matplotlib) load the first time a cell imports them.

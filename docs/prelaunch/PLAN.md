@@ -1093,10 +1093,21 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   tonight's run scored lower (compare), quiz, boss "the champion nobody validated" (register the never-registered best
   run as version 4, move the alias, approve/reject tags). Sandbox preset `mlflow`. Tests: `ml/web.test.ts`, the preset,
   e2e `lessons.e2e.ts` (first mission + boss). The light catalog budget in `catalog.test.ts` is now 60 000 characters.
-- [ ] **176 · ML Engineer part 2, notebook missions** (CONTENT_ROADMAP 1.5, first half). Notebook missions for the
-  theory lessons (`numpy`, `pandas`, `statistics`, `sklearn-models`, `model-evaluation`, `feature-engineering`),
-  with `pyCheck` checks. **Ask first:** this turns theory-only lessons into hands-on ones, which gives each a
-  prerequisite and changes what unlocks when; the theory text stays. L (split by lesson if needed).
+- [x] **176 · ML Engineer part 2, notebook missions** (CONTENT_ROADMAP 1.5, first half; 2026-12-22; the owner said
+  start after the ask). 18 notebook missions with `pyCheck` checks, three per lesson (two guided before the existing
+  knowledge check, one free after it); theory text and quizzes unchanged. NumPy: standardise columns by broadcasting,
+  boolean masks, a linear model's predictions and MSE by hand. pandas: de-duplicate then fill with the median (the
+  order changes the median), a left join with an unmatched customer, weekday features from timestamps. Statistics:
+  mean vs median with an outlier, a two-proportion z-test (`math.erfc`, no SciPy import), Bayes' rule for a "95 %"
+  fraud screen checked by simulation. scikit-learn models (breast cancer, stratified split): a DummyClassifier
+  baseline vs a scaled LogisticRegression Pipeline, a deep vs a depth-4 tree, a random forest and its top feature.
+  Evaluation: a confusion matrix by hand, 5-fold cross-validation then one test score, the highest threshold with
+  recall ≥ 0.9. Feature engineering: one-hot vs ordinal, a median imputer fitted on the training data only, a
+  ColumnTransformer pipeline with missing values and an unseen category. Prerequisites form a tree (fewest new locks):
+  NumPy, pandas and scikit-learn models ← `ml-python-basics`; statistics ← NumPy; evaluation and feature engineering ←
+  scikit-learn models. The ML "Start here": the LLM path adds `ml-sklearn-models` before evaluation; the intro and
+  "how it works" say which lessons have notebooks and that their quizzes open with the lesson. Every expected value
+  was computed with the self-hosted Pyodide; `notebooks.test.ts` plays all 18. The light catalog budget is 63 000.
 - [ ] **177 · MLOps capstone** (CONTENT_ROADMAP 1.5, second half): train → track in MLflow → register → serve in a
   container → a drift alert in Prometheus → retrain and promote, on one machine. M.
 - [ ] **178 · PostgreSQL depth** (simulator only; CONTENT_ROADMAP §7.2). `JOIN`, `GROUP BY`/`HAVING`, aliases,

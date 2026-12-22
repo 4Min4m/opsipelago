@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-22** · [post] **Hands-on machine learning**: six ML Engineer lessons that were reading and a quiz now
+  have notebook missions in real Python: NumPy (broadcasting, masks, a linear model by hand), pandas (cleaning,
+  joins, date features), statistics (mean vs median, an A/B test, why a "95 % accurate" fraud check is mostly wrong),
+  scikit-learn models (baselines, overfitting trees, a random forest), evaluation (precision and recall, cross-
+  validation, picking a threshold) and feature engineering (encoding, leak-free imputing, one pipeline for mixed
+  columns). 18 new missions; these lessons now open after "Python and data, a first taste".
 - **2026-12-22** · [post] **MLflow in the browser**: the ninth simulated console, Experiment Tracking (simulated
   MLflow), opens from the 🌐 Browser wherever a tracking server runs. Sort and filter an experiment's runs, open a
   run's parameters, metrics and artifacts, compare runs side by side, register a model and move its `@champion` alias,

@@ -1,7 +1,7 @@
 id: ml-sklearn-models
 title: Models with scikit-learn
 branch: sklearn-models
-prerequisites: []
+prerequisites: [ml-python-basics]
 sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: scikit-learn — getting started
@@ -28,6 +28,105 @@ theory: |
   saved and served as one object (`joblib.dump`). Tree models don't need scaling; distance- and
   gradient-based ones do.
 missions:
+  - id: sk-baseline
+    title: Beat the baseline
+    type: guided
+    prompt: |
+      The breast cancer dataset: 569 tumours, 30 measurements each, labelled malignant or benign. The
+      split is ready (25 % held out, stratified).
+
+      **Score a `DummyClassifier` (it always predicts the most common class) as `baseline_score`, then
+      build `model`: a Pipeline of `StandardScaler` and `LogisticRegression`, fitted on the training set,
+      and its test accuracy `model_score`.**
+    notebook:
+      packages: [scikit-learn]
+      setup: &cancer |
+        from sklearn.datasets import load_breast_cancer
+        from sklearn.model_selection import train_test_split
+        data = load_breast_cancer()
+        X, y = data.data, data.target
+        feature_names = list(data.feature_names)
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+      cells:
+        - |
+          from sklearn.dummy import DummyClassifier
+          from sklearn.pipeline import make_pipeline
+          from sklearn.preprocessing import StandardScaler
+          from sklearn.linear_model import LogisticRegression
+    hints:
+      - text: "`DummyClassifier().fit(X_train, y_train).score(X_test, y_test)`."
+        cost: 5
+      - text: "`make_pipeline(StandardScaler(), LogisticRegression())`, then `.fit(...)` and `.score(...)`."
+        cost: 10
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "abs(baseline_score - 90 / 143) < 1e-9"
+          message: "`baseline_score` should be a DummyClassifier's accuracy on the test set."
+        - type: pyCheck
+          expr: "type(model).__name__ == 'Pipeline' and type(model.steps[0][1]).__name__ == 'StandardScaler'"
+          message: "`model` should be a Pipeline that starts with a StandardScaler."
+        - type: pyCheck
+          expr: "model_score > 0.97 and abs(model_score - model.score(X_test, y_test)) < 1e-9"
+          message: "`model_score` should be the fitted pipeline's test accuracy."
+    xp: 40
+    par: 3
+    solution:
+      - |
+        from sklearn.dummy import DummyClassifier
+        from sklearn.pipeline import make_pipeline
+        from sklearn.preprocessing import StandardScaler
+        from sklearn.linear_model import LogisticRegression
+        baseline_score = DummyClassifier().fit(X_train, y_train).score(X_test, y_test)
+        model = make_pipeline(StandardScaler(), LogisticRegression()).fit(X_train, y_train)
+        model_score = model.score(X_test, y_test)
+        baseline_score, model_score
+    explain: |
+      63 % accuracy comes for free by always saying "benign": that is the bar. Without the scaler the
+      solver stops before converging (a warning, and a lower score); in a Pipeline the scaler is fitted on
+      the training rows only.
+
+  - id: sk-tree-depth
+    title: A tree that memorises
+    type: guided
+    prompt: |
+      Decision trees grow until every training example is right — unless you stop them.
+
+      **Fit `deep`, a `DecisionTreeClassifier(random_state=0)` with no depth limit, and `shallow`, the
+      same with `max_depth=4`.** Compare their training and test accuracy: which one generalises?
+    notebook:
+      packages: [scikit-learn]
+      setup: *cancer
+      cells:
+        - |
+          from sklearn.tree import DecisionTreeClassifier
+    hints:
+      - text: "`DecisionTreeClassifier(random_state=0).fit(X_train, y_train)`; `max_depth=4` for the second."
+        cost: 5
+      - text: "Print `tree.score(X_train, y_train)` and `tree.score(X_test, y_test)` for both."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "deep.get_depth() > 4 and deep.score(X_train, y_train) == 1.0"
+          message: "`deep` should be a tree with no depth limit, fitted on the training set (it gets every training row right)."
+        - type: pyCheck
+          expr: "shallow.get_depth() <= 4 and shallow.score(X_test, y_test) > deep.score(X_test, y_test)"
+          message: "`shallow` should be limited to `max_depth=4` and fitted on the training set."
+    xp: 40
+    par: 3
+    solution:
+      - |
+        from sklearn.tree import DecisionTreeClassifier
+        deep = DecisionTreeClassifier(random_state=0).fit(X_train, y_train)
+        shallow = DecisionTreeClassifier(max_depth=4, random_state=0).fit(X_train, y_train)
+        for name, t in [('deep', deep), ('shallow', shallow)]:
+            print(name, t.get_depth(), t.score(X_train, y_train), round(t.score(X_test, y_test), 3))
+    explain: |
+      The deep tree is perfect on training data (100 %) and worse on new data (93.7 %): it learned the
+      noise. Four levels give up a little training accuracy and do better on the test set (95.1 %) —
+      overfitting, seen in two numbers.
+
   - id: ml-sklearn-check
     title: "Knowledge check: scikit-learn models"
     type: quiz
@@ -56,3 +155,39 @@ missions:
         prompt: A random forest reduces overfitting compared with one deep tree mainly by…
         options: ["Averaging many trees trained on different bootstrap samples and feature subsets", "Using fewer features", "Pruning every tree to depth 1", "Scaling the features"]
         answer: 0
+
+  - id: sk-forest
+    title: A forest, and what it looks at
+    type: free
+    prompt: |
+      **Train `model`, a `RandomForestClassifier` (`random_state=0`), with a test accuracy `accuracy`
+      above 0.95, and set `top_feature` to the name of the feature the forest found most important.**
+      The names are in `feature_names`.
+    notebook:
+      packages: [scikit-learn]
+      setup: *cancer
+      cells:
+        - |
+          from sklearn.ensemble import RandomForestClassifier
+    hints: []
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "type(model).__name__ == 'RandomForestClassifier' and accuracy > 0.95 and abs(accuracy - model.score(X_test, y_test)) < 1e-9"
+          message: "`model` should be a fitted RandomForestClassifier and `accuracy` its test accuracy, above 0.95."
+        - type: pyCheck
+          expr: "top_feature == feature_names[model.feature_importances_.argmax()]"
+          message: "`top_feature` should be the name with the largest `model.feature_importances_`."
+    xp: 70
+    par: 2
+    solution:
+      - |
+        from sklearn.ensemble import RandomForestClassifier
+        model = RandomForestClassifier(random_state=0).fit(X_train, y_train)
+        accuracy = model.score(X_test, y_test)
+        top_feature = feature_names[model.feature_importances_.argmax()]
+        accuracy, top_feature
+    explain: |
+      A forest averages many trees grown on resampled data, so it overfits far less than one deep tree
+      and needs no scaling. `feature_importances_` shows what it relies on — a quick sanity check that
+      the model looks at sensible features and not at a leak.

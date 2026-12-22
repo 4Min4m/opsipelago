@@ -1,7 +1,7 @@
 id: ml-model-evaluation
 title: Evaluation & tuning
 branch: model-evaluation
-prerequisites: []
+prerequisites: [ml-sklearn-models]
 sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: scikit-learn — model evaluation
@@ -30,6 +30,109 @@ theory: |
   training set; the test set is used once at the end. Compare against a baseline and look at errors, not
   just one number.
 missions:
+  - id: eval-confusion
+    title: Precision and recall by hand
+    type: guided
+    prompt: |
+      A fraud model's predictions `pred` for 20 payments, and the truth `y_true` (1 = fraud).
+
+      **Count `tp`, `fp`, `fn` and `tn`, then compute `accuracy`, `precision`, `recall` and `f1`.**
+    notebook:
+      packages: [numpy]
+      setup: |
+        import numpy as np
+        y_true = np.array([1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        pred   = np.array([1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+      cells:
+        - |
+          tp = int(((pred == 1) & (y_true == 1)).sum())
+          tp
+    hints:
+      - text: "A false positive is `pred == 1` where `y_true == 0`; a false negative the other way round."
+        cost: 5
+      - text: "precision = tp / (tp + fp), recall = tp / (tp + fn), f1 = 2·p·r / (p + r)."
+        cost: 10
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "(tp, fp, fn, tn) == (6, 2, 3, 9)"
+          message: "Count the four cells of the confusion matrix: tp, fp, fn, tn."
+        - type: pyCheck
+          expr: "abs(accuracy - 0.75) < 1e-9 and abs(precision - 0.75) < 1e-9 and abs(recall - 2 / 3) < 1e-9"
+          message: "`accuracy`, `precision` and `recall` follow from the four counts."
+        - type: pyCheck
+          expr: "abs(f1 - 12 / 17) < 1e-9"
+          message: "`f1` is the harmonic mean of precision and recall."
+    xp: 35
+    par: 3
+    solution:
+      - |
+        tp = int(((pred == 1) & (y_true == 1)).sum())
+        fp = int(((pred == 1) & (y_true == 0)).sum())
+        fn = int(((pred == 0) & (y_true == 1)).sum())
+        tn = int(((pred == 0) & (y_true == 0)).sum())
+        accuracy = (tp + tn) / len(y_true)
+        precision = tp / (tp + fp)
+        recall = tp / (tp + fn)
+        f1 = 2 * precision * recall / (precision + recall)
+        accuracy, precision, recall, f1
+    explain: |
+      The model catches two thirds of the fraud (recall) and is right three times in four when it flags
+      (precision). `sklearn.metrics` has `confusion_matrix`, `precision_score`, `recall_score` and
+      `f1_score` for the same numbers.
+
+  - id: eval-cv
+    title: Cross-validate, then test once
+    type: guided
+    prompt: |
+      One test score depends on which rows landed in the test set.
+
+      **Compute `cv_scores`, the 5-fold cross-validation accuracies of `pipe` on the training set, and
+      `cv_mean`, their mean. Only then fit `pipe` on the whole training set and put its accuracy on the
+      held-out test set in `test_score`.**
+    notebook:
+      packages: [scikit-learn]
+      setup: &cancer |
+        from sklearn.datasets import load_breast_cancer
+        from sklearn.model_selection import train_test_split
+        from sklearn.pipeline import make_pipeline
+        from sklearn.preprocessing import StandardScaler
+        from sklearn.linear_model import LogisticRegression
+        X, y = load_breast_cancer(return_X_y=True)
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+        pipe = make_pipeline(StandardScaler(), LogisticRegression())
+      cells:
+        - |
+          from sklearn.model_selection import cross_val_score
+    hints:
+      - text: "`cross_val_score(pipe, X_train, y_train, cv=5)` returns five accuracies."
+        cost: 5
+      - text: "`pipe.fit(X_train, y_train).score(X_test, y_test)` for the final number."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "len(cv_scores) == 5 and abs(cv_mean - 0.969466484268) < 1e-6"
+          message: "`cv_scores` should be the 5-fold scores of `pipe` on the training set, `cv_mean` their mean."
+        - type: pyCheck
+          expr: "abs(test_score - 0.986013986014) < 1e-6"
+          message: "`test_score` should be `pipe`'s accuracy on the test set, after fitting on the whole training set."
+    xp: 40
+    par: 3
+    solution:
+      - |
+        from sklearn.model_selection import cross_val_score
+        cv_scores = cross_val_score(pipe, X_train, y_train, cv=5)
+        cv_mean = cv_scores.mean()
+        cv_scores.round(3), cv_mean
+      - |
+        test_score = pipe.fit(X_train, y_train).score(X_test, y_test)
+        test_score
+    explain: |
+      The five folds range from 95 % to 98 %: that spread is how much one split can mislead. Model and
+      hyperparameter choices are made on the cross-validation mean; the test set is used once, at the
+      end, so it stays an honest estimate.
+
   - id: ml-evaluation-check
     title: "Knowledge check: evaluation"
     type: quiz
@@ -57,3 +160,49 @@ missions:
         prompt: "R² = 0 for a regression model means…"
         options: ["It is no better than always predicting the mean", "It is perfect", "It predicts zero for everything", "It overfits"]
         answer: 0
+
+  - id: eval-threshold
+    title: Pick the threshold
+    type: free
+    prompt: |
+      The fraud team must catch at least 90 % of fraud. `proba` holds a model's fraud probabilities for
+      30 payments and `y_true` the truth. A payment is flagged when `proba >= threshold`.
+
+      **Set `threshold` to the highest value that still gives a recall of at least 0.9, and
+      `precision_at` to the precision at that threshold.** (The default of 0.5 catches far fewer.)
+    notebook:
+      packages: [numpy]
+      setup: |
+        import numpy as np
+        proba = np.array([0.95, 0.9, 0.85, 0.8, 0.7, 0.6, 0.45, 0.35, 0.3, 0.15,
+                          0.88, 0.75, 0.65, 0.55, 0.5, 0.4, 0.33, 0.25, 0.2, 0.18,
+                          0.12, 0.1, 0.08, 0.07, 0.05, 0.04, 0.03, 0.02, 0.01, 0.01])
+        y_true = np.array([1] * 10 + [0] * 20)
+      cells:
+        - |
+          flagged = proba >= 0.5
+          recall_at_half = (flagged & (y_true == 1)).sum() / (y_true == 1).sum()
+          recall_at_half
+    hints: []
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "abs(threshold - 0.3) < 1e-9"
+          message: "`threshold` should be the highest value that still flags at least 9 of the 10 fraud cases."
+        - type: pyCheck
+          expr: "abs(precision_at - 9 / 16) < 1e-9"
+          message: "`precision_at` should be the share of flagged payments that are fraud at that threshold."
+    xp: 70
+    par: 3
+    solution:
+      - |
+        def recall(t):
+            return ((proba >= t) & (y_true == 1)).sum() / (y_true == 1).sum()
+        threshold = max(t for t in proba if recall(t) >= 0.9)
+        flagged = proba >= threshold
+        precision_at = (flagged & (y_true == 1)).sum() / flagged.sum()
+        threshold, precision_at
+    explain: |
+      Lowering the threshold from 0.5 to 0.3 lifts recall from 0.6 to 0.9 and costs precision: 16 flags,
+      9 of them fraud. The threshold is a business decision — the cost of a missed fraud against the cost
+      of checking an honest payment — not a property of the model.
