@@ -68,6 +68,8 @@ paths:
         note: Distributed tracing — spans in Tempo, TraceQL, the OpenTelemetry Collector, and a slowdown sampling hid.
       - lesson: sre-slos
         note: The heart of the role — SLIs, recording rules, burn-rate alerts and error budgets.
+      - exam: observability
+        note: Metrics, logs, traces and alerting, timed — hands-on tasks and multiple-choice questions.
       - lesson: security
       - lesson: incident-response
       - lesson: sre-oncall

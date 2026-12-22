@@ -1,6 +1,7 @@
 import { APP_NAME } from '../../config/site';
 import type { BadgeDef } from '../../game/badges';
-import type { ExamDef, ExamResult } from '../../game/exams';
+import { taskKey, type ExamDef, type ExamResult } from '../../game/exams';
+import { Markdown } from '../Markdown';
 import type { Roadmap } from '../../game/roadmaps';
 import type { LessonMeta } from '../../game/types';
 import { Button } from '../components/Button';
@@ -47,7 +48,7 @@ export function ExamReport({ def, result, xp, badges, roadmap, lessons, onRetry 
           <br />
           time {usedText(result.elapsedMs)} of {usedText(def.minutes * 60_000)}
           <br />
-          {correct} of {result.tasks.length} tasks correct
+          {correct} of {result.tasks.length} {def.questions ? 'tasks and questions' : 'tasks'} correct
         </p>
       </div>
       {(xp > 0 || badges.length > 0) && (
@@ -111,19 +112,19 @@ export function ExamReport({ def, result, xp, badges, roadmap, lessons, onRetry 
 
       <section className="ex-tasks" aria-labelledby="ex-tasks">
         <h2 id="ex-tasks" className="ex-section__title">
-          Tasks
+          {def.questions ? 'Tasks and questions' : 'Tasks'}
         </h2>
         <ol className="ex-tasks__list">
           {result.tasks.map((t) => {
             const full = t.fraction === 1;
             return (
-              <li key={t.missionId}>
+              <li key={taskKey(t)}>
                 <span className={`xs-mark ${full ? 'ok' : t.fraction > 0 ? 'part' : 'none'}`} aria-label={full ? 'correct' : t.fraction > 0 ? 'partly correct' : 'not correct'}>
                   {full ? '✓' : t.fraction > 0 ? '◐' : '✕'}
                 </span>
-                <span className="ex-tasks__name">{t.title}</span>
+                {t.question === undefined ? <span className="ex-tasks__name">{t.title}</span> : <Markdown className="ex-tasks__name ex-tasks__q" text={t.title} />}
                 <span className="xs-review__meta">
-                  {branchTitle(t.branch)} · {t.passed}/{t.total} requirements · {Math.round(t.fraction * 100)}%
+                  {branchTitle(t.branch)} · {t.question === undefined ? `${t.passed}/${t.total} requirements · ${Math.round(t.fraction * 100)}%` : `question · ${full ? 'right' : 'wrong'}`}
                   {t.guardsBroken > 0 && ' · broke something it had to keep (half credit)'}
                 </span>
               </li>

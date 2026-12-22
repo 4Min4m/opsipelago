@@ -27,7 +27,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Boss fights | 83 |
 | Knowledge checks (quizzes) | 109 |
 | Capstone projects | 7 (38 stages) |
-| Practice exams | 8 |
+| Practice exams | 9 |
 | Exam simulators | 4 (69 tasks) |
 | Practice interviews | 21 |
 | Terminal commands | 245 |
@@ -44,7 +44,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-73 lessons (73 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `lfcs-sim`.
+73 lessons (73 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -163,7 +163,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-31 lessons (3 from its own folder, 28 borrowed from the shared library). Projects: `incident-week`, `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
+31 lessons (3 from its own folder, 28 borrowed from the shared library). Projects: `incident-week`, `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `observability`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
@@ -607,6 +607,7 @@ Timed, no hints, tasks drawn from the lessons of the listed branches.
 | AWS operations | `aws` | AWS SAA / DevOps Engineer | 4 | 25 | 72% |
 | Site reliability engineering | `sre-practice` | hands-on SRE interviews | 6 | 45 | 66% |
 | Platform engineering | `platform-practice` | hands-on platform engineering interviews | 6 | 45 | 66% |
+| Observability | `observability` | hands-on observability interviews | 5 | 45 | 66% |
 
 ### Exam simulators
 

@@ -47,6 +47,22 @@
 .ex-chip.is-opened { color: var(--dq-text); background: var(--dq-surface); }
 .ex-chip.is-flagged { border-color: var(--dq-warning); }
 .ex-chip[aria-selected='true'] { color: var(--dq-text); border-color: var(--dq-warning); background: color-mix(in srgb, var(--dq-warning) 14%, var(--dq-bg)); }
+.ex-chip.is-question { border-style: dashed; }
+.ex-chip.is-question[aria-selected='true'], .ex-chip.is-question.is-flagged { border-style: solid; }
+/* A multiple-choice question (step 182): the quiz's option look, without feedback while the clock runs. */
+.ex-options { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
+.ex-option {
+  display: flex; gap: 12px; align-items: flex-start; min-height: var(--dq-touch-min); box-sizing: border-box;
+  padding: 10px 14px; border: var(--dq-border-width) solid var(--dq-border-input); border-radius: var(--dq-radius-md);
+  background: var(--dq-bg); color: var(--dq-text); font-size: 15px; cursor: pointer;
+}
+.ex-option:hover { border-color: var(--dq-info); }
+.ex-option:focus-within { outline: 2px solid var(--dq-info); outline-offset: 2px; }
+.ex-option.is-on { border-color: var(--dq-info); background: color-mix(in srgb, var(--dq-info) 12%, var(--dq-bg)); }
+.ex-option input { margin: 4px 0 0; accent-color: var(--dq-info); flex: none; }
+.ex-option .md p { margin: 0; }
+.ex-option code { font-family: var(--dq-font-mono); }
+.ex-noterm { margin: auto; padding: 24px; max-width: 32ch; text-align: center; color: var(--dq-text-2); }
 .ex-sit__nav { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 4px; }
 .ex-sit__nav .dq-btn { width: 100%; }
 
@@ -62,6 +78,7 @@
   border: var(--dq-border-width) solid var(--dq-border); border-radius: var(--dq-radius-md); background: var(--dq-surface);
 }
 .ex-tasks__name { font-weight: 600; }
+.ex-tasks__q p { margin: 0; }
 
 /* A record's trend line (Exams list, intros, reports). */
 .exam-history { display: flex; align-items: center; gap: 10px; margin: 2px 0; }

@@ -16,9 +16,9 @@ function recordLine(r: ExamRecord | undefined): string {
 }
 
 /** "18 tasks · 2:00 hours · pass 66%". */
-function factsLine(tasks: number, minutes: number, pass: number): string {
+function factsLine(tasks: number, minutes: number, pass: number, questions = 0): string {
   const d = durationFact(minutes);
-  return `${tasks} tasks · ${d.value} ${d.label} · pass ${pass}%`;
+  return `${tasks} tasks${questions ? ` + ${questions} questions` : ''} · ${d.value} ${d.label} · pass ${pass}%`;
 }
 
 /** The exam simulators and practice exams of the active roadmap, with the learner's record on each. */
@@ -80,7 +80,7 @@ export function ExamList() {
                 <p className="xs-eyebrow">Modelled on {e.modelledOn}</p>
                 <h3 className="ex-card__title">{e.title}</h3>
                 <p className="ex-card__text">{e.description}</p>
-                <p className="ex-card__facts">{factsLine(Math.min(e.tasks, available), e.minutes, e.passPercent)}</p>
+                <p className="ex-card__facts">{factsLine(Math.min(e.tasks, available), e.minutes, e.passPercent, e.questions)}</p>
                 <p className="ex-card__record">{recordLine(r)}</p>
                 <ExamHistory record={r} passPercent={e.passPercent} />
                 <Button

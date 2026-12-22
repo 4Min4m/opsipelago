@@ -47,6 +47,7 @@ const DEVOPS: Roadmap = {
   icon: '⚙',
   description: 'Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.',
   examSims: ['lfcs-sim'],
+  exams: ['observability'],
   tracks: [
     { id: 'theory', title: 'Theory & interviews', description: 'Knowledge checks on the ideas behind the tools. Open any time.' },
     { id: 'linux', title: 'Linux', description: 'Hands-on in the simulated terminal' },

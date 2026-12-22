@@ -49,6 +49,38 @@ test('the SRE path has its own practice exam, whose weak areas open lessons from
   await expect(page.locator('.ex-next__list li button')).toHaveCount(6);
 });
 
+test('the observability exam: hands-on tasks, then multiple-choice questions with no machine (step 182) @phone', async ({ page }) => {
+  await page.goto('/exams');
+  await expect(page.locator('.ex-card').filter({ hasText: 'Observability' })).toContainText('5 tasks + 10 questions');
+  await page.goto('/exams/observability');
+  await expect(page.getByRole('list', { name: 'This exam' })).toContainText('10 questions');
+  await page.getByRole('button', { name: 'Start the exam' }).click();
+  await expect(page.locator('.xs-timer')).toHaveText(/^00:4\d:\d\d$/, { timeout: 60_000 });
+  await expect(page.locator('.xs-task__meta')).toHaveText('Task 1 of 5');
+  await expect(page.locator('.ex-chip')).toHaveCount(15);
+  await page.getByRole('tab', { name: '6', exact: true }).click();
+  await expect(page.locator('.xs-task__meta')).toHaveText('Question 1 of 10');
+  await expect(page.locator('.ex-noterm')).toHaveCount(1);
+  const options = page.locator('.ex-option input');
+  await options.first().check();
+  await expect(options.first()).toBeChecked();
+  await expect(page.getByRole('tab', { name: '6', exact: true })).toHaveClass(/is-opened/);
+  // The answer is kept when you move on and come back.
+  await page.getByRole('button', { name: 'Next →' }).click();
+  await expect(page.locator('.xs-task__meta')).toHaveText('Question 2 of 10');
+  await page.getByRole('button', { name: '← Prev' }).click();
+  await expect(page.locator('.ex-option input').first()).toBeChecked();
+
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Finish and score?' });
+  await expect(confirm).toContainText('4 tasks were never opened. 9 questions are not answered.');
+  await confirm.getByRole('button', { name: 'Yes, finish and score' }).click();
+  await expect(page.getByRole('heading', { name: 'Tasks and questions' })).toBeVisible();
+  await expect(page.getByText(/of 15 tasks and questions correct/)).toBeVisible();
+  await expect(page.locator('.ex-tasks__list li')).toHaveCount(15);
+  await expect(page.locator('.ex-tasks__list li').filter({ hasText: /question · (right|wrong)/ })).toHaveCount(10);
+});
+
 test('a project: the stages and the restart dialog keep the machine on Keep @phone', async ({ page }) => {
   await page.goto('/projects');
   await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();

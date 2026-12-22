@@ -5,7 +5,7 @@
  * imports) so the app shell can list exams; scoring a task against its machine is in `examScore.ts`.
  */
 import { findRoadmap, RoadmapId } from './roadmaps';
-import type { LessonMeta } from './types';
+import type { LessonMeta, Mission, Question } from './types';
 
 export interface ExamDef {
   id: string;
@@ -19,6 +19,16 @@ export interface ExamDef {
   /** Branches the tasks come from: the exam's domains. */
   branches: string[];
   tasks: number;
+  /**
+   * Multiple-choice questions added to the hands-on tasks (step 182): drawn from the knowledge checks (quiz missions)
+   * of the exam's branches, web-UI lessons included, since a question needs no machine.
+   */
+  questions?: number;
+  /**
+   * Missions of web-UI lessons that are played in the terminal all the same: they join the pool although their
+   * lesson is in `WEB_UI_LESSONS`.
+   */
+  webMissions?: string[];
   minutes: number;
   passPercent: number;
   /** XP for a perfect score; improving your best score earns the difference. */
@@ -124,6 +134,21 @@ export const EXAMS: ExamDef[] = [
     passPercent: 66,
     xp: 220,
   },
+  {
+    id: 'observability',
+    roadmap: 'sre',
+    title: 'Observability',
+    modelledOn: 'hands-on observability interviews',
+    interviews: true,
+    description: 'PromQL and LogQL queries, alerting and recording rules, burn-rate alerts and error budgets, TraceQL and the OpenTelemetry Collector. Hands-on tasks and multiple-choice questions.',
+    branches: ['sre-observability', 'slo-error-budgets', 'sre-tracing'],
+    tasks: 5,
+    questions: 10,
+    webMissions: ['tr-traceql', 'tr-collector', 'tr-logs'],
+    minutes: 45,
+    passPercent: 66,
+    xp: 200,
+  },
 ];
 
 /**
@@ -144,8 +169,21 @@ export interface ExamTask {
   missionId: string;
   title: string;
   branch: string;
-  /** Share of the exam score: the mission's XP. */
+  /** Share of the exam score: the mission's XP (a question: `QUESTION_WEIGHT`). */
   weight: number;
+  /** A multiple-choice question: its index in the quiz mission `missionId` (no machine). */
+  question?: number;
+}
+
+/** A question's share of the score, against hands-on tasks worth their mission's XP (40–150). */
+export const QUESTION_WEIGHT = 12;
+
+/** The lessons of one of the exam's branches (`withWebUi`: web-UI lessons too). */
+function branchLessons(def: ExamDef, b: string, lessons: LessonMeta[], withWebUi: boolean): LessonMeta[] {
+  const listed = findRoadmap(def.roadmap).branches.find((x) => x.id === b)?.lessons;
+  return listed
+    ? lessons.filter((l) => listed.includes(l.id) && (withWebUi || !WEB_UI_LESSONS.includes(l.id)))
+    : lessons.filter((l) => (l.roadmap ?? 'devops') === def.roadmap && l.branch === b);
 }
 
 /**
@@ -154,15 +192,26 @@ export interface ExamTask {
  * of the exam's own folder in it. A task's branch is the exam's domain.
  */
 export function examPool(def: ExamDef, lessons: LessonMeta[]): ExamTask[] {
-  const roadmap = findRoadmap(def.roadmap);
-  return def.branches.flatMap((b) => {
-    const listed = roadmap.branches.find((x) => x.id === b)?.lessons;
-    const inBranch = listed
-      ? lessons.filter((l) => listed.includes(l.id) && !WEB_UI_LESSONS.includes(l.id))
-      : lessons.filter((l) => (l.roadmap ?? 'devops') === def.roadmap && l.branch === b);
-    return inBranch.flatMap((l) => l.missions.filter((m) => m.type !== 'quiz').map((m) => ({ missionId: m.id, title: m.title, branch: b, weight: m.xp })));
-  });
+  const web = def.webMissions ?? [];
+  return def.branches.flatMap((b) =>
+    branchLessons(def, b, lessons, web.length > 0).flatMap((l) =>
+      l.missions
+        .filter((m) => m.type !== 'quiz' && (!WEB_UI_LESSONS.includes(l.id) || web.includes(m.id)))
+        .map((m) => ({ missionId: m.id, title: m.title, branch: b, weight: m.xp })),
+    ),
+  );
 }
+
+/** The knowledge checks the exam's questions come from, with their branch (the domain). */
+export function quizPool(def: ExamDef, lessons: LessonMeta[]): { missionId: string; branch: string }[] {
+  if (!def.questions) return [];
+  return def.branches.flatMap((b) =>
+    branchLessons(def, b, lessons, true).flatMap((l) => l.missions.filter((m) => m.type === 'quiz').map((m) => ({ missionId: m.id, branch: b }))),
+  );
+}
+
+/** Questions an exam can ask: one right answer, or several (no typed or ordered answers). */
+export const isChoice = (q: Question): q is Extract<Question, { kind: 'single' | 'multi' }> => q.kind === 'single' || q.kind === 'multi';
 
 /** Deterministic random numbers (mulberry32), so a seed always gives the same exam. */
 function rng(seed: number): () => number {
@@ -188,12 +237,29 @@ function shuffle<T>(items: T[], rand: () => number): T[] {
 /** Draw the tasks of one sitting: spread over the domains (one from each before a second from any). */
 export function pickExam(def: ExamDef, lessons: LessonMeta[], seed: number): ExamTask[] {
   const rand = rng(seed);
-  const byBranch = shuffle(def.branches, rand).map((b) => shuffle(examPool(def, lessons).filter((t) => t.branch === b), rand));
+  return spread(def, examPool(def, lessons), def.tasks, rand);
+}
+
+/** `n` items, one from each domain (in a shuffled order) before a second from any. */
+function spread(def: ExamDef, items: ExamTask[], n: number, rand: () => number): ExamTask[] {
+  const byBranch = shuffle(def.branches, rand).map((b) => shuffle(items.filter((t) => t.branch === b), rand));
   const picked: ExamTask[] = [];
-  for (let round = 0; picked.length < def.tasks && byBranch.some((list) => list.length > round); round++) {
-    for (const list of byBranch) if (list[round] && picked.length < def.tasks) picked.push(list[round]);
+  for (let round = 0; picked.length < n && byBranch.some((list) => list.length > round); round++) {
+    for (const list of byBranch) if (list[round] && picked.length < n) picked.push(list[round]);
   }
   return picked;
+}
+
+/**
+ * Draw the questions of one sitting from the loaded quiz missions, spread over the domains like the tasks. `quizzes`
+ * are the missions of `quizPool`, in its order.
+ */
+export function pickQuestions(def: ExamDef, pool: { missionId: string; branch: string }[], quizzes: Mission[], seed: number): ExamTask[] {
+  const rand = rng(seed ^ 0x5bd1e995);
+  const all = pool.flatMap((p, i) =>
+    (quizzes[i]?.questions ?? []).flatMap((q, n) => (isChoice(q) ? [{ missionId: p.missionId, title: q.prompt, branch: p.branch, weight: QUESTION_WEIGHT, question: n }] : [])),
+  );
+  return spread(def, all, def.questions ?? 0, rand);
 }
 
 export interface TaskScore extends ExamTask {
@@ -218,6 +284,16 @@ export interface ExamResult {
   /** Domains under the pass mark, weakest first. */
   weak: string[];
 }
+
+/** A question is right or wrong: every right option chosen and no other. `chosen` is undefined when unanswered. */
+export function scoreQuestion(task: ExamTask, q: Question, chosen: number[] | undefined): TaskScore {
+  const right = q.kind === 'single' ? [q.answer] : q.kind === 'multi' ? q.answers : [];
+  const ok = !!chosen && chosen.length === right.length && right.every((a) => chosen.includes(a));
+  return { ...task, passed: ok ? 1 : 0, total: 1, guardsBroken: 0, fraction: ok ? 1 : 0 };
+}
+
+/** A sitting's key for a task (several questions can come from one quiz mission). */
+export const taskKey = (t: ExamTask): string => (t.question === undefined ? t.missionId : `${t.missionId}#${t.question}`);
 
 const weighted = (tasks: TaskScore[]): number => {
   const total = tasks.reduce((s, t) => s + t.weight, 0);

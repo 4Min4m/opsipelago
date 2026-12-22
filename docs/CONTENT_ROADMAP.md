@@ -8,7 +8,7 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 103 lessons in one library across 8 roadmaps (DevOps 73, SRE 31, Platform 40, Cloud 26, Linux 19, DevSecOps 33, Database Reliability 37, ML 15);
-332 hands-on missions, 83 boss fights, 109 knowledge checks; 7 capstones; 8 practice exams; 4 exam simulators (CKA/CKAD/CKS/LFCS
+332 hands-on missions, 83 boss fights, 109 knowledge checks; 7 capstones; 9 practice exams; 4 exam simulators (CKA/CKAD/CKS/LFCS
 style); 10 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, Jenkins, MLflow, pgAdmin). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
@@ -47,7 +47,7 @@ Learn prose never reviewed.
 | 3.1 | ✅ **SRE practice exam** and **Platform practice exam** (step 162) | drawn from those roadmaps' branches, web-UI lessons left out (the exams test the command line) | S |
 | 3.2 | ✅ **Linux admin exam simulator** (LFCS-style, step 174: 18 tasks on a workstation and four servers; systemd timers added to the simulator) | engine exists (`examSim.ts`; tasks may name a `host`) | M |
 | 3.3 | **Terraform exam simulator** (hands-on tasks with state, modules, imports) | engine exists | M |
-| 3.4 | **Observability practice exam** (PromQL, LogQL, alerting; Prometheus-Certified-Associate-style multiple choice + hands-on) | quiz engine + checks exist | S |
+| 3.4 | ~~**Observability practice exam** (PromQL, LogQL, alerting; Prometheus-Certified-Associate-style multiple choice + hands-on)~~ ✅ step 182 (`observability`: 5 hands-on tasks + 10 multiple-choice questions, on SRE and DevOps) | quiz engine + checks exist | S |
 | 3.5 | **Cloud ops simulator** (AWS-style hands-on: IAM, VPC, ALB/ASG, RDS, alarms) | engine exists; Cloud roadmap has no simulator today | M |
 
 ## 4. New web UIs (each with its own lesson, kept apart from "as code")

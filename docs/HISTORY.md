@@ -6,6 +6,10 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-22** · [post] **Observability practice exam**, on the Site Reliability and DevOps paths: 45 minutes, five
+  hands-on tasks (PromQL, LogQL, alerting and recording rules, burn-rate alerts, TraceQL, the OpenTelemetry
+  Collector) and ten multiple-choice questions. Practice exams can now mix questions with tasks: the questions have
+  no machine, and the report scores both by area.
 - **2026-12-22** · [post] **A week on call**, the Site Reliability path's own project: five days carrying the pager
   on one platform. Monday, an alert that pages ten times a night for nothing gets a pending period; Tuesday, a slow
   product page is traced to one service in Tempo and fixed in Git; Wednesday, a bad release is rolled back with

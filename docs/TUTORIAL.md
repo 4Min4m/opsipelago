@@ -244,7 +244,9 @@ The **Start here** tab has these paths step by step, with your progress and a bu
 **For an exam:** LFCS → the Linux track, the LFCS practice exam, then the LFCS **exam simulator**. CKA/CKAD/CKS →
 the Kubernetes track, the practice exams, then the **exam simulators** (*Exams → Simulators*), which run in exam
 conditions.
-On the SRE and Platform Engineer paths, *Exams* also has a practice exam drawn from that path's own lessons.
+On the SRE and Platform Engineer paths, *Exams* also has a practice exam drawn from that path's own lessons. The
+SRE and DevOps paths also have an **Observability** practice exam: PromQL, LogQL and TraceQL tasks, alerting and
+recording rules, plus multiple-choice questions.
 
 Do the theory knowledge checks alongside (they're short), take the daily mission, and run an Interview
 Mode session once a week. Aim for "no hints, within par" on the second pass.
@@ -345,7 +347,8 @@ to revisit, and press **Finish** (it asks first and tells you how many tasks you
 let the clock run out; the clock turns ember with 10 minutes left. Leaving the page ends the sitting. There
 are no hints and no "mission complete" messages. The report shows your score in each area against the pass
 mark, links to the lessons worth repeating under **Practise next**, and every task with the requirements it
-met. Each exam card keeps your last 20 scores as a small trend line (the dashed line is the
+met. Some exams (Observability) add **multiple-choice questions** after the tasks: dashed numbered buttons, no
+machine, and a question with several right answers counts only when you choose all of them and no other. Each exam card keeps your last 20 scores as a small trend line (the dashed line is the
 pass mark) with the change since the previous attempt.
 
 ### Exam simulators

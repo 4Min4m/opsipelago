@@ -1226,8 +1226,20 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   `alerting.test.ts` (mail dates); e2e: Monday played in Grafana's rule editor (`grafana-alerting.e2e.ts`). The
   SRE path gains no lesson: Wednesday's hints give the GitOps commands, and the guide points to the DevOps lesson
   *GitOps with Argo CD* (shared progress).
-- [ ] **182 · Observability practice exam** (CONTENT_ROADMAP 3.4). PromQL, LogQL, TraceQL, alert rules and
+- [x] **182 · Observability practice exam** (2026-12-22; CONTENT_ROADMAP 3.4). PromQL, LogQL, TraceQL, alert rules and
   recording rules, multiple choice + hands-on tasks drawn from the observability lessons; on SRE and DevOps. S.
+  **Done:** practice exam `observability` (home SRE, borrowed by DevOps; 45 minutes, pass 66 %, 200 XP): 5 hands-on
+  tasks from the domains Observability, SLOs & Error Budgets and Distributed Tracing, then 10 multiple-choice
+  questions. Practice exams can now ask questions: `ExamDef.questions` draws `single` and `multi` questions from the
+  knowledge checks of the exam's branches (web-UI lessons included: a question needs no machine), spread over the
+  domains with the sitting's seed (`quizPool`, `pickQuestions`); a question weighs `QUESTION_WEIGHT` (12) against a
+  task's mission XP, and counts only with every right option and no other (`scoreQuestion`). `ExamDef.webMissions`
+  lets terminal-playable missions of a web-UI lesson into the pool (`tr-traceql`, `tr-collector`, `tr-logs` from
+  the tracing lesson). The sitting shows questions as dashed numbered buttons with radio buttons or checkboxes and no
+  machine; the finish dialog counts unanswered questions; the report says "tasks and questions". In both paths'
+  "Start here" (SRE after the SLO lesson; DevOps after Grafana dashboards, noting that some tasks come from SRE
+  lessons). Tests: `exams.test.ts` (pool, questions per seed and domain, scoring), e2e `exams.e2e.ts` (a sitting with
+  questions, desktop and phone).
 - [ ] **183 · Alertmanager UI** (CONTENT_ROADMAP 4.2) on the existing Prometheus alerting: alerts grouped by
   receiver, silences (new, expire, matchers preview), status and config. A Prometheus-stack lesson to go with it
   (routing tree, inhibition, a silence that matched too much). S–M.
