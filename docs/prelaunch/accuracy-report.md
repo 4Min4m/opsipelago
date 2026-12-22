@@ -5,13 +5,13 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## ShellCheck
 
-572 scripts (2992 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
+577 scripts (3004 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
 
 | Level | Findings |
 |---|---|
 | error | 0 |
 | warning | 50 |
-| info | 134 |
+| info | 136 |
 | style | 0 |
 
 ### warning
@@ -83,12 +83,12 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ### info
 
-**SC2086** (89×): Double quote to prevent globbing and word splitting.
+**SC2086** (91×): Double quote to prevent globbing and word splitting.
 
 - cl-vpc / vpc-public-private: `aws ec2 create-route --route-table-id $PUB_RT --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4`
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PUB_RT --subnet-id subnet-0b52e5b899e262bea`
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PRIV_RT --subnet-id subnet-009c71aefb242dc95`
-- … and 86 more
+- … and 88 more
 
 **SC2317** (34×): Command appears to be unreachable. Check usage (or ignore if invoked indirectly).
 
@@ -239,5 +239,6 @@ Versions no command prints there, read from the simulator code:
 | Headlamp | 0.36.0 | `src/sim/headlamp/chart.ts` |
 | Chaos Mesh | v2.7.0 | `src/sim/kube/chaos.ts` |
 | cosign | v2.4.1 | `src/sim/security/cosign.ts` |
+| pgAdmin 4 (server mode) | 8.14 | `src/sim/pgadmin/types.ts` |
 | Amazon RDS for PostgreSQL engines | 17.2, 16.6, 16.4, 16.3, 15.10 | `src/sim/aws/rds.ts` |
 | boto3 (in Lambda functions) | 1.34.145 | `src/sim/aws/lambdart.ts` |

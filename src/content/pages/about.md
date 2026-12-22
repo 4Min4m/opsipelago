@@ -51,7 +51,8 @@ exam questions and do not predict a result.
 - HashiCorp, Terraform, Vault and Packer are trademarks of HashiCorp, Inc.
 - Grafana and Loki are trademarks of Grafana Labs.
 - Ansible and Red Hat are trademarks of Red Hat, Inc.
-- PostgreSQL is a trademark of the PostgreSQL Community Association.
+- PostgreSQL is a trademark of the PostgreSQL Community Association. pgAdmin and pgAdmin 4 are names of the pgAdmin
+  project (the pgAdmin Development Team).
 - Apache Kafka and Kafka are trademarks of the Apache Software Foundation.
 - Python is a trademark of the Python Software Foundation.
 - Ubuntu is a trademark of Canonical Ltd.

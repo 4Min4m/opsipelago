@@ -333,6 +333,10 @@ export type Check = CheckBase &
     | { type: 'pgQuery'; host: string; db: string; sql: string; expect: string }
     /** A client (the workstation, or machine `from`: a host name, an address or an EC2 instance's Name tag) can (or, with allowed: false, cannot) connect as `user` (with `password`) to `db` on `host`. */
     | { type: 'pgConnect'; host: string; db: string; user: string; password?: string; from?: string; allowed?: boolean }
+    /** pgAdmin (on the workstation) has a server registered as `name`, optionally for `host` (and `db`, `username`), and with `connected` its Object Explorer connected. */
+    | { type: 'pgadminServer'; name: string; host?: string; db?: string; username?: string; connected?: boolean }
+    /** pgAdmin's Query Tool preferences of `user` (default: its first account): auto-commit and auto-rollback defaults. */
+    | { type: 'pgadminPref'; user?: string; autoCommit?: boolean; autoRollback?: boolean }
     // ---- Kafka (platform pack)
     /** Topic exists, optionally with this many partitions, replication factor and configs. */
     | { type: 'kafkaTopic'; topic: string; partitions?: number; replication?: number; config?: Record<string, string> }
@@ -778,6 +782,8 @@ export interface InitialStateSpec {
     /** Client connections already open (pg_stat_activity), holding or waiting for table locks; see SessionSeed in sim/pg/seed.ts. */
     sessions?: import('../sim/pg/seed').SessionSeed[];
   }[];
+  /** pgAdmin 4 in web mode on the workstation: apache2 + pgadmin4-web installed, setup-web.sh run with this account, these servers registered (not connected) and these Query Tool preferences. */
+  pgadmin?: { email: string; password: string; servers?: { name: string; host: string; port?: number; db?: string; username: string; password?: string }[]; prefs?: { autoCommit?: boolean; autoRollback?: boolean } };
   vault?: { servers: { addr: string; dev?: boolean; sealed?: boolean; initialized?: boolean; shares?: number; threshold?: number; tls?: boolean; ip?: string; env?: boolean | 'token'; keysFile?: string }[] };
   /** Simulated seconds that pass after setup (so containers look "Up 5 minutes"). Default 300. */
   setupAge?: number;

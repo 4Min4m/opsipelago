@@ -373,6 +373,38 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
       ],
     },
   },
+  {
+    id: 'pgadmin',
+    title: 'pgAdmin 4 and PostgreSQL',
+    icon: '🗄️',
+    summary: 'pgAdmin 4 in web mode on this machine with the PostgreSQL server db1 registered: a shop database (customers, orders) and a few application sessions, one of them idle in transaction.',
+    tips: [
+      'Open \x1b[1m🌐 Browser\x1b[0m above → 🗄️ pgAdmin 4 and sign in as \x1b[1mdba@example.com\x1b[0m / \x1b[1mpgadmin-lab\x1b[0m. Pick db1 in the Object Explorer to connect (its password is saved).',
+      "Tools → Query Tool: Explain \x1b[1mSELECT * FROM orders WHERE customer_id = 7\x1b[0m, create an index on orders (customer_id) and Explain again.",
+      'The server\'s Dashboard lists the sessions with Cancel and Terminate. From the terminal: \x1b[1mssh ubuntu@db1 "sudo -u postgres psql -d shop"\x1b[0m.',
+    ],
+    spec: {
+      machines: [{ hostname: 'db1', ip: '10.0.2.21', packages: ['postgresql'] }],
+      postgres: [
+        { host: 'db1', sql: "CREATE ROLE shop LOGIN PASSWORD 'shop-db-pw'; CREATE DATABASE shop OWNER shop;" },
+        {
+          host: 'db1',
+          db: 'shop',
+          sql: "CREATE TABLE customers (id serial PRIMARY KEY, name text NOT NULL, email text); INSERT INTO customers (name, email) SELECT 'customer ' || g, 'c' || g || '@example.com' FROM generate_series(1, 200) g; CREATE TABLE orders (id serial PRIMARY KEY, customer_id int NOT NULL, total numeric(10,2), created_at timestamptz DEFAULT now()); INSERT INTO orders (customer_id, total) SELECT g % 200 + 1, (g % 97) + 0.5 FROM generate_series(1, 5000) g; ALTER TABLE customers OWNER TO shop; ALTER TABLE orders OWNER TO shop; ALTER SEQUENCE customers_id_seq OWNER TO shop; ALTER SEQUENCE orders_id_seq OWNER TO shop;",
+          sessions: [
+            { user: 'shop', app: 'shop-api', client: '10.0.2.12', state: 'idle', query: 'SELECT id, total FROM orders WHERE customer_id = 42', since: 30 },
+            { user: 'shop', app: 'nightly-report', client: '10.0.2.31', state: 'idle in transaction', query: 'SELECT sum(total) FROM orders', since: 3600, locks: [{ table: 'orders', mode: 'access share' }] },
+          ],
+        },
+      ],
+      pgadmin: { email: 'dba@example.com', password: 'pgadmin-lab', servers: [{ name: 'db1', host: 'db1', db: 'shop', username: 'shop', password: 'shop-db-pw' }] },
+      setup: [
+        `ssh ubuntu@db1 "echo \\"listen_addresses = '*'\\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null"`,
+        `ssh ubuntu@db1 "echo 'host shop all 10.0.1.15/32 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null"`,
+        'ssh ubuntu@db1 "sudo systemctl restart postgresql"',
+      ],
+    },
+  },
 ];
 
 export const findPreset = (id: string | undefined): SandboxPreset => SANDBOX_PRESETS.find((p) => p.id === id) ?? SANDBOX_PRESETS[0];

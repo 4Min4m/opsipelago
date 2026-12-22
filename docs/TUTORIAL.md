@@ -47,7 +47,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | Practice interviews for your path: a broken machine and the interviewer's opening line, then follow-up questions, a score, what a strong answer covers and a debrief. Open to everyone. Below them, a timed replay: 3 random missions you've already solved, 10 minutes, no hints; it opens once you have solved three hands-on missions. |
-| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, HashiCorp Vault, GitHub pull requests, Jenkins pipelines (the Jenkins CLI, REST API and web console), or an MLflow tracking server (runs and a registered model, with its web UI). The web UIs open in the 🌐 Browser view. |
+| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, HashiCorp Vault, GitHub pull requests, Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), or a PostgreSQL server with pgAdmin (the Database Console). The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
 | **Every lesson** (footer) | Every lesson of every path, by stage, with what each holds; a link opens it. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
@@ -181,7 +181,7 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 | Cloud Engineer (roadmap) | the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap (shared progress), plus five lessons of its own (IAM least privilege, VPC design, load balancing and Auto Scaling, RDS, CloudWatch alarms and Lambda) and two Terraform projects: a landing zone (state, network, IAM, budget, drift) and a three-tier shop (RDS, ALB + Auto Scaling, alarms, nightly snapshots, a game day) |
 | Linux System Administrator (roadmap) | the Linux lessons of the DevOps roadmap in a sysadmin's order (shared progress): the shell, services, performance and scripts, users and cron, disks and LVM, web servers and HTTPS, routing, firewalls and DNS, Ansible; the build-a-server project and the LFCS-style practice exam |
 | DevSecOps Engineer (roadmap) | the security lessons of the DevOps library with the Linux, Git, container and Kubernetes lessons they build on (shared progress): scanning, Vault, workload and runtime security, policy as code, CI and IAM; plus security in CI (a gitleaks check required on `main`, a leaked key cleaned out of a pull request, cosign signing in the Release workflow, Kyverno `verifyImages` at admission); the ship-the-shop project, the CKS-style practice exam and simulator |
-| Database Reliability Engineer (roadmap) | the Linux server, PostgreSQL, Kafka, RDS, containers, observability and on-call lessons of the shared library (shared progress), plus two lessons of its own: replication and failover (a standby with `pg_basebackup` and a slot, a slot that fills the disk, promoting the standby when the primary dies, a standby that stopped streaming) and migrations without downtime (the lock queue, `CREATE INDEX CONCURRENTLY`, expand and contract, a backfill in batches under `statement_timeout`, an INVALID unique index); the build-a-server and three-tier projects, the LFCS and AWS practice exams, the LFCS simulator |
+| Database Reliability Engineer (roadmap) | the Linux server, PostgreSQL, Kafka, RDS, containers, observability and on-call lessons of the shared library (shared progress), plus two lessons of its own: replication and failover (a standby with `pg_basebackup` and a slot, a slot that fills the disk, promoting the standby when the primary dies, a standby that stopped streaming) and migrations without downtime (the lock queue, `CREATE INDEX CONCURRENTLY`, expand and contract, a backfill in batches under `statement_timeout`, an INVALID unique index), and pgAdmin in the browser (install it with `setup-web.sh`, the Query Tool's plan tree, a read-only role through the Grant Wizard, cancel or terminate on the Dashboard, a Query Tool that held a lock through lunch); the build-a-server and three-tier projects, the LFCS and AWS practice exams, the LFCS simulator |
 | ML Engineer (roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
 
 The full list — every command, AWS service, Terraform resource, Kubernetes kind and package — is in
@@ -420,6 +420,20 @@ Table or Chart, Active or Deleted runs), a run's parameters, metrics, tags and a
 model's folder), *Compare* for two or more ticked runs, and the Model Registry with versions, aliases (`@champion`),
 tags and descriptions. Its address after `#` is the page, as in the real app, and every button is a REST call the
 terminal can repeat. The ML lesson *MLflow in the browser* is played there.
+
+### pgAdmin (Database Console)
+
+`sudo apt-get install pgadmin4-web` and `sudo PGADMIN_SETUP_EMAIL=… PGADMIN_SETUP_PASSWORD=…
+/usr/pgadmin4/bin/setup-web.sh --yes` install pgAdmin 4 in server mode behind Apache; the 🌐 Browser's 🗄️ **pgAdmin 4**
+bookmark opens `http://localhost/pgadmin4`. Sign in with that pgAdmin account (not a PostgreSQL role), register a
+server, and every click is a real libpq connection from the workstation: `pg_hba.conf`, passwords and privileges
+apply, and the sessions show in `pg_stat_activity` as `pgAdmin 4 - DB:<db>` and `pgAdmin 4 - CONN:<n>`. The Object
+Explorer shows databases, tables (Properties, SQL, Statistics) and roles; a server's Dashboard lists sessions with
+*Cancel* and *Terminate* and the locks they hold. The Query Tool runs scripts (Data Output, Messages, Query History),
+draws `EXPLAIN` and `EXPLAIN ANALYZE` as a plan tree, and has *Auto commit?* and *Auto rollback on error?*: with auto
+commit off the transaction stays open, locks included, until *Commit* or *Rollback*. *Object → Create → Login/Group
+Role…* and *Tools → Grant Wizard* show the SQL they will run. *File → Preferences* sets the defaults for new Query
+Tools. The DBRE lesson *pgAdmin in the browser* is played there; the sandbox preset `pgadmin` has it ready.
 
 ### Notebook missions
 

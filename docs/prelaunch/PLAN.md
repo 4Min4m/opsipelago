@@ -1173,9 +1173,34 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   keywords `SET`/`DROP`/`EXPLAIN`/`UPDATE`/`INSERT`/`DELETE` count as cheatsheet snippets. Tests:
   `src/sim/pg/depth.test.ts` (reload, statement_timeout, invalid indexes, walreceiver retries, `downAfterSetup`);
   every mission is played by `content.test.ts`; the migrations boss was also played in the browser.
-- [ ] **180 · Database console** (CONTENT_ROADMAP 4.6), "Database Console (simulated PostgreSQL)": a query editor
+- [x] **180 · Database console** (2026-12-22; CONTENT_ROADMAP 4.6), "Database Console (simulated PostgreSQL)": a query editor
   with results, `EXPLAIN` as a plan tree, roles and grants, active sessions with "cancel"/"terminate". Web-UI lesson
-  on the DBRE path, its boss "the query that locks checkout". M.
+  on the DBRE path, its boss "the query that locks checkout". M. **Done:** the console simulates **pgAdmin 4** (8.14,
+  server mode), the tool teams run for this, so the label is "Database Console (simulated pgAdmin 4)", footer "Not
+  affiliated with the pgAdmin Development Team or the PostgreSQL Community Association." Simulator `src/sim/pgadmin/`:
+  apt package `pgadmin4-web` (needs apache2), `/usr/pgadmin4/bin/setup-web.sh` (root; `PGADMIN_SETUP_EMAIL`/
+  `PGADMIN_SETUP_PASSWORD` + `--yes`, pgAdmin's own validation messages; creates the config database, enables the
+  Apache conf, restarts Apache), then `http://localhost/pgadmin4` through Apache (`appHandlers` may now decline a
+  request so Apache still serves its own files). Sign-in with a pgAdmin account, servers registered with saved
+  passwords, every action a real libpq connection from the workstation (`pg_hba.conf` and privileges apply;
+  `application_name` `pgAdmin 4 - DB:<db>` / `pgAdmin 4 - CONN:<n>`): Object Explorer (databases, tables with
+  Properties/SQL/Statistics, roles), the server Dashboard (sessions with Cancel and Terminate through
+  `pg_cancel_backend`/`pg_terminate_backend`, locks), the Query Tool (Data Output, Messages in pgAdmin's wording,
+  Explain/Explain Analyze as a plan tree, Query History, Auto commit and Auto rollback, Commit/Rollback, closing an
+  open transaction asks), Create Login/Group Role and the Grant Wizard with their SQL previews, Preferences (the Query
+  Tool defaults). PostgreSQL: **ROLLBACK really undoes** an explicit transaction (`Backend.undo` snapshots in
+  `pg/txn.ts`), and so do terminate and disconnect; a failing statement outside a transaction leaves nothing behind;
+  `has_table_privilege`, `pg_roles`; `CREATE ROLE` takes `BYPASSRLS`, `CONNECTION LIMIT`, `VALID UNTIL`. Checks
+  `pgadminServer`, `pgadminPref`; `initialState.pgadmin` (installs and sets up pgAdmin, servers, preferences);
+  sandbox preset `pgadmin`. Lesson `pgadmin-ui` (DBRE branch `dbre-console`, after `dbre-migrations`; a web-UI lesson,
+  so not in practice exams): install + register a server, Explain → the missing index, a read-only `reporting` login
+  through the Grant Wizard (a guard fails it on any write privilege), cancel (not terminate) a BI tool's runaway report,
+  quiz, boss "the query that locks checkout": a colleague's Query Tool with auto-commit off left `ALTER TABLE orders
+  ADD COLUMN gift_note` uncommitted through lunch; terminate it (its column goes too), add the column again, set the
+  Preferences default back on. Renderer `src/ui/browser/apps/pgadmin/` (tokens only, phone layout with an Object
+  Explorer drawer). Tests: `src/sim/pgadmin/web.test.ts`, three new tests in `pg/depth.test.ts`, e2e
+  `e2e/pgadmin.e2e.ts` (desktop + phone) and the boss in `lessons.e2e.ts`; screens checked at phone and desktop width
+  in both themes.
 - [ ] **181 · SRE "incident week" capstone** (CONTENT_ROADMAP §7.1 #3; SRE has no capstone of its own). Five days on
   one platform: a noisy alert to tune, a slow endpoint found in traces, a bad deploy rolled back, an SLO burn-rate
   page, the postmortem. Uses metrics, logs, traces, Grafana Alerting and Argo CD together. L.

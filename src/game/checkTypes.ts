@@ -31,7 +31,7 @@ export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'mo
 
 export const STORAGE_CHECK_TYPES = ['mountedFs', 'bootMount', 'bootClean', 'lvmVolume', 'swapActive', 'fsInfo'] as const;
 
-export const PLATFORM_CHECK_TYPES = ['vaultStatus', 'vaultSecret', 'vaultCan', 'vaultAppRole', 'vaultUser', 'pgQuery', 'pgConnect', 'kafkaTopic', 'kafkaGroup', 'kafkaHealthy', 'kafkaMessages'] as const;
+export const PLATFORM_CHECK_TYPES = ['vaultStatus', 'vaultSecret', 'vaultCan', 'vaultAppRole', 'vaultUser', 'pgQuery', 'pgConnect', 'pgadminServer', 'pgadminPref', 'kafkaTopic', 'kafkaGroup', 'kafkaHealthy', 'kafkaMessages'] as const;
 
 /** Which pack evaluates which check types (CI lives in the kube pack, servers/AWS/Terraform in cloud). */
 export const PACK_CHECK_TYPES: Record<PackId, readonly string[]> = {

@@ -176,3 +176,22 @@ sqlFunctions.pg_size_pretty = (_s, a) => {
   return null;
 };
 for (const f of ['pg_relation_size', 'pg_table_size', 'pg_indexes_size', 'pg_total_relation_size']) sqlFunctionTypes[f] = 'int';
+
+/** has_table_privilege([role,] table, privilege): superusers and the owner have every privilege; others need a grant (to them or PUBLIC). */
+sqlFunctions.has_table_privilege = (s, a) => {
+  const [role, table, priv] = a.length >= 3 ? a.map(String) : [s.role.name, ...a.map(String)];
+  const r = s.cluster.roles[role];
+  if (!r) throw new SqlError(`role "${role}" does not exist`);
+  const t = s.db.tables[table.replace(/^public\./, '')];
+  if (!t) throw new SqlError(`relation "${table}" does not exist`);
+  const want = priv.toUpperCase().replace(/ WITH GRANT OPTION$/, '');
+  if (!['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'].includes(want)) throw new SqlError(`unrecognized privilege type: "${priv}"`);
+  return r.superuser || t.owner === role || [role, 'PUBLIC'].some((g) => t.grants[g]?.includes(want));
+};
+sqlFunctionTypes.has_table_privilege = 'bool';
+
+/** pg_roles: the roles of the cluster (passwords hidden, as in PostgreSQL). */
+systemRelations.pg_roles = (s) => ({
+  columns: [['rolname', 'name'], ['rolsuper', 'boolean'], ['rolinherit', 'boolean'], ['rolcreaterole', 'boolean'], ['rolcreatedb', 'boolean'], ['rolcanlogin', 'boolean'], ['rolreplication', 'boolean'], ['rolconnlimit', 'integer'], ['rolpassword', 'text'], ['oid', 'oid']],
+  rows: Object.values(s.cluster.roles).map((r, i) => [r.name, r.superuser, true, r.createrole, r.createdb, r.login, !!r.replication, -1, '********', r.name === 'postgres' ? 10 : 16384 + i] as Value[]),
+});

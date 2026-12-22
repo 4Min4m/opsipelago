@@ -46,5 +46,6 @@
 | Headlamp | 0.36.0 |
 | Chaos Mesh | v2.7.0 |
 | cosign | v2.4.1 |
+| pgAdmin 4 (server mode) | 8.14 |
 | Amazon RDS for PostgreSQL engines | 17.2, 16.6, 16.4, 16.3, 15.10 |
 | boto3 (in Lambda functions) | 1.34.145 |

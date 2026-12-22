@@ -374,6 +374,7 @@ const DBRE: Roadmap = {
     { id: 'dbre-postgres', title: 'Running PostgreSQL', icon: '🐘', track: 'dbre-db', lessons: ['database-ops'] },
     { id: 'dbre-replication', title: 'Replication & Failover', icon: '🔁', track: 'dbre-db', lessons: ['dbre-replication'] },
     { id: 'dbre-migrations', title: 'Migrations without Downtime', icon: '🧬', track: 'dbre-db', lessons: ['dbre-migrations'] },
+    { id: 'dbre-console', title: 'Database Console', icon: '🗄️', track: 'dbre-db', lessons: ['pgadmin-ui'] },
     { id: 'dbre-streaming', title: 'Event Streaming', icon: '📨', track: 'dbre-db', lessons: ['kafka'] },
     { id: 'dbre-rds', title: 'Amazon RDS', icon: '☁️', track: 'dbre-cloud', lessons: ['aws-fundamentals', 'cl-vpc', 'cl-rds'] },
     { id: 'dbre-containers', title: 'Containers & Kubernetes', icon: '📦', track: 'dbre-ops', lessons: ['docker-basics', 'k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting', 'k8s-storage'] },

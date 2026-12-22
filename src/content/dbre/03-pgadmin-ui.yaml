@@ -1,0 +1,375 @@
+id: pgadmin-ui
+title: pgAdmin in the browser
+branch: dbre-console
+prerequisites: [dbre-migrations]
+sources:
+  - written for Opsipelago (pgAdmin 4 in server mode behind Apache, played in the Browser view)
+reading:
+  - title: pgAdmin 4 documentation
+    url: https://www.pgadmin.org/docs/pgadmin4/latest/index.html
+  - title: Installing pgAdmin on Ubuntu and Debian (setup-web.sh)
+    url: https://www.pgadmin.org/download/pgadmin-4-apt/
+  - title: The Query Tool
+    url: https://www.pgadmin.org/docs/pgadmin4/latest/query_tool.html
+  - title: Server Activity on the Dashboard
+    url: https://www.pgadmin.org/docs/pgadmin4/latest/dashboard.html
+  - title: Server signaling functions (pg_cancel_backend, pg_terminate_backend)
+    url: https://www.postgresql.org/docs/16/functions-admin.html#FUNCTIONS-ADMIN-SIGNAL
+theory: |
+  Most of a database team's day happens in `psql`, but many teams also run **pgAdmin**, a free web
+  console for administering PostgreSQL, so that people who rarely touch a terminal (support,
+  analysts, the developer on call) can look at a server too. In this lesson you install
+  it, use it, and clean up after it. Open the 🌐 **Browser** next to the terminal; the bookmark is
+  *pgAdmin 4*.
+
+  **Server mode.** The `pgadmin4-web` package runs pgAdmin as a web application under Apache. After
+  installing it, `sudo /usr/pgadmin4/bin/setup-web.sh` creates pgAdmin's own configuration database
+  with a first **pgAdmin account** (an email address and a password: these sign you in to pgAdmin, not
+  to PostgreSQL), enables the WSGI module and mounts the app at `http://<host>/pgadmin4`. Unattended
+  installs pass the account in `PGADMIN_SETUP_EMAIL` and `PGADMIN_SETUP_PASSWORD` and answer the Apache
+  questions with `--yes`.
+
+  **pgAdmin is just another client.** *Object → Register → Server…* stores a host, a port, a
+  maintenance database and a PostgreSQL user (and, if you tick it, that user's password). Every click
+  then opens a normal libpq connection **from the machine pgAdmin runs on**: `listen_addresses`,
+  `pg_hba.conf`, passwords and privileges apply exactly as they do to `psql` from that address. In
+  `pg_stat_activity` the Object Explorer shows up as `pgAdmin 4 - DB:<database>` and each Query Tool as
+  `pgAdmin 4 - CONN:<number>`.
+
+  | Where | What it shows or does | The same in SQL |
+  |---|---|---|
+  | Object Explorer → a server → **Dashboard** | Sessions with *Cancel* (■) and *Terminate* (✕), and the locks they hold | `pg_stat_activity`, `pg_locks`, `pg_cancel_backend()`, `pg_terminate_backend()` |
+  | A table → **Properties**, **SQL** | columns, indexes, privileges; the DDL pgAdmin would write | `\d+ orders`, `\dp orders` |
+  | *Tools → Query Tool* | an editor, **Execute** (F5), **Explain** (F7) and **Explain Analyze** drawn as a plan tree | `EXPLAIN [ANALYZE] ...` |
+  | *Object → Create → Login/Group Role…* | a form; its **SQL** tab shows the `CREATE ROLE` it will run | `CREATE ROLE ... LOGIN PASSWORD ...` |
+  | *Tools → Grant Wizard* | tables, a grantee, privileges, and the `GRANT` statements | `GRANT SELECT ON TABLE ... TO ...` |
+
+  **Cancel or terminate?** *Cancel* (`pg_cancel_backend`) stops the statement that is running; the
+  session stays connected, which is what you want for an application's pooled connection or a
+  colleague's report. *Terminate* (`pg_terminate_backend`) closes the session: its open transaction
+  **rolls back** and every lock it held is released. Use it for a session that is *idle in
+  transaction* and blocking others: there is no statement to cancel.
+
+  **The Query Tool's transaction switch.** Under *Execute options*, **Auto commit?** is on by default:
+  each script commits when it finishes. Turned off, pgAdmin opens a transaction before your first
+  statement and keeps it open until you press **Commit** or **Rollback**. Every lock you took stays
+  held meanwhile, including the `ACCESS EXCLUSIVE` lock of an `ALTER TABLE`, while the tab sits in a
+  browser nobody is looking at. *File → Preferences → Query Tool → Options* sets the default for new
+  Query Tools; an open one keeps its own setting.
+missions:
+  - id: pgadmin-ui-install
+    title: Install pgAdmin and register a server
+    type: guided
+    prompt: |
+      The team wants a web console for `db1`. Install it on this machine (your workstation, which
+      `db1`'s `pg_hba.conf` already lets in):
+
+      1. `sudo apt-get update && sudo apt-get install -y pgadmin4-web`
+      2. Run `/usr/pgadmin4/bin/setup-web.sh` as root with a pgAdmin account, for example
+         `sudo PGADMIN_SETUP_EMAIL=dba@example.com PGADMIN_SETUP_PASSWORD=pgadmin-lab /usr/pgadmin4/bin/setup-web.sh --yes`
+      3. Open 🌐 **Browser** → **pgAdmin 4**, sign in with that account, and register the server:
+         name `db1`, host `db1`, maintenance database `shop`, user `dba`, password `dba-db-pw`.
+
+      **Register `db1` in pgAdmin and leave it connected.**
+    initialState:
+      machines: &machines
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+      postgres: &postgres
+        - host: db1
+          sql: "CREATE ROLE shop LOGIN PASSWORD 'shop-db-pw'; CREATE ROLE dba LOGIN SUPERUSER PASSWORD 'dba-db-pw'; CREATE DATABASE shop OWNER shop;"
+        - host: db1
+          db: shop
+          sql: &shop "CREATE TABLE customers (id serial PRIMARY KEY, name text NOT NULL, email text); INSERT INTO customers (name, email) SELECT 'customer ' || g, 'c' || g || '@example.com' FROM generate_series(1, 200) g; CREATE TABLE orders (id serial PRIMARY KEY, customer_id int NOT NULL, total numeric(10,2), created_at timestamptz DEFAULT now()); INSERT INTO orders (customer_id, total) SELECT g % 200 + 1, (g % 97) + 0.5 FROM generate_series(1, 5000) g; ALTER TABLE customers OWNER TO shop; ALTER TABLE orders OWNER TO shop; ALTER SEQUENCE customers_id_seq OWNER TO shop; ALTER SEQUENCE orders_id_seq OWNER TO shop;"
+      setup: &net
+        - "ssh ubuntu@db1 \"echo \\\"listen_addresses = '*'\\\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null\""
+        - "ssh ubuntu@db1 \"echo 'host shop all 10.0.1.15/32 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null\""
+        - ssh ubuntu@db1 "sudo systemctl restart postgresql"
+    hints:
+      - text: "`setup-web.sh` cannot prompt here: give the account in `PGADMIN_SETUP_EMAIL` and `PGADMIN_SETUP_PASSWORD` and add `--yes`. It must run as root (`sudo`)."
+        cost: 5
+      - text: "In pgAdmin: **Object → Register → Server…** (or *Add New Server* on the welcome page). Tick *Save password?* so the Object Explorer reconnects without asking."
+        cost: 10
+    validator:
+      checks:
+        - type: pgadminServer
+          name: db1
+          host: db1
+          username: dba
+          connected: true
+          message: pgAdmin has no connected server `db1` (host `db1`, user `dba`) yet.
+    xp: 40
+    par: 5
+    solution:
+      - sudo apt-get update -qq && sudo apt-get install -y -qq pgadmin4-web > /dev/null
+      - sudo PGADMIN_SETUP_EMAIL=dba@example.com PGADMIN_SETUP_PASSWORD=pgadmin-lab /usr/pgadmin4/bin/setup-web.sh --yes > /dev/null
+      - "S=$(curl -si -X POST localhost/pgadmin4/authenticate/login -d '{\"email\":\"dba@example.com\",\"password\":\"pgadmin-lab\"}' | sed -n 's/^Set-Cookie: pga4_session=\\([^;]*\\).*/\\1/p')"
+      - "curl -s -b pga4_session=$S -X POST localhost/pgadmin4/browser/server/obj -d '{\"name\":\"db1\",\"host\":\"db1\",\"db\":\"shop\",\"username\":\"dba\",\"password\":\"dba-db-pw\",\"savePassword\":true}'"
+    explain: |
+      Two different logins are involved: the **pgAdmin account** (`dba@example.com`) only opens the
+      web app; the **server's** user and password (`dba`) are what PostgreSQL checks, from this
+      machine's address, against `pg_hba.conf`. A wrong password there gives the same
+      `password authentication failed` that psql would.
+
+  - id: pgadmin-ui-explain
+    title: Read the plan, add the index
+    type: guided
+    prompt: |
+      Checkout's "your orders" page runs `SELECT * FROM orders WHERE customer_id = 42` and it got
+      slow. pgAdmin is installed (sign in as `dba@example.com` / `pgadmin-lab`) and `db1` is
+      registered with its password saved.
+
+      Open **Tools → Query Tool** on `shop`, run **Explain** on the query and read the plan tree.
+      **Create the index the plan is missing, then Explain again to see it used.**
+    initialState:
+      machines: *machines
+      postgres: *postgres
+      setup: *net
+      pgadmin: &pgadmin
+        email: dba@example.com
+        password: pgadmin-lab
+        servers:
+          - { name: db1, host: db1, db: shop, username: dba, password: dba-db-pw }
+    hints:
+      - text: "The plan says `Seq Scan on orders` with `Filter: (customer_id = 42)`: every one of the 5000 rows is read to keep about 25."
+        cost: 5
+      - text: "`CREATE INDEX orders_customer_id_idx ON orders (customer_id);` in the Query Tool, Execute (F5), then Explain again."
+        cost: 10
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM pg_indexes WHERE tablename = 'orders' AND indexdef LIKE '%(customer_id)'
+          expect: "1"
+          message: orders has no index on `customer_id` yet.
+    xp: 40
+    par: 2
+    solution:
+      - ssh ubuntu@db1 "sudo -u postgres psql -d shop -c 'CREATE INDEX orders_customer_id_idx ON orders (customer_id)'"
+    explain: |
+      Explain draws the planner's choice: with an index on `customer_id`, it reads the index and
+      only the matching rows (an *Index Scan*, or a *Bitmap Heap Scan* when the rows are spread over
+      many pages). *Explain Analyze* runs the query too and adds the real times. On a busy table you
+      would build it with `CREATE INDEX CONCURRENTLY` (outside a transaction, so with Auto commit on).
+
+  - id: pgadmin-ui-roles
+    title: A read-only login for the analysts
+    type: guided
+    prompt: |
+      The analytics team wants to query `shop` themselves. Give them a login role that can read the
+      data and change nothing.
+
+      **Create the login role `reporting` with the password `r3port-2026` (Object → Create →
+      Login/Group Role…), then grant it `SELECT` on `orders` and `customers` (Tools → Grant Wizard),
+      and nothing else.**
+    initialState:
+      machines: *machines
+      postgres: *postgres
+      setup: *net
+      pgadmin: *pgadmin
+    hints:
+      - text: "Connect to `db1` in the Object Explorer first: the menus act on the selected server."
+        cost: 5
+      - text: "In the role dialog, the **SQL** tab shows the `CREATE ROLE` it will run: `LOGIN`, `NOSUPERUSER`, a password. In the Grant Wizard pick database `shop`, both tables, the grantee `reporting` and only `SELECT`."
+        cost: 10
+    validator:
+      checks:
+        - type: pgConnect
+          host: db1
+          db: shop
+          user: reporting
+          password: r3port-2026
+          message: "`reporting` cannot log in to `shop` with the password `r3port-2026`."
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT has_table_privilege('reporting', 'orders', 'SELECT') AND has_table_privilege('reporting', 'customers', 'SELECT')
+          expect: t
+          message: "`reporting` cannot read both `orders` and `customers` yet."
+      guards:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM pg_roles WHERE rolname = 'reporting' AND (rolsuper OR has_table_privilege(rolname, 'orders', 'INSERT') OR has_table_privilege(rolname, 'orders', 'UPDATE') OR has_table_privilege(rolname, 'orders', 'DELETE') OR has_table_privilege(rolname, 'customers', 'INSERT') OR has_table_privilege(rolname, 'customers', 'UPDATE') OR has_table_privilege(rolname, 'customers', 'DELETE'))
+          expect: "0"
+          message: "`reporting` can write (or is a superuser). Analysts need SELECT only: revoke the rest."
+    xp: 45
+    par: 3
+    solution:
+      - "ssh ubuntu@db1 \"sudo -u postgres psql -d shop -c \\\"CREATE ROLE reporting LOGIN PASSWORD 'r3port-2026'\\\"\""
+      - ssh ubuntu@db1 "sudo -u postgres psql -d shop -c 'GRANT SELECT ON TABLE public.orders, public.customers TO reporting'"
+    explain: |
+      pgAdmin's dialogs write ordinary SQL (look at their SQL tabs): `CREATE ROLE reporting WITH LOGIN
+      NOSUPERUSER ... PASSWORD '...'` and one `GRANT SELECT ON TABLE public.<t> TO reporting` per
+      table. A guard watched for anything more than `SELECT`: a reporting login that can `DELETE` is an
+      incident waiting for a typo. The table's **Properties → Privileges** list `reporting` with ACL `r`.
+
+  - id: pgadmin-ui-cancel
+    title: Stop the report, not the connection
+    type: free
+    prompt: |
+      Checkout is slow again. The **Dashboard** of `db1` shows why: the BI tool (`metabase`) has been
+      running one giant report for twenty minutes. Its connection is shared by every dashboard the
+      business looks at, so it must stay.
+
+      **Stop the running report without disconnecting `metabase`.**
+    initialState:
+      machines: *machines
+      postgres:
+        - host: db1
+          sql: "CREATE ROLE shop LOGIN PASSWORD 'shop-db-pw'; CREATE ROLE dba LOGIN SUPERUSER PASSWORD 'dba-db-pw'; CREATE ROLE bi LOGIN PASSWORD 'bi-pw'; CREATE DATABASE shop OWNER shop;"
+        - host: db1
+          db: shop
+          sql: *shop
+          sessions:
+            - { user: shop, app: checkout, client: 10.0.2.12, state: idle, query: "SELECT id, total FROM orders WHERE customer_id = 42", since: 5 }
+            - { user: bi, app: metabase, client: 10.0.2.40, state: active, query: "SELECT c.name, sum(o.total) FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY c.name ORDER BY 2 DESC", since: 1260, locks: [{ table: orders, mode: access share }, { table: customers, mode: access share }] }
+      setup: *net
+      pgadmin: *pgadmin
+    hints: []
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT state FROM pg_stat_activity WHERE application_name = 'metabase'
+          expect: idle
+          message: The `metabase` report is still running.
+      guards:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM pg_stat_activity WHERE application_name = 'metabase'
+          expect: "1"
+          message: The `metabase` session was terminated, and every dashboard lost its connection. Reset the mission.
+    xp: 50
+    par: 2
+    solution:
+      - "ssh ubuntu@db1 \"sudo -u postgres psql -d shop -tAc \\\"SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE application_name = 'metabase'\\\"\""
+    explain: |
+      On the Dashboard, ■ (*Cancel*) is `pg_cancel_backend(pid)`: the statement fails with
+      `canceling statement due to user request` and the session goes back to `idle`, still
+      connected. ✕ (*Terminate*) would have closed it. Cancel first; terminate only what has nothing
+      running to cancel (a session *idle in transaction*).
+
+  - id: pgadmin-ui-check
+    title: "Knowledge check: pgAdmin"
+    type: quiz
+    prompt: Where pgAdmin connects from, and what its buttons do in the database.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: pgAdmin runs on `admin1`, PostgreSQL on `db1`. Whose address must `db1`'s `pg_hba.conf` allow for pgAdmin's connections?
+        options:
+          - The laptop of the person using the browser
+          - "`admin1`, the machine pgAdmin runs on"
+          - None, pgAdmin bypasses pg_hba.conf
+          - "`localhost` on `db1`"
+        answer: 1
+      - kind: single
+        prompt: A session has been *idle in transaction* for 40 minutes and blocks checkout. What does ■ Cancel do to it?
+        options:
+          - Rolls back its transaction and releases the locks
+          - Nothing useful, there is no running statement to cancel; Terminate is needed
+          - Disconnects it
+          - Commits it
+        answer: 1
+      - kind: single
+        prompt: You turn **Auto commit?** off in a Query Tool and run `ALTER TABLE orders ADD COLUMN note text`. Then you go to lunch. What happens to the application's `INSERT`s into `orders`?
+        options:
+          - Nothing, ALTER TABLE ADD COLUMN is instant
+          - They wait, because the open transaction holds an ACCESS EXCLUSIVE lock on orders until Commit or Rollback
+          - They fail at once with an error
+          - They succeed, and the column appears after lunch
+        answer: 1
+      - kind: multi
+        prompt: Which are true?
+        options:
+          - "`setup-web.sh` creates the first pgAdmin account, which is not a PostgreSQL role"
+          - pgAdmin's Query Tool shows up in `pg_stat_activity` like any other client
+          - Terminating a session commits its open transaction
+          - The role dialog's SQL tab shows the CREATE ROLE statement it will run
+        answers: [0, 1, 3]
+
+  - id: boss-pgadmin-ui
+    title: "Boss: the query that locks checkout"
+    type: boss
+    prompt: |
+      🚨 Tuesday, 13:05. Checkout has been hanging for twenty minutes. Nobody deployed anything. A
+      colleague says they "added the `gift_note` column for tomorrow's release in pgAdmin before
+      lunch". Someone also changed the team's pgAdmin preferences last week.
+
+      Sign in to pgAdmin as `dba@example.com` / `pgadmin-lab`.
+
+      **Get checkout writing again (the waiting order must go through), make sure `orders` really
+      has its `gift_note text` column, and fix the preference so this cannot happen from a new
+      Query Tool again.**
+    initialState:
+      machines: *machines
+      postgres:
+        - host: db1
+          sql: "CREATE ROLE shop LOGIN PASSWORD 'shop-db-pw'; CREATE ROLE dba LOGIN SUPERUSER PASSWORD 'dba-db-pw'; CREATE DATABASE shop OWNER shop;"
+        - host: db1
+          db: shop
+          sql: *shop
+          sessions:
+            - { user: dba, app: "pgAdmin 4 - CONN:4821337", client: 10.0.1.15, state: idle in transaction, query: ALTER TABLE orders ADD COLUMN gift_note text, since: 1500, locks: [{ table: orders, mode: access exclusive }] }
+            - { user: shop, app: checkout, client: 10.0.2.12, query: "INSERT INTO orders (customer_id, total) VALUES (77, 42)", since: 1200, locks: [{ table: orders, mode: row exclusive, waiting: true }], then: "INSERT INTO orders (customer_id, total) VALUES (77, 42)" }
+            - { user: shop, app: shop-api, client: 10.0.2.13, query: "SELECT id, total FROM orders WHERE customer_id = 42", since: 900, locks: [{ table: orders, mode: access share, waiting: true }], then: "SELECT id, total FROM orders WHERE customer_id = 42" }
+      setup: *net
+      pgadmin:
+        email: dba@example.com
+        password: pgadmin-lab
+        servers:
+          - { name: db1, host: db1, db: shop, username: dba, password: dba-db-pw }
+        prefs: { autoCommit: false }
+    hints: []
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'
+          expect: "0"
+          message: Sessions are still waiting for a lock on `orders`.
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM orders WHERE customer_id = 77 AND total = 42
+          expect: "1"
+          message: The waiting checkout order was never written.
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(gift_note) FROM orders
+          expect: "0"
+          message: "`orders` has no committed `gift_note` column."
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(*) FROM pg_stat_activity WHERE state LIKE 'idle in transaction%'
+          expect: "0"
+          message: A session is still idle in transaction, holding its locks.
+        - type: pgadminPref
+          autoCommit: true
+          message: New Query Tools still open with Auto commit off (File → Preferences → Query Tool → Options).
+    xp: 150
+    par: 6
+    solution:
+      - "ssh ubuntu@db1 \"sudo -u postgres psql -d shop -tAc \\\"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE state = 'idle in transaction'\\\"\""
+      - ssh ubuntu@db1 "sudo -u postgres psql -d shop -c 'ALTER TABLE orders ADD COLUMN gift_note text'"
+      - "S=$(curl -si -X POST localhost/pgadmin4/authenticate/login -d '{\"email\":\"dba@example.com\",\"password\":\"pgadmin-lab\"}' | sed -n 's/^Set-Cookie: pga4_session=\\([^;]*\\).*/\\1/p')"
+      - "curl -s -b pga4_session=$S -X POST localhost/pgadmin4/preferences -d '{\"autoCommit\":true}'"
+    explain: |
+      The Dashboard told the story: `pgAdmin 4 - CONN:4821337` *idle in transaction* for 25 minutes,
+      its query `ALTER TABLE orders ADD COLUMN gift_note text`, and `checkout` waiting with that PID
+      in *Blocking PIDs*. The colleague's Query Tool had Auto commit off (the team default someone had
+      changed), so the ALTER ran inside a transaction that was never committed and kept its ACCESS
+      EXCLUSIVE lock through lunch.
+
+      Cancel does nothing to an idle session: **Terminate** it. Its transaction rolls back, so the
+      column it "added" is gone too, and the queued `INSERT` and `SELECT` run at once. Then add the
+      column again with Auto commit on (or Commit at once), and set *Preferences → Query Tool →
+      Options → Auto commit?* back on. Two habits make this safe: `SET lock_timeout = '3s'` before DDL
+      on a busy table, and `idle_in_transaction_session_timeout` on the server so a forgotten
+      transaction ends by itself.

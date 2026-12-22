@@ -59,6 +59,8 @@ paths:
         note: A standby that streams, a slot that fills the disk, and a failover at 3 a.m.
       - lesson: dbre-migrations
         note: Locks, the lock queue, CONCURRENTLY and backfills in batches.
+      - lesson: pgadmin-ui
+        note: The web console the rest of the team uses, and a Query Tool that held a lock through lunch.
       - lesson: kafka
       - exam: lfcs
         note: Exam-style practice for the Linux half of the path.

@@ -2,10 +2,11 @@
 import type { Session } from './engine';
 import type { Backend, PgCluster } from './types';
 
-export const txnEndHooks: ((s: Session) => void)[] = [];
+export const txnEndHooks: ((s: Session, rollback: boolean) => void)[] = [];
 
-export function endTransaction(s: Session): void {
-  for (const h of txnEndHooks) h(s);
+/** The transaction commits, or rolls back (ROLLBACK, a failed statement outside BEGIN): undo its writes. */
+export function endTransaction(s: Session, rollback = false): void {
+  for (const h of txnEndHooks) h(s, rollback);
 }
 
 /** Runs a seeded backend's statement once its lock is granted (set by engine.ts). */

@@ -297,3 +297,33 @@ describe('a standby follows reloads of primary_conninfo (step 179)', () => {
     expect(t.run('ssh ubuntu@db1 true').err).toContain('db1');
   });
 });
+
+describe('transactions roll back (step 180)', () => {
+  it('ROLLBACK undoes writes, DDL and created tables; COMMIT keeps them', () => {
+    const t = world();
+    expect(sql(t, "BEGIN;\nUPDATE orders SET total = 0;\nALTER TABLE orders ADD COLUMN note text;\nCREATE TABLE tmp (id int);\nDELETE FROM customers WHERE id = 4;\nROLLBACK;").out).toBe('BEGIN\nUPDATE 4\nALTER TABLE\nCREATE TABLE\nDELETE 1\nROLLBACK\n');
+    expect(sql(t, 'SELECT sum(total), count(*) FROM orders;\nSELECT count(*) FROM customers;').out).toBe('  sum   | count\n--------+-------\n 149.75 |     4\n(1 row)\n\n count\n-------\n     4\n(1 row)\n\n');
+    expect(sql(t, 'SELECT note FROM orders;').err).toBe('ERROR:  column "note" does not exist\n');
+    expect(sql(t, 'SELECT * FROM tmp;').err).toContain('relation "tmp" does not exist');
+    sql(t, 'BEGIN;\nUPDATE orders SET total = 1;\nCOMMIT;');
+    expect(sql(t, 'SELECT sum(total) FROM orders;').out).toContain(' 4.00\n');
+  });
+
+  it('an aborted transaction rolls back on COMMIT; a failed statement leaves nothing; a disconnect rolls back', () => {
+    const t = world();
+    expect(sql(t, "BEGIN;\nINSERT INTO customers (name) VALUES ('erin');\nSELECT nope FROM customers;\nCOMMIT;").out).toBe('BEGIN\nINSERT 0 1\nROLLBACK\n');
+    expect(sql(t, "CREATE UNIQUE INDEX c_name ON customers (name);\nINSERT INTO customers (name) VALUES ('frank'), ('alice');").err).toContain('duplicate key value violates unique constraint "c_name"');
+    expect(sql(t, "BEGIN;\nDELETE FROM orders;").out).toBe('BEGIN\nDELETE 4\n');
+    expect(sql(t, "SELECT count(*) FROM customers;\nSELECT count(*) FROM orders;").out).toBe(' count\n-------\n     4\n(1 row)\n\n count\n-------\n     4\n(1 row)\n\n');
+  });
+
+  it('pg_terminate_backend rolls back the session it ends', () => {
+    const t = world();
+    const c = Object.values(t.state.machines!).find((m) => m.hostname === 'db1')!.pg!;
+    const shop = c.databases.shop;
+    const before = structuredClone(shop.tables.orders);
+    shop.tables.orders.rows = [];
+    (c.backends ??= []).push({ pid: 4321, user: 'shop', db: 'shop', app: 'pgAdmin 4 - CONN:7', client: '10.0.1.15', backendStart: 0, xactStart: 0, queryStart: 0, stateChange: 0, state: 'idle in transaction', query: 'DELETE FROM orders', locks: [{ db: 'shop', table: 'orders', mode: 'RowExclusiveLock', granted: true }], undo: { 'shop/orders': before } });
+    expect(sql(t, 'SELECT pg_terminate_backend(4321);\nSELECT count(*) FROM orders;').out).toContain('     4\n');
+  });
+});

@@ -6,6 +6,13 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-22** · [post] **A database console**: pgAdmin 4, simulated, in the 🌐 Browser. Install it on a server
+  with `setup-web.sh`, sign in, register a PostgreSQL server, browse its tables and roles, run queries in the Query
+  Tool and read `EXPLAIN` as a plan tree, create a read-only login through the Grant Wizard, and cancel or terminate
+  sessions from the Dashboard. A new lesson on the Database Reliability path, *pgAdmin in the browser*, ends with the
+  boss "the query that locks checkout": a colleague's Query Tool with auto-commit off held a lock through lunch.
+  Also new: `ROLLBACK` in the simulated PostgreSQL now really undoes the transaction (and so does terminating a
+  session), and a `pgadmin` sandbox preset.
 - **2026-12-22** · [post] **A Database Reliability Engineer path**: an eighth island, Database Isle, for keeping
   databases up. It borrows the Linux server, PostgreSQL, Kafka, RDS, Kubernetes storage, observability and on-call
   lessons, and adds two of its own. *Replication and failover*: build a standby that streams, find the slot that is

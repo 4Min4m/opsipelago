@@ -46,15 +46,15 @@ Counted from the content when the README is generated (`npm run readme`), never 
 | | |
 |---|---|
 | Career paths | 8 |
-| Lessons (one shared library) | 102 |
-| Hands-on missions | 328 |
-| Boss fights (a broken system, no hints) | 82 |
-| Knowledge checks | 108 |
+| Lessons (one shared library) | 103 |
+| Hands-on missions | 332 |
+| Boss fights (a broken system, no hints) | 83 |
+| Knowledge checks | 109 |
 | Capstone projects | 6 |
 | Practice exams | 8 |
 | Exam simulators | 4 |
-| Simulated commands | 244 |
-| Simulated web consoles | 9 |
+| Simulated commands | 245 |
+| Simulated web consoles | 10 |
 <!-- /generated:numbers -->
 
 Paths share one library of lessons, so a lesson can belong to more than one path:
@@ -66,14 +66,14 @@ Paths share one library of lessons, so a lesson can belong to more than one path
 - **Cloud Engineer**: 26 lessons
 - **Linux System Administrator**: 19 lessons
 - **DevSecOps Engineer**: 33 lessons
-- **Database Reliability Engineer**: 36 lessons
+- **Database Reliability Engineer**: 37 lessons
 - **ML Engineer**: 15 lessons
 <!-- /generated:paths -->
 
 Every console is labelled as a simulation:
 
 <!-- generated:consoles -->
-- In the Browser: Metrics Console (simulated Prometheus), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Automation Server Console (simulated Jenkins), Experiment Tracking Console (simulated MLflow).
+- In the Browser: Metrics Console (simulated Prometheus), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Automation Server Console (simulated Jenkins), Database Console (simulated pgAdmin 4), Experiment Tracking Console (simulated MLflow).
 - Beside the terminal: Containers Console (simulated Docker), Cluster Console (simulated Kubernetes), Cloud Network Console (simulated AWS), Chart Console (simulated Prometheus queries).
 <!-- /generated:consoles -->
 

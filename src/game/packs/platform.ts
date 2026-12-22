@@ -12,6 +12,7 @@ import { registerSeeder } from '../initialState';
 import { SEED_KEYS } from '../packTable';
 import { describePlatform, evaluatePlatform, PlatformCheck } from '../platformChecks';
 import { registerChecks } from '../validators';
+import { seedPgadmin } from '../../sim/pgadmin/seed';
 
 registerChecks('platform', { describe: (c) => describePlatform(c as PlatformCheck), evaluate: (c, state) => evaluatePlatform(c as PlatformCheck, state) });
 
@@ -19,6 +20,7 @@ registerSeeder('platform', {
   keys: SEED_KEYS.platform,
   // Open client sessions are seeded last, after setup, so their ages and commit times start from the mission's start.
   after(state, spec) {
+    if (spec.pgadmin) seedPgadmin(state, spec.pgadmin);
     for (const p of spec.postgres ?? []) {
       if (p.sessions) seedSessions(findMachine(state, p.host)!, p.db ?? 'postgres', p.sessions, state.clock);
     }

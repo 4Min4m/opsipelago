@@ -335,3 +335,35 @@ test('mlflow-ui boss: the champion nobody validated', async ({ page }) => {
   await ui.getByRole('dialog').getByRole('button', { name: 'Save tags' }).click();
   await solved(page);
 });
+
+test('pgadmin-ui boss: the query that locks checkout', async ({ page }) => {
+  await openMission(page, 'pgadmin-ui', 6);
+  const ui = await browser(page, /pgAdmin 4/);
+  await ui.getByLabel('Email Address / Username').fill('dba@example.com');
+  await ui.getByLabel('Password').fill('pgadmin-lab');
+  await ui.getByRole('button', { name: 'Login' }).click();
+  const explorer = ui.getByRole('navigation', { name: 'Object Explorer' });
+  if (!(await explorer.isVisible())) await ui.getByRole('button', { name: 'Object Explorer' }).click();
+  await explorer.getByRole('button', { name: 'db1', exact: true }).click();
+  // The Dashboard: a pgAdmin Query Tool idle in transaction blocks checkout. Terminate it.
+  const sessions = ui.getByRole('table', { name: 'Sessions' });
+  const culprit = sessions.getByRole('row').filter({ hasText: 'pgAdmin 4 - CONN:4821337' });
+  await expect(culprit).toContainText('idle in transaction');
+  await culprit.getByRole('button', { name: /^Terminate session PID/ }).click();
+  await ui.getByRole('dialog', { name: 'Terminate Session?' }).getByRole('button', { name: 'Yes' }).click();
+  await expect(ui.getByText('Session terminated')).toBeVisible();
+  // The preference first, so the new Query Tool commits by itself.
+  await ui.getByRole('button', { name: 'File', exact: true }).click();
+  await ui.getByRole('menuitem', { name: 'Preferences' }).click();
+  await ui.getByRole('switch', { name: 'Auto commit?' }).check();
+  await ui.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(ui.getByText('Preferences saved')).toBeVisible();
+  await ui.getByRole('button', { name: 'Close', exact: true }).click();
+  if (!(await explorer.isVisible())) await ui.getByRole('button', { name: 'Object Explorer' }).click();
+  await explorer.getByRole('button', { name: 'db1', exact: true }).click();
+  await ui.getByRole('button', { name: 'Query Tool', exact: true }).click();
+  await ui.getByRole('textbox', { name: 'Query', exact: true }).fill('ALTER TABLE orders ADD COLUMN gift_note text');
+  await ui.getByRole('button', { name: /Execute script/ }).click();
+  await expect(ui.getByRole('tabpanel', { name: 'Messages' })).toContainText('ALTER TABLE');
+  await solved(page);
+});

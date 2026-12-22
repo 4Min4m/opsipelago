@@ -770,7 +770,11 @@ class Parser {
       else if (this.eat('nocreaterole')) o.createrole = false;
       else if (this.eat('replication')) o.replication = true;
       else if (this.eat('noreplication')) o.replication = false;
-      else if (this.eat('encrypted') || this.eat('inherit') || this.eat('noinherit')) continue;
+      else if (this.eat('encrypted') || this.eat('inherit') || this.eat('noinherit') || this.eat('bypassrls') || this.eat('nobypassrls')) continue;
+      else if (this.eat('connection', 'limit')) {
+        this.eat('-');
+        this.token();
+      } else if (this.eat('valid', 'until')) this.str();
       else if (this.eat('password')) o.password = this.eat('null') ? null : this.str();
       else this.syntax();
     }

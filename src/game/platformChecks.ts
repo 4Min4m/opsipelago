@@ -3,6 +3,8 @@ import { capabilitiesOf, allowed } from '../sim/vault/policy';
 import { attachWorld, findMachine } from '../sim/machines';
 import { connect } from '../sim/pg/server';
 import { superSql } from '../sim/pg/seed';
+import { alive } from '../sim/pgadmin/conn';
+import { DEFAULT_PREFS } from '../sim/pgadmin/types';
 import { applyRetention, brokerUp, endOffset, isr, leader } from '../sim/kafka/cluster';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
@@ -40,6 +42,21 @@ export function evaluatePlatform(check: PlatformCheck, state: SimState): boolean
     if (!client) return false;
     const r = connect(client, { host: check.host, user: check.user, db: check.db, password: check.password, osUser: client.user });
     return r.ok === (check.allowed ?? true);
+  }
+  if (check.type === 'pgadminServer') {
+    const pa = state.pgadmin;
+    const s = pa?.servers.find((x) => x.name === check.name);
+    if (!pa || !s) return false;
+    if ((check.host !== undefined && s.host !== check.host) || (check.db !== undefined && s.db !== check.db) || (check.username !== undefined && s.username !== check.username)) return false;
+    if (check.connected === undefined) return true;
+    const c = pa.conns.find((x) => x.kind === 'browser' && x.serverId === s.id);
+    return (!!c && alive(state, c)) === check.connected;
+  }
+  if (check.type === 'pgadminPref') {
+    const pa = state.pgadmin;
+    if (!pa) return false;
+    const p = pa.prefs[check.user ?? pa.users[0]?.email] ?? DEFAULT_PREFS;
+    return (check.autoCommit === undefined || p.autoCommit === check.autoCommit) && (check.autoRollback === undefined || p.autoRollback === check.autoRollback);
   }
   if (check.type.startsWith('kafka')) return evaluateKafka(check as KafkaCheck, state);
   const s = state.vault?.servers[(check as { server: string }).server];
@@ -138,6 +155,10 @@ export function describePlatform(check: PlatformCheck): string {
       return `${check.tokenFile ? `the token in ${check.tokenFile}` : check.policies ? `policies ${check.policies.join(', ')}` : 'the token'} should ${check.allowed === false ? 'not ' : ''}be allowed to ${check.capability} \`${check.path}\``;
     case 'pgQuery':
       return `\`${check.sql}\` in database ${check.db} on ${check.host} should return ${check.expect}`;
+    case 'pgadminServer':
+      return `pgAdmin should have the server \`${check.name}\` registered${check.host ? ` (host ${check.host}${check.db ? `, database ${check.db}` : ''}${check.username ? `, user ${check.username}` : ''})` : ''}${check.connected === true ? ' and connected' : check.connected === false ? ', not connected' : ''}`;
+    case 'pgadminPref':
+      return `pgAdmin's Query Tool preferences should have ${[check.autoCommit !== undefined ? `Auto commit ${check.autoCommit ? 'on' : 'off'}` : '', check.autoRollback !== undefined ? `Auto rollback on error ${check.autoRollback ? 'on' : 'off'}` : ''].filter(Boolean).join(' and ')}`;
     case 'pgConnect':
       return `${check.user} should ${check.allowed === false ? 'not ' : ''}be able to connect to database ${check.db} on ${check.host}${check.from ? ` from ${check.from}` : ''}`;
     case 'vaultUser':

@@ -6,7 +6,7 @@ import type { SimState } from '../state';
 export const reloadHooks: ((state: SimState, unit: string, exe: string) => { msg: string; prio: number }[] | undefined)[] = [];
 
 /** HTTP handlers for BinarySpec.app programs. */
-export const appHandlers: Record<string, (state: SimState, req: Request & { body?: string }) => HttpResult> = {};
+export const appHandlers: Record<string, (state: SimState, req: Request & { body?: string }) => HttpResult | undefined> = {};
 
 /**
  * Programs that read their own configuration when they start (nginx, named): check it, and either

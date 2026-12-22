@@ -1,7 +1,7 @@
 /** Executes parsed SQL against a cluster as a role, with PostgreSQL's privilege rules and messages. */
 import { evalExpr, Row, stamp, test } from './expr';
 import { createIndex, dropIndex, uniqueViolation } from './indexes';
-import { acquire, checkWriteTime, lockMode } from './locks';
+import { acquire, checkWriteTime, lockMode, rememberCreated } from './locks';
 import { countScans, explain } from './plan';
 import { backendHooks, endTransaction, LSN0, walHooks } from './txn';
 import { select } from './select';
@@ -276,7 +276,7 @@ function run(s: Session, st: Stmt): Result {
           return { tag: st.tag, warning: 'there is no transaction in progress' };
         }
         s.inTxn = undefined;
-        endTransaction(s);
+        endTransaction(s, st.tag === 'ROLLBACK' || !!s.aborted);
         if (s.aborted) {
           s.aborted = false;
           return { tag: 'ROLLBACK' };
@@ -357,6 +357,7 @@ function run(s: Session, st: Stmt): Result {
         }
       });
       const indexes = st.cols.filter((c) => c.unique && !c.primaryKey).map((c) => ({ name: `${st.name}_${c.name}_key`, columns: [c.name], unique: true, valid: true, constraint: true }));
+      rememberCreated(s, st.name);
       s.db.tables[st.name] = { name: st.name, owner: s.role.name, columns: cols, rows: [], grants: {}, ...(indexes.length ? { indexes } : {}) };
       return { tag: 'CREATE TABLE' };
     }

@@ -93,6 +93,8 @@ export interface Backend {
   /** Seeded waiter: SQL run once its lock is granted, and the state it is left in. */
   then?: string;
   after?: 'idle' | 'idle in transaction';
+  /** The tables this transaction wrote, as they were before ("db/table" → copy, null = created in it): a rollback restores them. */
+  undo?: Record<string, import('./types').Table | null>;
 }
 
 export interface PgCluster {

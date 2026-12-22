@@ -67,13 +67,51 @@ function blockers(c: PgCluster, db: string, table: string, mode: LockMode, self?
 export function acquire(s: Session, table: string, mode: LockMode, nowait = false): void {
   const b = me(s);
   if (!b) return;
-  if (b.locks.some((l) => l.db === s.db.name && l.table === table && l.granted && MODES.indexOf(l.mode) >= MODES.indexOf(mode))) return;
+  if (b.locks.some((l) => l.db === s.db.name && l.table === table && l.granted && MODES.indexOf(l.mode) >= MODES.indexOf(mode))) {
+    if (transactional(mode)) remember(s, b, table);
+    return;
+  }
   const blocked = blockers(s.cluster, s.db.name, table, mode, b.pid);
   if (blocked.length) {
     if (nowait) throw new SqlError(`could not obtain lock on relation "${table}"`);
     waitFor(s, table, blocked);
   }
   b.locks.push({ db: s.db.name, table, mode, granted: true });
+  if (transactional(mode)) remember(s, b, table);
+}
+
+/** Writes a rollback undoes; CONCURRENTLY builds and drops (SHARE UPDATE EXCLUSIVE) commit in stages of their own. */
+const transactional = (mode: LockMode) => mode !== 'AccessShareLock' && mode !== 'ShareUpdateExclusiveLock';
+
+/** Before the first write to a table in this transaction: keep a copy for a rollback. */
+function remember(s: Session, b: Backend, table: string): void {
+  const key = `${s.db.name}/${table}`;
+  b.undo ??= {};
+  if (key in b.undo) return;
+  const t = s.db.tables[table];
+  b.undo[key] = t ? structuredClone(t) : null;
+}
+
+/** CREATE TABLE inside a transaction: a rollback drops it again. */
+export function rememberCreated(s: Session, table: string): void {
+  const b = me(s);
+  if (!b) return;
+  b.undo ??= {};
+  const key = `${s.db.name}/${table}`;
+  if (!(key in b.undo)) b.undo[key] = null;
+}
+
+/** Undo every write of the backend's transaction (ROLLBACK, a terminated or disconnected session). */
+export function rollbackBackend(c: PgCluster, b: Backend): void {
+  for (const [key, t] of Object.entries(b.undo ?? {})) {
+    const i = key.indexOf('/');
+    const db = c.databases[key.slice(0, i)];
+    if (!db) continue;
+    const name = key.slice(i + 1);
+    if (t) db.tables[name] = t;
+    else delete db.tables[name];
+  }
+  b.undo = undefined;
 }
 
 function waitFor(s: Session, table: string, blocked: Backend[]): void {
@@ -147,6 +185,8 @@ export function attach(s: Session, info: { app?: string; client?: string | null 
 export function detach(s: Session): void {
   if (!s.pid) return;
   const c = s.cluster;
+  const mine = me(s);
+  if (mine?.undo) rollbackBackend(c, mine);
   c.backends = backends(c).filter((b) => b.pid !== s.pid);
   s.pid = undefined;
   settle(c, s.now);
@@ -171,13 +211,16 @@ export function statementEnd(s: Session, failed: boolean): void {
   if (s.inTxn === 'explicit') b.state = failed ? 'idle in transaction (aborted)' : 'idle in transaction';
   else {
     b.state = 'idle';
-    endTransaction(s);
+    // Outside BEGIN a statement is its own transaction: a failed one leaves nothing behind.
+    endTransaction(s, failed);
   }
 }
 
-txnEndHooks.push((s) => {
+txnEndHooks.push((s, rollback) => {
   const b = me(s);
   if (!b) return;
+  if (rollback) rollbackBackend(s.cluster, b);
+  b.undo = undefined;
   b.locks = [];
   b.xactStart = null;
   settle(s.cluster, s.now);
@@ -205,6 +248,8 @@ function signal(s: Session, args: Value[], terminate: boolean): boolean {
   }
   if (b.pid === s.pid) throw new SqlError(terminate ? 'terminating connection due to administrator command' : 'canceling statement due to user request');
   if (terminate) {
+    // Its open transaction rolls back.
+    rollbackBackend(s.cluster, b);
     s.cluster.backends = backends(s.cluster).filter((x) => x !== b);
   } else if (b.state === 'active') {
     // The running (or waiting) statement fails; a transaction stays open but aborted.

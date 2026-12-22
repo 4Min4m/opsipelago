@@ -38,7 +38,11 @@ export function answerOnMachine(state: SimState, port: number, path: string, req
       if (err) return { kind: 'error', code: err.code, message: curlTlsMessage(err, req!.host) };
     }
   } else if (https) return { kind: 'error', code: 35, message: 'OpenSSL/3.0.13: error:0A00010B:SSL routines::wrong version number' };
-  if (spec?.app && appHandlers[spec.app]) return appHandlers[spec.app](state, req ?? { key: `http://localhost:${port}${path}`, host: 'localhost', port, path, method: 'GET' });
+  if (spec?.app && appHandlers[spec.app]) {
+    // A handler may decline (Apache with pgAdmin mounted at /pgadmin4 still serves its document root).
+    const r = appHandlers[spec.app](state, req ?? { key: `http://localhost:${port}${path}`, host: 'localhost', port, path, method: 'GET' });
+    if (r) return r;
+  }
   if (spec?.staticRoot) {
     const vfs = new Vfs(state.fs, { name: 'root', groups: ['root'] });
     const clean = normalize(joinPath(spec.staticRoot, path.split('?')[0]));

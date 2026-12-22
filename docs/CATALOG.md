@@ -21,19 +21,19 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 8 |
-| Lessons in the shared library | 102 |
-| Guided missions | 272 |
-| Free missions | 56 |
-| Boss fights | 82 |
-| Knowledge checks (quizzes) | 108 |
+| Lessons in the shared library | 103 |
+| Guided missions | 275 |
+| Free missions | 57 |
+| Boss fights | 83 |
+| Knowledge checks (quizzes) | 109 |
 | Capstone projects | 6 (33 stages) |
 | Practice exams | 8 |
 | Exam simulators | 4 (69 tasks) |
 | Practice interviews | 21 |
-| Terminal commands | 244 |
+| Terminal commands | 245 |
 | Kubernetes kinds | 61 |
 | Terraform resource types | 52 |
-| Installable packages (apt) | 20 |
+| Installable packages (apt) | 21 |
 
 ## 2. Roadmaps and lessons
 
@@ -462,7 +462,7 @@ Security built into delivery: secret and image scanning, secrets management, wor
 
 Databases that stay up: the servers they run on, PostgreSQL operations, replication and failover, migrations without downtime, Kafka, managed databases, monitoring and on-call.
 
-36 lessons (2 from its own folder, 34 borrowed from the shared library). Projects: `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
+37 lessons (3 from its own folder, 34 borrowed from the shared library). Projects: `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on storage, databases and reliability. Open any time.
 
@@ -499,6 +499,7 @@ Databases that stay up: the servers they run on, PostgreSQL operations, replicat
 | 🐘 Running PostgreSQL | `database-ops` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🔁 Replication and failover | `dbre-replication` | 3 guided, 1 boss, 1 quiz |
 | 🧬 Migrations without downtime | `dbre-migrations` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🗄️ pgAdmin in the browser | `pgadmin-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
 
 **Managed databases** — PostgreSQL on Amazon RDS
@@ -900,6 +901,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `pg_lsclusters` | show information about all PostgreSQL clusters |
 | `pg_restore` | restore a custom-format pg_dump archive |
 | `psql` | PostgreSQL interactive terminal (scripts, -c, -f) |
+| `setup-web.sh` | configure pgAdmin 4 in web mode under Apache |
 | `vault` | HashiCorp Vault client (secrets, policies, tokens) |
 
 ### Partitions, filesystems, LVM, swap — pack `storage`
@@ -1084,6 +1086,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `jq` | 1.7.1-3build1 | lightweight and flexible command-line JSON processor |
 | `nginx` | 1.24.0-2ubuntu7.1 | small, powerful, scalable web/proxy server |
 | `nginx-common` | 1.24.0-2ubuntu7.1 | small, powerful, scalable web/proxy server - common files |
+| `pgadmin4-web` | 8.14 | pgAdmin 4 in web (server) mode, from the pgAdmin APT repository: a web UI for PostgreSQL |
 | `postgresql` | 16+257build1.1 | object-relational SQL database (supported version) |
 | `postgresql-client` | 16+257build1.1 | front-end programs for PostgreSQL (supported version) |
 | `prometheus-node-exporter` | 1.7.0-1ubuntu0.2 | Prometheus exporter for machine metrics |
@@ -1119,6 +1122,7 @@ The Browser view opens web UIs over the simulated network: the page only loads w
 | 📊 Grafana | `grafana` |
 | 🧪 MLflow | `mlflow` |
 | 🔐 Vault | `vault` |
+| 🗄️ pgAdmin 4 | `pgadmin` |
 
 ## 7. For lesson authors: checks and starting state
 
@@ -1134,5 +1138,5 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |
-| platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages` | `vault`, `postgres`, `kafka` |
+| platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `pgadminServer`, `pgadminPref`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages` | `vault`, `postgres`, `kafka`, `pgadmin` |
 | storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo` | `storage` |
