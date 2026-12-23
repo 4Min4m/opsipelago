@@ -1,13 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
 import type { AppPageProps } from '../../Browser';
 import './forge.css';
 import { ActionsList, Job, Run } from './Actions';
 import { Blob, Branches, CommitPage, Commits, Dashboard, Empty, Tree } from './Code';
-import { Link, type Ctx, type FPage, type J } from './common';
+import { GITHUB, Link, type FPage, type J } from './common';
 import { Compare, Pull, PullsList } from './Pulls';
 import { Settings } from './Settings';
-
-const LIVE_LIMIT = 45; // polls (2 s of simulated time each) before live updates pause
+import { useSite } from './shell';
 
 /** The pages need the clock to move while a run is going: checks still running on a run, job or pull request. */
 function isLive(p: FPage): boolean {
@@ -19,34 +17,11 @@ function isLive(p: FPage): boolean {
  * The simulated github.com, drawn in a neutral style ("Forge"): page models from the server, buttons call
  * api.github.com with the session's token (the same REST API curl and the gh CLI use).
  */
-export default function Forge({ page: raw, url, navigate, api }: AppPageProps) {
-  const p = raw as unknown as FPage;
-  const [toasts, setToasts] = useState<{ id: number; text: string; kind: 'error' | 'success' }[]>([]);
-  const [live, setLive] = useState(true);
-  const polls = useRef(0);
-  const notify: Ctx['notify'] = (text, kind = 'error') => {
-    const id = Date.now() + Math.random();
-    setToasts((t) => [...t.slice(-2), { id, text, kind }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
-  };
-  const headers = { Authorization: `token ${p.token}` };
-  const call: Ctx['call'] = (method, path, body) => api(method, p.api + path, body, { headers });
-  const ctx: Ctx = { p, url, navigate, call, notify, reload: () => navigate(url) };
+export default function Forge(props: AppPageProps) {
+  const p = props.page as unknown as FPage;
+  const { ctx, liveBar, toasts } = useSite(props, { site: GITHUB, headers: { Authorization: `token ${p.token}` }, watching: isLive(p), ping: '/', running: 'Checks are running' });
+  const { url } = props;
   const path = new URL(url).pathname;
-  const watching = isLive(p);
-
-  useEffect(() => {
-    polls.current = 0;
-  }, [path]);
-  useEffect(() => {
-    if (!watching || !live || polls.current >= LIVE_LIMIT) return;
-    const t = setTimeout(() => {
-      polls.current += 1;
-      api('GET', `${p.api}/`, undefined, { wait: 2, headers });
-      navigate(url);
-    }, 1200);
-    return () => clearTimeout(t);
-  });
 
   const repo = p.repo;
   const tabs: [string, string, string, number | null][] = repo
@@ -57,7 +32,6 @@ export default function Forge({ page: raw, url, navigate, api }: AppPageProps) {
         ['settings', 'Settings', `/${repo.slug}/settings`, null],
       ]
     : [];
-  const paused = watching && (!live || polls.current >= LIVE_LIMIT);
   return (
     <div className="fg">
       <header className="fg-top">
@@ -107,36 +81,7 @@ export default function Forge({ page: raw, url, navigate, api }: AppPageProps) {
           </nav>
         </div>
       )}
-      {watching && (
-        <div className="fg-live" role="status">
-          {paused ? (
-            <>
-              Live updates paused.{' '}
-              <button
-                type="button"
-                className="fg-btn small"
-                onClick={() => {
-                  polls.current = 0;
-                  setLive(true);
-                  navigate(url);
-                }}
-              >
-                Resume
-              </button>
-            </>
-          ) : (
-            <>
-              <span className="fg-status warn spin" aria-hidden>
-                ●
-              </span>{' '}
-              Checks are running: this page updates as they progress.{' '}
-              <button type="button" className="fg-btn small" onClick={() => setLive(false)}>
-                Pause
-              </button>
-            </>
-          )}
-        </div>
-      )}
+      {liveBar}
       <div className="fg-main">
         {p.page === 'dashboard' && <Dashboard ctx={ctx} />}
         {p.page === 'empty' && <Empty ctx={ctx} />}
@@ -163,13 +108,7 @@ export default function Forge({ page: raw, url, navigate, api }: AppPageProps) {
           </div>
         )}
       </div>
-      <div className="fg-toasts" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`fg-toast ${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'}>
-            {t.text}
-          </div>
-        ))}
-      </div>
+      {toasts}
     </div>
   );
 }

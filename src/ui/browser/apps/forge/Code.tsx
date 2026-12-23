@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { act, ago, Avatar, CommitRow, DiffView, enc, Link, StatusIcon, UserText, type Ctx, type J } from './common';
+import { act, ago, Avatar, checksLabel, code, CommitRow, DiffView, enc, Link, StatusIcon, UserText, type Ctx, type J } from './common';
 
 export function Dashboard({ ctx }: { ctx: Ctx }) {
   const { p } = ctx;
@@ -62,7 +62,7 @@ function BranchPicker({ ctx, kind }: { ctx: Ctx; kind: 'tree' | 'blob' | 'commit
     <label className="fg-select">
       <span className="fg-sr">Branch</span>
       <span aria-hidden>⑂</span>
-      <select aria-label="Branch" value={p.ref} onChange={(e) => ctx.navigate(`/${p.repo!.slug}/${kind === 'blob' ? 'tree' : kind}/${enc(e.target.value)}${p.path ? '/' + enc(p.path) : ''}`)}>
+      <select aria-label="Branch" value={p.ref} onChange={(e) => ctx.navigate(code(ctx, `${kind === 'blob' ? 'tree' : kind}/${enc(e.target.value)}${p.path ? '/' + enc(p.path) : ''}`))}>
         {(p.branches as string[]).includes(p.ref) ? null : <option value={p.ref}>{p.ref}</option>}
         {(p.branches as string[]).map((b) => (
           <option key={b} value={b}>
@@ -77,16 +77,15 @@ function BranchPicker({ ctx, kind }: { ctx: Ctx; kind: 'tree' | 'blob' | 'commit
 function PathCrumbs({ ctx }: { ctx: Ctx }) {
   const { p } = ctx;
   const parts = (p.path as string).split('/').filter(Boolean);
-  const slug = p.repo!.slug;
   return (
     <nav className="fg-crumbs" aria-label="Path">
-      <Link ctx={ctx} to={`/${slug}/tree/${enc(p.ref)}`} className="fg-strong">
+      <Link ctx={ctx} to={code(ctx, `tree/${enc(p.ref)}`)} className="fg-strong">
         {p.repo!.name}
       </Link>
       {parts.map((x, i) => (
         <span key={i}>
           {' / '}
-          {i === parts.length - 1 ? <strong>{x}</strong> : <Link ctx={ctx} to={`/${slug}/tree/${enc(p.ref)}/${enc(parts.slice(0, i + 1).join('/'))}`}>{x}</Link>}
+          {i === parts.length - 1 ? <strong>{x}</strong> : <Link ctx={ctx} to={code(ctx, `tree/${enc(p.ref)}/${enc(parts.slice(0, i + 1).join('/'))}`)}>{x}</Link>}
         </span>
       ))}
     </nav>
@@ -94,16 +93,15 @@ function PathCrumbs({ ctx }: { ctx: Ctx }) {
 }
 
 function LatestCommit({ ctx, c }: { ctx: Ctx; c: J }) {
-  const slug = ctx.p.repo!.slug;
   return (
     <div className="fg-latest">
       <Avatar user={c.author} />
       <strong>{c.author}</strong>
-      <Link ctx={ctx} to={`/${slug}/commit/${c.sha}`} className="fg-grow fg-ellipsis">
+      <Link ctx={ctx} to={code(ctx, `commit/${c.sha}`)} className="fg-grow fg-ellipsis">
         {c.headline}
       </Link>
-      {c.status && <StatusIcon state={c.status.state} label={`${c.status.passing} / ${c.status.total} checks OK`} />}
-      <Link ctx={ctx} to={`/${slug}/commit/${c.sha}`} className="fg-sha">
+      {c.status && <StatusIcon state={c.status.state} label={checksLabel(c.status)} />}
+      <Link ctx={ctx} to={code(ctx, `commit/${c.sha}`)} className="fg-sha">
         {c.short}
       </Link>
       <span className="fg-muted small">{ago(c.at, ctx.p.now)}</span>
@@ -122,14 +120,14 @@ export function Tree({ ctx }: { ctx: Ctx }) {
           <span>
             <strong>{r.branch}</strong> had recent pushes {ago(r.at, p.now)}
           </span>
-          <button type="button" className="fg-btn primary" onClick={() => ctx.navigate(`/${slug}/compare/${enc(p.repo!.defaultBranch!)}...${enc(r.branch)}?expand=1`)}>
-            Compare &amp; pull request
+          <button type="button" className="fg-btn primary" onClick={() => ctx.navigate(ctx.site.newRequestUrl(slug, p.repo!.defaultBranch!, r.branch))}>
+            {ctx.site.compare}
           </button>
         </div>
       ))}
       <div className="fg-toolbar">
         <BranchPicker ctx={ctx} kind="tree" />
-        <Link ctx={ctx} to={`/${slug}/branches`} className="fg-muted">
+        <Link ctx={ctx} to={code(ctx, `branches`)} className="fg-muted">
           ⑂ {(p.branches as string[]).length} branch{(p.branches as string[]).length === 1 ? '' : 'es'}
         </Link>
         <span className="fg-muted">🏷 {(p.tags as string[]).length} tags</span>
@@ -142,8 +140,8 @@ export function Tree({ ctx }: { ctx: Ctx }) {
           {clone && (
             <div className="fg-dropdown" role="dialog" aria-label="Clone">
               <strong>Clone with HTTPS</strong>
-              <input readOnly aria-label="Clone URL" value={`https://github.com/${slug}.git`} onFocus={(e) => e.target.select()} />
-              <span className="fg-muted small">Paste it into the terminal: git clone https://github.com/{slug}.git</span>
+              <input readOnly aria-label="Clone URL" value={`https://${ctx.site.host}/${slug}.git`} onFocus={(e) => e.target.select()} />
+              <span className="fg-muted small">Paste it into the terminal: git clone https://{ctx.site.host}/{slug}.git</span>
             </div>
           )}
         </div>
@@ -151,7 +149,7 @@ export function Tree({ ctx }: { ctx: Ctx }) {
       <div className="fg-box">
         <div className="fg-box-head">
           <LatestCommit ctx={ctx} c={p.latest} />
-          <Link ctx={ctx} to={`/${slug}/commits/${enc(p.ref)}${p.path ? '/' + enc(p.path) : ''}`} className="fg-muted small fg-nowrap">
+          <Link ctx={ctx} to={code(ctx, `commits/${enc(p.ref)}${p.path ? '/' + enc(p.path) : ''}`)} className="fg-muted small fg-nowrap">
             🕘 {p.commits} commit{p.commits === 1 ? '' : 's'}
           </Link>
         </div>
@@ -160,7 +158,7 @@ export function Tree({ ctx }: { ctx: Ctx }) {
             {p.path && (
               <tr>
                 <td colSpan={3}>
-                  <Link ctx={ctx} to={`/${slug}/tree/${enc(p.ref)}${(p.path as string).includes('/') ? '/' + enc((p.path as string).replace(/\/[^/]+$/, '')) : ''}`}>
+                  <Link ctx={ctx} to={code(ctx, `tree/${enc(p.ref)}${(p.path as string).includes('/') ? '/' + enc((p.path as string).replace(/\/[^/]+$/, '')) : ''}`)}>
                     ..
                   </Link>
                 </td>
@@ -172,12 +170,12 @@ export function Tree({ ctx }: { ctx: Ctx }) {
                   <span aria-hidden className={e.type === 'dir' ? 'fg-dir' : 'fg-muted'}>
                     {e.type === 'dir' ? '📁' : '📄'}
                   </span>{' '}
-                  <Link ctx={ctx} to={`/${slug}/${e.type === 'dir' ? 'tree' : 'blob'}/${enc(p.ref)}/${enc(e.path)}`}>
+                  <Link ctx={ctx} to={code(ctx, `${e.type === 'dir' ? 'tree' : 'blob'}/${enc(p.ref)}/${enc(e.path)}`)}>
                     {e.name}
                   </Link>
                 </td>
                 <td className="fg-muted fg-ellipsis fg-hide-narrow">
-                  <Link ctx={ctx} to={`/${slug}/commit/${e.commit.sha}`} className="fg-muted">
+                  <Link ctx={ctx} to={code(ctx, `commit/${e.commit.sha}`)} className="fg-muted">
                     {e.commit.headline}
                   </Link>
                 </td>
@@ -215,7 +213,7 @@ export function Blob({ ctx }: { ctx: Ctx }) {
         <div className="fg-box-head fg-muted small">
           {p.lines} lines · {p.size} Bytes{p.executable ? ' · executable' : ''}
           <span className="fg-grow" />
-          <Link ctx={ctx} to={`/${p.repo!.slug}/commits/${enc(p.ref)}/${enc(p.path)}`} className="fg-muted">
+          <Link ctx={ctx} to={code(ctx, `commits/${enc(p.ref)}/${enc(p.path)}`)} className="fg-muted">
             History
           </Link>
         </div>
@@ -263,12 +261,12 @@ export function CommitPage({ ctx }: { ctx: Ctx }) {
       <div className="fg-box">
         <div className="fg-pad">
           <h1 className="fg-h2">
-            {c.headline} {c.status && <StatusIcon state={c.status.state} label={`${c.status.passing} / ${c.status.total} checks OK`} />}
+            {c.headline} {c.status && <StatusIcon state={c.status.state} label={checksLabel(c.status)} />}
           </h1>
           {c.body && <UserText text={c.body} empty="" />}
           <p className="fg-muted small">
             {(p.branches as string[]).map((b) => (
-              <Link key={b} ctx={ctx} to={`/${slug}/tree/${enc(b)}`} className="fg-branch">
+              <Link key={b} ctx={ctx} to={code(ctx, `tree/${enc(b)}`)} className="fg-branch">
                 {b}
               </Link>
             ))}
@@ -282,7 +280,7 @@ export function CommitPage({ ctx }: { ctx: Ctx }) {
           <span className="fg-muted">
             {(p.parents as string[]).length} parent{(p.parents as string[]).length === 1 ? '' : 's'}{' '}
             {(p.parents as string[]).map((s) => (
-              <Link key={s} ctx={ctx} to={`/${slug}/commit/${s}`} className="fg-sha">
+              <Link key={s} ctx={ctx} to={code(ctx, `commit/${s}`)} className="fg-sha">
                 {s.slice(0, 7)}
               </Link>
             ))}
@@ -318,7 +316,7 @@ export function CommitPage({ ctx }: { ctx: Ctx }) {
 export function Branches({ ctx }: { ctx: Ctx }) {
   const { p } = ctx;
   const slug = p.repo!.slug;
-  const remove = (name: string) => act(ctx, 'DELETE', `/repos/${slug}/git/refs/heads/${enc(name)}`, undefined, `Branch ${name} deleted.`);
+  const remove = (name: string) => act(ctx, 'DELETE', ctx.site.branchApi(slug, name), undefined, `Branch ${name} deleted.`);
   return (
     <div className="fg-stack">
       <h1 className="fg-h2">Branches</h1>
@@ -326,13 +324,13 @@ export function Branches({ ctx }: { ctx: Ctx }) {
         {(p.branches as J[]).map((b) => (
           <li key={b.name} className="fg-row fg-wrap">
             <div className="fg-grow">
-              <Link ctx={ctx} to={`/${slug}/tree/${enc(b.name)}`} className="fg-branch">
+              <Link ctx={ctx} to={code(ctx, `tree/${enc(b.name)}`)} className="fg-branch">
                 {b.name}
               </Link>
               {b.default && <span className="fg-label">default</span>}
               {b.protected && <span className="fg-label" title="Protected by a branch rule">🛡 protected</span>}
               <div className="fg-muted small">
-                Updated {ago(b.commit.at, p.now)} by {b.commit.author} {b.commit.status && <StatusIcon state={b.commit.status.state} />}
+                Updated {ago(b.commit.at, p.now)} by {b.commit.author} {b.commit.status && <StatusIcon state={b.commit.status.state} label={b.commit.status.label} />}
               </div>
             </div>
             {!b.default && (
@@ -341,13 +339,14 @@ export function Branches({ ctx }: { ctx: Ctx }) {
               </span>
             )}
             {b.pull ? (
-              <Link ctx={ctx} to={`/${slug}/pull/${b.pull.number}`} className="fg-muted small">
-                #{b.pull.number} {b.pull.state === 'open' && b.pull.draft ? 'draft' : b.pull.state}
+              <Link ctx={ctx} to={ctx.site.requestUrl(slug, b.pull.number)} className="fg-muted small">
+                {ctx.site.requestMark}
+                {b.pull.number} {b.pull.state === 'open' && b.pull.draft ? 'draft' : b.pull.state}
               </Link>
             ) : (
               !b.default && (
-                <button type="button" className="fg-btn small" onClick={() => ctx.navigate(`/${slug}/compare/${enc(b.name)}?expand=1`)}>
-                  New pull request
+                <button type="button" className="fg-btn small" onClick={() => ctx.navigate(ctx.site.newRequestUrl(slug, null, b.name))}>
+                  {ctx.site.newRequest}
                 </button>
               )
             )}

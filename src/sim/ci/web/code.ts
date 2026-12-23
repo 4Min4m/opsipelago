@@ -4,6 +4,7 @@ import { commitTree, isAncestor, mergeBase, revList } from '../../git/repo';
 import type { Commit, FlatTree } from '../../git/types';
 import type { SimState } from '../../state';
 import { forgeRepo, slugOf } from '../../forge';
+import { byNewest, pipelineWord } from '../glstatus';
 import { checksFor, pullsOf, reviewDecision } from '../pulls';
 import { defaultBranch, GH_USER, githubRepos, repoCtx, ruleFor, type RepoCtx } from './common';
 import { diffFiles } from './diff';
@@ -12,12 +13,21 @@ type J = Record<string, unknown>;
 
 /** Overall status of a commit's checks, as the green tick / red cross / yellow dot. */
 export function commitStatus(c: RepoCtx, sha: string): J | null {
+  if (c.repo.kind === 'gitlab') return pipelineStatus(c, sha);
   const cs = checksFor(c.repo, sha, c.now);
   if (!cs.length) return null;
   const count = (b: string) => cs.filter((x) => x.bucket === b).length;
   const failing = count('fail') + count('cancel');
   const state = failing ? 'failure' : count('pending') ? 'pending' : 'success';
   return { state, total: cs.length, passing: count('pass'), failing, pending: count('pending'), skipped: count('skipping') };
+}
+
+/** GitLab shows the newest pipeline of a commit instead of single checks. */
+function pipelineStatus(c: RepoCtx, sha: string): J | null {
+  const run = c.repo.runs.filter((r) => r.sha === sha).sort(byNewest)[0];
+  if (!run) return null;
+  const word = pipelineWord(run, c.now);
+  return { state: word === 'success' ? 'success' : word === 'failed' ? 'failure' : word === 'canceled' ? 'cancelled' : 'pending', label: `Pipeline: ${word}`, pipeline: run.id };
 }
 
 export function commitJson(c: RepoCtx, sha: string): J {
@@ -171,7 +181,7 @@ export function commitPage(c: RepoCtx, sha: string): J {
     parents: commit.parents,
     branches,
     files,
-    checks: checksFor(c.repo, sha, c.now),
+    checks: c.repo.kind === 'gitlab' ? [] : checksFor(c.repo, sha, c.now),
   };
 }
 

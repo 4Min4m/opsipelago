@@ -94,9 +94,11 @@ export interface PrComment {
   user: string;
   body: string;
   at: number;
+  /** GitLab system note ("enabled an automatic merge ..."). */
+  system?: boolean;
 }
 
-/** A GitHub pull request (GitLab merge requests are not simulated). */
+/** A GitHub pull request, or a GitLab merge request (`ci/mrs.ts`). */
 export interface PullRequest {
   number: number;
   title: string;
@@ -125,6 +127,25 @@ export interface PullRequest {
   /** Reviewers asked for a review who haven't answered yet. */
   requestedReviewers: string[];
   labels: string[];
+  /** GitLab: "Squash commits" and "Delete source branch" ticked on the merge request. */
+  squash?: boolean;
+  removeSource?: boolean;
+}
+
+/** One deployment of a GitLab job with `environment:`, oldest first in `ForgeRepo.deployments`. */
+export interface Deployment {
+  iid: number;
+  environment: string;
+  /** `environment:url`, with its variables expanded. */
+  url?: string;
+  runId: number;
+  job: string;
+  jobId: number;
+  ref: string;
+  sha: string;
+  startedAt: number;
+  finishedAt: number;
+  status: 'success' | 'failed';
 }
 
 /** A branch protection rule (Settings → Branches). */
@@ -171,6 +192,12 @@ export interface ForgeRepo {
   pulls?: PullRequest[];
   /** Branch protection rules by branch name. */
   protection?: Record<string, BranchProtection>;
+  /** GitLab: protected branches, by name or wildcard (`release/*`). Without the list, the default branch is protected. */
+  protectedBranches?: string[];
+  /** GitLab: Settings → Merge requests. */
+  mergeSettings?: { pipelinesMustSucceed?: boolean; removeSourceBranch?: boolean };
+  /** GitLab: what jobs with an `environment:` deployed. */
+  deployments?: Deployment[];
   /** Commit statuses set by outside CI servers (Jenkins), newest last. */
   statuses?: CommitStatus[];
 }

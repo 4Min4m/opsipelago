@@ -31,6 +31,7 @@ const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
   headlamp: lazyChunk(() => import('./apps/headlamp')),
   vault: lazyChunk(() => import('./apps/vault')),
   forge: lazyChunk(() => import('./apps/forge')),
+  gitlab: lazyChunk(() => import('./apps/gitlab')),
   jenkins: lazyChunk(() => import('./apps/jenkins')),
   mlflow: lazyChunk(() => import('./apps/mlflow')),
   alertmanager: lazyChunk(() => import('./apps/alertmanager')),

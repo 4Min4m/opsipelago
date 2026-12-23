@@ -4,7 +4,7 @@ import type { ApiResult } from '../../../../sim/browser';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** The page models github.com sends (see `sim/ci/web/`). */
 export interface FPage {
-  app: 'forge';
+  app: string;
   page: string;
   title: string;
   user: string;
@@ -18,8 +18,38 @@ export interface FPage {
 export type J = Record<string, any>;
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
+/** What differs between the sites that share the code pages (files, commits, branches): GitHub's here, GitLab's in `apps/gitlab/`. */
+export interface Site {
+  host: string;
+  /** Where code pages live under a repository: `/acme/shop/tree/…` on GitHub, `/acme/web/-/tree/…` on GitLab. */
+  root: string;
+  /** "New pull request" / "New merge request" and the banner's button. */
+  newRequest: string;
+  compare: string;
+  requestMark: string;
+  newRequestUrl: (slug: string, base: string | null, branch: string) => string;
+  requestUrl: (slug: string, n: number) => string;
+  /** The API call that deletes a branch. */
+  branchApi: (slug: string, branch: string) => string;
+}
+
+export const GITHUB: Site = {
+  host: 'github.com',
+  root: '',
+  newRequest: 'New pull request',
+  compare: 'Compare & pull request',
+  requestMark: '#',
+  newRequestUrl: (slug, base, branch) => `/${slug}/compare/${base === null ? '' : `${enc(base)}...`}${enc(branch)}?expand=1`,
+  requestUrl: (slug, n) => `/${slug}/pull/${n}`,
+  branchApi: (slug, branch) => `/repos/${slug}/git/refs/heads/${enc(branch)}`,
+};
+
+/** The address of a code page of this repository: `code(ctx, 'tree/main')`. */
+export const code = (ctx: Ctx, path: string): string => `/${ctx.p.repo!.slug}${ctx.site.root}/${path}`;
+
 export interface Ctx {
   p: FPage;
+  site: Site;
   url: string;
   navigate: (to: string) => void;
   /** A call to api.github.com with the page's token, as the site's script sends it. */
@@ -29,13 +59,20 @@ export interface Ctx {
   reload: () => void;
 }
 
-/** GitHub's error bodies: { message, errors: [{ message } | string] }. */
+/** GitLab's messages may be lists or objects: `{"value":["is invalid"]}` reads "value is invalid". */
+function flat(m: unknown): string {
+  if (Array.isArray(m)) return m.map(flat).join(', ');
+  if (m && typeof m === 'object') return Object.entries(m).map(([k, v]) => (k === 'base' ? flat(v) : `${k} ${flat(v)}`)).join('; ');
+  return String(m);
+}
+
+/** GitHub's error bodies: { message, errors: [{ message } | string] }; GitLab's: { message } or { error }. */
 export function errorText(r: ApiResult): string {
   if (r.ok) return '';
   const d = r.data as J | null;
   const e = d && Array.isArray(d.errors) ? d.errors[0] : null;
   const detail = e ? (typeof e === 'string' ? e : e.message) : null;
-  return String(detail ?? d?.message ?? r.error);
+  return flat(detail ?? d?.message ?? d?.error ?? r.error);
 }
 
 /** Run an API call; on failure show its error and return false. */
@@ -188,21 +225,23 @@ export function DiffView({ files }: { files: J[] }) {
   );
 }
 
+/** The tick of a commit in words: "2 / 3 checks OK", or GitLab's "Pipeline: passed". */
+export const checksLabel = (s: J): string => s.label ?? `${s.passing} / ${s.total} checks OK`;
+
 /** A commit row (lists of commits on a branch, in a pull request, on compare). */
 export function CommitRow({ ctx, c, now }: { ctx: Ctx; c: J; now: number }) {
-  const slug = ctx.p.repo!.slug;
   return (
     <li className="fg-commit">
       <div className="fg-commit-main">
-        <Link ctx={ctx} to={`/${slug}/commit/${c.sha}`} className="fg-strong">
+        <Link ctx={ctx} to={code(ctx, `commit/${c.sha}`)} className="fg-strong">
           {c.headline}
         </Link>
         <div className="fg-muted small">
           <Avatar user={c.author} /> <strong>{c.author}</strong> committed {ago(c.at, now)}
         </div>
       </div>
-      {c.status && <StatusIcon state={c.status.state} label={`${c.status.passing} / ${c.status.total} checks OK`} />}
-      <Link ctx={ctx} to={`/${slug}/commit/${c.sha}`} className="fg-sha">
+      {c.status && <StatusIcon state={c.status.state} label={checksLabel(c.status)} />}
+      <Link ctx={ctx} to={code(ctx, `commit/${c.sha}`)} className="fg-sha">
         {c.short}
       </Link>
     </li>

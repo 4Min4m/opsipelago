@@ -68,6 +68,8 @@ paths:
       - lesson: github-ui
         note: The same pipeline from the pull request side — checks, reviews, the merge box and branch rules on GitHub's pages.
       - lesson: pipeline-design-gitlab
+      - lesson: gitlab-ui
+        note: The same pipelines on GitLab's pages — merge requests, auto-merge, environments and rollbacks, protected variables.
       - lesson: jenkins-pipelines
         note: The same ideas on a Jenkins controller — agents and labels, credentials, multibranch jobs, and the pipeline that only fails there.
       - lesson: deployment-strategies

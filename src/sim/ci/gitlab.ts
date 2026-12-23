@@ -4,10 +4,10 @@
  */
 import { parseDocument } from 'yaml';
 import { blobText } from '../git/ops';
-import { commitTree } from '../git/repo';
+import { commitTree, mergeBase } from '../git/repo';
 import type { Repo } from '../git/types';
 import { forgeRepo, hostOf, nextId } from '../forge';
-import type { CiJob, CiRun, ForgeRepo } from '../forge/types';
+import type { CiJob, CiRun, ForgeRepo, PullRequest } from '../forge/types';
 import type { SimState } from '../state';
 import { joinPath } from '../vfs/path';
 import { advance, Engine } from './pipeline';
@@ -180,14 +180,28 @@ function jobRule(job: J, vars: Record<string, string>, changed: string[]): { whe
       if (x === 'tags') return !!vars.CI_COMMIT_TAG;
       if (x === 'pushes') return vars.CI_PIPELINE_SOURCE === 'push';
       if (x === 'web' || x === 'api') return vars.CI_PIPELINE_SOURCE === x;
+      if (x === 'merge_requests') return vars.CI_PIPELINE_SOURCE === 'merge_request_event';
       const re = /^\/(.*)\/$/.exec(x);
       return re ? new RegExp(re[1]).test(ref) : x === ref;
     });
   const only = job.only === undefined ? null : asList(Array.isArray(job.only) || typeof job.only === 'string' ? job.only : job.only.refs);
+  // Without rules or only, a job runs in branch and tag pipelines, not in merge request pipelines.
+  if (!only && vars.CI_PIPELINE_SOURCE === 'merge_request_event') return null;
   const except = job.except === undefined ? null : asList(Array.isArray(job.except) || typeof job.except === 'string' ? job.except : job.except.refs);
   if (only && !refMatch(only)) return null;
   if (except && refMatch(except)) return null;
   return { when: job.when ?? 'on_success', allowFailure: job.allow_failure };
+}
+
+/** GitLab's protected branches: exact names or wildcards (`release/*`; `*` also matches slashes). */
+export function isProtectedRef(repo: ForgeRepo, remote: Repo, branch: string): boolean {
+  if (remote.protectedBranches?.includes(branch)) return true;
+  return protectedRefs(repo, remote).some((p) => p === branch || (p.includes('*') && new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(branch)));
+}
+
+/** The protected branch entries of a project: the default branch unless Settings → Repository changed them. */
+export function protectedRefs(repo: ForgeRepo, remote: Repo): string[] {
+  return repo.protectedBranches ?? ['branch' in remote.head ? remote.head.branch : 'main'];
 }
 
 function globMatch(p: string, f: string): boolean {
@@ -234,9 +248,20 @@ function predefined(repo: ForgeRepo, run: CiRun, remote: Repo): Record<string, s
     CI_JOB_TOKEN: 'glcbt-64_zh1Gk3qQ9xYwP2mN8vRtL',
   };
   if (run.tag) v.CI_COMMIT_TAG = run.tag;
-  else v.CI_COMMIT_BRANCH = run.branch;
-  if (remote.protectedBranches?.includes(run.branch) || run.branch === defaultBranch) v.CI_COMMIT_REF_PROTECTED = 'true';
-  else v.CI_COMMIT_REF_PROTECTED = 'false';
+  else if (!run.pr) v.CI_COMMIT_BRANCH = run.branch;
+  v.CI_COMMIT_REF_PROTECTED = String(!run.tag && isProtectedRef(repo, remote, run.branch));
+  const open = (repo.pulls ?? []).filter((p) => p.state === 'open' && p.head === run.branch).slice(0, 4);
+  if (open.length && !run.tag) v.CI_OPEN_MERGE_REQUESTS = open.map((p) => `${repo.slug}!${p.number}`).join(',');
+  if (run.pr) {
+    const mr = repo.pulls?.find((p) => p.number === run.pr!.number);
+    v.CI_MERGE_REQUEST_IID = String(run.pr.number);
+    v.CI_MERGE_REQUEST_EVENT_TYPE = 'detached';
+    v.CI_MERGE_REQUEST_PROJECT_PATH = repo.slug;
+    v.CI_MERGE_REQUEST_REF_PATH = `refs/merge-requests/${run.pr.number}/head`;
+    v.CI_MERGE_REQUEST_SOURCE_BRANCH_NAME = run.pr.head;
+    v.CI_MERGE_REQUEST_TARGET_BRANCH_NAME = run.pr.base;
+    v.CI_MERGE_REQUEST_TITLE = mr?.title ?? '';
+  }
   return v;
 }
 
@@ -248,12 +273,16 @@ function projectVars(repo: ForgeRepo, protectedRef: boolean): Record<string, { v
 }
 
 export interface GlEvent {
-  source: 'push' | 'web' | 'api';
+  source: 'push' | 'web' | 'api' | 'merge_request_event';
   branch?: string;
   tag?: string;
   sha: string;
   before?: string;
   variables?: Record<string, string>;
+  /** Merge request pipelines: the merge request (`branch` is its source branch). */
+  mr?: Pick<PullRequest, 'number' | 'head' | 'base'>;
+  /** Who started it (default: the learner). */
+  actor?: string;
 }
 
 /** Create a pipeline for a ref. Returns it (or null when no job matched / no config). */
@@ -273,11 +302,12 @@ export function startGitlabPipeline(host: SimState, url: string, remote: Repo, e
     tag: ev.tag,
     sha: ev.sha,
     title: (commit?.message ?? '').split('\n')[0],
-    actor: 'student',
+    actor: ev.actor ?? 'student',
     createdAt: host.clock,
     jobs: [],
     inputs: ev.variables,
     artifacts: {},
+    ...(ev.mr ? { pr: { number: ev.mr.number, base: ev.mr.base, head: ev.mr.head } } : {}),
   };
   const cfg = parseGitlab(text);
   if ('error' in cfg) {
@@ -286,7 +316,9 @@ export function startGitlabPipeline(host: SimState, url: string, remote: Repo, e
     return run;
   }
   const vars = { ...cfg.variables, ...Object.fromEntries(Object.entries(projectVars(repo, false)).map(([k, v]) => [k, v.value])), ...predefined(repo, run, remote), ...(ev.variables ?? {}) };
-  const changed = changedFiles(remote, ev.before, ev.sha);
+  // Merge request pipelines compare with the target branch, branch pipelines with the previous push.
+  const target = ev.mr && remote.heads[ev.mr.base];
+  const changed = changedFiles(remote, target ? mergeBase(remote, target, ev.sha) ?? undefined : ev.before, ev.sha);
   if (cfg.workflowRules) {
     const hit = (cfg.workflowRules as J[]).find((r) => r.if === undefined || ruleIf(String(r.if), vars));
     if (!hit || hit.when === 'never') return null;
@@ -466,6 +498,13 @@ function runGitlabJob(host: SimState, url: string, repo: ForgeRepo, remote: Repo
   job.startedAt = start;
   job.completedAt = Math.max(runner.state.clock + 2000, start + 8000);
   job.status = ok ? 'success' : 'failure';
+  if (job.environment) {
+    const list = (repo.deployments ??= []);
+    const url = typeof spec.environment === 'object' ? spec.environment.url : undefined;
+    const expand = (t: string) => t.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (_, n: string) => env[n] ?? '');
+    job.environment = expand(job.environment);
+    list.push({ iid: list.length + 1, environment: job.environment, url: url ? expand(String(url)) : undefined, runId: run.id, job: job.name, jobId: job.id, ref: run.tag ?? run.branch, sha: run.sha, startedAt: start, finishedAt: job.completedAt, status: ok ? 'success' : 'failed' });
+  }
 }
 
 // ------------------------------------------------------------------ entry points
@@ -481,6 +520,9 @@ export function playGitlabJob(host: SimState, url: string, remote: Repo, run: Ci
   advance(run, gitlabEngine(host, url, remote, run), host.clock);
 }
 
+/** May this job be retried (GitLab: finished jobs; also what "Rollback environment" does)? */
+export const retryable = (job: CiJob): boolean => ['success', 'failure', 'cancelled'].includes(job.status);
+
 /** Retry a finished job (glab ci retry): a new job id, then everything after it runs again if needed. */
 export function retryGitlabJob(host: SimState, url: string, remote: Repo, run: CiRun, job: CiJob): void {
   job.id = nextId(host, 8_300_000_000);
@@ -488,7 +530,6 @@ export function retryGitlabJob(host: SimState, url: string, remote: Repo, run: C
   job.steps = [];
   delete job.startedAt;
   delete job.completedAt;
-  if (job.when === 'manual-played') job.when = 'manual-played';
   // Jobs that were skipped because of this one get another chance.
   for (const j of run.jobs) if (j.status === 'skipped' && j.needs.includes(job.name)) j.status = 'created';
   advance(run, gitlabEngine(host, url, remote, run), host.clock);
