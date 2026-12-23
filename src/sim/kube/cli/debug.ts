@@ -18,7 +18,7 @@ const ALPHA = 'bcdfghjklmnpqrstvwxz2456789';
 const PROFILES = ['legacy', 'general', 'baseline', 'restricted', 'netadmin', 'sysadmin'];
 
 /** Five random-looking characters, as `utilrand.String(5)` makes them (deterministic here). */
-function rand5(k: KCtx, seed: string): string {
+export function rand5(k: KCtx, seed: string): string {
   let h = 2166136261;
   for (const ch of `${seed}:${k.ks.seq++}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   let out = '';
@@ -161,7 +161,7 @@ function debugEphemeral(k: KCtx, flags: Record<string, string | true>, pod: KObj
   return 0;
 }
 
-const cmdLine = (cmd: string[]) => (SHELLS.includes(cmd[0]) && cmd[1] === '-c' ? cmd.slice(2).join(' ') : cmd.map((a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`)).join(' '));
+export const cmdLine = (cmd: string[]) => (SHELLS.includes(cmd[0]) && cmd[1] === '-c' ? cmd.slice(2).join(' ') : cmd.map((a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`)).join(' '));
 
 function defaultCmd(image: { spec: { entrypoint?: string[]; cmd?: string[] } }): string[] {
   return [...(image.spec.entrypoint ?? []), ...(image.spec.cmd ?? [])];
@@ -278,7 +278,7 @@ function debugCopy(k: KCtx, flags: Record<string, string | true>, pod: KObj, ima
 }
 
 /** Wait for the container to run (as `kubectl debug` does before attaching), then give its shell. */
-function waitAndAttach(k: KCtx, ns: string, podName: string, cname: string, tty: boolean, extra?: (s: SimState, pod: KObj) => void): number {
+export function waitAndAttach(k: KCtx, ns: string, podName: string, cname: string, tty: boolean, extra?: (s: SimState, pod: KObj) => void): number {
   let pod = getObj(k.ks, 'Pod', ns, podName)!;
   const st = () => (pod.status?.containerStatuses ?? []).find((s: J) => s.name === cname)?.state;
   for (let i = 0; i < 30; i++) {
@@ -357,8 +357,10 @@ function debugNode(k: KCtx, flags: Record<string, string | true>, node: string, 
   });
 }
 
-function nodeProcesses(k: KCtx, node: string, self: KObj): Process[] {
-  const list: Process[] = [proc(1, 'root', '/sbin/init'), proc(95, 'root', '/usr/local/bin/containerd'), proc(212, 'root', '/usr/bin/kubelet --bootstrap-kubeconfig=/etc/kubernetes/bootstrap-kubelet.conf --kubeconfig=/etc/kubernetes/kubelet.conf --config=/var/lib/kubelet/config.yaml --container-runtime-endpoint=unix:///run/containerd/containerd.sock')];
+export function nodeProcesses(k: KCtx, node: string, self: KObj): Process[] {
+  const list: Process[] = k.ks.openshift
+    ? [proc(1, 'root', '/usr/lib/systemd/systemd --switched-root --system --deserialize=28'), proc(95, 'root', '/usr/bin/crio'), proc(212, 'root', '/usr/bin/kubelet --config=/etc/kubernetes/kubelet.conf --kubeconfig=/var/lib/kubelet/kubeconfig --container-runtime-endpoint=/var/run/crio/crio.sock')]
+    : [proc(1, 'root', '/sbin/init'), proc(95, 'root', '/usr/local/bin/containerd'), proc(212, 'root', '/usr/bin/kubelet --bootstrap-kubeconfig=/etc/kubernetes/bootstrap-kubelet.conf --kubeconfig=/etc/kubernetes/kubelet.conf --config=/var/lib/kubelet/config.yaml --container-runtime-endpoint=unix:///run/containerd/containerd.sock')];
   let pid = 400;
   for (const pod of listObjs(k.ks, 'Pod')) {
     if (pod.spec?.nodeName !== node || pod === self) continue;

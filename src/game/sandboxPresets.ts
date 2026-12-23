@@ -566,6 +566,18 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
     },
   },
   {
+    id: 'openshift',
+    title: 'OpenShift',
+    icon: '🧩',
+    summary: 'A simulated OpenShift cluster (3 control plane nodes, 2 workers) with projects, routes and security context constraints. You are logged in as developer.',
+    tips: [
+      'Start an app: \x1b[1moc new-project demo\x1b[0m, \x1b[1moc new-app --name=hello --image=quay.io/redhattraining/hello-world-nginx:v1.0\x1b[0m, \x1b[1moc expose service/hello\x1b[0m, then \x1b[1mcurl http://hello-demo.apps.ocp4.example.com\x1b[0m.',
+      'Meet the security rules: \x1b[1moc new-app --name=web --image=nginx\x1b[0m, then \x1b[1moc status --suggest\x1b[0m and \x1b[1moc logs deployment/web\x1b[0m.',
+      'Be the cluster admin: \x1b[1moc login -u admin -p redhatocp\x1b[0m (and back: \x1b[1moc login -u developer -p developer\x1b[0m). Then \x1b[1moc get clusteroperators\x1b[0m, \x1b[1moc get scc\x1b[0m, \x1b[1moc debug node/worker-0\x1b[0m.',
+    ],
+    spec: { openshift: { login: 'developer' } },
+  },
+  {
     id: 'kafka',
     title: 'Kafka and Kafka UI',
     icon: '📨',

@@ -6,6 +6,10 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **OpenShift in the sandbox**: a simulated OpenShift 4.22 cluster with the `oc` command. Create projects
+  and apps, publish them with routes (HTTPS and traffic splitting included), find out why a container that runs as root
+  doesn't start there, manage users, groups and rights, and look inside a node. Lessons, the web console and an exam follow.
+- **2026-12-23** · **`oc`, `htpasswd` and `chroot`** are new commands; on a plain Kubernetes cluster `oc` works like `kubectl`.
 - **2026-12-23** · **Ask the community**: a link next to *Report a mistake* opens the project's GitHub Discussions.
 - **2026-12-23** · **Fresh preview pictures**: when a share image changes, its address changes too, so LinkedIn and others
   stop showing the old one.

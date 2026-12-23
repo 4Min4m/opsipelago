@@ -579,6 +579,12 @@ export type Check = CheckBase &
      * (and `rule`, e.g. `autogen-check-team`); `result: none` = no result for that policy at all.
      */
     | { type: 'kyvernoResult'; kind: string; name: string; namespace?: string; policy: string; rule?: string; result: 'pass' | 'fail' | 'warn' | 'error' | 'skip' | 'none' }
+    /** OpenShift: a request through the router to `url` (http or https) answers `status` (default 200), with `contains` in its body. */
+    | { type: 'routeHttp'; url: string; status?: number; contains?: string }
+    /** OpenShift: every pod matching `selector` was admitted by the security context constraint `scc` (at least one pod). */
+    | { type: 'podScc'; selector: string; namespace?: string; scc: string }
+    /** OpenShift: this name and password can (or, `exists: false`, can't) log in. */
+    | { type: 'openshiftUser'; user: string; password: string; exists?: boolean }
     | { type: 'kubeSecretEncrypted'; name: string; namespace?: string; provider?: string; encrypted?: boolean }
     /** A Helm release: its latest revision's status (default deployed), revision, chart version, or a computed value. */
     /** A token issued by `kubectl create token` for this ServiceAccount is still valid (not expired, account not deleted). */
@@ -808,6 +814,14 @@ export interface InitialStateSpec {
    * kube-node-lease and kyverno, and ReplicaSets, as in its default resource filters.
    */
   kyverno?: boolean;
+  /**
+   * The workstation's cluster is OpenShift (`oc`; 3 control plane nodes, 2 workers): projects, routes under
+   * `apps.ocp4.example.com`, security context constraints and an htpasswd identity provider with `users`
+   * (default: `admin`/`redhatocp`, a cluster admin, and `developer`/`developer`; `[]` = only kubeadmin).
+   * `login` logs the workstation in as that user, after the manifests; the installer's files are in
+   * `~/ocp4/auth/` (`KUBECONFIG=~/ocp4/auth/kubeconfig` = system:admin).
+   */
+  openshift?: import('../sim/openshift/cluster').OpenShiftSeed;
   /** Argo CD Applications to create once it is installed (YAML). */
   argoApps?: string;
   /** Mission-defined container images in the cluster registry, by reference. */

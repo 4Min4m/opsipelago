@@ -1,4 +1,4 @@
-import { syncKinds } from '../extensions';
+import { syncKinds, unsimulatedKind } from '../extensions';
 import type { CommandContext } from '../../shell/types';
 import { getObj, infoOf, listObjs, resourceFor, ResourceInfo } from '../cluster';
 import { reconcile } from '../controllers';
@@ -115,7 +115,7 @@ export function authorize(k: KCtx, verb: string, res: ResourceInfo, ns: string |
     for (const h of requestHooks) h(k, verb, res, ns, name, sub, true);
     return;
   }
-  const req = { verb, resource: sub ? `${res.plural}/${sub}` : res.plural, group: groupOf(res), namespace: res.namespaced ? ns : undefined, name };
+  const req = { verb, resource: sub ? `${res.plural}/${sub}` : res.plural, group: groupOf(res), namespace: res.namespaced ? ns : res.kind === 'Namespace' || res.kind === 'Project' ? name : undefined, name };
   const ok = allowed(k.ks, k.id, req);
   for (const h of requestHooks) h(k, verb, res, ns, name, sub, ok);
   if (!ok) throw new KubectlError(`Error from server (Forbidden): ${prefix}${forbiddenMessage(k.id, req)}`);
@@ -137,6 +137,8 @@ export function notFound(r: ResourceInfo, name: string): KubectlError {
 
 export function resolveResource(word: string): ResourceInfo {
   const r = resourceFor(word);
+  const real = !r && unsimulatedKind(word, installedCrds);
+  if (real) throw new KubectlError(`opsipelago: ${real} is a real OpenShift resource, but it is not simulated yet`);
   if (!r || (r.crd && !installedCrds.includes(r.crd))) throw new KubectlError(`error: the server doesn't have a resource type "${word}"`);
   return r;
 }

@@ -26,7 +26,7 @@ export const PACK_REQUIRES: Record<PackId, PackId[]> = {
 export const PACK_COMMANDS: Record<PackId, string[]> = {
   git: ['git'],
   docker: ['docker'],
-  kube: ['kubectl', 'helm', 'gh', 'glab', 'npm', 'node', 'java', 'argocd', 'istioctl', 'kustomize', 'falco', 'cmctl', 'kyverno', 'etcdctl', 'etcdutl', 'crictl', 'kubeadm', 'apparmor_parser', 'aa-status'],
+  kube: ['kubectl', 'oc', 'htpasswd', 'chroot', 'helm', 'gh', 'glab', 'npm', 'node', 'java', 'argocd', 'istioctl', 'kustomize', 'falco', 'cmctl', 'kyverno', 'etcdctl', 'etcdutl', 'crictl', 'kubeadm', 'apparmor_parser', 'aa-status'],
   cloud: ['ansible', 'ansible-playbook', 'ansible-inventory', 'aws', 'terraform', 'packer'],
   ml: ['python3', 'mlflow', 'dvc'],
   platform: ['vault', 'psql', 'pg_dump', 'pg_restore', 'createdb', 'dropdb', 'createuser', 'pg_lsclusters', 'pg_isready', 'pg_basebackup', 'pg_ctl', 'pg_ctlcluster', 'setup-web.sh', 'kafka-topics.sh', 'kafka-console-producer.sh', 'kafka-console-consumer.sh', 'kafka-consumer-groups.sh', 'kafka-configs.sh', 'redis-cli', 'redis-server'],

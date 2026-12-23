@@ -251,6 +251,8 @@ Versions no command prints there, read from the simulator code:
 | nginx (Ubuntu package) | 1.24.0 | `src/sim/web/nginx.ts` |
 | Ubuntu (servers reached by ssh) | 24.04.1 LTS | `src/sim/machines/ssh.ts` |
 | containerd (cluster nodes) | 1.7.18 | `src/sim/kube/cluster.ts` |
+| OpenShift Container Platform (`oc` and the cluster) | 4.22.3 | `src/sim/openshift/types.ts` |
+| Kubernetes inside OpenShift | v1.35.2 | `src/sim/openshift/types.ts` |
 | etcd | 3.5.15 | `src/sim/kube/nodes/tools.ts` |
 | ingress-nginx controller | v1.11.3 | `src/sim/kube/cluster.ts` |
 | Gateway API (Envoy Gateway) | v1.2.1 | `src/sim/gateway/kinds.ts` |

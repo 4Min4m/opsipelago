@@ -95,14 +95,44 @@ export interface AdmissionRequest {
   obj: J;
   old?: J;
   user: string;
+  /** The requester's groups (absent for controllers). */
+  groups?: string[];
 }
 
 /** What an admission plugin decides: deny (with how kubectl reports it) and/or warnings. */
 export interface AdmissionVerdict {
   /** Webhook: an admission webhook's own message (`admission webhook "…" denied the request: …`). */
-  deny?: { message: string; reason: 'Invalid' | 'Forbidden' | 'Webhook' };
+  deny?: { message: string; reason: 'Invalid' | 'Forbidden' | 'Webhook'; /** Refused before the pod got its random suffix: the message names it `web-5d8f7c-`. */ unnamed?: boolean };
   warnings?: string[];
 }
+
+/** Who sends the request being served (admission plugins ask); kubectl sets it for one command. */
+let requesting: { user: string; groups?: string[] } = { user: 'kubernetes-admin' };
+export const requester = () => requesting;
+export function setRequester(id?: { user: string; groups?: string[] }): void {
+  requesting = id ?? { user: 'kubernetes-admin' };
+}
+
+/**
+ * A Kubernetes distribution with its own logins and commands (OpenShift). `session` is who the kubeconfig's
+ * current user is; `command` may answer a subcommand (config, version, `oc`'s own) instead of the kubectl one.
+ */
+export interface Distribution {
+  is: (ks: KubeState) => boolean;
+  session: (ctx: import('../shell/types').CommandContext, ks: KubeState, args: string[]) => import('./rbac').Identity;
+  command: (k: import('./cli/common').KCtx, sub: string, args: string[], tool: 'kubectl' | 'oc') => number | undefined;
+  /** Who a `--token` belongs to, when it is one of the distribution's own. */
+  token?: (ks: KubeState, token: string | undefined, now: number) => import('./rbac').Identity | undefined;
+  /** Commands that work before a login. */
+  open: (sub: string, args: string[]) => boolean;
+}
+const distributions: Distribution[] = [];
+
+export function registerDistribution(d: Distribution): void {
+  if (!distributions.includes(d)) distributions.push(d);
+}
+
+export const distributionOf = (ks: KubeState): Distribution | undefined => distributions.find((d) => d.is(ks));
 
 export type AdmissionHook = (ks: KubeState, req: AdmissionRequest) => AdmissionVerdict | undefined;
 const mutatingHooks: AdmissionHook[] = [];
@@ -144,3 +174,9 @@ export function podWeb(host: SimState, ks: KubeState, pod: KObj, port: number, r
   }
   return undefined;
 }
+
+/** Resource types a distribution really has, but that are not simulated (asked before "doesn't have a resource type"). */
+const unsimulated: { crd: string; words: Record<string, string> }[] = [];
+/** `crd`: a type only that distribution serves, so the words count on its clusters alone. */
+export const registerUnsimulatedKinds = (crd: string, words: Record<string, string>) => void unsimulated.push({ crd, words });
+export const unsimulatedKind = (word: string, installed: string[]) => unsimulated.find((u) => installed.includes(u.crd))?.words[word.toLowerCase().split('.')[0]];

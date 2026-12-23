@@ -73,6 +73,15 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: the prompt is give
      `kubeAdmission` check), refused from the mutating webhook, `mutateDigest` pins `repo:tag@sha256:…`), `cli.ts`
      (`kyverno apply`); check `kyvernoResult`. Lesson 71 `policy-as-code` (also on the Platform roadmap, branch
      `pe-policy`); `security-in-ci` (DevSecOps) uses `verifyImages`.
+   - `openshift/` OpenShift 4.22 on the kube core (step 209, kube pack; `initialState.openshift` = `{users?, groups?, login?}`, sandbox
+     preset `openshift`): `cluster.ts` (install: nodes, operators, users admin/redhatocp and developer/developer, kubeadmin,
+     `~/ocp4/auth/`; `loginAs`), hooks into kube through `registerDistribution`/`requester()` in `kube/extensions.ts` (who runs a
+     command: a session token, not the kubeadm admin), `kinds.ts` (kinds; `NOT_SIMULATED` = real types that say so), `projects.ts`
+     (Project ↔ Namespace, uid ranges, self-provisioner), `auth.ts` (OAuth server: htpasswd provider re-read from its secret, tokens
+     of 24 h, identities), `scc.ts` + `sccdefs.ts` (SCC admission: defaults, refusals, `openshift.io/scc`), `router.ts` (routes over
+     the curl stack, TLS termination, weights, claims, Ingress → Route), `images.ts` (catalog; `needsRoot` images crash under
+     `restricted-v2`), `kubeconfig.ts` (contexts per project), `cli/` = `oc`'s own commands (`session`, `policy`, `routes`, `apps`,
+     `setcmds`, `shells`); `oc` and `kubectl` share `runTool` in `kube/index.ts`. Checks `routeHttp`/`podScc`/`openshiftUser`.
    - `gateway/` Kubernetes Gateway API with Envoy Gateway (GatewayClass/Gateway/HTTPRoute/ReferenceGrant; `attach.ts` =
      allowedRoutes, hostnames, ReferenceGrants; `controller.ts` = status, addresses 172.18.255.200+, Envoy proxy pods;
      `data.ts` = listener/route matching, weights, filters, TLS listeners). Loaded by the `kube` pack (`gatewayApi`).

@@ -307,7 +307,7 @@ export function kv(pairs: [string, string][], indent = '', min = 0): string {
 export function multiline(label: string, map: Record<string, string> | undefined, width: number, indent = ''): string {
   const entries = Object.entries(map ?? {}).filter(([k]) => k !== 'kubectl.kubernetes.io/last-applied-configuration');
   if (!entries.length) return `${indent}${(label + ':').padEnd(width)}<none>\n`;
-  return entries.map(([k, v], i) => `${indent}${(i === 0 ? label + ':' : '').padEnd(width)}${k}${label === 'Annotations' ? ': ' : '='}${v}\n`).join('');
+  return entries.map(([k, v], i) => `${indent}${(i === 0 ? label + ':' : '').padEnd(Math.max(width, label.length + 3))}${k}${label === 'Annotations' ? ': ' : '='}${v}\n`).join('');
 }
 
 export function eventsSection(ks: KubeState, o: KObj, now: number): string {

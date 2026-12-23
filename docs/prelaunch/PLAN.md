@@ -1553,6 +1553,27 @@ stays parked until then. If time runs short, 206 moves after the launch first, t
   Discussions); the link checker asks again with GET before it calls a link dead (Kaggle answers HEAD with 404). The drift
   failure was the About text, changed by the owner after the run: rerun, green, its issue closed. S.
 
+### OpenShift plan (steps 209–215)
+
+Asked for by the owner: OpenShift is in many Dutch job adverts. Based on OpenShift 4.22, the version of Red Hat's EX280 and
+EX288. 209–211 before the freeze of 7 January, the rest until the freeze or after launch. Until the path of step 214
+exists, the finished lessons show under Platform Engineer.
+
+- [x] **209 · The OpenShift simulator** (2026-12-23): `src/sim/openshift/` on the Kubernetes core, `initialState.openshift`:
+  `oc` (kubectl's commands + login, projects, `new-app`, `status`, routes, `set volume/probe/serviceaccount/data/
+  route-backends`, `extract`, `rsh`, `debug` for pods and nodes, `adm policy/groups/new-project`), the router (edge,
+  passthrough and re-encrypt TLS, weights, `HostAlreadyClaimed`, Ingress → Route), security context constraints with
+  their real defaults and refusals, an htpasswd identity provider read from its secret, self-provisioned projects,
+  cluster operators; checks `routeHttp`, `podScc`, `openshiftUser`; sandbox preset `openshift`. Not simulated yet, and
+  said so: builds, DeploymentConfigs, operators, machine configuration, upgrades. L.
+- [ ] **210 · Two lessons with bosses**: apps and routes; why won't my container start here (SCC). L.
+- [ ] **211 · The web console** (own look, labelled "simulated OpenShift") + a lesson played in it. L.
+- [ ] **212 · Builds, image streams and Tekton pipelines**, with a lesson. L.
+- [ ] **213 · Operators, nodes and cluster upgrades**, with a lesson. L.
+- [ ] **214 · The path**: its own island (the eight places around Base Camp are taken: the map needs a new layout), Start
+  here, a project, a practice exam, three interviews. L.
+- [ ] **215 · Exam simulator** in the style of EX280. L.
+
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.
 

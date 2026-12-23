@@ -30,8 +30,8 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Practice exams | 10 |
 | Exam simulators | 6 (94 tasks) |
 | Practice interviews | 21 |
-| Terminal commands | 255 |
-| Kubernetes kinds | 61 |
+| Terminal commands | 258 |
+| Kubernetes kinds | 71 |
 | Terraform resource types | 62 |
 | Installable packages (apt) | 30 |
 
@@ -894,6 +894,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `aa-status` | show the AppArmor profiles loaded on this node |
 | `apparmor_parser` | load (-a/-r, default) or remove (-R) AppArmor profiles on a node |
 | `argocd` | Argo CD CLI (simulated: app list/get/create/set/sync/wait/diff/history/rollback/delete, account update-password) |
+| `chroot` | run a command with another root directory |
 | `cmctl` | cert-manager CLI: status certificate, renew, check api |
 | `crictl` | containers on this node (crictl ps [-a], pods, logs ID, images) |
 | `etcdctl` | etcd client: snapshot save/status/restore, get, member list |
@@ -902,6 +903,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `gh` | GitHub CLI (simulated: pr, run, workflow, secret, variable, auth) |
 | `glab` | GitLab CLI (simulated: ci, mr, variable, api, auth) |
 | `helm` | the Kubernetes package manager (simulated) |
+| `htpasswd` | manage user files for basic authentication |
 | `istioctl` | configure and debug the (simulated) Istio service mesh |
 | `java` | Java runtime (runs the Jenkins CLI jar) |
 | `kubeadm` | kubeadm on a cluster node: upgrade plan\|apply\|node, token create --print-join-command, certs check-expiration |
@@ -910,6 +912,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `kyverno` | Kyverno CLI: apply policies to resource files |
 | `node` | Node.js (simulated: --version only) |
 | `npm` | Node.js package manager (simulated: ci, install, test, run) |
+| `oc` | control the (simulated) OpenShift cluster |
 
 ### AWS, Terraform, Ansible, Packer — pack `cloud` (loads with: git)
 
@@ -1119,10 +1122,14 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | NetworkChaos | `chaos-mesh.org/v1alpha1` |  | namespaced (CRD) |
 | PodChaos | `chaos-mesh.org/v1alpha1` |  | namespaced (CRD) |
 | StressChaos | `chaos-mesh.org/v1alpha1` |  | namespaced (CRD) |
+| ClusterOperator | `config.openshift.io/v1` | co | cluster (CRD) |
+| ClusterVersion | `config.openshift.io/v1` |  | cluster (CRD) |
+| OAuth | `config.openshift.io/v1` |  | cluster (CRD) |
 | Gateway | `gateway.networking.k8s.io/v1` | gtw | namespaced (CRD) |
 | GatewayClass | `gateway.networking.k8s.io/v1` | gc | cluster (CRD) |
 | HTTPRoute | `gateway.networking.k8s.io/v1` |  | namespaced (CRD) |
 | ReferenceGrant | `gateway.networking.k8s.io/v1beta1` | refgrant | namespaced (CRD) |
+| ImageStream | `image.openshift.io/v1` | is | namespaced (CRD) |
 | ClusterPolicy | `kyverno.io/v1` | cpol | cluster (CRD) |
 | Policy | `kyverno.io/v1` | pol | namespaced (CRD) |
 | DestinationRule | `networking.istio.io/v1` | dr | namespaced (CRD) |
@@ -1134,14 +1141,20 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | Function | `pkg.crossplane.io/v1` |  | cluster (CRD) |
 | Provider | `pkg.crossplane.io/v1` |  | cluster (CRD) |
 | PodDisruptionBudget | `policy/v1` | pdb | namespaced |
+| Project | `project.openshift.io/v1` |  | cluster (CRD) |
 | ClusterRole | `rbac.authorization.k8s.io/v1` |  | cluster |
 | ClusterRoleBinding | `rbac.authorization.k8s.io/v1` |  | cluster |
 | Role | `rbac.authorization.k8s.io/v1` |  | namespaced |
 | RoleBinding | `rbac.authorization.k8s.io/v1` |  | namespaced |
+| Route | `route.openshift.io/v1` |  | namespaced (CRD) |
 | Bucket | `s3.aws.upbound.io/v1beta1` |  | cluster (CRD) |
 | BucketVersioning | `s3.aws.upbound.io/v1beta1` |  | cluster (CRD) |
 | PeerAuthentication | `security.istio.io/v1` | pa | namespaced (CRD) |
+| SecurityContextConstraints | `security.openshift.io/v1` | scc | cluster (CRD) |
 | StorageClass | `storage.k8s.io/v1` | sc | cluster |
+| Group | `user.openshift.io/v1` |  | cluster (CRD) |
+| Identity | `user.openshift.io/v1` |  | cluster (CRD) |
+| User | `user.openshift.io/v1` |  | cluster (CRD) |
 | ConfigMap | `v1` | cm | namespaced |
 | Endpoints | `v1` | ep | namespaced |
 | Event | `v1` | ev | namespaced |
@@ -1234,7 +1247,7 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `commandResult`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
 | git | `gitRepo`, `gitBranch`, `gitHead`, `gitClean`, `gitCommit`, `gitFile`, `gitHistory`, `gitTracked`, `gitRemote`, `gitStash` | `gitHosted` |
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
-| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `gitlabProject`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |
+| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `routeHttp`, `podScc`, `openshiftUser`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `gitlabProject`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `openshift`, `jenkins` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `certbotCert`, `tlsServed`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |

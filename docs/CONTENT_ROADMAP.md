@@ -349,7 +349,7 @@ networking, Docker, Kubernetes, PostgreSQL, AWS, Terraform, tracing, AI Engineer
 **Capstone *First week at the customer*:** a locked-down server, their data, a small assistant on top, a demo that breaks,
 the handover note. Three practice interviews.
 
-### Order, size and limits
+### Order, size and limits (AI sprint; it follows the OpenShift plan, steps 209–215 in `docs/prelaunch/PLAN.md`)
 
 | Order | Work | Size | Depends on |
 |---|---|---|---|

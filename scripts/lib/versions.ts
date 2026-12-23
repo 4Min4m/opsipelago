@@ -62,6 +62,8 @@ export const FROM_CODE: { tool: string; version: string; file: string }[] = [
   { tool: 'nginx (Ubuntu package)', version: '1.24.0', file: 'src/sim/web/nginx.ts' },
   { tool: 'Ubuntu (servers reached by ssh)', version: '24.04.1 LTS', file: 'src/sim/machines/ssh.ts' },
   { tool: 'containerd (cluster nodes)', version: '1.7.18', file: 'src/sim/kube/cluster.ts' },
+  { tool: 'OpenShift Container Platform (`oc` and the cluster)', version: '4.22.3', file: 'src/sim/openshift/types.ts' },
+  { tool: 'Kubernetes inside OpenShift', version: 'v1.35.2', file: 'src/sim/openshift/types.ts' },
   { tool: 'etcd', version: '3.5.15', file: 'src/sim/kube/nodes/tools.ts' },
   { tool: 'ingress-nginx controller', version: 'v1.11.3', file: 'src/sim/kube/cluster.ts' },
   { tool: 'Gateway API (Envoy Gateway)', version: 'v1.2.1', file: 'src/sim/gateway/kinds.ts' },

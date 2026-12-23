@@ -17,6 +17,8 @@ import type { J } from '../sim/kube/types';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
 import { parse as parseYaml } from 'yaml';
+import { routeRequest } from '../sim/openshift/router';
+import { groupsOf, mayLogin } from '../sim/openshift/auth';
 import { runAdmission } from '../sim/kube/extensions';
 import { bindHost } from '../sim/kyverno/verify';
 import type { Check } from './types';
@@ -24,7 +26,7 @@ import { KUBE_CHECK_TYPES } from './checkTypes';
 
 export { KUBE_CHECK_TYPES };
 
-export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' | 'kubeToken' | 'kyvernoResult' }>;
+export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' | 'kubeToken' | 'kyvernoResult' | 'routeHttp' | 'podScc' | 'openshiftUser' }>;
 
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
@@ -233,12 +235,25 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       if (check.result === 'none') return !rows.length;
       return rows.length > 0 && rows.every((r) => r.result === check.result);
     }
+    case 'routeHttp': {
+      if (!ks.openshift) return false;
+      const r = routeRequest(state, ks, check.url);
+      return r.kind === 'response' && r.res.status === (check.status ?? 200) && (!check.contains || r.res.body.includes(check.contains));
+    }
+    case 'podScc': {
+      const pods = listObjs(ks, 'Pod', ns(check)).filter((p) => selectorMatch(p.metadata.labels, check.selector) && !p.metadata.deletionTimestamp);
+      return pods.length > 0 && pods.every((p) => p.metadata.annotations?.['openshift.io/scc'] === check.scc);
+    }
+    case 'openshiftUser':
+      return !!ks.openshift && mayLogin(ks, check.user, check.password) === (check.exists ?? true);
     case 'kubeCanI': {
       const [type, sub] = check.resource.split('/');
       const info = resourceFor(type);
       if (!info) return false;
       const req = { verb: check.verb, resource: sub ? `${info.plural}/${sub}` : info.plural, group: groupOf(info), namespace: info.namespaced ? ns(check) : undefined };
-      return allowed(ks, impersonate(check.as, check.groups ?? []), req) === check.allowed;
+      // An OpenShift user is also in the Groups that list them.
+      const groups = [...(check.groups ?? []), ...(ks.openshift && !check.as.startsWith('system:') ? ['system:authenticated:oauth', ...groupsOf(ks, check.as)] : [])];
+      return allowed(ks, impersonate(check.as, groups), req) === check.allowed;
     }
     case 'kubeToken': {
       const namespace = ns(check);
@@ -300,6 +315,12 @@ export function describeKube(check: KubeCheck): string {
       return check.result === 'none'
         ? `Kyverno's report for ${check.kind} \`${check.name}\` should have no result for policy \`${check.policy}\``
         : `Kyverno's report for ${check.kind} \`${check.name}\`${check.namespace ? ` in \`${check.namespace}\`` : ''} should say **${check.result}** for policy \`${check.policy}\`${check.rule ? ` (rule ${check.rule})` : ''}`;
+    case 'routeHttp':
+      return `\`${check.url}\` should answer ${check.status ?? 200}${check.contains ? ` with "${check.contains}"` : ''} through the router`;
+    case 'podScc':
+      return `the pods with \`${check.selector}\`${check.namespace ? ` in \`${check.namespace}\`` : ''} should run under the **${check.scc}** security context constraint`;
+    case 'openshiftUser':
+      return `\`${check.user}\` should ${check.exists === false ? 'NOT ' : ''}be able to log in`;
     case 'kubeToken':
       return `a valid token for ServiceAccount \`${check.serviceAccount}\` (kubectl create token)`;
     case 'kubeCanI':

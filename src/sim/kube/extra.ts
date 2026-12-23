@@ -66,20 +66,26 @@ function provision(ks: KubeState, now: number, pvc: KObj, sc: KObj, node: string
     return;
   }
   const pvName = `pvc-${pvc.metadata.uid}`;
-  const src = `rancher.io/local-path_local-path-provisioner-7b4bcb8tv9-2jhkn_${suffix('prov', 8)}`;
+  // An NFS provisioner serves every node: no node affinity, any access mode.
+  const nfs = String(sc.provisioner).startsWith('k8s-sigs.io/nfs');
+  const src = nfs ? `${sc.provisioner}_${suffix('prov', 8)}` : `rancher.io/local-path_local-path-provisioner-7b4bcb8tv9-2jhkn_${suffix('prov', 8)}`;
   emit(ks, now, pvc, 'Normal', 'Provisioning', `External provisioner is provisioning volume for claim "${ns}/${pvc.metadata.name}"`, src);
   const pv: KObj = {
     apiVersion: 'v1',
     kind: 'PersistentVolume',
     metadata: newMeta(ks, now, pvName, undefined, {
-      annotations: { 'local.path.provisioner/selected-node': node, 'pv.kubernetes.io/provisioned-by': sc.provisioner },
+      annotations: { ...(nfs ? {} : { 'local.path.provisioner/selected-node': node }), 'pv.kubernetes.io/provisioned-by': sc.provisioner },
     }),
     spec: {
       accessModes: modes,
       capacity: { storage: pvcRequest(pvc) },
       claimRef: { apiVersion: 'v1', kind: 'PersistentVolumeClaim', name: pvc.metadata.name, namespace: ns, resourceVersion: pvc.metadata.resourceVersion, uid: pvc.metadata.uid },
-      hostPath: { path: `/var/local-path-provisioner/${pvName}_${ns}_${pvc.metadata.name}`, type: 'DirectoryOrCreate' },
-      nodeAffinity: { required: { nodeSelectorTerms: [{ matchExpressions: [{ key: 'kubernetes.io/hostname', operator: 'In', values: [node] }] }] } },
+      ...(nfs
+        ? { nfs: { path: `/exports/${ns}-${pvc.metadata.name}-${pvName}`, server: '192.168.50.5' } }
+        : {
+            hostPath: { path: `/var/local-path-provisioner/${pvName}_${ns}_${pvc.metadata.name}`, type: 'DirectoryOrCreate' },
+            nodeAffinity: { required: { nodeSelectorTerms: [{ matchExpressions: [{ key: 'kubernetes.io/hostname', operator: 'In', values: [node] }] }] } },
+          }),
       persistentVolumeReclaimPolicy: sc.reclaimPolicy ?? 'Delete',
       storageClassName: sc.metadata.name,
       volumeMode: 'Filesystem',
@@ -497,7 +503,7 @@ export function hpaController(ks: KubeState, now: number): void {
     const currentMetrics: J[] = [];
     let failure: string | null = null;
     let reason = '';
-    const ms = getObj(ks, 'Deployment', 'kube-system', 'metrics-server');
+    const ms = (getObj(ks, 'Deployment', 'kube-system', 'metrics-server') ?? getObj(ks, 'Deployment', 'openshift-monitoring', 'metrics-server'));
     if (!ms || !(ms.status?.availableReplicas > 0)) failure = 'failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API';
     for (const m of metrics) {
       if (failure) break;

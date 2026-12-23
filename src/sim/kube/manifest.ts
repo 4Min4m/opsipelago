@@ -1,6 +1,6 @@
 /** Admission: validate manifests (strict fields, required values, types) and apply API-server defaults. */
 import { validateChaos } from './chaos';
-import { extKind, syncKinds } from './extensions';
+import { extKind, requester, syncKinds } from './extensions';
 import { injectSidecar, MESH_KINDS, MESH_VERSIONS, validateMesh } from './mesh';
 import { allocateClusterIP, allocateNodePort, qosClass, templateHash } from './controllers';
 import { getObj, infoOf, iso, listObjs, newMeta, nextSeq, uid } from './cluster';
@@ -744,13 +744,13 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
   // Pod Security Admission (namespace labels pod-security.kubernetes.io/*).
   const warnings: string[] = [];
   if (infoOf(kind).namespaced && o.metadata.namespace) {
-    if (kind === 'Pod') {
+    if (kind === 'Pod' && !ks.openshift) {
       const ps = podSecurity(ks, o.metadata.namespace, o.spec);
       if (ps.enforce && !getObj(ks, 'Pod', o.metadata.namespace, o.metadata.name)) {
         throw new AdmissionError(`Error from server (Forbidden): error when creating "${opts.source}": pods "${o.metadata.name}" is forbidden: violates PodSecurity ${ps.enforce}`);
       }
       if (ps.warn) warnings.push(`would violate PodSecurity ${ps.warn}`);
-    } else {
+    } else if (kind !== 'Pod') {
       const tpl = templateOf(o);
       if (tpl) {
         const ps = podSecurity(ks, o.metadata.namespace, tpl);
@@ -761,7 +761,7 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
   }
   {
     const before = getObj(ks, kind, o.metadata.namespace, o.metadata.name);
-    const v = runAdmission(ks, { operation: before ? 'UPDATE' : 'CREATE', obj: o, old: before, user: 'kubernetes-admin' });
+    const v = runAdmission(ks, { operation: before ? 'UPDATE' : 'CREATE', obj: o, old: before, ...requester() });
     warnings.push(...(v.warnings ?? []));
     if (v.deny) {
       const r = infoOf(kind);
@@ -770,7 +770,13 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
       throw new AdmissionError(`The ${r.plural} "${o.metadata.name}" is invalid: : ${v.deny.message}`);
     }
   }
-  if (kind === 'Ingress') {
+  // On OpenShift the SCC admission fills the pod in first; what Pod Security sees is the result.
+  if (kind === 'Pod' && ks.openshift && !getObj(ks, 'Pod', o.metadata.namespace, o.metadata.name)) {
+    const ps = podSecurity(ks, o.metadata.namespace, o.spec);
+    if (ps.enforce) throw new AdmissionError(`Error from server (Forbidden): error when creating "${opts.source}": pods "${o.metadata.name}" is forbidden: violates PodSecurity ${ps.enforce}`);
+    if (ps.warn) warnings.push(`would violate PodSecurity ${ps.warn}`);
+  }
+  if (kind === 'Ingress' && !ks.openshift) {
     const conflict = ingressConflict(ks, o);
     if (conflict) throw new AdmissionError(`Error from server (BadRequest): error when ${opts.mode === 'create' ? 'creating' : 'applying patch to'} "${opts.source}": admission webhook "validate.nginx.ingress.kubernetes.io" denied the request: ${conflict}`);
   }

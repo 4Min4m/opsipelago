@@ -241,7 +241,7 @@ export function kubectlTop(k: KCtx, argv: string[]): number {
   const [what, ...rest] = argv;
   const f = parseFlags(`top ${what}`, rest, { value: ['l', 'selector', 'sort-by'], bool: ['containers', 'no-headers'], alias: { l: 'selector' } });
   const usage = (p: KObj) => podUsage(k.ks, p);
-  const ms = getObj(k.ks, 'Deployment', 'kube-system', 'metrics-server');
+  const ms = (getObj(k.ks, 'Deployment', 'kube-system', 'metrics-server') ?? getObj(k.ks, 'Deployment', 'openshift-monitoring', 'metrics-server'));
   if (!ms || !(ms.status?.availableReplicas > 0)) throw new KubectlError('error: Metrics API not available');
   if (what === 'pod' || what === 'pods' || what === 'po') {
     const ns = namespaceOf(k, f);

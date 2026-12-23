@@ -51,7 +51,7 @@ exam questions and do not predict a result.
 - Jenkins is a registered trademark of LF Charities, Inc.
 - HashiCorp, Terraform, Vault and Packer are trademarks of HashiCorp, Inc.
 - Grafana and Loki are trademarks of Grafana Labs.
-- Ansible and Red Hat are trademarks of Red Hat, Inc.
+- Red Hat, OpenShift and Ansible are trademarks or registered trademarks of Red Hat, Inc. or its subsidiaries.
 - PostgreSQL is a trademark of the PostgreSQL Community Association. pgAdmin and pgAdmin 4 are names of the pgAdmin
   project (the pgAdmin Development Team).
 - Apache Kafka and Kafka are trademarks of the Apache Software Foundation. Kafbat UI (Kafka UI) is a project of the

@@ -102,7 +102,7 @@ function podAllowed(ks: KubeState, now: number, owner: KObj, pod: KObj, source: 
   const last = psaWarned.get(owner.metadata.uid);
   if (last === undefined || now - last >= 30 * SEC || now < last) {
     psaWarned.set(owner.metadata.uid, now);
-    emit(ks, now, owner, 'Warning', 'FailedCreate', verdict?.reason === 'Webhook' ? `Error creating: ${denied}` : `Error creating: pods "${pod.metadata.name}" is forbidden: ${denied}`, source);
+    emit(ks, now, owner, 'Warning', 'FailedCreate', verdict?.reason === 'Webhook' ? `Error creating: ${denied}` : `Error creating: pods "${verdict?.unnamed ? (pod.metadata as J).generateName ?? pod.metadata.name : pod.metadata.name}" is forbidden: ${denied}`, source);
   }
   return false;
 }
@@ -944,7 +944,8 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
     const nodes = nodesOf(ks);
     const nodeIdx = nodes.findIndex((n) => n.name === node.metadata.name);
     const hostIp = nodes[nodeIdx]?.ip ?? '172.18.0.3';
-    const ip = pod.spec.hostNetwork ? hostIp : `10.244.${nodeIdx}.${2 + (ks.seq++ % 250)}`;
+    const net = ks.cluster?.flavor === 'openshift' ? `10.${128 + (nodeIdx % 4)}.${nodeIdx < 4 ? 0 : 2}` : `10.244.${nodeIdx}`;
+    const ip = pod.spec.hostNetwork ? hostIp : `${net}.${2 + (ks.seq++ % 250)}`;
     pod.status.podIP = ip;
     pod.status.podIPs = [{ ip }];
     pod.status.hostIP = hostIp;
@@ -1172,7 +1173,7 @@ function podStatus(_ks: KubeState, pod: KObj, rt: PodRuntime, now: number): void
     }
     const last = cs.runs[cs.runs.length - 1];
     const prev = cs.state === 'running' || cs.state === 'waiting' ? cs.runs[cs.runs.length - (cs.state === 'running' ? 2 : 1)] : cs.runs[cs.runs.length - 2];
-    const cid = (r: ContainerRun) => ((r as J)._id ??= `containerd://${suffix(pod.metadata.uid + r.startedAt, 12)}${suffix(String(r.startedAt), 12)}`);
+    const cid = (r: ContainerRun) => ((r as J)._id ??= `${runtimeScheme(pod)}://${suffix(pod.metadata.uid + r.startedAt, 12)}${suffix(String(r.startedAt), 12)}`);
     const terminated = (r: ContainerRun) => ({ terminated: { containerID: cid(r), exitCode: r.exitCode, finishedAt: iso(r.finishedAt ?? now), reason: r.reason, startedAt: iso(r.startedAt) } });
     let state: J;
     if (cs.state === 'running') state = { running: { startedAt: iso(last.startedAt) } };
@@ -1234,7 +1235,7 @@ function podStatus(_ks: KubeState, pod: KObj, rt: PodRuntime, now: number): void
 function ephemeralStatuses(pod: KObj, rt: PodRuntime): J {
   const list: J[] = (pod.spec.ephemeralContainers ?? []).map((ec: J) => {
     const r = rt.ephemeral?.[ec.name];
-    const id = `containerd://${suffix(pod.metadata.uid + ec.name, 12)}${suffix(ec.name, 12)}`;
+    const id = `${runtimeScheme(pod)}://${suffix(pod.metadata.uid + ec.name, 12)}${suffix(ec.name, 12)}`;
     const state = !r
       ? { waiting: { reason: 'ContainerCreating' } }
       : r.state === 'running'
@@ -1247,11 +1248,13 @@ function ephemeralStatuses(pod: KObj, rt: PodRuntime): J {
 
 // ------------------------------------------------------------------ services
 
+const runtimeScheme = (pod: KObj) => (pod.metadata.annotations?.['openshift.io/scc'] ? 'cri-o' : 'containerd');
+
 export function allocateClusterIP(ks: KubeState, seed: string): string {
   const used = new Set(listObjs(ks, 'Service').map((s) => s.spec.clusterIP));
   for (let i = 0; ; i++) {
     const n = parseInt(suffix(seed + i, 4).split('').map((ch) => ch.charCodeAt(0) % 10).join(''), 10);
-    const ip = `10.96.${(n % 250) + 1}.${(Math.floor(n / 250) % 250) + 2}`;
+    const ip = `${ks.cluster?.flavor === 'openshift' ? '172.30' : '10.96'}.${(n % 250) + 1}.${(Math.floor(n / 250) % 250) + 2}`;
     if (!used.has(ip)) return ip;
   }
 }
