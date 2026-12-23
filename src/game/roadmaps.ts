@@ -422,6 +422,7 @@ const JUNIOR: Roadmap = {
     b('jr-orientation', 'Your First Job', '🌱', 'jr-week1'),
     b('jr-concepts', 'Core Concepts', '🧭', 'jr-week1', ['foundations', 'networking']),
     b('jr-shell', 'The Shell', '📁', 'jr-month1', ['linux-basics', 'files-permissions', 'processes', 'text-processing']),
+    b('jr-git', 'Git', '🌿', 'jr-month1', ['git-basics', 'git-branching', 'git-remotes']),
     b('jr-services', 'Services, Networks & Scripts', '🛠️', 'jr-month1', ['systemd', 'network-tools', 'performance', 'bash-scripting']),
     b('jr-containers', 'Containers & Kubernetes', '📦', 'jr-month2', ['docker-basics', 'k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting']),
     b('jr-cloud', 'AWS Fundamentals', '☁️', 'jr-month2', ['aws-fundamentals']),

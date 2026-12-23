@@ -8,7 +8,7 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 106 lessons in one library across 9 roadmaps (DevOps 76, SRE 33, Platform 41, Cloud 27, Linux 21, DevSecOps 34, Database Reliability 38, ML 15,
-Junior 22); 339 hands-on missions, 85 boss fights, 116 knowledge checks; 7 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
+Junior 25); 339 hands-on missions, 85 boss fights, 116 knowledge checks; 7 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
 style and Cloud operations, AWS-style); 11 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, Jenkins, MLflow, pgAdmin). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 

@@ -32,7 +32,10 @@ describe('the archipelago (D2)', () => {
   it('the Junior path (step 187) has no island: its lessons are exactly Base Camp, and it is "here" on Base Camp', () => {
     const m0 = () => map(initialProgress());
     expect(m0().islands.some((i) => i.id === 'junior')).toBe(false);
-    expect([...of('junior').map((l) => l.id)].sort()).toEqual([...baseCampIds(of)].sort());
+    // The Junior path holds every Base Camp lesson plus the Git lessons (step 189), and doesn't change Base Camp.
+    const git = ['git-basics', 'git-branching', 'git-remotes'];
+    expect([...of('junior').map((l) => l.id)].sort()).toEqual([...baseCampIds(of), ...git].sort());
+    for (const id of git) expect(baseCampIds(of), id).not.toContain(id);
     expect(currentWaypoint(m0(), 'junior')!.lessonId).toBe('linux-basics');
   });
 

@@ -47,7 +47,7 @@ export const TRACK_DESCRIPTIONS: Record<string, string> = {
   'dbre-cloud': 'PostgreSQL on Amazon RDS',
   'dbre-ops': 'Containers, metrics and alerts, SLOs and incidents',
   'jr-week1': 'How the team works, and the words everyone uses',
-  'jr-month1': 'The Linux shell, services, the network and scripts',
+  'jr-month1': 'The Linux shell, Git, services, the network and scripts',
   'jr-month2': 'Docker, the first Kubernetes lessons and AWS',
   'jr-month3': 'Metrics and alerts, security, incidents, then deeper Kubernetes',
 };

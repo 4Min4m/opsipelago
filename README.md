@@ -68,7 +68,7 @@ Paths share one library of lessons, so a lesson can belong to more than one path
 - **DevSecOps Engineer**: 34 lessons
 - **Database Reliability Engineer**: 38 lessons
 - **ML Engineer**: 15 lessons
-- **Junior / Career changer**: 22 lessons
+- **Junior / Career changer**: 25 lessons
 <!-- /generated:paths -->
 
 Every console is labelled as a simulation:

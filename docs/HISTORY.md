@@ -6,6 +6,9 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Git on the Junior path**: the Junior / Career changer path now teaches Git in Month 1, right
+  after the shell (basics, branching, remotes), and its Start here explains how a pushed branch becomes a pull request
+  your team reviews. 25 lessons now.
 - **2026-12-23** · [post] **A path for juniors and career changers**: "Junior / Career changer" walks your first 90 days.
   It starts with a new lesson, *Your first job on an ops team*: how a change gets from a ticket to production, writing
   tickets and asking questions people can answer, on-call etiquette, working near production and blameless postmortems,

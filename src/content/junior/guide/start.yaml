@@ -27,7 +27,7 @@ paths:
     goal: You are new to operations work (or about to be) and want the basics every team expects, one step at a time.
     summary: |
       Week 1: how a team ships software and the words everyone uses. Month 1: one Linux server, from the first `ls`
-      to services, the network and scripts, then a small project. Month 2: containers, the first Kubernetes lessons
+      to Git, services, the network and scripts, then a small project. Month 2: containers, the first Kubernetes lessons
       and AWS. Month 3: metrics and alerts, security and incidents, then more Kubernetes and interview practice.
     steps:
       - lesson: first-job
@@ -39,6 +39,11 @@ paths:
       - lesson: files-permissions
       - lesson: processes
       - lesson: text-processing
+      - lesson: git-basics
+        note: Every change you make at work goes through Git. Commits first, on your own machine.
+      - lesson: git-branching
+      - lesson: git-remotes
+        note: "Push a branch and the team reviews it as a pull request: the loop from the first lesson, now by hand."
       - lesson: networking
         note: TCP/IP, DNS and CIDR, the theory behind the network lessons ahead.
       - lesson: systemd
@@ -75,10 +80,13 @@ reading:
   - track: jr-month1
     before: |
       Everything is a file, every process has an owner, and small tools joined by pipes answer most questions about a
-      server. One server, understood well, is the base for everything else.
+      server. One server, understood well, is the base for everything else. Git is how your changes reach it on a
+      team: a branch, a pull request, a review.
     links:
       - title: The Linux Command Line (free book)
         url: https://linuxcommand.org/tlcl.php
+      - title: Pro Git (free book)
+        url: https://git-scm.com/book/en/v2
   - track: jr-month2
     before: |
       A container packages one program with what it needs; Kubernetes runs many of them and keeps them running. The

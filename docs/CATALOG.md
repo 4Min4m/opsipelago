@@ -592,7 +592,7 @@ Python and data foundations, classical machine learning, deep learning concepts,
 
 Your first 90 days in an ops team: how a team ships software, then the Linux, networking, container, Kubernetes, cloud and on-call basics every path shares, in a gentle order.
 
-22 lessons (1 from its own folder, 21 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: none.
+25 lessons (1 from its own folder, 24 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: none.
 
 **Week 1: Orientation** — How the team works, and the words everyone uses
 
@@ -602,7 +602,7 @@ Your first 90 days in an ops team: how a team ships software, then the Linux, ne
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🧭 Networking fundamentals | `networking` | 5 quiz |
 
-**Month 1: The server** — The Linux shell, services, the network and scripts
+**Month 1: The server** — The Linux shell, Git, services, the network and scripts
 
 | Lesson | Id | Missions |
 |---|---|---|
@@ -610,6 +610,9 @@ Your first 90 days in an ops team: how a team ships software, then the Linux, ne
 | 📁 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
 | 📁 Processes & signals | `processes` | 1 guided, 1 free |
 | 📁 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
+| 🌿 Git fundamentals | `git-basics` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🌿 Branching & merging | `git-branching` | 4 guided, 1 boss, 1 quiz |
+| 🌿 Remotes & teamwork | `git-remotes` | 4 guided, 1 boss, 1 quiz |
 | 🛠️ Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🛠️ Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
 | 🛠️ Performance & disks | `performance` | 2 guided, 2 boss, 1 quiz |

@@ -8,7 +8,7 @@ to look: the change log is
 [HISTORY.md](HISTORY.md) ("Changes (newest first)"), the launch checklist [LAUNCH-READINESS.md](LAUNCH-READINESS.md),
 the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the code is organised `CLAUDE.md`.
 
-## Status snapshot (2026-12-23, after step 188)
+## Status snapshot (2026-12-23, after step 189)
 
 | | |
 |---|---|
@@ -61,7 +61,7 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 - **DevSecOps Engineer**: 34 lessons
 - **Database Reliability Engineer**: 38 lessons
 - **ML Engineer**: 15 lessons
-- **Junior / Career changer**: 22 lessons
+- **Junior / Career changer**: 25 lessons
 <!-- /generated:paths -->
 
 **Consoles:**

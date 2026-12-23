@@ -1357,9 +1357,14 @@ rest down. Sizes and **Ask first** as above.
   and the track descriptions moved to `src/game/trackTexts.ts`, which only the skill tree (a page loaded on demand)
   and the catalog script import (~2 kB); `library.test.ts` checks that every track has exactly one description and
   that track ids are unique. Mission titles stay in the lesson index: the target was met without touching it.
-- [ ] **189 · Git on the Junior path** (S): the three Git lessons (`git-basics`, `git-branching`, `git-remotes`) in
+- [x] **189 · Git on the Junior path** (S): the three Git lessons (`git-basics`, `git-branching`, `git-remotes`) in
   the Junior path's Month 1, after the shell, with a guide note on pull requests (the orientation lesson's loop).
   Checks that Base Camp doesn't change (the Junior path doesn't count) and that the guide still unlocks in order.
+  **Done:** a branch `jr-git` (Git, Month 1) right after The Shell holds `git-basics`, `git-branching` and
+  `git-remotes`, so the Junior path has 25 lessons. The Junior guide takes them after `text-processing`, with a note on
+  `git-basics` and one on `git-remotes` (a pushed branch reviewed as a pull request: the first lesson's loop by hand);
+  Month 1's reading adds Pro Git and its track text names Git. `archipelago.test.ts` checks the Junior path is Base
+  Camp plus the Git lessons and that none of them became a Base Camp lesson; `guide.test.ts` keeps the order.
 - [ ] **190 · "The slow database" capstone** (CONTENT_ROADMAP 1.3, still open): a DBRE project on one machine across
   stages: find the slow query with `pg_stat_activity` and `EXPLAIN ANALYZE`, an index built `CONCURRENTLY`, a lock queue
   behind a migration, a standby that fell behind, a postmortem. On DBRE, borrowed by SRE. M.
