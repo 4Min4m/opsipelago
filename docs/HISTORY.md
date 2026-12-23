@@ -6,6 +6,9 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · **Ask the community**: a link next to *Report a mistake* opens the project's GitHub Discussions.
+- **2026-12-23** · **Fresh preview pictures**: when a share image changes, its address changes too, so LinkedIn and others
+  stop showing the old one.
 - **2026-12-23** · [post] **New practice exam: Databases** (Database Reliability path): five hands-on tasks on PostgreSQL,
   replication, migrations, Redis and Kafka, and ten questions, in 45 minutes.
 - **2026-12-23** · **Exam links open for everyone**: a link to a practice exam works whatever path you have selected; it

@@ -10,7 +10,7 @@ test('a prerendered page is in the HTML itself, with its own head', async ({ req
   expect(html).toContain('<meta property="og:title" content="Site Reliability Engineer: start here · Opsipelago: learn DevOps and more" />');
   expect(html).toContain('<h1 class="sh-title">Start here</h1>');
   // Step 133c: its share image, served by the host.
-  const image = /<meta property="og:image" content="https?:\/\/[^/"]+(\/og\/paths-sre\.png)" \/>/.exec(html);
+  const image = /<meta property="og:image" content="https?:\/\/[^/"]+(\/og\/paths-sre\.png)\?v=[0-9a-f]{8}" \/>/.exec(html);
   expect(image).not.toBeNull();
   const png = await request.get(image![1]);
   expect(png.status()).toBe(200);
