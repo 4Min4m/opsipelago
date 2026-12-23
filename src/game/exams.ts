@@ -4,6 +4,7 @@
  * credit per task, and a report with the weak domains at the end. This file is light (no simulator
  * imports) so the app shell can list exams; scoring a task against its machine is in `examScore.ts`.
  */
+import { missionTitle } from '../content/titles';
 import { findRoadmap, RoadmapId } from './roadmaps';
 import type { LessonMeta, Mission, Question } from './types';
 
@@ -197,7 +198,7 @@ export function examPool(def: ExamDef, lessons: LessonMeta[]): ExamTask[] {
     branchLessons(def, b, lessons, web.length > 0).flatMap((l) =>
       l.missions
         .filter((m) => m.type !== 'quiz' && (!WEB_UI_LESSONS.includes(l.id) || web.includes(m.id)))
-        .map((m) => ({ missionId: m.id, title: m.title, branch: b, weight: m.xp })),
+        .map((m) => ({ missionId: m.id, title: missionTitle(m.id), branch: b, weight: m.xp })),
     ),
   );
 }

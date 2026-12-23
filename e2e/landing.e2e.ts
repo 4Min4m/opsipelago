@@ -4,12 +4,16 @@ import { expect, test } from './fixtures';
 
 test('the sections come in the brief\'s order, with numbers from the content @phone', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your DevOps expedition starts here.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your ops expedition starts here.');
   // The mini-sandbox's console panel has its own heading inside the hero: not a section of the page.
   const order = await page.locator('h1, h2, [aria-label="Numbers"], [aria-label="Features"], [aria-label="The honest part"], footer').evaluateAll((els) =>
     els.filter((e) => !e.closest('.dq-console')).map((e) => e.getAttribute('aria-label') ?? (e.tagName === 'FOOTER' ? 'footer' : e.textContent)),
   );
-  expect(order).toEqual(['Your DevOps expedition starts here.', 'Numbers', 'Your first 30 minutes', 'How it works', 'Features', 'The honest part', 'footer']);
+  expect(order).toEqual(['Your ops expedition starts here.', 'Numbers', 'Your first 30 minutes', 'How it works', 'Features', 'The honest part', 'footer']);
+  // Every career path is named right under the headline, and its chip opens that path's page.
+  const paths = page.getByRole('navigation', { name: 'Career paths' }).getByRole('link');
+  expect(await paths.allTextContents()).toEqual(expect.arrayContaining(['DevOps', 'ML Engineer', 'SRE', 'Platform', 'Cloud']));
+  await expect(paths.first()).toHaveAttribute('href', '/paths/devops');
   const nums = page.getByRole('region', { name: 'Numbers' }).locator('dd');
   await expect(nums).toHaveCount(6);
   for (const n of await nums.allTextContents()) expect(Number(n)).toBeGreaterThan(0);

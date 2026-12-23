@@ -1,4 +1,3 @@
-import { bossName } from './boss';
 /**
  * The quest map (step 124, decision D2): Base Camp holds the lessons most career paths share, and each path (roadmap)
  * is an island with the rest of its lessons. Pure: built from the catalog, the roadmaps and the progress profile.
@@ -171,10 +170,10 @@ export function clearsFogOf(map: Archipelago, lessonId: string): IslandModel[] {
 }
 
 /** Boss fights within reach (their lesson open, not yet won), the active path's island first. */
-export function summitsInSight(map: Archipelago, lessons: LessonMeta[], p: ProgressState, active: RoadmapId, max = 3): { missionId: string; title: string; island: string }[] {
+export function summitsInSight(map: Archipelago, lessons: LessonMeta[], p: ProgressState, active: RoadmapId, max = 3): { missionId: string; island: string }[] {
   const order = [map.islands.find((i) => i.id === active), map.baseCamp, ...map.islands.filter((i) => i.id !== active)].filter((i): i is IslandModel => !!i);
   const byId = new Map(lessons.map((l) => [l.id, l]));
-  const out: { missionId: string; title: string; island: string }[] = [];
+  const out: { missionId: string; island: string }[] = [];
   const seen = new Set<string>();
   for (const isle of order)
     for (const w of isle.trail) {
@@ -182,7 +181,7 @@ export function summitsInSight(map: Archipelago, lessons: LessonMeta[], p: Progr
       for (const m of byId.get(w.lessonId)?.missions ?? []) {
         if (m.type !== 'boss' || m.id in p.missions || seen.has(m.id)) continue;
         seen.add(m.id);
-        out.push({ missionId: m.id, title: bossName(m.title), island: isle.name });
+        out.push({ missionId: m.id, island: isle.name });
         if (out.length >= max) return out;
       }
     }

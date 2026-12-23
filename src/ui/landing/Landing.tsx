@@ -13,7 +13,7 @@ import { ReportLink, SuggestLessonLink } from '../ReportLink';
 import { PAGE_IDS, routePath } from '../router';
 import { progressStore, useProgress } from '../state';
 import { nextTheme, THEME_LABEL } from '../theme';
-import { featuredBoss, firstSteps, landingNumbers } from './facts';
+import { featuredBoss, firstSteps, landingNumbers, pathChips } from './facts';
 import { LogoMark } from '../LogoMark';
 import './landing.css';
 import { pickTheme } from '../choices';
@@ -67,8 +67,15 @@ export function Landing() {
         <section className="dq-landing__wrap dq-landing__hero" aria-labelledby="landing-h">
           <p className="dq-landing__label dq-landing__label--ok">Free · in your browser · no account · works offline</p>
           <h1 id="landing-h" className="dq-landing__h1">
-            Your DevOps expedition <span className="dq-landing__accent">starts here.</span>
+            Your ops expedition <span className="dq-landing__accent">starts here.</span>
           </h1>
+          <nav className="dq-landing__paths" aria-label="Career paths">
+            {pathChips().map((c) => (
+              <a key={c.id} className={`dq-landing__path dq-landing__path--${c.tone}`} href={routePath({ view: 'start', roadmap: c.id })} title={c.title}>
+                {c.name}
+              </a>
+            ))}
+          </nav>
           <div className="dq-landing__hero-grid">
             <div className="dq-landing__stack">
               <p className="dq-landing__sub">
@@ -144,7 +151,7 @@ export function Landing() {
                 <span className="dq-landing__dot dq-landing__dot--3" aria-hidden="true" />
                 <div>
                   <h3 className="dq-landing__step-title">Pick a path</h3>
-                  <p className="dq-landing__muted">DevOps, SRE, Platform, Cloud or ML Engineer. You can switch any time.</p>
+                  <p className="dq-landing__muted">{n.paths} career paths, from DevOps to ML Engineer. You can switch any time.</p>
                 </div>
               </li>
             </ol>

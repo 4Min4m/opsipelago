@@ -12,8 +12,8 @@ import type { AppSpec } from '../sim/kube/types';
 /** A branch of a roadmap's skill tree (see `roadmaps.ts`). */
 export type BranchId = string;
 
-/** What the skill tree, progress, badges and the daily pick need to know about a mission. */
-export type MissionMeta = Pick<Mission, 'id' | 'title' | 'type' | 'xp'>;
+/** What the skill tree, progress, badges and the daily pick need to know about a mission. Its title: `content/titles.ts`. */
+export type MissionMeta = Pick<Mission, 'id' | 'type' | 'xp'>;
 
 /** A lesson without its content: enough for everything outside the lesson screen (see `content/catalog.ts`). */
 export interface LessonMeta {

@@ -34,7 +34,7 @@ describe('capstone catalog', () => {
         roadmap: c.roadmap,
         file: expect.stringMatching(new RegExp(`^\\./${c.roadmap}/capstones/.*\\.yaml$`)),
         title: c.title,
-        stages: c.stages.map((s) => ({ id: s.id, title: s.title, xp: s.xp })),
+        stages: c.stages.map((s) => ({ id: s.id, xp: s.xp })),
       })),
     );
     expect(capstonesOf('devops').map((c) => c.id)).toEqual(['build-a-server', 'kube-platform', 'ship-the-shop']);

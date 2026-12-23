@@ -1489,8 +1489,10 @@ stays parked until then. If time runs short, 206 moves after the launch first, t
   used by the lessons; a newer one than the simulator knows says so. Links with no style of their own use the primary
   colour. "DevOps and more" in the tagline, landing, README, About, share images. A test guards the totals written by
   hand in `CLAUDE.md` and `CONTENT_ROADMAP.md`. S.
-- [ ] **199 · Smaller first download**: the lesson index is 68 kB of the first load before compression, 16 kB of it
-  mission titles. Target ≤ 280 kB, from 294. S.
+- [x] **199 · Smaller first download** (2026-12-23): 277 kB, from 294. Mission titles and capstone stage titles left the
+  first-load catalog: `content/titles.ts` (`virtual:mission-titles`, one list in the catalog's order) loads with the pages
+  that show them; the landing gets only the titles it names (`landing/picks.ts` → `virtual:landing-titles`). Headline
+  "Your ops expedition starts here." with a chip for every career path below it, linking to its page (owner's request). S.
 - [ ] **200 · "What's simulated" page** (A.1): what is and isn't simulated, command lists from the catalog's source;
   linked from About, the footer, `help` and the messages of step 198. "Ask the community" link (B.1; the owner enables
   GitHub Discussions first), the campaign-tag check (G), when the boss walkthrough is offered (B.2). S–M.

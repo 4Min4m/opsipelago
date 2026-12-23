@@ -6,6 +6,9 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **All nine career paths on the home page**: the headline is now "Your ops expedition starts
+  here.", and DevOps, ML Engineer, SRE, Platform, Cloud, Linux, DevSecOps, Databases and Junior sit right below it.
+- **2026-12-23** · **A smaller first download**: 277 kB of JavaScript instead of 294.
 - **2026-12-23** · [post] **Honest edges**: type a real command the simulator doesn't have (`docker scout`, `wget`,
   `aws ecs`) and it says so and names what to use instead, never a made-up error. A typo still gets the real tool's
   error, with a "did you mean" below it.

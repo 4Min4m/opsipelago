@@ -13,7 +13,7 @@ describe('light catalog', () => {
         title: l.title,
         branch: l.branch,
         prerequisites: l.prerequisites,
-        missions: l.missions.map((m) => ({ id: m.id, title: m.title, type: m.type, xp: m.xp })),
+        missions: l.missions.map((m) => ({ id: m.id, type: m.type, xp: m.xp })),
       })),
     );
     expect(JSON.stringify(catalog).length).toBeLessThan(68_000); // grows with each lesson; the first-load budget (check:bundle) is the real limit

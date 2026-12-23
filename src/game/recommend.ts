@@ -24,7 +24,6 @@ export function struggleText(s: Struggle): string {
 
 export interface Recommendation {
   missionId: string;
-  missionTitle: string;
   lessonId: string;
   lessonTitle: string;
   branch: string;
@@ -41,7 +40,7 @@ export function recommend(p: ProgressState, lessons: LessonMeta[], limit = 3): R
       const s = p.struggles[m.id];
       const score = struggleScore(s);
       if (!s || score < 2 || !(m.id in p.missions)) continue;
-      out.push({ missionId: m.id, missionTitle: m.title, lessonId: lesson.id, lessonTitle: lesson.title, branch: lesson.branch, score, reason: struggleText(s) });
+      out.push({ missionId: m.id, lessonId: lesson.id, lessonTitle: lesson.title, branch: lesson.branch, score, reason: struggleText(s) });
     }
   }
   return out.sort((a, b) => b.score - a.score || (a.missionId < b.missionId ? -1 : 1)).slice(0, limit);

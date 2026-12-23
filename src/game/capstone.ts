@@ -56,7 +56,8 @@ export interface CapstoneMeta {
   roadmap?: RoadmapId;
   file?: string;
   title: string;
-  stages: { id: string; title: string; xp: number }[];
+  /** The titles: `stageTitles` in `content/summaries.ts`. */
+  stages: { id: string; xp: number }[];
 }
 
 /** A saved project: JSON-safe. */

@@ -4,7 +4,7 @@ import { initialProgress, type ProgressState } from './progress';
 import type { Roadmap } from './roadmaps';
 import type { LessonMeta, MissionMeta } from './types';
 
-const m = (id: string, type: MissionMeta['type'] = 'guided'): MissionMeta => ({ id, title: id, type, xp: 10 });
+const m = (id: string, type: MissionMeta['type'] = 'guided'): MissionMeta => ({ id, type, xp: 10 });
 const lesson = (id: string, branch: string, missions: MissionMeta[]): LessonMeta => ({ id, roadmap: 'devops', title: `Lesson ${id}`, branch, prerequisites: [], missions });
 
 const a = lesson('a', 'b1', [m('a1'), m('a2', 'boss')]);

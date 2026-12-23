@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { catalog, catalogOf } from '../../content/catalog';
 import { archipelago, clearsFogOf, currentWaypoint, ISLAND_TONES, IslandModel, summitsInSight, Waypoint } from '../../game/archipelago';
+import { bossName } from '../../game/boss';
+import { missionTitle } from '../../content/titles';
 import { ROADMAPS } from '../../game/roadmaps';
 import { Button, Island } from '../components';
 import { routePath } from '../router';
@@ -138,7 +140,7 @@ export function Archipelago() {
               <ul className="dq-summits">
                 {summits.map((s) => (
                   <li key={s.missionId}>
-                    <a href={routePath({ view: 'boss', missionId: s.missionId })}>{s.title}</a>
+                    <a href={routePath({ view: 'boss', missionId: s.missionId })}>{bossName(missionTitle(s.missionId))}</a>
                     <span>{s.island}</span>
                   </li>
                 ))}
