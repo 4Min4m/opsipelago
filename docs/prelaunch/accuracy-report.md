@@ -5,18 +5,18 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## ShellCheck
 
-622 scripts (3350 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
+648 scripts (3538 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
 
 | Level | Findings |
 |---|---|
 | error | 0 |
-| warning | 63 |
-| info | 193 |
+| warning | 64 |
+| info | 212 |
 | style | 0 |
 
 ### warning
 
-**SC2046** (58×): Quote this to prevent word splitting.
+**SC2046** (59×): Quote this to prevent word splitting.
 
 - cl-elb / alb-unhealthy: `curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)`
 - cl-elb / alb-path-routing: `aws elbv2 register-targets --target-group-arn $API --targets Id=$(aws ec2 describe-instances --filters Name=tag:Name,Values=api --query 'Res`
@@ -56,6 +56,7 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - k8s-debugging / dbg-copy: `kubectl debug $(kubectl get pod -l app=worker -o name) -it --copy-to=worker-debug --container=worker -- sh`
 - k8s-debugging / boss-pod-wont-talk: `kubectl debug -it $(kubectl get pod -l app=checkout -o name | head -n 1) --image=busybox:1.37 --target=checkout`
 - alertmanager-ui / am-silence-too-much: `amtool silence expire $(amtool silence query -q severity=critical)`
+- gitlab-ui / glui-rollback: `glab api -X POST projects/:id/jobs/$(glab api projects/:id/deployments | jq '[.[] | select(.environment.name == "production")] | sort_by(.ii`
 - landing-zone / drift: `aws ec2 replace-route --route-table-id $(aws ec2 describe-route-tables --filters Name=tag:Name,Values=landing-private --query 'RouteTables[0`
 - landing-zone / drift: `aws ec2 replace-route --route-table-id $(aws ec2 describe-route-tables --filters Name=tag:Name,Values=landing-private --query 'RouteTables[0`
 - three-tier / app: `aws elbv2 wait target-in-service --target-group-arn $(aws elbv2 describe-target-groups --names shop --query 'TargetGroups[0].TargetGroupArn'`
@@ -103,12 +104,12 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PRIV_RT --subnet-id subnet-009c71aefb242dc95`
 - … and 138 more
 
-**SC2317** (40×): Command appears to be unreachable. Check usage (or ignore if invoked indirectly).
+**SC2317** (59×): Command appears to be unreachable. Check usage (or ignore if invoked indirectly).
 
 - dbre-replication / dbre-standby: `ssh ubuntu@db2`
 - dbre-replication / dbre-standby: `sudo systemctl stop postgresql`
 - dbre-replication / dbre-standby: `sudo rm -rf /var/lib/postgresql/16/main`
-- … and 37 more
+- … and 56 more
 
 **SC2016** (8×): Expressions don't expand in single quotes, use double quotes for that.
 
@@ -132,9 +133,9 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## Cheatsheets
 
-568 entries are shell commands, 191 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
+588 entries are shell commands, 193 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
 
-### Answered with a `opsipelago:` note (7)
+### Answered with a `opsipelago:` note (8)
 
 - processes: `top` — opsipelago: top shows a single snapshot here (like top -bn1); press q is not needed
 - images-dockerfile: `docker history IMAGE` — opsipelago: 'docker history' is a real command, but it needs per-layer build records and is not simulated
@@ -143,6 +144,7 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - aws-fundamentals: `aws configure` — opsipelago: `aws configure` asks four questions; answer them with `aws configure set <name> <value>` (aws_access_key_id, aws_secret_access_key, region, output), or pipe the answers in.
 - users-sudo: `sudo passwd alice` — opsipelago: passwords are not simulated (accounts here log in with SSH keys or sudo). passwd supports -l USER, -u USER and -S [USER].
 - secrets-vault: `vault operator unseal` — opsipelago: `vault operator unseal` cannot prompt for the key here; pass it as an argument: vault operator unseal <key>
+- storage-advanced: `sudo mount -t nfs nfs1:/srv/projects /mnt/projects` — opsipelago: mounting file systems is not simulated (mount with no arguments lists them)
 
 ### Starting with a word the simulator does not know (46)
 
@@ -253,5 +255,6 @@ Versions no command prints there, read from the simulator code:
 | Chaos Mesh | v2.7.0 | `src/sim/kube/chaos.ts` |
 | cosign | v2.4.1 | `src/sim/security/cosign.ts` |
 | pgAdmin 4 (server mode) | 8.14 | `src/sim/pgadmin/types.ts` |
+| Kafbat UI (Kafka UI) | 1.4.2 | `src/sim/kafka/ui/service.ts` |
 | Amazon RDS for PostgreSQL engines | 17.2, 16.6, 16.4, 16.3, 15.10 | `src/sim/aws/rds.ts` |
 | boto3 (in Lambda functions) | 1.34.145 | `src/sim/aws/lambdart.ts` |

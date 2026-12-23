@@ -7,9 +7,9 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-107 lessons in one library across 9 roadmaps (DevOps 77, SRE 33, Platform 41, Cloud 27, Linux 22, DevSecOps 34, Database Reliability 39, ML 15,
-Junior 25); 352 hands-on missions, 86 boss fights, 117 knowledge checks; 8 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
-style and Cloud operations, AWS-style); 12 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
+110 lessons in one library across 9 roadmaps (DevOps 79, SRE 33, Platform 42, Cloud 27, Linux 22, DevSecOps 34, Database Reliability 40, ML 15,
+Junior 25); 352 hands-on missions, 89 boss fights, 120 knowledge checks; 8 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
+style and Cloud operations, AWS-style); 13 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
 Known thin spots (from Checkpoints 7–12): the ML roadmap (4 of 15 lessons are theory only since step 176), placeholder theory in
@@ -199,7 +199,7 @@ that.
 
 ## Parked (2026-12-22)
 
-Since 2026-12-23, steps 188–197 in `prelaunch/PLAN.md` plan 1.3's capstone (✅ step 190), 2.5, 2.6, 2.7, 4.4, 4.5 (done, step 194), "Cloud part 3"
+Since 2026-12-23, steps 188–197 in `prelaunch/PLAN.md` plan 1.3's capstone (✅ step 190), 2.5 (✅ step 191), 2.6 (✅ step 192), 2.7, 4.4 (✅ step 193), 4.5 (✅ step 194), "Cloud part 3"
 and the §6 maintenance pass; the rest below stays parked.
 
 Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learners ask for it (GoatCounter page views,

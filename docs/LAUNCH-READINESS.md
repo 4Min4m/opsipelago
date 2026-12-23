@@ -5,7 +5,7 @@ repository and checked by tests or a report. **Owner** means only the owner can 
 site, a GitHub or host setting, a decision, or real people. Launch when every line is ticked.
 
 **This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-23, after step 194 (steps up to
-160 merged on 2026-12-20). Since step 141: the product is renamed Opsipelago
+189 merged by 2026-12-23). Since step 141: the product is renamed Opsipelago
 (step 143), the address is decided (`opsipelago.pages.dev`, mirror `opsipelago.netlify.app`, step 144), the repository
 is public and reports open GitHub issues (step 145). The current facts are in [STATUS.md](STATUS.md).
 

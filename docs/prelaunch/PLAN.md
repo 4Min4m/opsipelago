@@ -1444,6 +1444,9 @@ rest down. Sizes and **Ask first** as above.
   DevOps one now also takes `pipeline-design-gitlab`). Tests: `gitlab-web.test.ts`, e2e `gitlab.e2e.ts` and two
   missions in `lessons.e2e.ts`. Not simulated, and said so: cancelling or deleting a pipeline, `glab mr rebase`,
   issues, releases, GraphQL. The similarity check doesn't compare with GitLab's docs (they aren't on GitHub).
+  **Merge of 190–194** (2026-12-23): the five steps were built on parallel branches and merged one at a time, in step
+  order. Generated files were regenerated, not merged; the accuracy report and the similarity check (17 of 17 sources,
+  nothing flagged) now cover all five; the hand-written totals were recounted (each branch had written "+1").
 - [ ] **195 · AWS, part 3** (parked "Cloud part 3"): Route 53 hosted zones and records, ACM certificates on an HTTPS
   ALB listener, KMS keys for S3 and RDS encryption, VPC endpoints for S3; the CLI, Terraform resources and checks; a
   Cloud lesson (a domain for the shop, HTTPS on the load balancer, encryption at rest, quiz, boss). M–L: split into

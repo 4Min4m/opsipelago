@@ -9,6 +9,45 @@ Change history and step-by-step history: `docs/HISTORY.md` (the README's "Status
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 17 — 2026-12-23, after step 194 (branch `claude/adoring-maxwell-lubncp`, steps 190–194 merged)
+
+Five steps built in parallel, each on its own branch from the same `main` (4Min4m/opsipelago#41), then merged here one
+at a time in step order. Steps in `docs/prelaunch/PLAN.md` (188–194); what a learner sees in `docs/HISTORY.md`.
+
+### 1. What exists
+
+- **Content:** 110 lessons in one library across 9 paths; 357 hands-on missions, 89 boss fights, 120 knowledge checks;
+  8 capstones; 9 practice exams; 6 exam simulators (LFCS now 19 tasks); 21 practice interviews; 13 web UIs.
+- **New since Checkpoint 16:** first-load headroom (188), Git on the Junior path (189), *The slow database* capstone
+  (190), Redis and its lesson (191), RAID, LUKS and NFS with a Linux lesson and an LFCS task (192), Kafka UI and *Kafka
+  in the browser* (193), GitLab in the browser, `glab mr`/`glab api` and *Pipelines in the browser (GitLab)* (194).
+- **Checked together, after the merge:** typecheck, unit tests (194 files, 3772 tests, every reference solution), build,
+  first-load budget, licence and contrast checks, e2e (239 passed, 4 skipped), the similarity check (17 of 17 sources,
+  nothing flagged), and a browser pass over the five features at phone and desktop width in both themes.
+- **First load 293 of 300 kB** (97 kB gzip): the four new lessons cost 2 kB.
+
+### 2. Known gaps
+
+- 7 kB of first-load room: enough for steps 195–197, but the next path or a large group of lessons should look at it
+  first (candidate: mission titles in the lesson index).
+- Lesson counts are written by hand in several tests and in `CLAUDE.md`, so parallel branches that each add a lesson
+  merge without a conflict and leave the total wrong. The tests catch their own copies; `CLAUDE.md` and
+  `docs/CONTENT_ROADMAP.md` have no guard, so recount them after merging branches.
+- Open content rows in `docs/CONTENT_ROADMAP.md`: AWS part 3 (step 195), the maintenance pass (196), the placeholder
+  theory of lessons 50–53 (197, needs the owner's notes), a second cloud, MongoDB.
+- `npm run check:links` needs the open internet and was not run for the new lessons' links; *Actions → Live checks* does it.
+- The similarity check has no source for GitLab's docs (they are not on GitHub).
+- Unchanged: the owner's launch steps in `LAUNCH-READINESS.md`; the friend test has not come back.
+
+### 3. Must-haves before going public
+
+As in Checkpoint 14: the owner's steps up to the friend test, its blocking fixes, `v1.0.0`.
+
+### 4. Direction
+
+1. **Next:** merge this branch, then steps 195–197 (friend-test fixes come first when the results arrive).
+2. Then the launch-day step in `PLAN.md`, the launch, and the open rows of `docs/CONTENT_ROADMAP.md`.
+
 ## Checkpoint 16 — 2026-12-23, after step 187 (branch `claude/hopeful-bardeen-m0f199`, the content plan 157–187)
 
 The content round planned on 2026-12-20 and 2026-12-22, done while the launch date is open. Steps in
@@ -35,11 +74,11 @@ The content round planned on 2026-12-20 and 2026-12-22, done while the launch da
 
 - ✅ (step 188: 9 kB of room, 291 kB) The first-load headroom is about 2 kB: the next path or a large group of lessons needs something moved off the
   first load first (candidates: track and roadmap descriptions in `roadmaps.ts`, mission titles in the lesson index).
-- The Junior path follows Base Camp, which has no Git lesson (Git is on two paths only); its guide sends learners to a
+- ✅ (step 189) The Junior path follows Base Camp, which has no Git lesson (Git is on two paths only); its guide sends learners to a
   path after the first 90 days.
-- Open content rows in `docs/CONTENT_ROADMAP.md`: Redis, NFS/RAID/LUKS, the placeholder theory of lessons 50–53, a
-  second cloud, a Kafka UI, a GitLab-like pipelines view.
-- `npm run similarity` and `npm run check:links` need the internet and were not run in the cloud session for the new
+- Open content rows in `docs/CONTENT_ROADMAP.md`: ✅ Redis (191), ✅ NFS/RAID/LUKS (192), the placeholder theory of
+  lessons 50–53, a second cloud, ✅ a Kafka UI (193), ✅ a GitLab-like pipelines view (194).
+- (✅ the similarity check ran in the merge of steps 190–194: nothing flagged) `npm run similarity` and `npm run check:links` need the internet and were not run in the cloud session for the new
   lesson text and links; the links reuse addresses already checked elsewhere in the content.
 - Unchanged: the owner's launch steps in `LAUNCH-READINESS.md`; the friend test has not come back.
 
@@ -49,7 +88,7 @@ As in Checkpoint 14: the owner's steps up to the friend test, its blocking fixes
 
 ### 4. Direction
 
-1. **Next:** merge this branch (steps 167–187); then the friend-test results when they come back.
+1. ✅ **Next:** merge this branch (steps 167–187); then the friend-test results when they come back.
 2. Then the launch-day step in `PLAN.md`, the launch, and the open rows of `docs/CONTENT_ROADMAP.md`.
 
 ## Checkpoint 15 — 2026-12-19, after step 156 (branch `claude/hopeful-bardeen-m0f199`, status sync, headroom, docs guard)
