@@ -30,6 +30,8 @@ paths:
       scanning, secrets, workload and runtime security and policy as code, and finally a pipeline whose
       checks, signatures and admission rules hold each other up. A project and a practice exam check you.
     steps:
+      - lesson: first-job
+        note: "How a team ships software, tickets, asking for help and on-call etiquette: a few quizzes before the tools."
       - lesson: linux-basics
       - lesson: files-permissions
         note: Owners and modes are the first access control you'll meet, and the one most often wrong.

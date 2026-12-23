@@ -8,7 +8,7 @@ to look: the change log is
 [HISTORY.md](HISTORY.md) ("Changes (newest first)"), the launch checklist [LAUNCH-READINESS.md](LAUNCH-READINESS.md),
 the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the code is organised `CLAUDE.md`.
 
-## Status snapshot (2026-12-23, after step 186)
+## Status snapshot (2026-12-23, after step 187)
 
 | | |
 |---|---|
@@ -26,7 +26,7 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | Tags | `last-mit-release` on GitHub (with a release); no `v*` release tags. |
 | `main` | This snapshot describes `main` as of step 167 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge: steps 161–166 in [4Min4m/opsipelago#38](https://github.com/4Min4m/opsipelago/pull/38) (2026-12-20). The monitor's outage path is proven both ways (issue #35 opened and closed itself). The commit each host serves: the drift check. |
 | Tests | Vitest: 189 test files; Playwright: 38 spec files (desktop, Pixel 7, component gallery; since step 158 the journeys also on WebKit desktop, an iPhone and Firefox), run in CI. Lighthouse on the live site and the link check: *Actions → Live checks* (by hand). Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
-| First load | 297 kB of 300 kB (94 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
+| First load | 298 kB of 300 kB (97 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
 | Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
 
 <!-- generated:try -->
@@ -38,11 +38,11 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 <!-- generated:numbers -->
 | | |
 |---|---|
-| Career paths | 8 |
-| Lessons (one shared library) | 105 |
+| Career paths | 9 |
+| Lessons (one shared library) | 106 |
 | Hands-on missions | 339 |
 | Boss fights (a broken system, no hints) | 85 |
-| Knowledge checks | 111 |
+| Knowledge checks | 116 |
 | Capstone projects | 7 |
 | Practice exams | 9 |
 | Exam simulators | 6 |
@@ -53,14 +53,15 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 **Career paths** (one shared library; a lesson can be on several paths):
 
 <!-- generated:paths -->
-- **DevOps Engineer**: 75 lessons
-- **Site Reliability Engineer**: 32 lessons
-- **Platform Engineer**: 40 lessons
-- **Cloud Engineer**: 26 lessons
-- **Linux System Administrator**: 20 lessons
-- **DevSecOps Engineer**: 33 lessons
-- **Database Reliability Engineer**: 37 lessons
+- **DevOps Engineer**: 76 lessons
+- **Site Reliability Engineer**: 33 lessons
+- **Platform Engineer**: 41 lessons
+- **Cloud Engineer**: 27 lessons
+- **Linux System Administrator**: 21 lessons
+- **DevSecOps Engineer**: 34 lessons
+- **Database Reliability Engineer**: 38 lessons
 - **ML Engineer**: 15 lessons
+- **Junior / Career changer**: 22 lessons
 <!-- /generated:paths -->
 
 **Consoles:**

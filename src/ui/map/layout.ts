@@ -14,7 +14,10 @@ export interface IslandPlace {
   shape: 1 | 2 | 3 | 4 | 5;
 }
 
-export const ISLAND_PLACES: Record<IslandId, IslandPlace> = {
+/** Islands drawn on the sea: the Junior path (step 187, `island: false`) has none; Base Camp is its island. */
+export type SeaIslandId = Exclude<IslandId, 'junior'>;
+
+export const ISLAND_PLACES: Record<SeaIslandId, IslandPlace> = {
   basecamp: { left: 36.36, top: 30, width: 28.41, height: 38.33, shape: 1 },
   devops: { left: 3.5, top: 4, width: 30.5, height: 33, shape: 2 },
   sre: { left: 66.5, top: 4, width: 30, height: 33, shape: 3 },

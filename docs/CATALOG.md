@@ -20,12 +20,12 @@ Everything the app contains and simulates, listed from the source itself. For ho
 
 | What | Count |
 |---|---|
-| Roadmaps (career paths) | 8 |
-| Lessons in the shared library | 105 |
+| Roadmaps (career paths) | 9 |
+| Lessons in the shared library | 106 |
 | Guided missions | 281 |
 | Free missions | 58 |
 | Boss fights | 85 |
-| Knowledge checks (quizzes) | 111 |
+| Knowledge checks (quizzes) | 116 |
 | Capstone projects | 7 (38 stages) |
 | Practice exams | 9 |
 | Exam simulators | 6 (93 tasks) |
@@ -44,12 +44,13 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-75 lessons (75 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `terraform-sim`, `lfcs-sim`.
+76 lessons (75 from its own folder, 1 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `terraform-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🌱 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🌐 Networking fundamentals | `networking` | 5 quiz |
 | 🗄️ Storage, databases, caches and queues | `storage-databases` | 4 quiz |
@@ -165,12 +166,13 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-32 lessons (3 from its own folder, 29 borrowed from the shared library). Projects: `incident-week`, `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `observability`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
+33 lessons (3 from its own folder, 30 borrowed from the shared library). Projects: `incident-week`, `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `observability`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🧭 Networking fundamentals | `networking` | 5 quiz |
 | 🏗️ System design interviews | `system-design` | 4 quiz |
@@ -223,12 +225,13 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-40 lessons (2 from its own folder, 38 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
+41 lessons (2 from its own folder, 39 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🧭 System design interviews | `system-design` | 4 quiz |
 
@@ -299,12 +302,13 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 
 AWS accounts done right: IAM least privilege, VPC design, Terraform and golden images, cost control — on a solid Linux base.
 
-26 lessons (6 from its own folder, 20 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: `cloud-ops-sim`, `terraform-sim`, `lfcs-sim`.
+27 lessons (6 from its own folder, 21 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: `cloud-ops-sim`, `terraform-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind cloud architecture. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🧭 Networking fundamentals | `networking` | 5 quiz |
 | 🏗️ Storage, databases, caches and queues | `storage-databases` | 4 quiz |
@@ -351,12 +355,13 @@ AWS accounts done right: IAM least privilege, VPC design, Terraform and golden i
 
 One Linux server end to end: the shell, services, users and scheduled jobs, disks and LVM, web servers, networks, firewalls and DNS, then automation with Ansible.
 
-20 lessons (0 from its own folder, 20 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: `lfcs-sim`.
+21 lessons (0 from its own folder, 21 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind running systems. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🧭 Networking fundamentals | `networking` | 5 quiz |
 
@@ -402,12 +407,13 @@ One Linux server end to end: the shell, services, users and scheduled jobs, disk
 
 Security built into delivery: secret and image scanning, secrets management, workload and runtime security, policy as code, signed images and least-privilege cloud access.
 
-33 lessons (1 from its own folder, 32 borrowed from the shared library). Projects: `ship-the-shop`. Practice exams: `cks`. Exam simulators: `cks-sim`.
+34 lessons (1 from its own folder, 33 borrowed from the shared library). Projects: `ship-the-shop`. Practice exams: `cks`. Exam simulators: `cks-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind secure delivery. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🧭 Networking fundamentals | `networking` | 5 quiz |
 
@@ -466,12 +472,13 @@ Security built into delivery: secret and image scanning, secrets management, wor
 
 Databases that stay up: the servers they run on, PostgreSQL operations, replication and failover, migrations without downtime, Kafka, managed databases, monitoring and on-call.
 
-37 lessons (3 from its own folder, 34 borrowed from the shared library). Projects: `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
+38 lessons (3 from its own folder, 35 borrowed from the shared library). Projects: `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on storage, databases and reliability. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🧭 Networking fundamentals | `networking` | 5 quiz |
 | 🧭 Storage, databases, caches and queues | `storage-databases` | 4 quiz |
@@ -581,6 +588,54 @@ Python and data foundations, classical machine learning, deep learning concepts,
 |---|---|---|
 | 💬 LLM application basics | `ml-llm-basics` | 1 quiz |
 
+### 🌱 Junior / Career changer (`junior`)
+
+Your first 90 days in an ops team: how a team ships software, then the Linux, networking, container, Kubernetes, cloud and on-call basics every path shares, in a gentle order.
+
+22 lessons (1 from its own folder, 21 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: none.
+
+**Week 1: Orientation** — How the team works, and the words everyone uses
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🌱 Your first job on an ops team | `first-job` | 5 quiz |
+| 🧭 Core concepts & culture | `foundations` | 3 quiz |
+| 🧭 Networking fundamentals | `networking` | 5 quiz |
+
+**Month 1: The server** — The Linux shell, services, the network and scripts
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📁 Finding your way around | `linux-basics` | 2 guided |
+| 📁 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
+| 📁 Processes & signals | `processes` | 1 guided, 1 free |
+| 📁 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
+| 🛠️ Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🛠️ Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
+| 🛠️ Performance & disks | `performance` | 2 guided, 2 boss, 1 quiz |
+| 🛠️ Bash scripting | `bash-scripting` | 2 guided, 1 free, 1 boss, 1 quiz |
+
+**Month 2: Containers & cloud** — Docker, the first Kubernetes lessons and AWS
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📦 Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
+| 📦 Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| ☁️ AWS fundamentals | `aws-fundamentals` | 3 guided, 1 free, 1 boss, 1 quiz |
+
+**Month 3: On call** — Metrics and alerts, security, incidents, then deeper Kubernetes
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📟 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📟 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 📟 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
+| ⚙ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
+| ⚙ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
+| 🏗️ System design interviews | `system-design` | 4 quiz |
+
 ## 3. Projects and exams
 
 ### Capstone projects
@@ -636,7 +691,7 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 | The bill tripled | `bill-tripled` | Cloud engineer | cloud, devops | 20 | 3 |
 | The build is red | `build-red` | Junior DevOps engineer | devops, platform | 20 | 3 |
 | The release that crash-loops | `crashloop` | Kubernetes administrator | devops, sre, platform | 25 | 3 |
-| Disk full at 2 a.m. | `disk-full` | Junior DevOps engineer | devops, linux, sre, dbre | 20 | 3 |
+| Disk full at 2 a.m. | `disk-full` | Junior DevOps engineer | devops, linux, sre, dbre, junior | 20 | 3 |
 | Drift in production | `drift-in-production` | Platform engineer | platform, devops, sre | 25 | 3 |
 | Errors after a deploy | `errors-after-deploy` | Site reliability engineer | sre, devops, platform | 25 | 3 |
 | Green on my laptop, red on Jenkins | `jenkins-only` | Platform engineer | platform, devops | 20 | 3 |
@@ -649,10 +704,10 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 | The private server can't reach the internet | `private-no-internet` | Cloud engineer | cloud, devops | 25 | 3 |
 | Lock down the namespace | `privileged-pod` | DevSecOps engineer | devsecops, devops, platform | 25 | 3 |
 | The public S3 bucket | `public-bucket` | Cloud engineer | cloud, devops | 20 | 3 |
-| The server is slow | `server-slow` | Junior DevOps engineer | linux, devops, sre, dbre | 20 | 3 |
+| The server is slow | `server-slow` | Junior DevOps engineer | linux, devops, sre, dbre, junior | 20 | 3 |
 | A team can't deploy | `team-cant-deploy` | Platform engineer | platform, devops | 20 | 3 |
 | An unsigned image in production | `unsigned-image` | DevSecOps engineer | devops, platform, sre, devsecops | 25 | 3 |
-| The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud | 20 | 3 |
+| The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud, junior | 20 | 3 |
 
 ## 4. Commands
 

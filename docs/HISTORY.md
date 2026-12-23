@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **A path for juniors and career changers**: "Junior / Career changer" walks your first 90 days.
+  It starts with a new lesson, *Your first job on an ops team*: how a change gets from a ticket to production, writing
+  tickets and asking questions people can answer, on-call etiquette, working near production and blameless postmortems,
+  in five short quizzes. Then come the lessons every path shares, in a gentler order: one Linux server first, then
+  containers, Kubernetes and AWS, then monitoring, security and incidents. On the map, Base Camp is its island. The new
+  lesson is also the first step on every other infrastructure path.
 - **2026-12-23** · [post] **Terraform exam simulator**: a two-hour sitting of 12 hands-on Terraform tasks against
   the simulated AWS account, each in its own working directory: production values in a tfvars file, a configuration
   that fails CI, a broken S3 backend and a state migration, a stale lock left by a crashed pipeline, buckets moved into

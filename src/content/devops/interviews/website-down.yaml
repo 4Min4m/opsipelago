@@ -1,7 +1,7 @@
 id: website-down
 title: The website is down
 role: Junior DevOps engineer
-roadmaps: [devops, linux, sre, cloud]
+roadmaps: [devops, linux, sre, cloud, junior]
 minutes: 20
 xp: 150
 summary: A shop's web server stopped answering after a config change. Find out why, fix it so it survives a reboot, then answer the interviewer's follow-ups.

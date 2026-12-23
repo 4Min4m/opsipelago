@@ -116,12 +116,21 @@ export function lessonIndex(): Plugin {
         );
       // Lessons and missions go out as arrays, not objects, and are rebuilt in the browser: the catalog is on the first
       // load, and the repeated keys were a third of its size (step 156).
+      // Step 187: rows are grouped by folder (in order), and a file named `NN-<id>.yaml` is sent as the number NN only.
       const types = [...new Set(index.flatMap((l) => l.missions.map((m) => m.type)))];
-      const rows = index.map((l) => [l.id, l.roadmap, l.file.slice(l.roadmap.length + 3, -5), l.title, l.branch, l.prerequisites, l.missions.map((m) => [m.id, m.title, types.indexOf(m.type), m.xp])]);
+      const groups: [string, unknown[][]][] = [];
+      for (const l of index) {
+        if (groups.at(-1)?.[0] !== l.roadmap) groups.push([l.roadmap, []]);
+        const base = l.file.slice(l.roadmap.length + 3, -5);
+        const m = /^(\d+)-(.*)$/.exec(base);
+        const f = m && m[2] === l.id ? Number(m[1]) : base;
+        groups.at(-1)![1].push([l.id, f, l.title, l.branch, l.prerequisites, l.missions.map((x) => [x.id, x.title, types.indexOf(x.type), x.xp])]);
+      }
       const lessons =
         `const T = ${JSON.stringify(types)};\n` +
-        `export default ${JSON.stringify(rows)}.map(([id, roadmap, f, title, branch, prerequisites, ms]) => ` +
-        '({ id, roadmap, file: `./${roadmap}/${f}.yaml`, title, branch, prerequisites, missions: ms.map(([id, title, t, xp]) => ({ id, title, type: T[t], xp })) }));\n';
+        `const pad = (n) => String(n).padStart(2, '0');\n` +
+        `export default ${JSON.stringify(groups)}.flatMap(([roadmap, rows]) => rows.map(([id, f, title, branch, prerequisites, ms]) => ` +
+        '({ id, roadmap, file: `./${roadmap}/${typeof f === "number" ? `${pad(f)}-${id}` : f}.yaml`, title, branch, prerequisites, missions: ms.map(([id, title, t, xp]) => ({ id, title, type: T[t], xp })) })));\n';
       return lessons + `export const capstones = ${JSON.stringify(capstones)};\nexport const examSims = ${JSON.stringify(examSims)};`;
     },
     handleHotUpdate({ file, server }) {

@@ -1,0 +1,97 @@
+title: Start here
+intro: |
+  This path is for your first months in an operations job, or for the months before it if you are changing careers.
+  It starts with how a team works (tickets, pull requests, asking for help, being on call), then takes the lessons
+  every infrastructure path shares in a gentle order: the theory before the hands-on lessons that use it, one server
+  before containers, and the deeper Kubernetes lessons last. These are the lessons of **Base Camp** on the map.
+
+  **Progress is shared** between paths: every lesson you finish here is already done on DevOps, SRE, Platform, Cloud
+  and the others, so when you choose a direction after the first 90 days, you don't start again. Every machine is
+  simulated in your browser: nothing you break is real.
+howItWorks: |
+  1. **Theory** opens each lesson; **📖 Learn the topic** explains it from scratch with a worked example,
+     and **📚 Further reading** links to free official documentation.
+  2. **Knowledge checks** are short quizzes; the first lessons are mostly quizzes, so you learn the words before the
+     tools.
+  3. **Guided missions** state the goal and offer **hints** (each costs a little XP).
+  4. **Free missions and boss fights** only state the goal. Investigate before you fix.
+  5. **Check** tells you which goal is still unmet; the simulator also checks after every command.
+  6. **Hearts:** three per lesson. **Stuck?** The walkthrough appears after the last hint or two failed
+     checks, and using it is fine.
+
+  Your progress lives in this browser only: **Profile → Export** now and then.
+paths:
+  - id: first-90-days
+    title: Your first 90 days
+    icon: 🌱
+    goal: You are new to operations work (or about to be) and want the basics every team expects, one step at a time.
+    summary: |
+      Week 1: how a team ships software and the words everyone uses. Month 1: one Linux server, from the first `ls`
+      to services, the network and scripts, then a small project. Month 2: containers, the first Kubernetes lessons
+      and AWS. Month 3: metrics and alerts, security and incidents, then more Kubernetes and interview practice.
+    steps:
+      - lesson: first-job
+        note: "How a team ships software, tickets, asking for help and on-call etiquette, in five short quizzes."
+      - lesson: foundations
+        note: The vocabulary every team and interview assumes, in a few questions.
+      - lesson: linux-basics
+        note: Your first commands. Everything after this builds on the shell.
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: networking
+        note: TCP/IP, DNS and CIDR, the theory behind the network lessons ahead.
+      - lesson: systemd
+      - lesson: network-tools
+      - lesson: performance
+      - lesson: bash-scripting
+      - capstone: build-a-server
+        note: The first month on one server. Take your time; it saves between stages.
+      - lesson: docker-basics
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: aws-fundamentals
+      - lesson: observability
+      - lesson: security
+      - lesson: incident-response
+        note: What the on-call quiz in the first lesson looks like when it is real.
+      - lesson: k8s-storage
+      - lesson: k8s-scheduling
+      - exam: lfcs
+        note: A timed check of the server skills, without hints. Fail it freely and read the report.
+      - lesson: system-design
+        note: The questions a first interview asks. After this, pick a path on the map (DevOps, SRE, Cloud...) and carry on.
+reading:
+  - track: jr-week1
+    before: |
+      Nobody expects a junior to know everything. Teams expect you to work where they can see it: in tickets and pull
+      requests, asking questions in the open, saying early when something is stuck or broken.
+    links:
+      - title: "The Site Reliability Workbook: On-Call"
+        url: https://sre.google/workbook/on-call/
+      - title: DORA research
+        url: https://dora.dev/
+  - track: jr-month1
+    before: |
+      Everything is a file, every process has an owner, and small tools joined by pipes answer most questions about a
+      server. One server, understood well, is the base for everything else.
+    links:
+      - title: The Linux Command Line (free book)
+        url: https://linuxcommand.org/tlcl.php
+  - track: jr-month2
+    before: |
+      A container packages one program with what it needs; Kubernetes runs many of them and keeps them running. The
+      cloud rents you the servers and networks underneath.
+    links:
+      - title: Docker documentation
+        url: https://docs.docker.com/
+      - title: Kubernetes documentation
+        url: https://kubernetes.io/docs/home/
+  - track: jr-month3
+    before: |
+      Running software for others means knowing when it is broken before users tell you, keeping secrets secret and
+      staying calm in an incident.
+    links:
+      - title: Google SRE books (free online)
+        url: https://sre.google/books/

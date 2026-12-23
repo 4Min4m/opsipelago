@@ -6,7 +6,7 @@
  * lessons instead of copying them. Progress is shared by every role (`src/game/library.ts`).
  */
 
-export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'linux' | 'devsecops' | 'dbre' | 'ml-engineer';
+export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'linux' | 'devsecops' | 'dbre' | 'ml-engineer' | 'junior';
 
 export interface Track {
   id: string;
@@ -39,6 +39,11 @@ export interface Roadmap {
   exams?: string[];
   /** Exam simulators borrowed from other roadmaps' folders, by id. */
   examSims?: string[];
+  /**
+   * false: the path has no island of its own on the map; Base Camp is its island (step 187, the Junior path, made of
+   * Base Camp's lessons). Such a path does not count towards which lessons are on Base Camp (`baseCampIds`).
+   */
+  island?: false;
 }
 
 const DEVOPS: Roadmap = {
@@ -59,6 +64,7 @@ const DEVOPS: Roadmap = {
     { id: 'operations', title: 'Observability & security', description: 'Metrics, logs, alerts, DevSecOps' },
   ],
   branches: [
+    { id: 'first-job', title: 'Your First Job', icon: '🌱', track: 'theory', lessons: ['first-job'] },
     { id: 'foundations', title: 'Foundations', icon: '🧭', track: 'theory' },
     { id: 'networking', title: 'Networking', icon: '🌐', track: 'theory' },
     { id: 'storage-databases', title: 'Storage & Databases', icon: '🗄️', track: 'theory' },
@@ -189,7 +195,7 @@ const SRE: Roadmap = {
     { id: 'sre-reliability', title: 'Reliability', description: 'Measure it, alert on it, respond to it, test it' },
   ],
   branches: [
-    { id: 'sre-foundations', title: 'Core Concepts', icon: '🧭', track: 'sre-theory', lessons: ['foundations', 'networking'] },
+    { id: 'sre-foundations', title: 'Core Concepts', icon: '🧭', track: 'sre-theory', lessons: ['first-job', 'foundations', 'networking'] },
     { id: 'sre-design', title: 'System Design & SRE', icon: '🏗️', track: 'sre-theory', lessons: ['system-design', 'sre'] },
     { id: 'sre-shell', title: 'The Shell', icon: '🐧', track: 'sre-linux', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
     { id: 'sre-services', title: 'Services & Networks', icon: '🛠️', track: 'sre-linux', lessons: ['systemd', 'network-tools'] },
@@ -224,7 +230,7 @@ const PLATFORM: Roadmap = {
     { id: 'pe-paved', title: 'Platform engineering', description: 'Tenants, golden paths and guardrails' },
   ],
   branches: [
-    { id: 'pe-concepts', title: 'Core Concepts & Design', icon: '🧭', track: 'pe-theory', lessons: ['foundations', 'system-design'] },
+    { id: 'pe-concepts', title: 'Core Concepts & Design', icon: '🧭', track: 'pe-theory', lessons: ['first-job', 'foundations', 'system-design'] },
     { id: 'pe-shell', title: 'The Shell', icon: '🐧', track: 'pe-foundations', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
     { id: 'pe-containers', title: 'Containers', icon: '📦', track: 'pe-foundations', lessons: ['docker-basics', 'images-dockerfile'] },
     { id: 'pe-services', title: 'Services & Networks', icon: '🛠️', track: 'pe-foundations', lessons: ['systemd', 'network-tools'] },
@@ -261,7 +267,7 @@ const CLOUD: Roadmap = {
     { id: 'cl-iac', title: 'Infrastructure as code', description: 'Terraform, golden images and configuration management' },
   ],
   branches: [
-    { id: 'cl-concepts', title: 'Core Concepts', icon: '🧭', track: 'cl-theory', lessons: ['foundations', 'networking'] },
+    { id: 'cl-concepts', title: 'Core Concepts', icon: '🧭', track: 'cl-theory', lessons: ['first-job', 'foundations', 'networking'] },
     { id: 'cl-design', title: 'Storage & System Design', icon: '🏗️', track: 'cl-theory', lessons: ['storage-databases', 'system-design'] },
     { id: 'cl-shell', title: 'The Shell', icon: '🐧', track: 'cl-linux', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
     { id: 'cl-services', title: 'Services & Networks', icon: '🛠️', track: 'cl-linux', lessons: ['systemd', 'network-tools', 'linux-networking'] },
@@ -299,7 +305,7 @@ const LINUX: Roadmap = {
     { id: 'lx-automation', title: 'Automation', description: 'The same server, described as code' },
   ],
   branches: [
-    { id: 'lx-concepts', title: 'Core Concepts', icon: '🧭', track: 'lx-theory', lessons: ['foundations', 'networking'] },
+    { id: 'lx-concepts', title: 'Core Concepts', icon: '🧭', track: 'lx-theory', lessons: ['first-job', 'foundations', 'networking'] },
     { id: 'lx-shell', title: 'The Shell', icon: '📁', track: 'lx-shell', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
     { id: 'lx-services', title: 'Services & Networks', icon: '🛠️', track: 'lx-system', lessons: ['systemd', 'network-tools'] },
     { id: 'lx-performance', title: 'Performance & Scripting', icon: '📊', track: 'lx-system', lessons: ['performance', 'bash-scripting'] },
@@ -331,7 +337,7 @@ const DEVSECOPS: Roadmap = {
     { id: 'dso-pipeline', title: 'The secure pipeline', description: 'CI/CD with security checks, signed images and cloud identity' },
   ],
   branches: [
-    { id: 'dso-concepts', title: 'Core Concepts', icon: '🧭', track: 'dso-theory', lessons: ['foundations', 'networking'] },
+    { id: 'dso-concepts', title: 'Core Concepts', icon: '🧭', track: 'dso-theory', lessons: ['first-job', 'foundations', 'networking'] },
     { id: 'dso-shell', title: 'The Shell', icon: '🐧', track: 'dso-foundations', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
     { id: 'dso-services', title: 'Services & Networks', icon: '🛠️', track: 'dso-foundations', lessons: ['systemd', 'network-tools'] },
     { id: 'dso-git', title: 'Git', icon: '🌿', track: 'dso-foundations', lessons: ['git-basics', 'git-branching', 'git-remotes'] },
@@ -369,7 +375,7 @@ const DBRE: Roadmap = {
     { id: 'dbre-ops', title: 'Observability & on-call', description: 'Containers, metrics and alerts, SLOs and incidents' },
   ],
   branches: [
-    { id: 'dbre-concepts', title: 'Core Concepts', icon: '🧭', track: 'dbre-theory', lessons: ['foundations', 'networking', 'storage-databases', 'sre', 'system-design'] },
+    { id: 'dbre-concepts', title: 'Core Concepts', icon: '🧭', track: 'dbre-theory', lessons: ['first-job', 'foundations', 'networking', 'storage-databases', 'sre', 'system-design'] },
     { id: 'dbre-shell', title: 'The Shell', icon: '📁', track: 'dbre-linux', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
     { id: 'dbre-services', title: 'Services & Performance', icon: '🛠️', track: 'dbre-linux', lessons: ['systemd', 'network-tools', 'performance', 'bash-scripting'] },
     { id: 'dbre-admin', title: 'Users, Jobs & Disks', icon: '💽', track: 'dbre-linux', lessons: ['users-sudo', 'cron-logs', 'storage-lvm'] },
@@ -389,7 +395,40 @@ const DBRE: Roadmap = {
   examSims: ['lfcs-sim'],
 };
 
-export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, LINUX, DEVSECOPS, DBRE, ML_ENGINEER];
+/**
+ * Junior / career changer (step 187, CONTENT_ROADMAP 1.4): the first 90 days in a first ops job. Base Camp's lessons in
+ * a gentler order (theory before the hands-on lessons that use it, the deeper Kubernetes lessons last) and one
+ * orientation lesson of its own in `src/content/junior/` (how a team ships, tickets, asking for help, on-call
+ * etiquette), which every infrastructure path also shows. Its island on the map is Base Camp.
+ */
+const JUNIOR: Roadmap = {
+  id: 'junior',
+  title: 'Junior / Career changer',
+  icon: '🌱',
+  description: 'Your first 90 days in an ops team: how a team ships software, then the Linux, networking, container, Kubernetes, cloud and on-call basics every path shares, in a gentle order.',
+  island: false,
+  tracks: [
+    { id: 'jr-week1', title: 'Week 1: Orientation', description: 'How the team works, and the words everyone uses' },
+    { id: 'jr-month1', title: 'Month 1: The server', description: 'The Linux shell, services, the network and scripts' },
+    { id: 'jr-month2', title: 'Month 2: Containers & cloud', description: 'Docker, the first Kubernetes lessons and AWS' },
+    { id: 'jr-month3', title: 'Month 3: On call', description: 'Metrics and alerts, security, incidents, then deeper Kubernetes' },
+  ],
+  branches: [
+    { id: 'jr-orientation', title: 'Your First Job', icon: '🌱', track: 'jr-week1' },
+    { id: 'jr-concepts', title: 'Core Concepts', icon: '🧭', track: 'jr-week1', lessons: ['foundations', 'networking'] },
+    { id: 'jr-shell', title: 'The Shell', icon: '📁', track: 'jr-month1', lessons: ['linux-basics', 'files-permissions', 'processes', 'text-processing'] },
+    { id: 'jr-services', title: 'Services, Networks & Scripts', icon: '🛠️', track: 'jr-month1', lessons: ['systemd', 'network-tools', 'performance', 'bash-scripting'] },
+    { id: 'jr-containers', title: 'Containers & Kubernetes', icon: '📦', track: 'jr-month2', lessons: ['docker-basics', 'k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting'] },
+    { id: 'jr-cloud', title: 'AWS Fundamentals', icon: '☁️', track: 'jr-month2', lessons: ['aws-fundamentals'] },
+    { id: 'jr-oncall', title: 'Observability, Security & Incidents', icon: '📟', track: 'jr-month3', lessons: ['observability', 'security', 'incident-response'] },
+    { id: 'jr-k8s-more', title: 'More Kubernetes', icon: '⚙', track: 'jr-month3', lessons: ['k8s-storage', 'k8s-scheduling'] },
+    { id: 'jr-interviews', title: 'Interview Prep', icon: '🏗️', track: 'jr-month3', lessons: ['system-design'] },
+  ],
+  capstones: ['build-a-server'],
+  exams: ['lfcs'],
+};
+
+export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, LINUX, DEVSECOPS, DBRE, ML_ENGINEER, JUNIOR];
 export const DEFAULT_ROADMAP: RoadmapId = 'devops';
 
 export function findRoadmap(id: string | undefined): Roadmap {

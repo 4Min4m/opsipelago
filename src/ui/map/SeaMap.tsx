@@ -2,7 +2,7 @@ import { CSSProperties, useEffect, useRef, useState } from 'react';
 import type { Archipelago, IslandModel } from '../../game/archipelago';
 import { Island } from '../components';
 import { routePath } from '../router';
-import { centre, ISLAND_PLACES, isLow, SEA } from './layout';
+import { centre, ISLAND_PLACES, isLow, SEA, SeaIslandId } from './layout';
 import { Trail } from './parts';
 
 /** Trails fill outward from Base Camp (500 ms) when an island's fog lifts. */
@@ -21,7 +21,7 @@ function TrailLine({ isle }: { isle: IslandModel }) {
     prev.current = isle.state;
   }, [isle.state]);
   const from = centre(ISLAND_PLACES.basecamp);
-  const to = centre(ISLAND_PLACES[isle.id]);
+  const to = centre(ISLAND_PLACES[isle.id as SeaIslandId]);
   const open = isle.state !== 'fog';
   return (
     <line
@@ -37,7 +37,7 @@ function TrailLine({ isle }: { isle: IslandModel }) {
 }
 
 function PlacedIsland({ isle, size }: { isle: IslandModel; size: number }) {
-  const place = ISLAND_PLACES[isle.id];
+  const place = ISLAND_PLACES[isle.id as SeaIslandId];
   const style: CSSProperties = { left: `${place.left}%`, top: `${place.top}%`, width: `${place.width}%`, height: `${place.height}%` };
   return (
     <Island name={isle.name} tone={isle.tone} state={isle.state} shape={place.shape} style={style} className={`dq-sea__isle${isLow(place) ? ' is-low' : ''}${isle.id === 'basecamp' ? ' is-camp' : ''}`}>

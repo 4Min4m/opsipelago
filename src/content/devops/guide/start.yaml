@@ -40,6 +40,8 @@ paths:
       - lesson: processes
       - lesson: text-processing
         note: Pipes and filters are used in every later track.
+      - lesson: first-job
+        note: "How a team ships software, tickets, asking for help and on-call etiquette, in five short quizzes."
       - lesson: foundations
         note: What DevOps is about, in a few questions. Open any time.
       - lesson: git-basics

@@ -73,7 +73,7 @@ test('from 768 px the islands are drawn on the sea; below it they are a list @ph
   // Every island sits on the sea, and every path has a trail from Base Camp.
   const box = (await sea.boundingBox())!;
   const boxes: [string, { x: number; y: number; width: number; height: number }][] = [];
-  for (const name of Object.values(ISLAND_NAMES)) {
+  for (const name of new Set(Object.values(ISLAND_NAMES))) {
     const b = (await sea.getByRole('region', { name: new RegExp(`^${name},`) }).boundingBox())!;
     expect(b.x, name).toBeGreaterThanOrEqual(box.x);
     expect(b.y, name).toBeGreaterThanOrEqual(box.y - 1);
@@ -86,7 +86,7 @@ test('from 768 px the islands are drawn on the sea; below it they are a list @ph
       const apart = p.x + p.width <= q.x + 1 || q.x + q.width <= p.x + 1 || p.y + p.height <= q.y + 1 || q.y + q.height <= p.y + 1;
       expect(apart, `${a} overlaps ${b}`).toBe(true);
     }
-  await expect(sea.locator('line.dq-sea__trail')).toHaveCount(ROADMAPS.length);
+  await expect(sea.locator('line.dq-sea__trail')).toHaveCount(ROADMAPS.filter((r) => r.island !== false).length);
   await expect(sea.locator('line[data-island="ml-engineer"]')).toHaveClass(/is-open/);
   await expect(sea.locator('line[data-island="sre"]')).not.toHaveClass(/is-open/);
   // A lower island opens its popover upwards, over the sea.
@@ -102,4 +102,16 @@ test('from 768 px the islands are drawn on the sea; below it they are a list @ph
   await expect(ml).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(sea.getByRole('region', { name: /^ML Isle/ }).getByRole('link', { name: 'Open the full trail' })).toBeFocused();
+});
+
+test('the Junior path (step 187) has no island: Base Camp is its island and opens its full trail @phone', async ({ page }) => {
+  await page.goto('/map');
+  const chips = page.getByRole('group', { name: 'Career path' });
+  await chips.getByRole('button', { name: 'Junior' }).click();
+  await expect(page.locator('.roadmap-select')).toHaveValue('junior');
+  await expect(page.getByRole('region', { name: /^Junior/ })).toHaveCount(0);
+  await page.getByRole('region', { name: /^Base Camp/ }).getByRole('link', { name: 'Open the full trail' }).click();
+  await expect(page).toHaveURL(/\/map\/junior$/);
+  await expect(page.locator('.skill-tree')).toBeVisible();
+  await expect(page.locator('.skill-tree')).toContainText('Your first job on an ops team');
 });

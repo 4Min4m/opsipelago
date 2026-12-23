@@ -32,6 +32,8 @@ paths:
       the site down. Then Kafka, the same database on Amazon RDS, and the monitoring and on-call work
       that tells you something is wrong before the users do. Two projects and a practice exam check you.
     steps:
+      - lesson: first-job
+        note: "How a team ships software, tickets, asking for help and on-call etiquette: a few quizzes before the tools."
       - lesson: storage-databases
         note: Storage types, SQL and NoSQL, consistency — the vocabulary of the role. Open any time.
       - lesson: linux-basics

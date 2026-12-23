@@ -32,6 +32,8 @@ describe('lesson catalog', () => {
       'secrets-vault', 'database-ops', 'kafka', 'finops', 'packer', 'chaos', 'service-mesh', 'platform-crossplane', 'https-nginx', 'cert-manager', 'gateway-api', 'k8s-security', 'cluster-maintenance', 'linux-networking', 'kustomize', 'storage-lvm', 'k8s-runtime-security', 'k8s-quotas', 'grafana', 'gitops-ui', 'prometheus-ui', 'k8s-ui', 'secrets-ui', 'logs-explore', 'cicd-ui', 'grafana-alerting', 'policy-as-code', 'cicd-jenkins', 'k8s-debugging', 'alertmanager-ui', 'letsencrypt',
       // DevSecOps Engineer roadmap: its own lesson (it borrows the rest from the DevOps and Cloud folders)
       'dso-ci',
+      // Junior / Career changer roadmap: its orientation lesson (step 187; it borrows the rest)
+      'jr-orientation',
       // ML Engineer roadmap
       'python-basics', 'experiment-tracking', 'data-versioning', 'model-monitoring',
       'numpy', 'pandas', 'statistics', 'ml-concepts', 'sklearn-models', 'model-evaluation', 'feature-engineering', 'neural-networks', 'model-serving', 'llm-basics', 'experiment-tracking-ui',

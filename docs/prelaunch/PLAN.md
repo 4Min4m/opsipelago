@@ -1319,9 +1319,22 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   output, `prevent_destroy` + `ignore_changes`, data sources. Home DevOps, borrowed by Cloud and Platform, in all three
   "Start here" guides; the sitting's terminal greeting names the `~/exam/` directories; e2e in `examsim.e2e.ts`;
   `refactor.test.ts` (simulator) and `examsims.test.ts` (the solutions in order, no task undoing another).
-- [ ] **187 · Junior / career-changer roadmap** (CONTENT_ROADMAP 1.4): Base Camp lessons in a gentler order + one
+- [x] **187 · Junior / career-changer roadmap** (CONTENT_ROADMAP 1.4): Base Camp lessons in a gentler order + one
   orientation lesson (how a team ships software, tickets, on-call etiquette, asking for help), quiz-heavy.
   **Ask first:** island colour (a design token). S.
+  **Done:** the owner chose no new island and no new token: Base Camp is the Junior path's island. Roadmap `junior`
+  ("Junior / Career changer", 🌱, `island: false`: no island on the sea, not counted by `baseCampIds`, `ISLAND_NAMES`
+  "Base Camp", tone `basecamp`; the map's path chip reads "Junior" and Base Camp's "Open the full trail" opens
+  `/map/junior` while it is active) with four tracks (Week 1: Orientation, Month 1: The server, Month 2: Containers &
+  cloud, Month 3: On call), 22 lessons: its own `first-job` (`src/content/junior/01-first-job.yaml`, theory-only, 5 quizzes
+  with order/multi/text questions: how a change ships, tickets and asking for help, on-call etiquette, working near
+  production and blameless postmortems, the first 90 days) + the 21 Base Camp lessons, theory before the hands-on
+  lessons that use it and the deeper Kubernetes lessons last; the build-a-server capstone and the LFCS practice exam;
+  the disk-full, server-slow and website-down interviews; its "Start here" (`src/content/junior/guide/start.yaml`).
+  `first-job` is also on DevOps (branch `first-job`), SRE, Platform, Cloud, Linux, DevSecOps and Database Reliability
+  (their concepts branches and guides; on DevOps after the shell lessons, which the landing's "first 30 minutes"
+  shows), so it is the first Base Camp lesson. The lesson index groups rows by folder and sends `NN-<id>.yaml` file
+  names as NN (−2 kB on the first load: 298 kB). Issue form, share image `paths-junior.png`, e2e in `map.e2e.ts`.
 
 Recommended order: as numbered. 172–174 finish the gaps a job interview asks about first (debugging pods, the
 interview scenarios, the LFCS simulator); 175–177 lift the thinnest path (ML); 178–180 add a new role on the

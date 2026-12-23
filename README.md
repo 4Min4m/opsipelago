@@ -45,11 +45,11 @@ Counted from the content when the README is generated (`npm run readme`), never 
 <!-- generated:numbers -->
 | | |
 |---|---|
-| Career paths | 8 |
-| Lessons (one shared library) | 105 |
+| Career paths | 9 |
+| Lessons (one shared library) | 106 |
 | Hands-on missions | 339 |
 | Boss fights (a broken system, no hints) | 85 |
-| Knowledge checks | 111 |
+| Knowledge checks | 116 |
 | Capstone projects | 7 |
 | Practice exams | 9 |
 | Exam simulators | 6 |
@@ -60,14 +60,15 @@ Counted from the content when the README is generated (`npm run readme`), never 
 Paths share one library of lessons, so a lesson can belong to more than one path:
 
 <!-- generated:paths -->
-- **DevOps Engineer**: 75 lessons
-- **Site Reliability Engineer**: 32 lessons
-- **Platform Engineer**: 40 lessons
-- **Cloud Engineer**: 26 lessons
-- **Linux System Administrator**: 20 lessons
-- **DevSecOps Engineer**: 33 lessons
-- **Database Reliability Engineer**: 37 lessons
+- **DevOps Engineer**: 76 lessons
+- **Site Reliability Engineer**: 33 lessons
+- **Platform Engineer**: 41 lessons
+- **Cloud Engineer**: 27 lessons
+- **Linux System Administrator**: 21 lessons
+- **DevSecOps Engineer**: 34 lessons
+- **Database Reliability Engineer**: 38 lessons
 - **ML Engineer**: 15 lessons
+- **Junior / Career changer**: 22 lessons
 <!-- /generated:paths -->
 
 Every console is labelled as a simulation:

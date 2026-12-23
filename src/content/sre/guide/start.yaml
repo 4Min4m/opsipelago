@@ -31,6 +31,8 @@ paths:
       alerts, SLOs and error budgets, incident response, capacity and chaos engineering. Lessons you
       finished in another roadmap are already ticked.
     steps:
+      - lesson: first-job
+        note: "How a team ships software, tickets, asking for help and on-call etiquette: a few quizzes before the tools."
       - lesson: linux-basics
       - lesson: files-permissions
       - lesson: processes

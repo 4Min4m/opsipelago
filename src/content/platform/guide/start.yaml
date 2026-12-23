@@ -30,6 +30,8 @@ paths:
       GitOps, then infrastructure as code, secrets and self-service. Two projects and two practice exams
       check you along the way.
     steps:
+      - lesson: first-job
+        note: "How a team ships software, tickets, asking for help and on-call etiquette: a few quizzes before the tools."
       - lesson: linux-basics
       - lesson: files-permissions
       - lesson: processes

@@ -36,7 +36,8 @@ describe('lesson library', () => {
 
   it('keeps the course order of a folder roadmap', () => {
     const devops = ROADMAPS.find((r) => r.id === 'devops')!;
-    expect(lessonsOfRoadmap(devops, lessons).map((l) => l.id)).toEqual(lessons.filter((l) => l.roadmap === 'devops').map((l) => l.id));
+    // Step 187: DevOps also shows the Junior folder's first-job, listed in its own branch.
+    expect(lessonsOfRoadmap(devops, lessons).filter((l) => l.roadmap === 'devops').map((l) => l.id)).toEqual(lessons.filter((l) => l.roadmap === 'devops').map((l) => l.id));
   });
 
   it('lets a role borrow lessons from another folder, in branch order', () => {

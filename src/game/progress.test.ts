@@ -254,7 +254,7 @@ describe('lessonsInTreeOrder', () => {
     const ids = lessonsInTreeOrder(lessons).map((l) => l.id);
     expect(ids.indexOf('performance')).toBeLessThan(ids.indexOf('docker-basics'));
     expect(ids.indexOf('text-processing')).toBeLessThan(ids.indexOf('systemd'));
-    expect(ids[0]).toBe('foundations');
+    expect(ids[0]).toBe('first-job');
   });
 });
 

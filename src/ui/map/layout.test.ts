@@ -4,7 +4,7 @@ import { centre, ISLAND_PLACES, isLow } from './layout';
 
 describe('archipelago layout (step 124b)', () => {
   it('places Base Camp and every career path, inside the sea, without overlaps', () => {
-    expect(Object.keys(ISLAND_PLACES).sort()).toEqual(['basecamp', ...ROADMAPS.map((r) => r.id)].sort());
+    expect(Object.keys(ISLAND_PLACES).sort()).toEqual(['basecamp', ...ROADMAPS.filter((r) => r.island !== false).map((r) => r.id)].sort());
     const boxes = Object.entries(ISLAND_PLACES);
     for (const [id, p] of boxes) {
       expect(p.left, id).toBeGreaterThanOrEqual(0);

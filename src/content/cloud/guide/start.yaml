@@ -31,6 +31,8 @@ paths:
       The Linux base first, then AWS itself — accounts, identity, networks and cost — then everything as
       code with Terraform, Packer and Ansible. A project and three practice exams check you along the way.
     steps:
+      - lesson: first-job
+        note: "How a team ships software, tickets, asking for help and on-call etiquette: a few quizzes before the tools."
       - lesson: linux-basics
       - lesson: files-permissions
       - lesson: processes
