@@ -119,6 +119,22 @@ describe('rds: DB instances', () => {
     expect(psql(t, host, 'select 1').err).toContain('Connection timed out');
   });
 
+  it('applies pending changes when the Sunday maintenance window opens', () => {
+    const { t, dbSg } = base();
+    t.setup(CREATE(dbSg), 'aws rds wait db-instance-available --db-instance-identifier shop', 'aws rds modify-db-instance --db-instance-identifier shop --db-instance-class db.t3.small --multi-az');
+    const show = () => q(t, `aws rds describe-db-instances --query 'DBInstances[0].[DBInstanceClass,MultiAZ,length(keys(PendingModifiedValues))]' --output text`);
+    const now = new Date(t.state.clock);
+    let window = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + ((7 - now.getUTCDay()) % 7), 5);
+    if (window <= t.state.clock) window += 7 * 86_400_000;
+    t.run(`sleep ${Math.floor((window - t.state.clock) / 1000) - 60}`);
+    expect(show()).toBe('db.t3.micro\tFalse\t2');
+    t.run('sleep 90');
+    expect(show()).toBe('db.t3.small\tTrue\t0');
+    expect(status(t)).toBe('modifying');
+    t.run('sleep 300');
+    expect(status(t)).toBe('available');
+  });
+
   it('modifies now or in the maintenance window; reboots; fails over to the standby', () => {
     const { t, dbSg } = base();
     t.setup(CREATE(dbSg, '--publicly-accessible'), `aws ec2 authorize-security-group-ingress --group-id ${dbSg} --protocol tcp --port 5432 --cidr 203.0.113.10/32`, 'aws rds wait db-instance-available --db-instance-identifier shop');

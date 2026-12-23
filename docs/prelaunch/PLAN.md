@@ -1504,7 +1504,12 @@ stays parked until then. If time runs short, 206 moves after the launch first, t
   `practice.test.ts` (every hands-on track covered, no parameters in the addresses). Addresses confirmed by web search only: the
   session's network blocks the sites, so *Actions → Live checks* (`links`) has to open them. `content/reading.test.ts`: every
   lesson links official documentation (four lessons gained a link). Persian assessed: CONTENT_ROADMAP §9. S–M.
-- [ ] **202 · AWS Console: load balancers, Auto Scaling, RDS.** M.
+- [x] **202 · AWS Console: load balancers, Auto Scaling, RDS** (2026-12-23). `aws/console/appPages.ts` = page models; pages in
+  `src/ui/browser/apps/aws/` (`LoadBalancers`, `TargetGroups`, `LaunchTemplates`, `AutoScaling`, `Rds`, `RdsForms`, shared
+  `forms.tsx`). Create, edit and delete for all of them, through the CLI's own API calls. Found on the way and fixed:
+  `describe-*` in `rds`, `elbv2`, `autoscaling` and launch templates ignored IAM; JSON lists for `--default-actions`,
+  `--conditions` and `--tags` crashed the CLI; `alias/aws/rds` was refused before its first use; RDS changes left for the
+  maintenance window were never applied. Unit tests `appPages.test.ts`, e2e `aws.e2e.ts`. M.
 - [ ] **203 · AWS Console: Route 53, certificates, KMS.** M.
 - [ ] **204 · AWS Console: Lambda, EventBridge, SNS, CloudWatch Logs**, and one lesson played in the new pages. M–L.
 - [ ] **205 · DevSecOps capstone "Breach week"**: GitHub, gitleaks, cosign, Kyverno, Falco and Vault in one story. M.

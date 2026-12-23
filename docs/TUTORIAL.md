@@ -408,8 +408,8 @@ settings (variables, JSON model) and Explore for PromQL and LogQL. A provisioned
 read-only in the UI, as in Grafana; `curl -u admin:PASSWORD localhost:3000/api/...` reaches the same API. The lesson *Dashboards with Grafana* is played in this UI: its checks read Grafana's
 database and run your panels' queries, so whatever you build in the browser (or post to the API) counts.
 ☁️ **AWS Console** (any mission with AWS) signs you in as an IAM user: the lab user's account ID, user name and
-password are on the sign-in page (*Fill in*) until you change the password. EC2 (with the launch wizard), S3, IAM,
-VPC, CloudWatch alarms and Billing work; other services say they are not simulated. Each click is the same API call
+password are on the sign-in page (*Fill in*) until you change the password. EC2 (with the launch wizard, load balancers,
+launch templates and Auto Scaling groups), RDS, S3, IAM, VPC, CloudWatch alarms and Billing work; other services say they are not simulated. Each click is the same API call
 the `aws` CLI makes, with the same permissions and costs, so the terminal sees what the console did and the
 other way round. Downloads (key pairs, credentials, S3 objects) land in `~/Downloads`: `chmod 400 ~/Downloads/key.pem`
 before `ssh -i`. The Cloud Engineer lesson *The AWS Management Console* is played here: each mission gives you a

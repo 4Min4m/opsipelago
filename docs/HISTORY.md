@@ -6,6 +6,11 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Load balancers, Auto Scaling and databases in the AWS Console**: create and change load
+  balancers, target groups, launch templates, Auto Scaling groups and RDS databases with buttons and forms, in the same
+  practice account the terminal uses.
+- **2026-12-23** · **Closer to AWS**: listing databases, load balancers and Auto Scaling groups now needs the matching IAM
+  permission, and an RDS change left for the maintenance window is applied when Sunday 05:00 UTC comes.
 - **2026-12-23** · [post] **Try it on a real system**: every path page, and the screen after you finish a stage, now names
   independent places to repeat the work on real machines (Killercoda, iximiuz Labs, SadServers, the tools' own tutorials),
   with what each one costs or needs.

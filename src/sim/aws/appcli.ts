@@ -2,7 +2,7 @@
  * The aws CLI for the application tier: `aws elbv2` (Application Load Balancers), `aws autoscaling`
  * and the EC2 launch-template operations. Plugged into `cli.ts` like `finops.ts`.
  */
-import { AwsError, type Caller } from './api';
+import { authorize, AwsError, type Caller } from './api';
 import * as asg from './asg';
 import * as elb from './elb';
 import type { Tags } from './types';
@@ -77,10 +77,18 @@ export function parseShorthand(text: string): unknown {
   return obj('\u0000');
 }
 
-export const items = (x: AppCtx, k: string): Record<string, unknown>[] => x.many(k).flatMap((v) => {
-  const p = parseShorthand(v);
+/** An option's values as objects: shorthand, a JSON object, or the elements of a JSON list (already parsed by `many`). */
+export const items = (x: AppCtx, k: string): Record<string, unknown>[] => (x.many(k) as unknown[]).flatMap((v) => {
+  const p = typeof v === 'string' ? parseShorthand(v) : v;
   return (Array.isArray(p) ? p : [p]) as Record<string, unknown>[];
 });
+
+/** Describe calls need their own permission (`rds:DescribeDBInstances`), like every other action. */
+export function authorizeRead(x: AppCtx, service: string): void {
+  if (!x.op.startsWith('describe-')) return;
+  const title = x.op.split('-').map((w) => (w === 'db' ? 'DB' : w[0].toUpperCase() + w.slice(1))).join('');
+  authorize(x.c, `${service}:${title}`, title);
+}
 
 const list = (v: unknown): string[] => (v === undefined ? [] : ([] as unknown[]).concat(v).map(String));
 
@@ -155,6 +163,7 @@ function healthFrom(x: AppCtx): Partial<elb.HealthCheck> {
 const certs = (x: AppCtx) => items(x, 'certificates').map((v) => String(v.CertificateArn ?? ''));
 
 export function elbv2(x: AppCtx): unknown {
+  authorizeRead(x, 'elasticloadbalancing');
   const { c } = x;
   const now = c.state.clock;
   const inRegion = <T extends { region: string }>(l: T[]) => l.filter((v) => v.region === c.region);
@@ -310,6 +319,7 @@ function asgTags(x: AppCtx): asg.AsgTag[] {
 }
 
 export function autoscaling(x: AppCtx): unknown {
+  authorizeRead(x, 'autoscaling');
   const { c } = x;
   const groups = () => asg.asgsOf(c.aws).filter((g) => g.region === c.region);
   const name = () => x.need('auto-scaling-group-name');
@@ -438,6 +448,7 @@ function ltRefOf(x: AppCtx): { id?: string; name?: string } {
 }
 
 export function launchTemplates(x: AppCtx, tagSpecs: (type: string) => Tags): unknown {
+  authorizeRead(x, 'ec2');
   const { c } = x;
   switch (x.op) {
     case 'create-launch-template': {

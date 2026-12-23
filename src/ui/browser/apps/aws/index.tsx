@@ -6,6 +6,7 @@ import { A, Alert, type Ctx, type Flash, type Page } from './common';
 import { Ec2 } from './Ec2';
 import { ConsoleHome, SwitchRole, Unsupported } from './Home';
 import { Iam } from './Iam';
+import { Rds } from './Rds';
 import { S3 } from './S3';
 import { ChangePassword, SignIn } from './Signin';
 import { Vpc } from './Vpc';
@@ -13,10 +14,11 @@ import './aws.css';
 
 /** Each service's side navigation: [path, label] (a heading when the path is empty). */
 const NAV: Record<string, [string, string][]> = {
-  ec2: [['/ec2/home', 'Dashboard'], ['', 'Instances'], ['/ec2/instances', 'Instances'], ['/ec2/launch', 'Launch instance'], ['', 'Network & Security'], ['/ec2/security-groups', 'Security Groups'], ['/ec2/elastic-ips', 'Elastic IPs'], ['/ec2/key-pairs', 'Key Pairs'], ['', 'Elastic Block Store'], ['/ec2/volumes', 'Volumes'], ['', 'Load Balancing'], ['/ec2/load-balancers', 'Load Balancers'], ['/ec2/target-groups', 'Target Groups']],
+  ec2: [['/ec2/home', 'Dashboard'], ['', 'Instances'], ['/ec2/instances', 'Instances'], ['/ec2/launch', 'Launch instance'], ['/ec2/launch-templates', 'Launch Templates'], ['', 'Network & Security'], ['/ec2/security-groups', 'Security Groups'], ['/ec2/elastic-ips', 'Elastic IPs'], ['/ec2/key-pairs', 'Key Pairs'], ['', 'Elastic Block Store'], ['/ec2/volumes', 'Volumes'], ['', 'Load Balancing'], ['/ec2/load-balancers', 'Load Balancers'], ['/ec2/target-groups', 'Target Groups'], ['', 'Auto Scaling'], ['/ec2/auto-scaling-groups', 'Auto Scaling Groups']],
   s3: [['/s3/buckets', 'General purpose buckets']],
   iam: [['/iam/home', 'Dashboard'], ['', 'Access management'], ['/iam/users', 'Users'], ['/iam/roles', 'Roles'], ['/iam/policies', 'Policies']],
   vpc: [['/vpc/home', 'VPC dashboard'], ['', 'Virtual private cloud'], ['/vpc/vpcs', 'Your VPCs'], ['/vpc/subnets', 'Subnets'], ['/vpc/route-tables', 'Route tables'], ['/vpc/internet-gateways', 'Internet gateways'], ['/vpc/nat-gateways', 'NAT gateways'], ['', 'Security'], ['/ec2/security-groups', 'Security groups']],
+  rds: [['/rds/home', 'Dashboard'], ['/rds/databases', 'Databases'], ['/rds/snapshots', 'Snapshots'], ['/rds/subnet-groups', 'Subnet groups']],
   cloudwatch: [['/cloudwatch/alarms', 'All alarms']],
   billing: [['/billing/home', 'Home']],
 };
@@ -175,7 +177,7 @@ export default function AwsConsole({ page: raw, url, navigate, api }: AppPagePro
                 to ? (
                   <li key={to + label}>
                     <A to={to} ctx={{ ...ctx, navigate: go }}>
-                      <span className={path === to || (to !== '/ec2/home' && to !== '/iam/home' && to !== '/vpc/home' && path.startsWith(to + '/')) ? 'active' : ''}>{label}</span>
+                      <span className={path === to || (to !== '/ec2/home' && to !== '/iam/home' && to !== '/vpc/home' && to !== '/rds/home' && path.startsWith(to + '/')) ? 'active' : ''}>{label}</span>
                     </A>
                   </li>
                 ) : (
@@ -214,6 +216,8 @@ function Route({ p, ctx }: { p: Page; ctx: Ctx }) {
       return <Iam key={p.view + p.id} p={p} ctx={ctx} />;
     case 'vpc':
       return <Vpc key={p.view + p.id} p={p} ctx={ctx} />;
+    case 'rds':
+      return <Rds key={p.view + p.id} p={p} ctx={ctx} />;
     case 'cloudwatch':
       return <CloudWatch key={p.view + p.id} p={p} ctx={ctx} />;
     case 'billing':

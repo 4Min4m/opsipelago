@@ -176,6 +176,11 @@
 .aws-amis label.on { border-color: var(--a-link); background: var(--a-select); }
 .aws-radios, .aws-checks { display: flex; flex-direction: column; gap: 6px; border: 0; margin: 0; padding: 0; }
 .aws-radios label, .aws-check, .aws-checks label { display: flex; gap: 8px; align-items: flex-start; }
+.aws-radios legend, .aws-checks legend { font-weight: 700; color: var(--dq-text); padding: 0; margin-bottom: 4px; }
+.aws-checks label > span, .aws-radios label > span { min-width: 0; overflow-wrap: anywhere; }
+.aws-details summary { cursor: pointer; color: var(--a-link); font-weight: 700; padding: 4px 0; }
+.aws-details[open] { display: flex; flex-direction: column; gap: 10px; }
+.aws-page h3 { font-size: 15px; margin: 4px 0 0; color: var(--dq-text); }
 .aws-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .aws-row > * { flex: 1 1 180px; }
 .aws-colors { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; }

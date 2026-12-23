@@ -1,5 +1,5 @@
 /** `aws rds`: DB subnet groups, DB instances (RDS for PostgreSQL), snapshots and waiters. Plugged into `cli.ts`. */
-import { type AppCtx, int, items } from './appcli';
+import { type AppCtx, authorizeRead, int, items } from './appcli';
 import * as rds from './rds';
 import type { Tags } from './types';
 
@@ -26,6 +26,7 @@ function unknown(x: AppCtx, ...keys: string[]): void {
 
 export function rdsCli(x: AppCtx): unknown {
   const { c } = x;
+  authorizeRead(x, 'rds');
   rds.tidyRds(c.state, c.aws);
   const r = rds.rdsOf(c.aws);
   const show = (db: rds.DbInstance) => rds.dbShape(c.state, c.aws, db);

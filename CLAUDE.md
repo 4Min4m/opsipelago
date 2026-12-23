@@ -149,7 +149,7 @@ must-haves and direction: `docs/CHECKPOINT.md`. Next session: the prompt is give
      `LAB_PASSWORD`, shown on the sign-in page until changed; reset-required → change password), switch role
      (`assumeRole`), `/api/call` = **every console action is the CLI's own API call** through `invoke()` in `aws/cli.ts`
      (same IAM decisions, errors, billing), downloads (.pem, .csv, S3 objects) to `~/Downloads` (mode 644), the
-     workstation file browser for S3 uploads; `pages.ts` = page models (EC2, S3, IAM, VPC, CloudWatch alarms, Billing;
+     workstation file browser for S3 uploads; `pages.ts` = page models (EC2, S3, IAM, VPC, CloudWatch alarms, Billing; step 202: `appPages.ts` = load balancers, target groups, launch templates, Auto Scaling groups, RDS;
      other services show "not simulated"). `initialState.aws.console` sets the users' console passwords (replaces the
      lab login). UI: `src/ui/browser/apps/aws/`.
    - `grafana/` Grafana 11 (ops pack): apt package `grafana` (not started on install), `grafana-server` reads

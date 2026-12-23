@@ -8,6 +8,7 @@ import type { SimState } from '../../state';
 import { AMIS, INSTANCE_TYPES, REGIONS } from '../api';
 import { REGION_NAMES } from '../alarms';
 import { publicRead } from '../api';
+import { ec2AppPage, rdsPage } from './appPages';
 import { callerOf, consoleCall, type CallResult } from './server';
 import { consoleOf, type ConsoleSession } from './session';
 
@@ -17,11 +18,12 @@ export const SERVICES: { id: string; name: string; icon: string; global?: boolea
   { id: 's3', name: 'S3', icon: '🪣', global: true, summary: 'Scalable storage in the cloud' },
   { id: 'iam', name: 'IAM', icon: '🔐', global: true, summary: 'Manage access to AWS resources' },
   { id: 'vpc', name: 'VPC', icon: '🌐', summary: 'Isolated cloud resources' },
+  { id: 'rds', name: 'Aurora and RDS', icon: '🗄️', summary: 'Managed relational database service' },
   { id: 'cloudwatch', name: 'CloudWatch', icon: '📈', summary: 'Monitor resources and applications' },
   { id: 'billing', name: 'Billing and Cost Management', icon: '💲', global: true, summary: 'Costs, Cost Explorer and budgets' },
 ];
 /** Services the real console has that this one doesn't (they say so instead of failing silently). */
-export const NOT_SIMULATED: Record<string, string> = { rds: 'RDS', lambda: 'Lambda', sns: 'Simple Notification Service', autoscaling: 'Auto Scaling (use EC2 > Auto Scaling groups in the CLI)', cloudformation: 'CloudFormation', eks: 'Elastic Kubernetes Service', route53: 'Route 53', events: 'EventBridge', logs: 'CloudWatch Logs' };
+export const NOT_SIMULATED: Record<string, string> = { lambda: 'Lambda', sns: 'Simple Notification Service', cloudformation: 'CloudFormation', eks: 'Elastic Kubernetes Service', route53: 'Route 53', events: 'EventBridge', logs: 'CloudWatch Logs' };
 
 export type ConsolePage = WebPage & {
   app: 'aws-console';
@@ -70,6 +72,7 @@ export function buildPage(state: SimState, s: ConsoleSession, path: string, q: U
         call('keyPairs', 'ec2', 'describe-key-pairs');
         call('addresses', 'ec2', 'describe-addresses');
         call('loadBalancers', 'elbv2', 'describe-load-balancers');
+        call('groups', 'autoscaling', 'describe-auto-scaling-groups');
       } else if (view === 'instances') {
         call('instances', 'ec2', 'describe-instances', id ? { 'instance-ids': [id] } : {});
         if (id) {
@@ -95,17 +98,10 @@ export function buildPage(state: SimState, s: ConsoleSession, path: string, q: U
       } else if (view === 'elastic-ips') {
         call('addresses', 'ec2', 'describe-addresses');
         call('instances', 'ec2', 'describe-instances');
-      } else if (view === 'load-balancers') {
-        call('loadBalancers', 'elbv2', 'describe-load-balancers');
-        const lbs = (ok('loadBalancers')?.LoadBalancers as { LoadBalancerArn: string }[] | undefined) ?? [];
-        const lb = id ? lbs.find((l) => l.LoadBalancerArn.split('/')[2] === id) : undefined;
-        if (lb) call('listeners', 'elbv2', 'describe-listeners', { 'load-balancer-arn': lb.LoadBalancerArn });
-      } else if (view === 'target-groups') {
-        call('targetGroups', 'elbv2', 'describe-target-groups');
-        const tgs = (ok('targetGroups')?.TargetGroups as { TargetGroupArn: string; TargetGroupName: string }[] | undefined) ?? [];
-        const tg = id ? tgs.find((t) => t.TargetGroupName === id) : undefined;
-        if (tg) call('health', 'elbv2', 'describe-target-health', { 'target-group-arn': tg.TargetGroupArn });
-      }
+      } else ec2AppPage({ call, ok, extra }, view, id);
+      break;
+    case 'rds':
+      rdsPage({ call, ok, extra }, view, id);
       break;
     case 's3':
       if (view === 'buckets' && id) {

@@ -61,6 +61,8 @@ export interface DbInstance {
   machine: string;
   /** Status changes: the status now is the last entry that has started. */
   timeline: { at: number; status: string }[];
+  /** When the maintenance window that applies `pending` opens. */
+  pendingAt?: number;
   /** Changes made without --apply-immediately (applied in the next maintenance window). */
   pending: { cls?: string; storage?: number; multiAz?: boolean };
   /** Billing: when the instance (not its storage) last started being charged, and whether it is stopped. */
@@ -117,7 +119,7 @@ export const DB_CLASSES: Record<string, { vcpu: number; memGb: number; hourly: n
 /** gp2/gp3 storage, per GB-month (Single-AZ; Multi-AZ twice). */
 export const DB_STORAGE_GB_MONTH = 0.115;
 
-const VERSIONS = ['17.2', '16.6', '16.4', '16.3', '15.10', '15.8', '14.15', '14.13', '13.18'];
+export const DB_VERSIONS = ['17.2', '16.6', '16.4', '16.3', '15.10', '15.8', '14.15', '14.13', '13.18'];
 export const DEFAULT_DB_VERSION = '16.4';
 
 /** The per-account, per-region part of every endpoint name. */
@@ -158,6 +160,15 @@ export function tidyRds(state: SimState, aws: AwsState): void {
       delete state.machines?.[db.machine];
       setEndpointDns(state, db, false);
       continue;
+    }
+    if (db.pendingAt !== undefined && now >= db.pendingAt && Object.keys(db.pending).length) {
+      try {
+        applyChanges(aws, db, db.pending, db.pendingAt);
+      } catch (e) {
+        if (!(e instanceof AwsError)) throw e;
+        db.pending = {};
+        db.pendingAt = undefined;
+      }
     }
     if (!db.backedUp && db.backupRetention > 0 && (st === 'backing-up' || st === 'available')) {
       db.backedUp = true;
@@ -412,7 +423,7 @@ export function createDbInstance(c: Caller, o: CreateDbOptions): DbInstance {
   const r = rdsOf(c.aws);
   if (r.instances.some((d) => d.id === id && d.region === c.region)) throw new AwsError('DBInstanceAlreadyExists', 'DB instance already exists', op);
   const version = o.engineVersion ?? DEFAULT_DB_VERSION;
-  if (!VERSIONS.includes(version)) throw new AwsError('InvalidParameterCombination', `Cannot find version ${version} for postgres`, op);
+  if (!DB_VERSIONS.includes(version)) throw new AwsError('InvalidParameterCombination', `Cannot find version ${version} for postgres`, op);
   checkClass(o.cls, version, op);
   if (!o.masterUser) throw new AwsError('InvalidParameterValue', 'The parameter MasterUsername must be provided and must not be blank.', op);
   if (!/^[a-zA-Z][a-zA-Z0-9_]{0,62}$/.test(o.masterUser)) throw new AwsError('InvalidParameterValue', 'MasterUsername must start with a letter and contain only alphanumeric characters and underscores.', op);
@@ -517,26 +528,43 @@ export function modifyDbInstance(c: Caller, id: string, o: ModifyDbOptions): DbI
   if (!Object.keys(heavy).length) return db;
   if (!o.applyImmediately) {
     db.pending = { ...db.pending, ...heavy };
+    db.pendingAt ??= nextWindow(now);
     return db;
   }
-  closeDbInstance(c.aws, db, now);
-  db.billedFrom = now;
+  // As on AWS, everything that was waiting is applied with it.
+  applyChanges(c.aws, db, { ...db.pending, ...heavy }, now);
+  return db;
+}
+
+/** The start of the next maintenance window, sun:05:00 UTC. */
+function nextWindow(now: number): number {
+  const d = new Date(now);
+  const at = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + ((7 - d.getUTCDay()) % 7), 5);
+  return at > now ? at : at + 7 * 86_400_000;
+}
+
+/** Change class, storage or Multi-AZ at `at`: the bill starts afresh and the instance goes through `modifying`. */
+function applyChanges(aws: AwsState, db: DbInstance, heavy: DbInstance['pending'], at: number): void {
+  let standby: DbInstance['standby'];
+  if (heavy.multiAz) {
+    const ids = rdsOf(aws).subnetGroups.find((g) => g.name === db.subnetGroup && g.region === db.region)?.subnetIds ?? aws.subnets.filter((x) => x.vpcId === db.vpcId).map((x) => x.id);
+    const other = ids.map((sid) => aws.subnets.find((x) => x.id === sid)).find((x) => x && x.az !== db.primary.az);
+    if (!other) throw new AwsError('InvalidParameterCombination', 'Cannot convert to a Multi-AZ DB instance with a DB subnet group that covers a single Availability Zone.', 'ModifyDBInstance');
+    standby = { subnetId: other.id, az: other.az, ip: freeIp(aws, other.id) };
+  }
+  closeDbInstance(aws, db, at);
+  db.billedFrom = at;
   if (heavy.cls) db.cls = heavy.cls;
   if (heavy.storage) db.storage = heavy.storage;
   if (heavy.multiAz !== undefined) {
-    if (heavy.multiAz) {
-      const g = subnetGroupFor(c, db.subnetGroup, op);
-      const other = g.subnetIds.map((sid) => c.aws.subnets.find((s) => s.id === sid)!).find((s) => s && s.az !== db.primary.az);
-      if (!other) throw new AwsError('InvalidParameterCombination', 'Cannot convert to a Multi-AZ DB instance with a DB subnet group that covers a single Availability Zone.', op);
-      db.standby = { subnetId: other.id, az: other.az, ip: freeIp(c.aws, other.id) };
-    } else db.standby = undefined;
+    db.standby = standby;
     db.multiAz = heavy.multiAz;
   }
   db.pending = {};
+  db.pendingAt = undefined;
   // A storage change goes on optimizing in the background; a class change restarts the database.
-  db.timeline.push({ at: now, status: 'modifying' }, { at: now + (heavy.cls || heavy.multiAz !== undefined ? 240_000 : 60_000), status: heavy.storage && !heavy.cls ? 'storage-optimization' : 'available' });
-  if (heavy.storage && !heavy.cls) db.timeline.push({ at: now + 600_000, status: 'available' });
-  return db;
+  db.timeline.push({ at, status: 'modifying' }, { at: at + (heavy.cls || heavy.multiAz !== undefined ? 240_000 : 60_000), status: heavy.storage && !heavy.cls ? 'storage-optimization' : 'available' });
+  if (heavy.storage && !heavy.cls) db.timeline.push({ at: at + 600_000, status: 'available' });
 }
 
 /** Fail over to the standby (Multi-AZ): the endpoint now points at the other AZ. */
@@ -648,7 +676,8 @@ const defaultKey = (region: string) => `arn:aws:kms:${region}:${ACCOUNT}:key/5f1
 
 /** The key for encrypted storage: it must exist, be enabled and be usable by the caller. */
 function storageKey(c: Caller, ref: string | undefined, op: string): string | undefined {
-  const key = ref ? findKey(c.aws, ref, c.region, c.state.clock) : managedKey(c, 'rds');
+  // The managed key exists from its first use, so naming its alias is as good as naming no key.
+  const key = ref && ref !== 'alias/aws/rds' ? findKey(c.aws, ref, c.region, c.state.clock) : managedKey(c, 'rds');
   try {
     if (!key) throw new AwsError('NotFoundException', '', op);
     useKey(c, key, 'kms:CreateGrant', op, '', `rds.${c.region}.amazonaws.com`);

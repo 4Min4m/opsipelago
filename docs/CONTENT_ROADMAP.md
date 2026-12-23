@@ -135,7 +135,7 @@ What is thinner, in order of impact:
   DynamoDB, SQS (✅ RDS, Lambda, ALB + Auto Scaling, CloudWatch in steps 68–73); RDS is PostgreSQL only; the
   Lambda Python subset has no class definitions (except exceptions), `with` or sets; a bucket policy's Deny binds IAM callers (step 195a), its Allow doesn't grant them anything; IAM conditions only
   know `aws:RequestedRegion`, `aws:username`, `aws:PrincipalTag/*`, `aws:SourceVpc`/`SourceVpce` and `kms:ViaService`.
-- **Web UIs (steps 77–95):** AWS Console pages for RDS, Lambda, ELB/ASG, SNS and Logs (other services say
+- **Web UIs (steps 77–95):** AWS Console pages for Lambda, SNS, Logs, Route 53, ACM and KMS (✅ load balancers, Auto Scaling and RDS, step 202) (other services say
   "not simulated"), alarm creation in the console; Argo CD Settings (repositories, clusters, projects),
   ApplicationSets; Grafana alerting, users and teams; Prometheus TSDB status; Headlamp metrics charts, maps and
   plugins; Vault PKI/Transit/OIDC/namespaces in the UI; Explore live tail, "Add to dashboard", level filter from the
@@ -211,8 +211,8 @@ Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learner
   Learn prose (the examples are tested, the explanations are not).
 - **Lessons:** ~~2.5 Redis~~ (✅ step 191), ~~2.6 NFS / RAID / LUKS~~ (✅ step 192), ~~Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints)~~ (✅ step 195, lesson `cl-domain`),
   MongoDB, Pulumi.
-- **Web UIs:** the AWS Console pages for RDS, Lambda, ELB/ASG, SNS,
-  Logs; Argo CD settings and ApplicationSets; Grafana users and teams.
+- **Web UIs:** the AWS Console pages for Lambda, SNS,
+  Logs, Route 53, ACM and KMS (steps 203–204); Argo CD settings and ApplicationSets; Grafana users and teams.
 - **Large:** 2.8 Azure or GCP (a second cloud API + Terraform provider), a Data Engineer roadmap.
 - **Features (§7.3):** a mistake journal, a lesson editor in the app, translations, optional sync without a server.
 - **Maintenance (§6; ✅ step 196):** Node.js 20 → 22/24 in the CI lessons and quoting in Learn examples, at the next edit of those
