@@ -400,6 +400,9 @@ function runGitlabJob(host: SimState, url: string, repo: ForgeRepo, remote: Repo
   const secrets = [pre.CI_REGISTRY_PASSWORD, ...Object.values(pv).filter((v) => v.masked).map((v) => v.value)];
   const image = spec.image ?? cfg.defaults.image ?? 'ruby:3.1';
   const imageName = String(typeof image === 'object' && image ? image.name ?? 'ruby:3.1' : image);
+  // `node --version` in a node:NN image prints that release (22 is the toolchain's default).
+  const nodeImage = /^node:(\d+)/.exec(imageName)?.[1];
+  if (nodeImage && nodeImage !== '22') env.OPSIPELAGO_NODE_VERSION = nodeImage;
   const runner = makeRunner(host, { kind: 'gitlab', job: job.name, clock: start, workspace: '/builds', user: 'root', hostname: `runner-jlguopmm-project-${repo.slug.length * 7919}-concurrent-0`, env: {}, cluster: false });
   writeFiles(runner.vfs, tmpDir, fileVars);
   const log: string[] = [

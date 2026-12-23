@@ -152,7 +152,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
+        with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
       - uses: actions/upload-artifact@v4
@@ -174,7 +174,7 @@ jobs:
     expect(build.status).toBe('success');
     const log = check.steps.flatMap((s) => s.log).join('\n');
     expect(log).toContain('no build here');
-    expect(log).toContain('v20.18.0');
+    expect(log).toContain('v22.11.0');
     expect(log).toContain('Unable to download artifact(s): Artifact not found for name: nope');
     expect(build.steps.flatMap((s) => s.log)).toContain('npm cache is not found');
     w.push('a', '2\n');
@@ -295,6 +295,17 @@ gpu:
     expect(w.run('glab ci trigger test').err).toContain('403 Forbidden  - Unplayable Job');
   });
 
+  it("prints the job image's Node.js release", () => {
+    const job = (image: string) => `test:\n  image: ${image}\n  script: [node --version]\n`;
+    const w = world(WEB, { '.gitlab-ci.yml': job('node:20-alpine') });
+    w.push('a', '1\n', 'Old');
+    w.run('glab ci status --live');
+    expect(w.run('glab ci trace test').out).toContain('v20.18.0');
+    w.push('.gitlab-ci.yml', job('node:22-alpine'), 'New');
+    w.run('glab ci status --live');
+    expect(w.run('glab ci trace test').out).toContain('v22.11.0');
+  });
+
   it('plays manual jobs and uses CI/CD variables', () => {
     const ci = `build:\n  stage: build\n  script: [echo built]\ndeploy:\n  stage: deploy\n  script:\n    - echo "key=$API_KEY"\n    - kubectl get ns default\n  when: manual\n`;
     const w = world(WEB, { '.gitlab-ci.yml': ci });
@@ -323,7 +334,10 @@ describe('toolchain', () => {
     expect(w.run('ls dist').out).toBe('assets  index.html\n');
     w.run('rm package-lock.json');
     expect(w.run('npm ci').err).toContain('The `npm ci` command can only install with an existing package-lock.json');
-    expect(w.run('node --version').out).toBe('v20.18.0\n');
+    expect(w.run('node --version').out).toBe('v22.11.0\n');
+    expect(w.run('npm --version').out).toBe('10.9.0\n');
+    expect(w.run('OPSIPELAGO_NODE_VERSION=20 npm --version').out).toBe('10.8.2\n');
+    expect(w.run('OPSIPELAGO_NODE_VERSION=24 node --version').out).toBe('v24.11.0\n');
     expect(w.run('[ -f package.json ] && test -d dist && test 3 -gt 2').code).toBe(0);
     expect(w.run('[ -f missing ]').code).toBe(1);
     expect(w.run('[ -f x').err).toBe("bash: [: missing `]'\n");

@@ -179,7 +179,8 @@ describe.each(terminalMissions)('mission %s', (_name, mission) => {
     expect(s.status).toBe('passed');
     expect(s.stats.mistakes).toBe(0);
     expect(mission.solution.length).toBeLessThanOrEqual(mission.par);
-  }));
+  // The longest solutions take ~3 s on an idle machine (dbre-backfill); a busy CI runner needs more than Vitest's 5 s.
+  }), 20_000);
 });
 
 describe('schema validation', () => {

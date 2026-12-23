@@ -83,9 +83,9 @@ Effort: M for the engine and the first 6, then S per scenario. This is the most 
 
 ## 6. Maintenance passes (from the pre-launch accuracy review, C2)
 
-- **Node.js 20 → 22 or 24** in the CI lessons (`28-ci-github-actions`, `29-pipeline-design-gitlab`, `69-github-ui`):
+- ✅ step 196 (22). **Node.js 20 → 22 or 24** in the CI lessons (`28-ci-github-actions`, `29-pipeline-design-gitlab`, `69-github-ui`):
   Node 20 reached end of life in April 2026. The offline image catalog and the expected outputs change with it.
-- **Quote `$(...)` and `$VAR`** in Learn examples when those lessons are next edited (ShellCheck SC2046/SC2086;
+- ✅ step 196. **Quote `$(...)` and `$VAR`** in Learn examples when those lessons are next edited (ShellCheck SC2046/SC2086;
   `docs/prelaunch/accuracy-report.md` lists them).
 - ~~**`kubectl debug`** is the most useful command a cheatsheet mentions that is not simulated~~ ✅ step 172.
 
@@ -215,7 +215,7 @@ Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learner
   Logs; Argo CD settings and ApplicationSets; Grafana users and teams.
 - **Large:** 2.8 Azure or GCP (a second cloud API + Terraform provider), a Data Engineer roadmap.
 - **Features (§7.3):** a mistake journal, a lesson editor in the app, translations, optional sync without a server.
-- **Maintenance (§6):** Node.js 20 → 22/24 in the CI lessons and quoting in Learn examples, at the next edit of those
+- **Maintenance (§6; ✅ step 196):** Node.js 20 → 22/24 in the CI lessons and quoting in Learn examples, at the next edit of those
   lessons.
 
 ## Recommended order after launch

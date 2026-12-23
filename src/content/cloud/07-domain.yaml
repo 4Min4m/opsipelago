@@ -124,9 +124,9 @@ learn:
         output: |-
           ns1.parked-dns.example	ns2.parked-dns.example
         note: The registrar still names the old provider's nameservers.
-      - cmd: NS=$(aws route53 get-hosted-zone --id $ZONE --query 'DelegationSet.NameServers' --output text)
+      - cmd: NS=$(aws route53 get-hosted-zone --id "$ZONE" --query 'DelegationSet.NameServers' --output text)
         output: ''
-      - cmd: dig +short SOA brightmugs.example @$(echo $NS | cut -d' ' -f1)
+      - cmd: dig +short SOA brightmugs.example "@$(echo "$NS" | cut -f1)"
         output: |-
           ns-236.awsdns-24.com. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 86400
         note: The new zone answers when you ask its own nameserver...

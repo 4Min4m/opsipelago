@@ -74,7 +74,7 @@ learn:
       `504 Gateway Time-out`. Start with the target group's own explanation.
     from: alb-unhealthy
     steps:
-      - cmd: aws elbv2 describe-target-health --target-group-arn $(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text) --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Reason]' --output text
+      - cmd: aws elbv2 describe-target-health --target-group-arn "$(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text)" --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Reason]' --output text
         output: |-
           i-009c71aefb242dc95	unhealthy	Target.Timeout
           i-00791547878f44f6b	unhealthy	Target.Timeout
@@ -105,7 +105,7 @@ learn:
           }
       - cmd: sleep 90
         output: ''
-      - cmd: aws elbv2 describe-target-health --target-group-arn $(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text) --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Description]' --output text
+      - cmd: aws elbv2 describe-target-health --target-group-arn "$(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text)" --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Description]' --output text
         output: |-
           i-009c71aefb242dc95	unhealthy	Health checks failed with these codes: [404]
           i-00791547878f44f6b	unhealthy	Health checks failed with these codes: [404]

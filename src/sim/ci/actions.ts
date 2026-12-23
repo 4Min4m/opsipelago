@@ -3,7 +3,7 @@ import { sha1 as sha1Bytes, utf8 } from '../git/sha1';
 import type { CiRun, ForgeRepo } from '../forge/types';
 import { findBySlug, hostOf, webUrl } from '../forge';
 import { joinPath } from '../vfs/path';
-import { nodeVersion } from './npm';
+import { nodeVersion, npmVersion } from './npm';
 import { collectFiles, mask, Runner, runScript, writeFiles } from './runner';
 
 const sha1 = (s: string) => sha1Bytes(utf8(s));
@@ -168,8 +168,8 @@ const setupNode: Impl = (a) => {
   const spec = a.inputs['node-version'];
   const v = nodeVersion(spec);
   const log = spec
-    ? [`Attempting to download ${spec}...`, `Acquiring ${v.slice(1)} - x64 from https://github.com/actions/node-versions/releases/download/${v.slice(1)}-11593495226/node-${v.slice(1)}-linux-x64.tar.gz`, 'Extracting ...', 'Adding to the cache ...', 'Environment details', `  node: ${v}`, '  npm: 10.8.2', '  yarn: 1.22.22']
-    : ['Environment details', `  node: ${v}`, '  npm: 10.8.2', '  yarn: 1.22.22'];
+    ? [`Attempting to download ${spec}...`, `Acquiring ${v.slice(1)} - x64 from https://github.com/actions/node-versions/releases/download/${v.slice(1)}-11593495226/node-${v.slice(1)}-linux-x64.tar.gz`, 'Extracting ...', 'Adding to the cache ...', 'Environment details', `  node: ${v}`, `  npm: ${npmVersion(v)}`, '  yarn: 1.22.22']
+    : ['Environment details', `  node: ${v}`, `  npm: ${npmVersion(v)}`, '  yarn: 1.22.22'];
   let post: (() => string[]) | undefined;
   if (a.inputs.cache === 'npm') {
     const hash = hashFiles(a.runner, ['**/package-lock.json']);

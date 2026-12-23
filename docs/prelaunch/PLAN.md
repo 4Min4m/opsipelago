@@ -1462,8 +1462,13 @@ rest down. Sizes and **Ask first** as above.
   S3 from a private subnet through a gateway endpoint; quiz; boss "the padlock that vanished" (a recreated zone, so the
   delegation is stale and the new certificate never validates). Written from general knowledge: the similarity check
   has no AWS source.
-- [ ] **196 · Maintenance pass** (CONTENT_ROADMAP §6): Node.js 20 → 22 in the CI lessons and the offline image
-  catalog (expected outputs regenerated), quoting in the Learn examples ShellCheck flags, `npm run accuracy` after. S.
+- [x] **196 · Maintenance pass** (CONTENT_ROADMAP §6; 2026-12-23): Node.js 20 → 22 in the CI lessons (GitHub Actions,
+  GitLab CI, Jenkins and their web-UI lessons), the Jenkins interview, the sandboxes and the simulator's default; npm's
+  version follows the Node release (10.9.0 with 22), a GitLab job's `node:NN` image decides what `node --version` prints,
+  Jenkins's default tools are `node-22` and `node-24`. The offline image catalog already had `node:22` (`node:20` stays,
+  as on Docker Hub). Learn examples: 11 lines quoted; the ShellCheck findings left there are meant (a list that must
+  split into words, `ps | grep`, a single-quoted script). Reference solutions keep theirs. The solution tests may take
+  20 s (`dbre-backfill` hit Vitest's 5 s on a busy machine). `npm run accuracy` rerun.
 - [ ] **197 · Placeholder theory of lessons 50–53** (CONTENT_ROADMAP 2.7). **Ask first:** it rewrites lesson content,
   from the owner's notes; the owner shares them (or says which vault chapters) before the step starts. S.
 

@@ -167,7 +167,7 @@ missions:
 
               unit-tests:
                 stage: test
-                image: node:20-alpine
+                image: node:22-alpine
                 script:
                   - npm ci
                   - npm test
@@ -726,7 +726,7 @@ missions:
               unit-tests:
                 stage: test
                 tags: [acme-docker]
-                image: node:20-alpine
+                image: node:22-alpine
                 script:
                   - npm ci
                   - npm test

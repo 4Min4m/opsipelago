@@ -110,7 +110,7 @@ learn:
       - cmd: TOKEN=$(kubectl create token my-headlamp -n kube-system)
         output: ''
         note: Paste the token (`echo $TOKEN`) on Headlamp's Authentication page.
-      - cmd: kubectl --token=$TOKEN get pods -n shop
+      - cmd: kubectl --token="$TOKEN" get pods -n shop
         output: |-
           NAME                          READY   STATUS    RESTARTS   AGE
           storefront-fjlx59lks5-4b87s   1/1     Running   0          7m5s
