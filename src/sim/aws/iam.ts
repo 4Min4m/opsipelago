@@ -145,6 +145,7 @@ function conditionKey(key: string, ctx: RequestContext): string | undefined {
   if (k === 'aws:sourcevpce') return ctx.sourceVpce;
   if (k === 'aws:sourcevpc') return ctx.sourceVpc;
   if (k === 'kms:viaservice') return ctx.viaService;
+  if (k === 'kms:grantisforawsresource') return String(!!ctx.viaService);
   if (k.startsWith('aws:principaltag/')) return ctx.principalTags?.[key.slice('aws:PrincipalTag/'.length)];
   return undefined;
 }
@@ -158,6 +159,8 @@ function conditionsHold(cond: Statement['Condition'], ctx: RequestContext): bool
       switch (op) {
         case 'StringEquals':
           return got !== undefined && wants.includes(got);
+        case 'Bool':
+          return got !== undefined && wants.some((w) => String(w).toLowerCase() === got);
         case 'StringNotEquals':
           return got === undefined || !wants.includes(got);
         case 'StringLike':

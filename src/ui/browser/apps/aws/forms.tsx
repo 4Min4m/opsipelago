@@ -142,3 +142,27 @@ export function TagsTable({ tags }: { tags: Tags }) {
     </table>
   );
 }
+
+/** Key/value rows for new tags; rows without a key are left out by `tagList`. */
+export function TagsEditor({ tags, onChange }: { tags: Tags; onChange: (t: Tags) => void }) {
+  const set = (i: number, t: Partial<Tags[number]>) => onChange(tags.map((x, n) => (n === i ? { ...x, ...t } : x)));
+  return (
+    <>
+      {tags.map((t, i) => (
+        <div key={i} className="aws-tag-row">
+          <input aria-label={`Tag key ${i + 1}`} placeholder="Key" value={t.Key} onChange={(e) => set(i, { Key: e.target.value })} />
+          <input aria-label={`Tag value ${i + 1}`} placeholder="Value - optional" value={t.Value} onChange={(e) => set(i, { Value: e.target.value })} />
+          <button type="button" onClick={() => onChange(tags.filter((_, n) => n !== i))}>
+            Remove
+          </button>
+        </div>
+      ))}
+      <div>
+        <button type="button" onClick={() => onChange([...tags, { Key: '', Value: '' }])}>
+          Add new tag
+        </button>
+      </div>
+    </>
+  );
+}
+export const tagList = (tags: Tags) => tags.filter((t) => t.Key.trim());

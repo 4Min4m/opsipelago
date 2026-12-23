@@ -6,7 +6,7 @@ async function service(page: Page, name: RegExp): Promise<Locator> {
   const ui = await browser(page, /AWS Console/);
   await ui.getByRole('button', { name: 'Fill in' }).click();
   await ui.getByRole('button', { name: 'Sign in' }).click();
-  await ui.getByRole('button', { name: 'Services' }).click();
+  await ui.getByRole('button', { name: 'Services', exact: true }).click();
   await ui.getByRole('menuitem', { name }).click();
   return ui;
 }
@@ -20,7 +20,7 @@ test('AWS Console: sign in as the lab user, see a CLI bucket, create one in the 
   await ui.getByRole('button', { name: 'Sign in' }).click();
   await expect(ui.getByRole('button', { name: 'Console Home' })).toBeVisible();
 
-  await ui.getByRole('button', { name: 'Services' }).click();
+  await ui.getByRole('button', { name: 'Services', exact: true }).click();
   await ui.getByRole('menuitem', { name: /S3/ }).click();
   await expect(ui.getByText('made-by-cli-e2e')).toBeVisible();
   await ui.getByRole('button', { name: 'Create bucket' }).first().click();
@@ -122,4 +122,76 @@ test('AWS Console: create an RDS database, then modify it at once @phone', async
   await again.getByRole('button', { name: 'Modify DB instance' }).click();
   await expect(again.getByText('Successfully modified instance shop')).toBeVisible();
   await expect.poll(() => capture(page, "aws rds describe-db-instances --query 'DBInstances[0].DBInstanceClass' --output text")).toBe('db.t3.small');
+});
+
+test('AWS Console: a hosted zone, its name servers at the registrar, and a certificate proved by DNS @phone', async ({ page }) => {
+  await sandbox(page, 'aws');
+  const ui = await service(page, /Route 53/);
+  await ui.getByRole('button', { name: 'Create hosted zone' }).click();
+  await ui.getByLabel(/^Domain name/).fill('brightmugs.example');
+  await ui.getByRole('button', { name: 'Create hosted zone' }).click();
+  await expect(ui.getByText(/brightmugs\.example was successfully created/)).toBeVisible();
+  const ns = await ui.getByRole('list', { name: 'Name servers' }).getByRole('listitem').allInnerTexts();
+  expect(ns).toHaveLength(4);
+  await ui.getByRole('button', { name: 'Create record' }).click();
+  await ui.getByLabel(/^Record name/).fill('www');
+  await ui.getByLabel(/^Value/).fill('192.0.2.10\n192.0.2.11');
+  await ui.getByRole('button', { name: 'Create records' }).click();
+  await expect(ui.getByText(/Record for www\.brightmugs\.example was successfully created/)).toBeVisible();
+  const side = async (name: string) => {
+    const toggle = ui.getByRole('button', { name: /^☰/ });
+    if (await toggle.isVisible()) await toggle.click();
+    await ui.getByRole('navigation', { name: /navigation$/ }).getByRole('link', { name }).click();
+  };
+  await side('Registered domains');
+  await ui.getByRole('link', { name: 'brightmugs.example' }).click();
+  await ui.getByRole('button', { name: 'Edit name servers' }).click();
+  const dialog = ui.getByRole('dialog', { name: 'Edit name servers' });
+  await dialog.getByLabel(/^Name servers/).fill(ns.join('\n'));
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(ui.getByText(/name servers of brightmugs\.example were successfully updated/)).toBeVisible();
+
+  await ui.getByRole('button', { name: 'Services', exact: true }).click();
+  await ui.getByRole('menuitem', { name: /Certificate Manager/ }).click();
+  await ui.getByRole('button', { name: 'Request', exact: true }).click();
+  await ui.getByLabel('Fully qualified domain name', { exact: true }).fill('brightmugs.example');
+  await ui.getByRole('button', { name: 'Add another name to this certificate' }).click();
+  await ui.getByLabel('Fully qualified domain name 2').fill('www.brightmugs.example');
+  await ui.getByRole('button', { name: 'Request', exact: true }).click();
+  await ui.getByRole('button', { name: 'Create records in Route 53' }).click();
+  await ui.getByRole('dialog').getByRole('button', { name: 'Create records' }).click();
+  await expect(ui.getByText(/Successfully created DNS records/)).toBeVisible();
+  expect(await capture(page, "sleep 300; aws acm list-certificates --query 'CertificateSummaryList[0].Status' --output text")).toBe('ISSUED');
+  expect(await capture(page, 'dig +short www.brightmugs.example | sort | paste -sd,')).toBe('192.0.2.10,192.0.2.11');
+});
+
+test('AWS Console: a KMS key with its own users, used as a bucket\'s default encryption', async ({ page }) => {
+  await sandbox(page, 'aws');
+  await sh(page, 'aws s3 mb s3://mugs-reports-7');
+  const ui = await service(page, /Key Management Service/);
+  await ui.getByRole('button', { name: 'Create key' }).click();
+  await ui.getByRole('button', { name: 'Next' }).click();
+  await ui.getByLabel(/^Alias/).fill('reports');
+  await ui.getByRole('button', { name: 'Next' }).click();
+  await ui.getByLabel(/^student \(User\)/).check();
+  await ui.getByRole('button', { name: 'Next' }).click();
+  await ui.getByLabel(/^student \(User\)/).check();
+  await ui.getByRole('button', { name: 'Next' }).click();
+  await expect(ui.getByLabel('Key policy')).toHaveValue(/Allow use of the key/);
+  await ui.getByRole('button', { name: 'Finish' }).click();
+  await expect(ui.getByText(/was created with alias reports/)).toBeVisible();
+  await ui.getByRole('tab', { name: 'Key rotation' }).click();
+  await ui.getByRole('button', { name: 'Enable', exact: true }).click();
+  await expect(ui.getByText('Automatic key rotation is enabled.')).toBeVisible();
+
+  await ui.getByRole('button', { name: 'Services', exact: true }).click();
+  await ui.getByRole('menuitem', { name: /^🪣 ?S3|^S3/ }).last().click();
+  await ui.getByRole('link', { name: 'mugs-reports-7' }).click();
+  await ui.getByRole('tab', { name: 'Properties' }).click();
+  await ui.locator('.aws-container', { hasText: 'Default encryption' }).getByRole('button', { name: 'Edit' }).click();
+  await ui.getByLabel(/SSE-KMS/).check();
+  await ui.getByRole('combobox', { name: /^AWS KMS key/ }).selectOption({ label: 'reports' });
+  await ui.getByRole('button', { name: 'Save changes' }).click();
+  await expect(ui.getByText('Successfully edited default encryption')).toBeVisible();
+  await expect.poll(() => capture(page, 'echo 1 > r.csv; aws s3 cp --quiet r.csv s3://mugs-reports-7/; aws s3api head-object --bucket mugs-reports-7 --key r.csv --query ServerSideEncryption --output text')).toBe('aws:kms');
 });

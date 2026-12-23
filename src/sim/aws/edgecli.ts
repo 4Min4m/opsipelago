@@ -162,6 +162,7 @@ function acmCli(x: AppCtx): unknown {
 
 function kmsCli(x: AppCtx): unknown {
   const { c } = x;
+  kms.tidyKms(c.aws, c.state.clock);
   const key = (op: string) => kms.keyOf(c, x.need('key-id'), op);
   switch (x.op) {
     case 'create-key': {
@@ -219,6 +220,7 @@ function kmsCli(x: AppCtx): unknown {
     case 'cancel-key-deletion':
       return { KeyId: kms.cancelDeletion(c, x.need('key-id')).arn };
     case 'list-resource-tags':
+      kms.authorizeKey(c, key('ListResourceTags'), 'kms:ListResourceTags', 'ListResourceTags');
       return { Tags: Object.entries(key('ListResourceTags').tags).map(([TagKey, TagValue]) => ({ TagKey, TagValue })), Truncated: false };
     case 'encrypt':
     case 'decrypt':

@@ -45,7 +45,7 @@ test('the cloud operations simulator: the AWS Console works in a sitting, beside
   const ui = await browser(page, /AWS Console/);
   await ui.getByRole('button', { name: 'Fill in' }).click();
   await ui.getByRole('button', { name: 'Sign in' }).click();
-  await ui.getByRole('button', { name: 'Services' }).click();
+  await ui.getByRole('button', { name: 'Services', exact: true }).click();
   await ui.getByRole('menuitem', { name: /S3/ }).click();
   await expect(ui.getByText('kettle-exports')).toBeVisible();
 });

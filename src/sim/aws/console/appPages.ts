@@ -8,8 +8,8 @@ import { DB_CLASSES, DB_STORAGE_GB_MONTH, DB_VERSIONS, DEFAULT_DB_VERSION } from
 import type { CallResult } from './server';
 
 export interface PageData {
-  /** One API call as the signed-in identity, stored under `key` for the page. */
-  call: (key: string, service: string, op: string, params?: Record<string, string | string[] | boolean | number>) => CallResult;
+  /** One API call as the signed-in identity, stored under `key` for the page (`region`: another one than the console's). */
+  call: (key: string, service: string, op: string, params?: Record<string, string | string[] | boolean | number>, region?: string) => CallResult;
   /** The result of an earlier call (undefined when it was denied or failed). */
   ok: (key: string) => Record<string, unknown> | undefined;
   /** Values the page needs that no API call gives. */

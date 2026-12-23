@@ -147,7 +147,7 @@ test.describe('screenshots', () => {
     const ui = await browser(page, /AWS Console/);
     await ui.getByRole('button', { name: 'Fill in' }).click();
     await ui.getByRole('button', { name: 'Sign in' }).click();
-    await ui.getByRole('button', { name: 'Services' }).click();
+    await ui.getByRole('button', { name: 'Services', exact: true }).click();
     await ui.getByRole('menuitem', { name: /S3/ }).click();
     await expect(ui.getByText('shop-assets-prod')).toBeVisible();
     await shot(page, 'aws-console');

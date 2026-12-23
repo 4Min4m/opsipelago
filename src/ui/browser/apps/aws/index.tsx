@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import type { AppPageProps } from '../../Browser';
+import { Acm } from './Acm';
 import { Billing } from './Billing';
 import { CloudWatch } from './CloudWatch';
 import { A, Alert, type Ctx, type Flash, type Page } from './common';
 import { Ec2 } from './Ec2';
 import { ConsoleHome, SwitchRole, Unsupported } from './Home';
 import { Iam } from './Iam';
+import { Kms } from './Kms';
 import { Rds } from './Rds';
+import { Route53 } from './Route53';
 import { S3 } from './S3';
 import { ChangePassword, SignIn } from './Signin';
 import { Vpc } from './Vpc';
@@ -19,9 +22,15 @@ const NAV: Record<string, [string, string][]> = {
   iam: [['/iam/home', 'Dashboard'], ['', 'Access management'], ['/iam/users', 'Users'], ['/iam/roles', 'Roles'], ['/iam/policies', 'Policies']],
   vpc: [['/vpc/home', 'VPC dashboard'], ['', 'Virtual private cloud'], ['/vpc/vpcs', 'Your VPCs'], ['/vpc/subnets', 'Subnets'], ['/vpc/route-tables', 'Route tables'], ['/vpc/internet-gateways', 'Internet gateways'], ['/vpc/nat-gateways', 'NAT gateways'], ['', 'Security'], ['/ec2/security-groups', 'Security groups']],
   rds: [['/rds/home', 'Dashboard'], ['/rds/databases', 'Databases'], ['/rds/snapshots', 'Snapshots'], ['/rds/subnet-groups', 'Subnet groups']],
+  route53: [['/route53/home', 'Dashboard'], ['/route53/hosted-zones', 'Hosted zones'], ['', 'Domains'], ['/route53/domains', 'Registered domains']],
+  acm: [['/acm/certificates', 'List certificates'], ['/acm/request', 'Request certificate']],
+  kms: [['/kms/aws-keys', 'AWS managed keys'], ['/kms/keys', 'Customer managed keys']],
   cloudwatch: [['/cloudwatch/alarms', 'All alarms']],
   billing: [['/billing/home', 'Home']],
 };
+
+/** Services that open on a list instead of a dashboard. */
+const FIRST: Record<string, string> = { s3: '/s3/buckets', cloudwatch: '/cloudwatch/alarms', acm: '/acm/certificates', kms: '/kms/keys' };
 
 const fmtAccount = (a: string) => a.replace(/(\d{4})(\d{4})(\d{4})/, '$1-$2-$3');
 
@@ -107,7 +116,7 @@ export default function AwsConsole({ page: raw, url, navigate, api }: AppPagePro
                 {p.recent.map((id) => {
                   const s = p.services.find((x) => x.id === id);
                   return s ? (
-                    <button key={id} type="button" role="menuitem" onClick={() => go(`/${id}/home`)}>
+                    <button key={id} type="button" role="menuitem" onClick={() => go(FIRST[id] ?? `/${id}/home`)}>
                       <span aria-hidden>{s.icon}</span> {s.name}
                     </button>
                   ) : null;
@@ -118,7 +127,7 @@ export default function AwsConsole({ page: raw, url, navigate, api }: AppPagePro
           <h3>All services</h3>
           <div className="aws-service-grid">
             {p.services.map((s) => (
-              <button key={s.id} type="button" role="menuitem" onClick={() => go(s.id === 's3' ? '/s3/buckets' : s.id === 'cloudwatch' ? '/cloudwatch/alarms' : `/${s.id}/home`)}>
+              <button key={s.id} type="button" role="menuitem" onClick={() => go(FIRST[s.id] ?? `/${s.id}/home`)}>
                 <span aria-hidden>{s.icon}</span>
                 <span>
                   <strong>{s.name}</strong>
@@ -177,7 +186,7 @@ export default function AwsConsole({ page: raw, url, navigate, api }: AppPagePro
                 to ? (
                   <li key={to + label}>
                     <A to={to} ctx={{ ...ctx, navigate: go }}>
-                      <span className={path === to || (to !== '/ec2/home' && to !== '/iam/home' && to !== '/vpc/home' && to !== '/rds/home' && path.startsWith(to + '/')) ? 'active' : ''}>{label}</span>
+                      <span className={path === to || (!to.endsWith('/home') && path.startsWith(to + '/')) ? 'active' : ''}>{label}</span>
                     </A>
                   </li>
                 ) : (
@@ -218,6 +227,12 @@ function Route({ p, ctx }: { p: Page; ctx: Ctx }) {
       return <Vpc key={p.view + p.id} p={p} ctx={ctx} />;
     case 'rds':
       return <Rds key={p.view + p.id} p={p} ctx={ctx} />;
+    case 'route53':
+      return <Route53 key={p.view + p.id} p={p} ctx={ctx} />;
+    case 'acm':
+      return <Acm key={p.view + p.id} p={p} ctx={ctx} />;
+    case 'kms':
+      return <Kms key={p.view + p.id} p={p} ctx={ctx} />;
     case 'cloudwatch':
       return <CloudWatch key={p.view + p.id} p={p} ctx={ctx} />;
     case 'billing':

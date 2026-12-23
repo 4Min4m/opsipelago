@@ -316,7 +316,7 @@ test('cl-console boss: on call with read-only access', async ({ page }) => {
   await ui.getByLabel('IAM role name').fill('ops-admin');
   await ui.getByRole('button', { name: 'Switch Role' }).click();
   // The miner runs in another Region.
-  await ui.getByRole('button', { name: 'Services' }).click();
+  await ui.getByRole('button', { name: 'Services', exact: true }).click();
   await ui.getByRole('menuitem', { name: /EC2/ }).click();
   await ui.getByLabel('Region').selectOption('eu-west-1');
   await ui.getByRole('link', { name: /^Instances \(all states\)|^Instances$/ }).first().click();
@@ -326,7 +326,7 @@ test('cl-console boss: on call with read-only access', async ({ page }) => {
   await ui.getByRole('button', { name: 'Terminate (delete)' }).click();
   await expect(ui.getByText(/Successfully initiated termination of/)).toBeVisible();
   // The backups bucket: Block Public Access back on.
-  await ui.getByRole('button', { name: 'Services' }).click();
+  await ui.getByRole('button', { name: 'Services', exact: true }).click();
   await ui.getByRole('menuitem', { name: /S3/ }).click();
   await ui.getByRole('link', { name: 'acme-db-backups' }).click();
   await ui.getByRole('tab', { name: 'Permissions' }).click();

@@ -418,4 +418,14 @@ describe('S3 gateway endpoint', () => {
     q(t, 'aws s3api put-bucket-policy --bucket opsi-pkgs --policy file://p.json');
     expect(t.run('aws s3 cp s3://opsi-pkgs/app.txt -').err).toContain('with an explicit deny in a resource-based policy');
   });
+
+  it('aws s3 --quiet and --only-show-errors drop the line per file', () => {
+    const t = cloud();
+    q(t, 'aws s3 mb s3://opsi-quiet');
+    q(t, 'echo 1 > a.txt');
+    for (const cmd of ['aws s3 cp --quiet a.txt s3://opsi-quiet/', 'aws s3 cp a.txt s3://opsi-quiet/b.txt --only-show-errors', 'aws s3 rm s3://opsi-quiet/b.txt --quiet']) expect(t.run(cmd)).toMatchObject({ code: 0, out: '', err: '' });
+    expect(q(t, 'aws s3 cp a.txt s3://opsi-quiet/ --no-progress')).toBe('upload: ./a.txt to s3://opsi-quiet/a.txt');
+    expect(t.run('aws s3 cp a.txt s3://opsi-nope/ --only-show-errors')).toMatchObject({ code: 1, out: '', err: expect.stringContaining('NoSuchBucket') });
+    expect(t.run('aws s3 cp a.txt s3://opsi-nope/ --quiet')).toMatchObject({ code: 1, out: '', err: '' });
+  });
 });

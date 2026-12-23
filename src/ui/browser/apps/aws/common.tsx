@@ -133,10 +133,10 @@ export function Tabs({ tabs, active, onChange }: { tabs: [id: string, label: str
 }
 
 const STATUS: Record<string, string> = {
-  running: 'ok', available: 'ok', active: 'ok', 'in-use': 'ok', healthy: 'ok', OK: 'ok', Active: 'ok', enabled: 'ok', associated: 'ok', attached: 'ok', InService: 'ok', Healthy: 'ok', Successful: 'ok', Complete: 'ok',
-  pending: 'pending', stopping: 'pending', 'shutting-down': 'pending', provisioning: 'pending', initial: 'pending', draining: 'pending', creating: 'pending', modifying: 'pending', rebooting: 'pending', starting: 'pending', deleting: 'pending', 'backing-up': 'pending', 'storage-optimization': 'pending', Pending: 'pending', InProgress: 'pending', INSUFFICIENT_DATA: 'pending',
-  stopped: 'stopped', terminated: 'stopped', Inactive: 'stopped', unused: 'stopped', deleted: 'stopped', Cancelled: 'stopped',
-  unhealthy: 'bad', failed: 'bad', Failed: 'bad', Unhealthy: 'bad', ALARM: 'bad', blackhole: 'bad',
+  running: 'ok', available: 'ok', active: 'ok', 'in-use': 'ok', healthy: 'ok', OK: 'ok', Active: 'ok', enabled: 'ok', associated: 'ok', attached: 'ok', InService: 'ok', Healthy: 'ok', Successful: 'ok', Complete: 'ok', Enabled: 'ok', ISSUED: 'ok', SUCCESS: 'ok',
+  pending: 'pending', stopping: 'pending', 'shutting-down': 'pending', provisioning: 'pending', initial: 'pending', draining: 'pending', creating: 'pending', modifying: 'pending', rebooting: 'pending', starting: 'pending', deleting: 'pending', 'backing-up': 'pending', 'storage-optimization': 'pending', Pending: 'pending', InProgress: 'pending', PENDING_VALIDATION: 'pending', PendingDeletion: 'pending', INSUFFICIENT_DATA: 'pending',
+  stopped: 'stopped', terminated: 'stopped', Inactive: 'stopped', unused: 'stopped', deleted: 'stopped', Cancelled: 'stopped', Disabled: 'stopped',
+  unhealthy: 'bad', failed: 'bad', Failed: 'bad', Unhealthy: 'bad', ALARM: 'bad', blackhole: 'bad', EXPIRED: 'bad', FAILED: 'bad', VALIDATION_TIMED_OUT: 'bad',
 };
 export function Status({ value, label }: { value: string; label?: string }) {
   return (

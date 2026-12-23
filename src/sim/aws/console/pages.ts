@@ -9,6 +9,7 @@ import { AMIS, INSTANCE_TYPES, REGIONS } from '../api';
 import { REGION_NAMES } from '../alarms';
 import { publicRead } from '../api';
 import { ec2AppPage, rdsPage } from './appPages';
+import { acmPage, kmsPage, route53Page } from './edgePages';
 import { callerOf, consoleCall, type CallResult } from './server';
 import { consoleOf, type ConsoleSession } from './session';
 
@@ -19,11 +20,14 @@ export const SERVICES: { id: string; name: string; icon: string; global?: boolea
   { id: 'iam', name: 'IAM', icon: '🔐', global: true, summary: 'Manage access to AWS resources' },
   { id: 'vpc', name: 'VPC', icon: '🌐', summary: 'Isolated cloud resources' },
   { id: 'rds', name: 'Aurora and RDS', icon: '🗄️', summary: 'Managed relational database service' },
+  { id: 'route53', name: 'Route 53', icon: '🧭', global: true, summary: 'Scalable DNS and domain name registration' },
+  { id: 'acm', name: 'Certificate Manager', icon: '📜', summary: 'Provision and manage SSL/TLS certificates' },
+  { id: 'kms', name: 'Key Management Service', icon: '🗝️', summary: 'Securely generate and manage encryption keys' },
   { id: 'cloudwatch', name: 'CloudWatch', icon: '📈', summary: 'Monitor resources and applications' },
   { id: 'billing', name: 'Billing and Cost Management', icon: '💲', global: true, summary: 'Costs, Cost Explorer and budgets' },
 ];
 /** Services the real console has that this one doesn't (they say so instead of failing silently). */
-export const NOT_SIMULATED: Record<string, string> = { lambda: 'Lambda', sns: 'Simple Notification Service', cloudformation: 'CloudFormation', eks: 'Elastic Kubernetes Service', route53: 'Route 53', events: 'EventBridge', logs: 'CloudWatch Logs' };
+export const NOT_SIMULATED: Record<string, string> = { lambda: 'Lambda', sns: 'Simple Notification Service', cloudformation: 'CloudFormation', eks: 'Elastic Kubernetes Service', events: 'EventBridge', logs: 'CloudWatch Logs' };
 
 export type ConsolePage = WebPage & {
   app: 'aws-console';
@@ -45,7 +49,7 @@ export function buildPage(state: SimState, s: ConsoleSession, path: string, q: U
   const region = s.region;
   const c = callerOf(state, s, region);
   const data: Record<string, CallResult> = {};
-  const call = (key: string, sv: string, op: string, params: Params = {}) => (data[key] = consoleCall(state, c, sv, op, params));
+  const call = (key: string, sv: string, op: string, params: Params = {}, other?: string) => (data[key] = consoleCall(state, other ? callerOf(state, s, other) : c, sv, op, params));
   const ok = (key: string): Record<string, unknown> | undefined => ('result' in (data[key] ?? {}) ? ((data[key] as { result: Record<string, unknown> }).result) : undefined);
   if (svc) s.recent = [svc.id, ...s.recent.filter((r) => r !== svc.id)].slice(0, 6);
   const u = aws.users[s.user];
@@ -103,6 +107,15 @@ export function buildPage(state: SimState, s: ConsoleSession, path: string, q: U
     case 'rds':
       rdsPage({ call, ok, extra }, view, id);
       break;
+    case 'route53':
+      route53Page({ call, ok, extra }, view, id);
+      break;
+    case 'acm':
+      acmPage({ call, ok, extra }, view, id);
+      break;
+    case 'kms':
+      kmsPage({ call, ok, extra }, view, id);
+      break;
     case 's3':
       if (view === 'buckets' && id) {
         const prefix = q.get('prefix') ?? '';
@@ -113,7 +126,9 @@ export function buildPage(state: SimState, s: ConsoleSession, path: string, q: U
         call('publicAccess', 's3api', 'get-public-access-block', { bucket: id });
         call('policy', 's3api', 'get-bucket-policy', { bucket: id });
         call('tags', 's3api', 'get-bucket-tagging', { bucket: id });
+        call('encryption', 's3api', 'get-bucket-encryption', { bucket: id });
         const b = aws.buckets[id];
+        if (b) call('aliases', 'kms', 'list-aliases', {}, b.region);
         if (b && ok('location')) extra.bucket = { name: b.name, region: b.region, created: b.created, public: publicRead(b), websiteEndpoint: `http://${b.name}.s3-website-${b.region}.amazonaws.com` };
         extra.prefix = prefix;
       } else {

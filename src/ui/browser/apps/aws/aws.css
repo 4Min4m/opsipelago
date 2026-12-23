@@ -157,7 +157,6 @@
 .aws-resource-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .aws-resource-grid > a, .aws-resource-grid > button { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 1px solid var(--a-border); border-radius: var(--dq-radius-sm); text-decoration: none; text-align: left; color: var(--a-link); font-weight: 400; }
 .aws-resource-grid strong { font-size: 22px; color: var(--dq-text); }
-.aws-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .aws-rules { display: flex; flex-direction: column; gap: 8px; }
 .aws-rule { display: grid; grid-template-columns: 1.4fr 0.8fr 1fr 1.4fr 1.4fr auto; gap: 8px; align-items: end; padding: 8px; border: 1px solid var(--a-line); border-radius: var(--dq-radius-sm); }
 .aws-rule input, .aws-rule select { width: 100%; box-sizing: border-box; min-width: 0; }
@@ -215,3 +214,8 @@ textarea.aws-code { white-space: pre; min-height: 220px; }
   .aws-grid { grid-template-columns: 1fr; }
   .aws-header h1 { font-size: 19px; }
 }
+.aws-tag-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.aws-tag-row input { flex: 1 1 140px; min-width: 0; }
+.aws-lines { margin: 0; padding: 0; list-style: none; }
+.aws .aws-suffix { display: flex; align-items: center; gap: 6px; }
+.aws .aws-suffix input { flex: 1; min-width: 0; }

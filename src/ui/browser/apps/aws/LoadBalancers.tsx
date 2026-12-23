@@ -305,7 +305,7 @@ function CertSelect({ p, value, onChange, skip = [] }: { p: Page; value: string;
         </select>
       </Field>
       <CallError p={p} k="certificates" what="certificates" />
-      {!certs.length && !errOf(p, 'certificates') && <p className="muted">No issued certificates. Request one with aws acm request-certificate.</p>}
+      {!certs.length && !errOf(p, 'certificates') && <p className="muted">No issued certificates. Request one in Certificate Manager.</p>}
     </>
   );
 }

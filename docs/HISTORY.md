@@ -6,6 +6,10 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Domains, certificates and encryption keys in the AWS Console**: create a hosted zone and its
+  records, point a domain at it, get an HTTPS certificate with its DNS records created for you, and make and use
+  encryption keys, all with buttons and forms. The AWS sandbox comes with a practice domain.
+- **2026-12-23** · **Quiet S3 copies**: `aws s3 cp`, `mv`, `sync` and `rm` accept `--quiet` and `--only-show-errors`.
 - **2026-12-23** · [post] **Load balancers, Auto Scaling and databases in the AWS Console**: create and change load
   balancers, target groups, launch templates, Auto Scaling groups and RDS databases with buttons and forms, in the same
   practice account the terminal uses.

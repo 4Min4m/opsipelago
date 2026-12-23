@@ -54,7 +54,7 @@ export const keyState = (k: KmsKey): KeyState => (k.deletion !== undefined ? 'Pe
 export const defaultKeyPolicy = (account: string) => JSON.stringify({ Version: '2012-10-17', Id: 'key-default-1', Statement: [{ Sid: 'Enable IAM User Permissions', Effect: 'Allow', Principal: { AWS: `arn:aws:iam::${account}:root` }, Action: 'kms:*', Resource: '*' }] });
 
 /** Keys whose waiting period is over are gone for good. */
-function tidy(aws: AwsState, now: number): KmsState {
+export function tidyKms(aws: AwsState, now: number): KmsState {
   const s = kmsOf(aws);
   const gone = s.keys.filter((k) => k.deletion !== undefined && k.deletion <= now);
   if (gone.length) {
@@ -66,7 +66,7 @@ function tidy(aws: AwsState, now: number): KmsState {
 
 /** Find a key by id, key ARN, alias name or alias ARN. */
 export function findKey(aws: AwsState, ref: string, region: string, now: number): KmsKey | undefined {
-  const s = tidy(aws, now);
+  const s = tidyKms(aws, now);
   const arn = /^arn:aws:kms:([\w-]+):\d{12}:(key\/|alias\/)(.+)$/.exec(ref);
   const where = arn ? arn[1] : region;
   const name = arn ? (arn[2] === 'alias/' ? `alias/${arn[3]}` : arn[3]) : ref;

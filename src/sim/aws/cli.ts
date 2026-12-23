@@ -117,7 +117,7 @@ export interface Globals {
 
 type Args = Record<string, string[] | true>;
 
-const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate', 'health-check-enabled', 'no-health-check-enabled', 'force-delete', 'should-decrement-desired-capacity', 'no-should-decrement-desired-capacity', 'honor-cooldown', 'no-honor-cooldown', 'publicly-accessible', 'no-publicly-accessible', 'multi-az', 'no-multi-az', 'skip-final-snapshot', 'no-skip-final-snapshot', 'apply-immediately', 'no-apply-immediately', 'deletion-protection', 'no-deletion-protection', 'storage-encrypted', 'no-storage-encrypted', 'force-failover', 'no-force-failover', 'actions-enabled', 'no-actions-enabled', 'start-from-head', 'no-start-from-head', 'descending', 'follow', 'publish', 'no-publish', 'reset-policy', 'copy-tags', 'no-copy-tags', 'password-reset-required', 'no-password-reset-required']);
+const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'quiet', 'only-show-errors', 'no-progress', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate', 'health-check-enabled', 'no-health-check-enabled', 'force-delete', 'should-decrement-desired-capacity', 'no-should-decrement-desired-capacity', 'honor-cooldown', 'no-honor-cooldown', 'publicly-accessible', 'no-publicly-accessible', 'multi-az', 'no-multi-az', 'skip-final-snapshot', 'no-skip-final-snapshot', 'apply-immediately', 'no-apply-immediately', 'deletion-protection', 'no-deletion-protection', 'storage-encrypted', 'no-storage-encrypted', 'force-failover', 'no-force-failover', 'actions-enabled', 'no-actions-enabled', 'start-from-head', 'no-start-from-head', 'descending', 'follow', 'publish', 'no-publish', 'reset-policy', 'copy-tags', 'no-copy-tags', 'password-reset-required', 'no-password-reset-required']);
 
 /** Options that take several values (`--instance-ids i-1 i-2`). */
 const LIST_OPTS = new Set(['vpc-security-group-ids', 'names', 'load-balancer-arns', 'target-group-arns', 'targets', 'subnets', 'listener-arns', 'conditions', 'actions', 'default-actions', 'auto-scaling-group-names', 'policy-names', 'versions', 'launch-template-names', 'launch-template-ids', 'nat-gateway-ids', 'action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners', 'alarm-names', 'statistics', 'extended-statistics', 'alarm-actions', 'ok-actions', 'insufficient-data-actions', 'dimensions', 'metric-data', 'log-events', 'ids', 'log-stream-names', 'tag-keys', 'nameservers', 'certificates', 'subject-alternative-names', 'certificate-statuses', 'vpc-endpoint-ids', 'add-route-table-ids', 'remove-route-table-ids']);
@@ -831,13 +831,15 @@ function s3(x: Ctx, pos: string[]): number {
     return m ? { bucket: m[1], key: m[2] } : null;
   };
   const date = (ms: number) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
+  /** One line per file; `--quiet` hides these and the per-file errors, `--only-show-errors` just these. */
+  const say = (line: string) => void (x.args.quiet || x.args['only-show-errors'] || ctx.out(line));
   const wrapErr = (prefix: string, f: () => void): boolean => {
     try {
       f();
       return true;
     } catch (e) {
       if (e instanceof AwsError) {
-        ctx.err(`${prefix} An error occurred (${e.code}) when calling the ${e.op} operation: ${e.message}\n`);
+        if (!x.args.quiet) ctx.err(`${prefix} An error occurred (${e.code}) when calling the ${e.op} operation: ${e.message}\n`);
         return false;
       }
       throw e;
@@ -920,7 +922,7 @@ function s3(x: Ctx, pos: string[]): number {
           code = 1;
           return;
         }
-        ctx.out(`upload: ${shown} to s3://${bucket}/${key}\n`);
+        say(`upload: ${shown} to s3://${bucket}/${key}\n`);
         if (x.op === 'mv') ctx.vfs.remove(local);
       };
       if (!s && d) {
@@ -935,7 +937,7 @@ function s3(x: Ctx, pos: string[]): number {
             const b = c.aws.buckets[d.bucket];
             for (const k of Object.keys(b?.objects ?? {}).filter((k) => k.startsWith(prefix) && !files.includes(k.slice(prefix.length)))) {
               api.deleteObject(c, d.bucket, k);
-              ctx.out(`delete: s3://${d.bucket}/${k}\n`);
+              say(`delete: s3://${d.bucket}/${k}\n`);
             }
           }
         } else {
@@ -970,7 +972,7 @@ function s3(x: Ctx, pos: string[]): number {
           else if (ctx.vfs.isDir(target) || dst.endsWith('/')) target = joinPath(target, rel);
           ctx.vfs.mkdir(target.replace(/\/[^/]+$/, '') || '/', { parents: true });
           ctx.vfs.writeFile(target, body);
-          ctx.out(`download: s3://${s.bucket}/${k} to ${dst.replace(/\/$/, '')}${keys.length > 1 || x.args.recursive ? '/' + rel : ctx.vfs.isDir(ctx.resolve(dst)) ? '/' + rel : ''}\n`);
+          say(`download: s3://${s.bucket}/${k} to ${dst.replace(/\/$/, '')}${keys.length > 1 || x.args.recursive ? '/' + rel : ctx.vfs.isDir(ctx.resolve(dst)) ? '/' + rel : ''}\n`);
           if (x.op === 'mv') api.deleteObject(c, s.bucket, k);
         }
         return code;
@@ -984,7 +986,7 @@ function s3(x: Ctx, pos: string[]): number {
           if (s.bucket === d.bucket && from === to && !sse.sse && !b.encryption) throw new AwsError('InvalidRequest', "This copy request is illegal because it is trying to copy an object to itself without changing the object's metadata, storage class, website redirect location or encryption attributes.", 'CopyObject');
           api.putObject(c, d.bucket, to, o.body, o.contentType, sse);
           if (x.op === 'mv' && !(s.bucket === d.bucket && from === to)) api.deleteObject(c, s.bucket, from);
-          ctx.out(`${verb}: s3://${s.bucket}/${from} to s3://${d.bucket}/${to}\n`);
+          say(`${verb}: s3://${s.bucket}/${from} to s3://${d.bucket}/${to}\n`);
         };
         if (!x.args.recursive && x.op !== 'sync') {
           const key = !d.key || d.key.endsWith('/') ? d.key + s.key.split('/').pop() : d.key;
@@ -1007,7 +1009,7 @@ function s3(x: Ctx, pos: string[]): number {
       const keys = x.args.recursive ? Object.keys(b.objects).filter((k) => k.startsWith(t.key)).sort() : [t.key];
       for (const k of keys) {
         api.deleteObject(c, t.bucket, k);
-        ctx.out(`delete: s3://${t.bucket}/${k}\n`);
+        say(`delete: s3://${t.bucket}/${k}\n`);
       }
       return 0;
     }

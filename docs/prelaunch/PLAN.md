@@ -1510,7 +1510,14 @@ stays parked until then. If time runs short, 206 moves after the launch first, t
   `describe-*` in `rds`, `elbv2`, `autoscaling` and launch templates ignored IAM; JSON lists for `--default-actions`,
   `--conditions` and `--tags` crashed the CLI; `alias/aws/rds` was refused before its first use; RDS changes left for the
   maintenance window were never applied. Unit tests `appPages.test.ts`, e2e `aws.e2e.ts`. M.
-- [ ] **203 · AWS Console: Route 53, certificates, KMS.** M.
+- [x] **203 · AWS Console: Route 53, certificates, KMS** (2026-12-23). `aws/console/edgePages.ts` = page models; pages
+  `Route53.tsx` (hosted zones, records with aliases, name servers of registered domains), `Acm.tsx` (request, "Create
+  records in Route 53", delete), `Kms.tsx` (create in five steps with the console's key policy, policy editor, rotation,
+  aliases, disable, scheduled deletion), and "Default encryption" on an S3 bucket. The AWS sandbox has a registered
+  domain, `brightmugs.example`. Found on the way and fixed: IAM's `Bool` condition and `kms:GrantIsForAWSResource` never
+  matched (the console's own key policy uses them); `kms list-resource-tags` ignored permissions; a key past its waiting
+  period stayed listed; `aws s3 cp --quiet` was a usage error. Not simulated: private zones, routing policies, DNSSEC,
+  email validation, asymmetric keys. Unit tests `edgePages.test.ts`, e2e `aws.e2e.ts`. M.
 - [ ] **204 · AWS Console: Lambda, EventBridge, SNS, CloudWatch Logs**, and one lesson played in the new pages. M–L.
 - [ ] **205 · DevSecOps capstone "Breach week"**: GitHub, gitleaks, cosign, Kyverno, Falco and Vault in one story. M.
 - [ ] **206 · Database practice exam**: PostgreSQL, Redis, Kafka. S–M.
