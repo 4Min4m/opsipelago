@@ -24,6 +24,12 @@ export interface PackageSpec {
   summary: string;
 }
 
+const NFS_EXPORTS = `# /etc/exports: the directories this server shares over NFS, and with whom (see exports(5)).
+# Example:
+# /srv/homes  hostname1(rw,sync,no_subtree_check)  10.0.0.0/24(ro,sync,no_subtree_check)
+#
+`;
+
 const NGINX_DEFAULT = `<!DOCTYPE html>
 <html>
 <head>
@@ -173,6 +179,34 @@ export const PACKAGES: Record<string, PackageSpec> = {
   jq: { version: '1.7.1-3build1', size: 65, summary: 'lightweight and flexible command-line JSON processor' },
   ufw: { version: '0.36.2-6', size: 169, summary: 'program for managing a Netfilter firewall' },
   'python3-pip': { version: '24.0+dfsg-1ubuntu1', size: 1324, summary: 'Python package installer' },
+  mdadm: { version: '4.3-1ubuntu2.1', size: 465, summary: 'tool for managing Linux MD devices (software RAID)' },
+  cryptsetup: { version: '2:2.7.0-1ubuntu4.1', size: 213, summary: 'disk encryption support - startup scripts' },
+  rpcbind: {
+    version: '1.2.6-7ubuntu2',
+    size: 46,
+    summary: 'converts RPC program numbers into universal addresses',
+    binaries: { '/usr/sbin/rpcbind': { name: 'rpcbind', listen: 111 } },
+    units: { 'rpcbind.service': unit('RPC bind portmap service', '/usr/sbin/rpcbind -f -w') },
+    start: ['rpcbind.service'],
+  },
+  'nfs-common': {
+    version: '1:2.6.4-3ubuntu5.1',
+    size: 248,
+    deps: ['rpcbind'],
+    summary: 'NFS support files common to client and server',
+    users: [{ name: 'nobody', uid: 65534, group: 'nogroup', system: true, home: '/nonexistent', shell: '/usr/sbin/nologin', comment: 'nobody' }],
+  },
+  'nfs-kernel-server': {
+    version: '1:2.6.4-3ubuntu5.1',
+    size: 169,
+    deps: ['rpcbind', 'nfs-common'],
+    summary: 'support for NFS kernel server',
+    files: { '/etc/exports': NFS_EXPORTS },
+    binaries: { '/usr/sbin/rpc.nfsd': { name: 'rpc.nfsd', listen: 2049 } },
+    units: { 'nfs-server.service': unit('NFS server and services', '/usr/sbin/rpc.nfsd', 'ExecStartPre=-/usr/sbin/exportfs -r\nExecReload=-/usr/sbin/exportfs -r\n') },
+    start: ['nfs-server.service'],
+    postinst: ['', 'Creating config file /etc/exports with new version', '', 'Creating config file /etc/default/nfs-kernel-server with new version'],
+  },
   fail2ban: {
     version: '1.0.2-3ubuntu0.1',
     size: 409,

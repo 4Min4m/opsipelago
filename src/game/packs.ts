@@ -52,6 +52,7 @@ export function packsForMission(mission: Mission): PackId[] {
   for (const c of [...mission.validator.checks, ...(mission.validator.guards ?? [])]) checkPacks(c, packs);
   const spec = mission.initialState ?? {};
   for (const id of PACK_IDS) if (SEED_KEYS[id].some((k) => spec[k] !== undefined)) packs.add(id);
+  if (spec.machines?.some((m) => m.storage)) packs.add('storage');
   const text = [...(spec.setup ?? []), ...mission.solution, ...mission.hints.map((h) => h.text)].join('\n');
   for (const id of packsInText(text)) packs.add(id);
   return withRequired(packs);

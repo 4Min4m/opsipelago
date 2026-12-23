@@ -199,5 +199,7 @@ function pick(t: Partial<TimerConfig>): Partial<TimerConfig> {
 
 /** "nginx" → "nginx.service"; other suffixes are kept. */
 export function unitName(n: string): string {
+  // Ubuntu's nfs-kernel-server.service is an alias.
+  if (/^nfs-kernel-server(\.service)?$/.test(n)) return 'nfs-server.service';
   return /\.(service|socket|timer|target|mount)$/.test(n) ? n : `${n}.service`;
 }

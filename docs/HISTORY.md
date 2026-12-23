@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **RAID, disk encryption and NFS**: a new lesson on the Linux System Administrator path. Build a
+  mirror with `mdadm`, replace a dead disk while the files stay online, encrypt a disk with LUKS and unlock it at
+  boot with a key file, share a directory over NFS and find the one space in `/etc/exports` that opens it to the
+  world. In the boss, a NAS lost its encrypted volume at a reboot. Rebuilds take time, read-only shares refuse
+  writes, root on a client is `nobody` on the server, and `/etc/fstab` checks follow the whole chain a boot does. The LFCS
+  exam simulator has a 19th task, an NFS share, and six other tasks weigh one point less.
 - **2026-12-23** · [post] **Redis, simulated**: a new lesson, *Caching with Redis*, on the DevOps and Database
   Reliability paths. Give cached pages a lifetime, find out why a full cache throws away the shop's feature flags, keep
   shopping carts over a reboot, and in the boss fight stop a cache that has eaten the server's memory twice. It runs on

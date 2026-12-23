@@ -194,7 +194,7 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
   }
 
   // These packs seed things that live on the machines created above.
-  seed('before', ['ops', 'platform'], state, spec);
+  seed('before', ['storage', 'ops', 'platform'], state, spec);
 
   if (spec.setup?.length) {
     // When the starting directory is created by setup (e.g. a clone), setup itself starts in $HOME.

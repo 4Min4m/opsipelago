@@ -48,6 +48,8 @@ paths:
       - lesson: cron-logs
       - lesson: storage-lvm
         note: Partitions, filesystems, LVM and swap — and an fstab that survives the next boot.
+      - lesson: storage-advanced
+        note: Disks that may fail, disks that may be stolen, and a directory for the whole network.
       - capstone: build-a-server
         note: Everything so far on one server.
       - exam: lfcs
@@ -60,7 +62,7 @@ paths:
       - lesson: firewalls
       - lesson: dns-servers
       - examSim: lfcs-sim
-        note: Two hours, 18 tasks on a workstation and four servers, no hints. The dress rehearsal for the LFCS.
+        note: Two hours, 19 tasks on a workstation and four servers, no hints. The dress rehearsal for the LFCS.
       - lesson: ansible
         note: The same server again, described as code so the next one takes minutes.
 reading:

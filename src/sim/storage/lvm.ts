@@ -1,7 +1,7 @@
 /** LVM: pvcreate/pvs/pvdisplay/pvremove, vgcreate/vgextend/vgs/vgdisplay/vgremove, lvcreate/lvextend/lvs/lvdisplay/lvremove. */
 import type { CommandContext, CommandDef } from '../shell/types';
 import { growFs } from './fs';
-import { allocation, canonical, device, EXTENT_MiB, inUse, lvByName, lvDev, lvmSize, mountOf, newLvmUuid, parseSize, pvExtents, storageOf, syncDev, vgExtents } from './model';
+import { allocation, canonical, device, EXTENT_MiB, forgetDevice, inUse, lvByName, lvDev, lvmSize, mountOf, newLvmUuid, parseSize, pvExtents, signature, storageOf, syncDev, vgExtents } from './model';
 import type { StorageState } from './types';
 
 class LvmError extends Error {
@@ -69,16 +69,16 @@ function makePv(ctx: CommandContext, st: StorageState, spec: string, force: bool
   const d = device(st, dev)!;
   if (st.pvs[dev]) throw new LvmError(`  Can't initialize physical volume "${spec}" of volume group "${st.pvs[dev].vg}" without -ff\n  ${spec}: physical volume not initialized.`);
   const use = inUse(ctx.state, dev);
-  if (use === 'mounted' || use === 'swap') throw new LvmError(`  Can't open ${spec} exclusively.  Mounted filesystem?\n  Can't open ${spec} exclusively.  Mounted filesystem?`);
+  if (use === 'mounted' || use === 'swap' || use === 'raid' || use === 'crypt') throw new LvmError(`  Can't open ${spec} exclusively.  Mounted filesystem?\n  Can't open ${spec} exclusively.  Mounted filesystem?`);
   if (d.kind === 'disk' && d.disk!.parts.length) throw new LvmError(`  Cannot use ${spec}: device is partitioned`);
   if (d.disk?.system) throw new LvmError(`  Cannot use ${spec}: device is partitioned`);
-  const f = st.fs[dev];
-  if (f && !force) {
-    ctx.out(`WARNING: ${f.type} signature detected on ${spec} at offset ${f.type === 'ext4' ? 1080 : f.type === 'swap' ? 4086 : 0}. Wipe it? [y/n]: `);
-    if (!/^y/i.test(ctx.stdin.trim())) throw new LvmError(`[n]\n  Aborted wiping of ${f.type}.\n  1 existing signature left on the device.`);
-    ctx.out(`[y]\n  Wiping ${f.type} signature on ${spec}.\n`);
-  } else if (f) ctx.out(`  Wiping ${f.type} signature on ${spec}.\n`);
-  delete st.fs[dev];
+  const sig = signature(st, dev);
+  if (sig && !force) {
+    ctx.out(`WARNING: ${sig} signature detected on ${spec} at offset ${sig === 'ext4' ? 1080 : sig === 'swap' ? 4086 : sig === 'linux_raid_member' ? 4096 : 0}. Wipe it? [y/n]: `);
+    if (!/^y/i.test(ctx.stdin.trim())) throw new LvmError(`[n]\n  Aborted wiping of ${sig}.\n  1 existing signature left on the device.`);
+    ctx.out(`[y]\n  Wiping ${sig} signature on ${spec}.\n`);
+  } else if (sig) ctx.out(`  Wiping ${sig} signature on ${spec}.\n`);
+  forgetDevice(st, dev);
   st.pvs[dev] = { uuid: newLvmUuid(st, `pv:${dev}`) };
   if (pvExtents(st, dev) < 1) throw new LvmError(`  ${spec}: device is too small`);
   return dev;
@@ -225,7 +225,7 @@ export const vgremove = lvm('vgremove', 'remove a volume group', (ctx, st, a) =>
         throw new LvmError(`[n]\n  Volume group "${n}" not removed`);
       }
       for (const lv of lvNames) {
-        delete st.fs[lvDev(n, lv)];
+        forgetDevice(st, lvDev(n, lv));
         ctx.out(`  Logical volume "${lv}" successfully removed.\n`);
       }
     }
@@ -356,7 +356,7 @@ export const lvremove = lvm('lvremove', 'remove a logical volume', (ctx, st, a) 
     }
     if (!a.flags.has('-y') && !a.flags.has('-f') && !a.flags.has('--yes') && !a.flags.has('--force')) ctx.out(`Do you really want to remove active logical volume ${vg}/${lv}? [y/n]: y\n`);
     delete st.vgs[vg].lvs[lv];
-    delete st.fs[dev];
+    forgetDevice(st, dev);
     ctx.out(`  Logical volume "${lv}" successfully removed.\n`);
   }
   return 0;

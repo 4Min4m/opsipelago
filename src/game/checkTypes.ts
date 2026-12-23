@@ -29,7 +29,7 @@ export const OPS_CHECK_TYPES = ['promqlMatches', 'logqlMatches', 'traceqlMatches
 
 export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts', 'modelDrift'] as const;
 
-export const STORAGE_CHECK_TYPES = ['mountedFs', 'bootMount', 'bootClean', 'lvmVolume', 'swapActive', 'fsInfo'] as const;
+export const STORAGE_CHECK_TYPES = ['mountedFs', 'bootMount', 'bootClean', 'lvmVolume', 'swapActive', 'fsInfo', 'raidArray', 'luksDevice', 'nfsExport'] as const;
 
 export const PLATFORM_CHECK_TYPES = ['vaultStatus', 'vaultSecret', 'vaultCan', 'vaultAppRole', 'vaultUser', 'pgQuery', 'pgConnect', 'pgadminServer', 'pgadminPref', 'kafkaTopic', 'kafkaGroup', 'kafkaHealthy', 'kafkaMessages', 'redisKey', 'redisKeys', 'redisConfig'] as const;
 

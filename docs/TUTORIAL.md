@@ -359,7 +359,7 @@ pass mark) with the change since the previous attempt.
 
 At the top of **Exams**, the **exam simulators** come closest to the real thing: CKA (19 tasks, three
 clusters, including a cluster upgrade), CKAD (18 tasks, clusters `dev` and `prod`) and CKS (14 tasks,
-clusters `cks1` and `cks2`), and on the Linux, DevOps and Cloud paths LFCS (18 tasks on a workstation and the
+clusters `cks1` and `cks2`), and on the Linux, DevOps and Cloud paths LFCS (19 tasks on a workstation and the
 servers `web1`, `app1`, `ns1` and `mon1`: a task that says *on `web1`* starts with `ssh web1`, or press *copy ssh*),
 and on the DevOps, Cloud and Platform paths Terraform (12 tasks, each in its own working directory under `~/exam/`,
 checked by running `terraform plan` there: finish with a clean plan).

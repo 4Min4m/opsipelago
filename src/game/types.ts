@@ -384,6 +384,22 @@ export type Check = CheckBase &
     | { type: 'lvmVolume'; vg: string; lv?: string; minSizeMiB?: number; pvs?: string[]; minPvs?: number }
     /** Swap is active (on `device`, a device or file), with at least `minSizeMiB` in total. */
     | { type: 'swapActive'; device?: string; minSizeMiB?: number }
+    /**
+     * Software RAID array `device` (/dev/md0; the boot may name it otherwise) with this level, these active or
+     * spare `members` and at least `minSpares`. `healthy`: every slot active, nothing rebuilding, no failed disk
+     * left in it. `persistent`: the next boot gives it the same name (mdadm.conf + update-initramfs).
+     */
+    | { type: 'raidArray'; device: string; level?: 0 | 1 | 5 | 6 | 10; members?: string[]; minSpares?: number; healthy?: boolean; persistent?: boolean }
+    /**
+     * `device` is LUKS-encrypted. `open`: mapped as /dev/mapper/`open` now; `passphrase`/`keyFile`: opens a key slot;
+     * `lostPassphrase`: opens none; `bootUnlock`: /etc/crypttab opens it under this name at boot without anyone typing.
+     */
+    | { type: 'luksDevice'; device: string; open?: string; passphrase?: string; lostPassphrase?: string; keyFile?: string; bootUnlock?: string }
+    /**
+     * The NFS server (use `onHost`) gives `client` (an IP) this access to `path`, now and after a restart
+     * (/etc/exports agrees, the service is enabled).
+     */
+    | { type: 'nfsExport'; path: string; client: string; access: 'rw' | 'ro' | 'none'; squash?: 'root' | 'all' | 'none' }
     /** `device` holds a filesystem of `fstype` (and `label`). */
     | { type: 'fsInfo'; device: string; fstype?: string; label?: string }
     // ---- Docker
@@ -686,6 +702,8 @@ export interface InitialStateSpec {
     downAfterSetup?: boolean;
     hosts?: boolean;
     aptUpdated?: boolean;
+    /** Extra empty disks on this machine, as `storage` gives the workstation. */
+    storage?: { disks: Record<string, string> };
     /** Routed networks: the machine's links (name, CIDR addresses, up), routes and IPv4 forwarding. */
     links?: import('../sim/netsim/lab').LinkSpec[];
     routes?: import('../sim/netsim/lab').RouteSpec[];

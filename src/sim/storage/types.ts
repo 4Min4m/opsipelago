@@ -64,6 +64,56 @@ export interface MountEntry {
   options: string;
 }
 
+/** What a device held (a filesystem, an LVM label, a LUKS header), kept while the device itself is away. */
+export interface Held {
+  fs?: Filesystem;
+  pv?: { uuid: string; vg?: string };
+  luks?: LuksHeader;
+}
+
+export type RaidLevel = 0 | 1 | 5 | 6 | 10;
+
+export interface MdMember {
+  dev: string;
+  /** The number mdadm shows for it ("sdb[0]"), given when it joined. */
+  num: number;
+  /** Its RaidDevice slot; spares and faulty disks have none. */
+  slot?: number;
+  role: 'active' | 'rebuilding' | 'spare' | 'faulty';
+}
+
+/** A Linux software RAID array (mdadm). */
+export interface MdArray {
+  level: RaidLevel;
+  raidDevices: number;
+  /** Array UUID as mdadm prints it: four groups of eight hex digits. */
+  uuid: string;
+  /** The superblock's name: host:number. */
+  name: string;
+  members: MdMember[];
+  /** Usable size of the array and of one member. */
+  sizeMiB: number;
+  usedMiB: number;
+  created: number;
+  updated: number;
+  events: number;
+  /** False after `mdadm --stop`. */
+  running: boolean;
+  /** A resync or recovery going on: it ends at start + ms. */
+  sync?: { kind: 'resync' | 'recovery'; start: number; ms: number };
+  /** What the array held, while it is stopped. */
+  held?: Held;
+}
+
+export interface LuksHeader {
+  uuid: string;
+  label?: string;
+  /** Key slot → key material (a passphrase, or a key file's content). */
+  slots: Record<string, string>;
+  /** What is inside, while the device is closed. */
+  held?: Held;
+}
+
 export interface StorageState {
   disks: BlockDisk[];
   /** Filesystem signatures by canonical device path (/dev/sdb1, /dev/mapper/data-app, or a swap file). */
@@ -77,6 +127,16 @@ export interface StorageState {
   swaps: string[];
   /** What a mount covers: mount point → the node that was there before. */
   hidden: Record<string, FsNode>;
+  /** RAID arrays by device name (md0). */
+  md?: Record<string, MdArray>;
+  /** RAID superblocks left on disks that are in no array any more: device → array UUID. */
+  mdStale?: Record<string, string>;
+  /** LUKS headers by device. */
+  luks?: Record<string, LuksHeader>;
+  /** Open LUKS devices: mapping name (/dev/mapper/NAME) → the encrypted device. */
+  crypt?: Record<string, string>;
+  /** The copy of /etc/mdadm/mdadm.conf in the initramfs (`update-initramfs -u`): what the boot assembles by. */
+  initramfs?: string;
   /** Counter for generated ids (deterministic). */
   serial: number;
 }

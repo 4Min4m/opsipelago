@@ -2,9 +2,9 @@ id: lfcs-sim
 title: Linux system administrator — exam simulator
 modelledOn: LFCS
 summary: >-
-  A two-hour sitting on a workstation and four servers: 18 weighted tasks on finding files, archives,
+  A two-hour sitting on a workstation and four servers: 19 weighted tasks on finding files, archives,
   a script, text processing, users and groups, sudo, offboarding, systemd services and timers, cron,
-  kernel parameters, nginx, iptables, BIND, sshd, partitions, LVM and swap, scored at the end with every
+  kernel parameters, nginx, iptables, BIND, sshd, partitions, LVM, swap and NFS, scored at the end with every
   reference solution.
 minutes: 120
 passPercent: 67
@@ -154,6 +154,9 @@ initialState:
     - hostname: mon1
       ip: 10.0.3.40
       user: student
+      packages: [nfs-kernel-server]
+      files:
+        /srv/reports/2026-10.csv: "month,uptime\n2026-10,99.97\n"
 tasks:
   - id: find-perms
     title: Permissions nobody meant to give
@@ -234,7 +237,7 @@ tasks:
 
   - id: script
     title: A backup script with an exit code
-    weight: 6
+    weight: 5
     domain: Essential Commands
     setup:
       - sudo useradd -m -s /bin/bash dev1
@@ -432,7 +435,7 @@ tasks:
 
   - id: timer
     title: A timer instead of cron
-    weight: 7
+    weight: 6
     domain: Operations Deployment
     prompt: |
       `/usr/local/bin/report.sh` writes a disk report. Run it with systemd:
@@ -488,7 +491,7 @@ tasks:
 
   - id: service
     title: The service that won't start
-    weight: 6
+    weight: 5
     domain: Operations Deployment
     setup:
       - sudo systemctl start inventory || true
@@ -576,7 +579,7 @@ tasks:
   - id: nginx
     title: A site and an API behind nginx
     host: web1
-    weight: 6
+    weight: 5
     domain: Networking
     prompt: |
       `web1` runs nginx with the packaged default site. `app1` serves an API on port 8080.
@@ -728,7 +731,7 @@ tasks:
 
   - id: partition
     title: A new disk, mounted by UUID
-    weight: 7
+    weight: 6
     domain: Storage
     prompt: |
       **On `/dev/sdb`, create a GPT partition table and one partition of 2 GiB. Put an ext4 filesystem
@@ -757,7 +760,7 @@ tasks:
 
   - id: lvm
     title: A logical volume that grows
-    weight: 7
+    weight: 6
     domain: Storage
     prompt: |
       1. Make `/dev/sdc` an LVM physical volume in a new volume group `vgdata`, and create a logical
@@ -809,3 +812,37 @@ tasks:
     explain: |
       `mkswap` writes the swap signature, `swapon` uses it now, the fstab line uses it at boot.
       `chmod 600` first: swap may hold copies of any process's memory.
+
+  - id: nfs
+    title: Reports over the network
+    weight: 6
+    domain: Storage
+    prompt: |
+      `mon1` already runs the NFS server.
+
+      1. On `mon1`, export the directory `/srv/reports` **read-only** to the network `10.0.1.0/24`, and to
+         nobody else. The export must still be there after a restart of the service.
+      2. On the workstation, mount it on `/mnt/reports`, now and at every boot. Install what the NFS client
+         needs.
+    validator:
+      checks:
+        - { type: onHost, host: mon1, check: { type: nfsExport, path: /srv/reports, client: 10.0.1.15, access: ro } }
+        - { type: onHost, host: mon1, check: { type: nfsExport, path: /srv/reports, client: 203.0.113.50, access: none } }
+        - { type: mountedFs, target: /mnt/reports, source: 'mon1:/srv/reports', fstype: nfs4 }
+        - { type: bootMount, target: /mnt/reports, source: 'mon1:/srv/reports' }
+        - { type: bootClean }
+    solution:
+      - ssh mon1
+      - echo '/srv/reports 10.0.1.0/24(ro,sync,no_subtree_check)' | sudo tee -a /etc/exports
+      - sudo exportfs -ra
+      - exit
+      - sudo apt-get update > /dev/null
+      - sudo apt-get install -y nfs-common > /dev/null
+      - sudo mkdir -p /mnt/reports
+      - echo 'mon1:/srv/reports /mnt/reports nfs defaults,_netdev 0 0' | sudo tee -a /etc/fstab > /dev/null
+      - sudo mount -a
+      - cat /mnt/reports/2026-10.csv
+    explain: |
+      `/etc/exports` is only read by `exportfs -ra` or when the service starts. `ro` is the default, but
+      write it down so the next person sees that it is meant. `_netdev` makes the boot wait for the network
+      before it mounts the share.

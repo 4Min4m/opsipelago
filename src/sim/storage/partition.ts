@@ -1,6 +1,7 @@
 /** Partition tables: parted (scripted), fdisk -l and fdisk driven from stdin, wipefs, partprobe. */
 import type { CommandContext, CommandDef } from '../shell/types';
-import { device, devices, forgetDevice, inUse, newUuid, partDev, storageOf, syncDev } from './model';
+import { device, devices, forgetDevice, inUse, mdOf, newUuid, partDev, signature, storageOf, syncDev } from './model';
+import { mdUuid } from './raid';
 import type { BlockDisk, Partition, StorageState } from './types';
 
 const TYPE_NAMES = {
@@ -31,7 +32,7 @@ const nextNum = (d: BlockDisk) => {
   for (let n = 1; ; n++) if (!d.parts.some((p) => p.num === n)) return n;
 };
 const overlaps = (d: BlockDisk, start: number, size: number) => d.parts.some((p) => start < p.startMiB + p.sizeMiB && p.startMiB < start + size);
-const partsBusy = (ctx: CommandContext, d: BlockDisk) => d.system || d.parts.some((p) => inUse(ctx.state, partDev(d.name, p.num)));
+const partsBusy = (ctx: CommandContext, d: BlockDisk) => d.system || !!inUse(ctx.state, `/dev/${d.name}`) || d.parts.some((p) => inUse(ctx.state, partDev(d.name, p.num)));
 
 function newTable(st: StorageState, d: BlockDisk, table: 'gpt' | 'dos'): void {
   for (const p of d.parts) forgetDevice(st, partDev(d.name, p.num));
@@ -424,11 +425,13 @@ const SIGS: Record<string, { offset: string; bytes: string }> = {
   xfs: { offset: '0x0', bytes: '58 46 53 42' },
   swap: { offset: '0xff6', bytes: '53 57 41 50 53 50 41 43 45 32' },
   LVM2_member: { offset: '0x218', bytes: '4c 56 4d 32 20 30 30 31' },
+  crypto_LUKS: { offset: '0x0', bytes: '4c 55 4b 53 ba be' },
+  linux_raid_member: { offset: '0x1000', bytes: 'fc 4e 2b a9' },
 };
 
 export const wipefs: CommandDef = {
   name: 'wipefs',
-  summary: 'list (or with -a erase) filesystem, LVM and partition-table signatures',
+  summary: 'list (or with -a erase) filesystem, LVM, LUKS, RAID and partition-table signatures',
   run(ctx) {
     const st = storageOf(ctx.state);
     const all = ctx.args.includes('-a') || ctx.args.includes('--all');
@@ -455,6 +458,8 @@ export const wipefs: CommandDef = {
       const f = st.fs[dev];
       if (f) sigs.push({ type: f.type, uuid: f.uuid, label: f.label ?? '' });
       if (st.pvs[dev]) sigs.push({ type: 'LVM2_member', uuid: st.pvs[dev].uuid, label: '' });
+      const other = f || st.pvs[dev] ? undefined : signature(st, dev);
+      if (other) sigs.push({ type: other, uuid: st.luks?.[dev]?.uuid ?? mdUuid(mdOf(st, dev)?.array.uuid ?? st.mdStale?.[dev]), label: st.luks?.[dev]?.label ?? mdOf(st, dev)?.array.name ?? '' });
       if (dv.kind === 'disk' && dv.disk!.table) sigs.push({ type: dv.disk!.table === 'gpt' ? 'gpt' : 'dos', uuid: dv.disk!.tableId ?? '', label: '' });
       if (!all) {
         if (sigs.length) listing += sigs.map((s) => [dev.slice(5), SIGS[s.type]?.offset ?? '0x200', s.type, s.uuid, s.label]).map((r) => r.join(' ') + '\n').join('');

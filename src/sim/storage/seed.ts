@@ -2,6 +2,9 @@
 import type { SimState } from '../state';
 import { Vfs } from '../vfs/vfs';
 import { newUuid, parseSize, storageOf, syncDev } from './model';
+import { dirname } from '../vfs/path';
+import { CRYPTTAB, DEFAULT_CRYPTTAB } from './luks';
+import { DEFAULT_MDADM_CONF, MDADM_CONF, refreshMdstat } from './raid';
 import type { BlockDisk } from './types';
 
 export function seedStorage(state: SimState, disks: Record<string, string>): void {
@@ -23,5 +26,12 @@ export function seedStorage(state: SimState, disks: Record<string, string>): voi
   if (!vfs.exists('/etc/fstab')) {
     vfs.writeFile('/etc/fstab', `# /etc/fstab: static file system information.\n#\n# Use 'blkid' to print the universally unique identifier for a\n# device; this may be used with UUID= as a more robust way to name devices\n# that works even if disks are added and removed. See fstab(5).\n#\n# <file system>                           <mount point>  <type>  <options>          <dump>  <pass>\nLABEL=cloudimg-rootfs                     /              ext4    discard,errors=remount-ro  0  1\n`);
   }
+  const put = (path: string, text: string) => {
+    vfs.mkdir(dirname(path), { parents: true });
+    if (!vfs.exists(path)) vfs.writeFile(path, text);
+  };
+  put(MDADM_CONF, DEFAULT_MDADM_CONF);
+  put(CRYPTTAB, DEFAULT_CRYPTTAB);
   syncDev(state);
+  refreshMdstat(state);
 }
