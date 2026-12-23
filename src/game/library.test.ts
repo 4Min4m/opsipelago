@@ -1,3 +1,4 @@
+import { TRACK_DESCRIPTIONS } from './trackTexts';
 import { describe, expect, it } from 'vitest';
 import { capstones, examSims, lessons } from '../content';
 import { capstonesOf, examSimsOf } from '../content/catalog';
@@ -15,7 +16,7 @@ const ROLE: Roadmap = {
   title: 'Test role',
   icon: '🧪',
   description: 'borrows lessons',
-  tracks: [{ id: 't', title: 'T', description: '' }],
+  tracks: [{ id: 't', title: 'T' }],
   branches: [
     { id: 'shell', title: 'Shell', icon: '🐧', track: 't', lessons: ['linux-basics', 'files-permissions'] },
     { id: 'theory', title: 'SRE', icon: '📈', track: 't', lessons: ['sre'] },
@@ -32,6 +33,13 @@ describe('lesson library', () => {
 
   it('every real roadmap references existing lessons and shows its whole folder', () => {
     for (const r of ROADMAPS) expect(roadmapProblems(r, lessons), r.id).toEqual([]);
+  });
+
+  it('every track has its description in trackTexts.ts, and nothing else is there (step 188)', () => {
+    const ids = ROADMAPS.flatMap((r) => r.tracks.map((t) => t.id));
+    expect(new Set(ids).size, 'track ids are unique across roadmaps').toBe(ids.length);
+    expect(Object.keys(TRACK_DESCRIPTIONS).sort()).toEqual([...ids].sort());
+    for (const id of ids) expect(TRACK_DESCRIPTIONS[id].length, id).toBeGreaterThan(5);
   });
 
   it('keeps the course order of a folder roadmap', () => {

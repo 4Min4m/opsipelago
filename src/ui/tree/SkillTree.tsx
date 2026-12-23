@@ -1,3 +1,4 @@
+import { TRACK_DESCRIPTIONS } from '../../game/trackTexts';
 import { BranchNode, heartsLeft, nextMissionIndex, NodeStatus, ProgressState, skillTree } from '../../game/progress';
 import { Hearts } from '../lesson/Hearts';
 import { navigate, routePath } from '../router';
@@ -58,7 +59,7 @@ export function SkillTree() {
         return (
           <section key={track.id} className="track">
             <h2 className="track-title">{track.title}</h2>
-            <p className="muted track-desc">{track.description}</p>
+            <p className="muted track-desc">{TRACK_DESCRIPTIONS[track.id]}</p>
             <BranchList branches={branches} progress={progress} />
           </section>
         );

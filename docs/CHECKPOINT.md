@@ -33,7 +33,7 @@ The content round planned on 2026-12-20 and 2026-12-22, done while the launch da
 
 ### 2. Known gaps
 
-- The first-load headroom is about 2 kB: the next path or a large group of lessons needs something moved off the
+- ✅ (step 188: 9 kB of room, 291 kB) The first-load headroom is about 2 kB: the next path or a large group of lessons needs something moved off the
   first load first (candidates: track and roadmap descriptions in `roadmaps.ts`, mission titles in the lesson index).
 - The Junior path follows Base Camp, which has no Git lesson (Git is on two paths only); its guide sends learners to a
   path after the first 90 days.

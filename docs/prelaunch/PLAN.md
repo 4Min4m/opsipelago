@@ -1346,11 +1346,17 @@ Planned after step 187 (Checkpoint 16) from the open rows of `docs/CONTENT_ROADM
 effort. **Friend-test fixes come first** whenever the results arrive: they take the next step number and push the
 rest down. Sizes and **Ask first** as above.
 
-- [ ] **188 · First-load headroom** (S): the first load is 298 of 300 kB, so the next path or group of lessons would
+- [x] **188 · First-load headroom** (S): the first load is 298 of 300 kB, so the next path or group of lessons would
   break the budget. Move what the first render doesn't need off it: track and roadmap descriptions (only the skill tree,
   the path pages and Start here show them) into a chunk of their own, and mission titles out of the lesson index if
   the shell doesn't draw them. Target: at least 8 kB of room, nothing a learner sees changes; `check:bundle`, the e2e
   suite and `npm run bundle-report` before and after.
+  **Done:** 298 → 291 kB (97 → 96 kB gzip), 9 kB of room; nothing a learner sees changed (`docs/CATALOG.md` is
+  byte-for-byte the same). `roadmaps.ts` writes its 47 tracks and 180 branches with two helpers, `t(id, title)` and
+  `b(id, title, icon, track, lessons?)`, instead of object literals (the repeated keys were ~5 kB of the first load),
+  and the track descriptions moved to `src/game/trackTexts.ts`, which only the skill tree (a page loaded on demand)
+  and the catalog script import (~2 kB); `library.test.ts` checks that every track has exactly one description and
+  that track ids are unique. Mission titles stay in the lesson index: the target was met without touching it.
 - [ ] **189 · Git on the Junior path** (S): the three Git lessons (`git-basics`, `git-branching`, `git-remotes`) in
   the Junior path's Month 1, after the shell, with a guide note on pull requests (the orientation lesson's loop).
   Checks that Base Camp doesn't change (the Junior path doesn't count) and that the guide still unlocks in order.
