@@ -98,6 +98,7 @@
 .dq-tone--linux { --dq-c-tone: var(--dq-island-linux); }
 .dq-tone--devsecops { --dq-c-tone: var(--dq-island-devsecops); }
 .dq-tone--dbre { --dq-c-tone: var(--dq-island-dbre); }
+.dq-tone--openshift { --dq-c-tone: var(--dq-island-openshift); }
 .dq-tone--ml { --dq-c-tone: var(--dq-island-ml); }
 .dq-btn--context {
   --dq-c-fill: var(--dq-c-tone);
@@ -382,6 +383,7 @@ button.dq-card { width: 100%; }
 .dq-island--linux { --dq-c-island: var(--dq-island-linux); --dq-c-island-fill: var(--dq-island-linux-fill); }
 .dq-island--devsecops { --dq-c-island: var(--dq-island-devsecops); --dq-c-island-fill: var(--dq-island-devsecops-fill); }
 .dq-island--dbre { --dq-c-island: var(--dq-island-dbre); --dq-c-island-fill: var(--dq-island-dbre-fill); }
+.dq-island--openshift { --dq-c-island: var(--dq-island-openshift); --dq-c-island-fill: var(--dq-island-openshift-fill); }
 .dq-island--ml { --dq-c-island: var(--dq-island-ml); --dq-c-island-fill: var(--dq-island-ml-fill); }
 .dq-hud {
   display: flex;

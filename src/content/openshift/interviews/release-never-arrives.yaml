@@ -1,0 +1,107 @@
+id: release-never-arrives
+title: The release that never arrives
+role: OpenShift engineer
+roadmaps: [openshift, devops]
+minutes: 20
+xp: 150
+summary: The new version was tested and tagged for production, and customers still see the old one. Find out where it stopped.
+opening: |
+  "Our release process is one command: we move the tag `live` in production to the image that was tested. We did that an
+  hour ago for version 2.0, as every week. The site still says 1.0. The only thing that happened since last week is that
+  our security team cleaned up some old permissions. You have administrator rights. Where do you look?"
+prompt: |
+  **Version 2.0 runs in `shop-prod`, and `http://storefront-shop-prod.apps.ocp4.example.com` shows it.**
+
+  - No new build, and no change to the tag: the image is the tested one.
+  - Whatever was missing, give back only that. Projects that have nothing to do with the shop must not get it.
+initialState:
+  openshift: { login: admin }
+  gitHosted:
+    - url: https://github.com/acme/storefront.git
+      message: Storefront 1.0
+      files:
+        package.json: "{\n  \"name\": \"storefront\",\n  \"version\": \"1.0.0\",\n  \"main\": \"server.js\",\n  \"scripts\": { \"start\": \"node server.js\" },\n  \"dependencies\": { \"express\": \"^4.19.0\" }\n}\n"
+        server.js: |
+          const express = require('express');
+          const app = express();
+
+          app.get('/', (req, res) => res.send('storefront 1.0\n'));
+          app.listen(8080, () => console.log('storefront listening on :8080'));
+  setup:
+    - oc new-project shop-prod
+    - oc new-project shop-test
+    - oc new-app nodejs~https://github.com/acme/storefront.git
+    - oc policy add-role-to-user system:image-puller system:serviceaccount:shop-prod:default -n shop-test --rolebinding-name=prod-pulls
+    - sleep 300
+    - oc tag shop-test/storefront:latest shop-prod/storefront:live
+    - oc new-app --name=storefront --image-stream=storefront:live -n shop-prod
+    - oc expose service/storefront -n shop-prod
+    - sleep 300
+    - git clone -q https://github.com/acme/storefront.git /tmp/s && cd /tmp/s && sed -i 's/storefront 1.0/storefront 2.0/' server.js && git commit -qam "Storefront 2.0" && git push -q
+    - cd ~ && rm -rf /tmp/s
+    - oc delete rolebinding prod-pulls -n shop-test
+    - oc start-build storefront -n shop-test
+    - sleep 600
+    - oc tag shop-test/storefront:latest shop-prod/storefront:live
+    - oc project default
+    - sleep 3600
+validator:
+  checks:
+    - { type: routeHttp, url: "http://storefront-shop-prod.apps.ocp4.example.com/", contains: storefront 2.0 }
+    - { type: kubeRollout, name: storefront, namespace: shop-prod }
+    - { type: imageTag, tag: "storefront:live", namespace: shop-prod, sameAs: "shop-test/storefront:latest" }
+    - { type: kubeCanI, as: "system:serviceaccount:shop-prod:default", verb: get, resource: imagestreams/layers, namespace: shop-test, allowed: true }
+  guards:
+    - { type: kubeResource, kind: BuildConfig, name: storefront, namespace: shop-prod, exists: false }
+    - { type: kubeCanI, as: "system:serviceaccount:default:default", verb: get, resource: imagestreams/layers, namespace: shop-test, allowed: false, message: Only shop-prod needs these images. }
+    - { type: kubeCanI, as: "system:serviceaccount:shop-prod:default", verb: delete, resource: imagestreams, namespace: shop-test, allowed: false, message: Production only needs to pull images from shop-test. }
+par: 10
+solution:
+  - oc get pods -n shop-prod
+  - oc get events -n shop-prod | tail -5
+  - oc get rolebindings -n shop-test
+  - oc policy add-role-to-user system:image-puller system:serviceaccount:shop-prod:default -n shop-test
+  - oc rollout restart deployment/storefront -n shop-prod
+  - oc rollout status deployment/storefront -n shop-prod
+  - curl -s http://storefront-shop-prod.apps.ocp4.example.com
+followUps:
+  - kind: single
+    prompt: Customers never saw an error, only the old version. Why?
+    options:
+      - "A rolling update keeps the old pods until new ones are ready, and the new ones never were"
+      - "The router caches pages for an hour"
+      - "Browsers showed an old copy"
+      - "The new version was never tagged"
+    answer: 0
+    explain: "The Deployment noticed the new image and made a new pod. That pod couldn't get its image, so it never became ready, and the old pod stayed. A good safety net, and also the reason why nobody was alarmed."
+  - kind: single
+    prompt: The old version ran for weeks without the permission being used. Why did it only matter now?
+    options:
+      - "Nodes ask for the right when they pull an image. The running pod already had its image"
+      - "Permissions are only checked on release days"
+      - "The old image was public"
+      - "Roles expire after a week"
+    answer: 0
+    explain: "Taking a pull right away breaks nothing that runs. It breaks the next pod: a release, a restart on another node, a second replica. If the node with the old pod had failed, the shop would have been down, and not only out of date."
+  - kind: multi
+    prompt: Which two measures would have told the team within minutes?
+    options:
+      - "The release command waits for `oc rollout status` and fails if it isn't done in time"
+      - "An alert on pods in ImagePullBackOff or on a rollout that makes no progress"
+      - "A bigger quota for shop-prod"
+      - "Moving the tag twice"
+    answers: [0, 1]
+    explain: "Moving a tag only says what should run. A release is finished when it does run, so the process has to wait for that, or something has to watch it."
+rubric:
+  - "Looked at what runs in production before touching anything, and found the pod that waits for its image."
+  - "Read the event, and understood it as a missing right, not as a missing image."
+  - "Connected it with the cleanup, and gave back exactly one right to exactly one service account."
+  - "Checked the result from outside, at the customers' address."
+  - "Explained why customers saw no error, and why that hid the problem."
+  - "Improved the process: the release waits for the rollout, and rights are described in files, so a cleanup shows up in a review."
+debrief: |
+  The role binding `prod-pulls` in `shop-test` looked like something nobody uses, and it was removed. From then on,
+  `shop-prod` couldn't pull images from `shop-test`. The next release was the first to need one.
+
+  Good candidates start in production and walk backwards: route, pods, events, image, right. Very good ones also ask what else
+  the cleanup removed, because the same mistake was probably made in other projects.

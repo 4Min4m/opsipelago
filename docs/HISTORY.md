@@ -6,6 +6,16 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **New career path: OpenShift Engineer**, with an island of its own. Linux, containers and the Kubernetes
+  below OpenShift, then five lessons on OpenShift itself, in the terminal and in the web console. With its own *Start here* (for
+  people who know Kubernetes, for beginners, and for those training for EX280 or EX288).
+- **2026-12-23** · [post] **New project: The shop moves in.** Six stages on one OpenShift cluster: a home for a team, a build from
+  Git, production from the tested image, a careful second version, a vendor's program with special wishes, and a cluster upgrade
+  while the shop is open.
+- **2026-12-23** · [post] **New practice exam: OpenShift administration and apps**, and three practice interviews: nobody can log
+  in, a node pool that says *Degraded*, and a release that never arrives.
+- **2026-12-23** · **The map has room for nine islands**, and on a tablet the open islands no longer spill over their edges. The
+  Platform Engineer path keeps the first two OpenShift lessons; the other three moved to the new path (your progress stays).
 - **2026-12-23** · [post] **Run an OpenShift cluster, not just apps on it**: upgrade the cluster and watch operators and nodes
   follow one by one, install operators from a catalogue, change a file on every node with one object, and see what blocks each
   of them. In the terminal with `oc`, and in the web console: Software Catalog, Installed Operators, Cluster Settings.

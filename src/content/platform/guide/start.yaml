@@ -65,13 +65,7 @@ paths:
       - lesson: ocp-routes
         note: OpenShift, the Kubernetes many large companies run — logging in, projects, and routes instead of an ingress controller.
       - lesson: ocp-scc
-        note: The OpenShift question every team asks first — why a container that works elsewhere won't start here.
-      - lesson: ocp-console
-        note: The same platform in the browser, where many teams spend their day — Topology, forms, and a login for your terminal.
-      - lesson: ocp-builds
-        note: From a Git address to a running app, inside the cluster — builds, image tags as releases, and Tekton pipelines with a real gate.
-      - lesson: ocp-admin
-        note: The other side of the counter — users and groups, operators from the catalogue, node changes, and an upgrade that gets stuck.
+        note: The OpenShift question every team asks first — why a container that works elsewhere won't start here. The rest is on the OpenShift Engineer path.
       - capstone: kube-platform
       - exam: cka
       - lesson: ci-github-actions
@@ -165,13 +159,3 @@ reading:
         url: https://kubernetes.io/docs/concepts/security/multi-tenancy/
       - title: CNCF platforms white paper
         url: https://tag-app-delivery.cncf.io/whitepapers/platforms/
-  - track: pe-openshift
-    before: |
-      OpenShift is Kubernetes with a front desk: people log in, work in their own projects, publish apps through a shared
-      router, and can't run containers as root. If you know Deployments and Services, you need to learn only what is
-      different, and that is what these lessons are about.
-    links:
-      - title: OpenShift — routes
-        url: https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/ingress_and_load_balancing/routes
-      - title: OKD — managing security context constraints
-        url: https://docs.okd.io/4.22/authentication/managing-security-context-constraints.html

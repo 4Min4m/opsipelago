@@ -240,7 +240,7 @@ missions:
          `/etc/hosts` **on worker-1**.
       4. Wait until the operator reports the node, and write the name of the changed node to `~/changed.txt`.
 
-      You can also install operators in the web console: 🌐 Browser → OpenShift → Ecosystem → Software Catalog.
+      You can also install operators in the web console: *Ecosystem → Software Catalog*.
     initialState:
       openshift: { login: admin }
       files:

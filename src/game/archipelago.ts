@@ -7,10 +7,10 @@ import { ROADMAPS, Roadmap, RoadmapId } from './roadmaps';
 import type { LessonMeta } from './types';
 
 /** A lesson is on Base Camp when at least this many career paths show it. */
-export const BASE_CAMP_SHARED_BY = 4;
+export const BASE_CAMP_SHARED_BY = 5;
 
 export type IslandId = 'basecamp' | RoadmapId;
-export type IslandTone = 'basecamp' | 'devops' | 'cloud' | 'sre' | 'platform' | 'linux' | 'devsecops' | 'dbre' | 'ml';
+export type IslandTone = 'basecamp' | 'devops' | 'cloud' | 'sre' | 'platform' | 'linux' | 'devsecops' | 'dbre' | 'openshift' | 'ml';
 export type WaypointState = 'locked' | 'available' | 'in-progress' | 'done';
 export type IslandState = 'fog' | 'available' | 'exploring' | 'summit';
 
@@ -23,10 +23,11 @@ export const ISLAND_NAMES: Record<IslandId, string> = {
   linux: 'Linux Isle',
   devsecops: 'DevSecOps Isle',
   dbre: 'Database Isle',
+  openshift: 'OpenShift Isle',
   'ml-engineer': 'ML Isle',
   junior: 'Base Camp',
 };
-export const ISLAND_TONES: Record<IslandId, IslandTone> = { basecamp: 'basecamp', devops: 'devops', sre: 'sre', platform: 'platform', cloud: 'cloud', linux: 'linux', devsecops: 'devsecops', dbre: 'dbre', 'ml-engineer': 'ml', junior: 'basecamp' };
+export const ISLAND_TONES: Record<IslandId, IslandTone> = { basecamp: 'basecamp', devops: 'devops', sre: 'sre', platform: 'platform', cloud: 'cloud', linux: 'linux', devsecops: 'devsecops', dbre: 'dbre', openshift: 'openshift', 'ml-engineer': 'ml', junior: 'basecamp' };
 
 export interface Waypoint {
   lessonId: string;

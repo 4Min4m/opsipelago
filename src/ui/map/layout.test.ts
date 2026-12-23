@@ -21,7 +21,7 @@ describe('archipelago layout (step 124b)', () => {
   });
 
   it('centres are in sea units; the lower islands open popovers upwards', () => {
-    expect(centre({ left: 0, top: 0, width: 100, height: 100, shape: 1 })).toEqual({ x: 440, y: 300 });
+    expect(centre({ left: 0, top: 0, width: 100, height: 100, shape: 1 })).toEqual({ x: 440, y: 360 });
     expect(isLow(ISLAND_PLACES.devops)).toBe(false);
     expect(isLow(ISLAND_PLACES.cloud)).toBe(true);
   });

@@ -14,10 +14,11 @@ const finish = (p: ProgressState, ...ids: string[]): ProgressState => {
 };
 
 describe('the archipelago (D2)', () => {
-  it('Base Camp is the lessons at least four paths share; no Base Camp lesson is repeated on an island', () => {
+  it('Base Camp is the lessons at least five paths share; no Base Camp lesson is repeated on an island', () => {
     // Step 163: the Linux path made networking, performance and bash-scripting shared by four paths.
     // Step 167: the DevSecOps path made the first five Kubernetes lessons, AWS fundamentals, observability and security shared by four.
     // Step 179: the Database Reliability path made incident-response shared by four.
+    // Step 214: with OpenShift there are nine islands, and the threshold went from four to five, so Base Camp stayed the same.
     // Step 187: the orientation lesson first-job is on every infrastructure path; the Junior path doesn't count.
     expect(baseCampIds(of)).toEqual([
       'first-job', 'foundations', 'networking', 'system-design', 'linux-basics', 'files-permissions', 'processes', 'text-processing', 'systemd', 'network-tools', 'performance', 'bash-scripting', 'docker-basics',

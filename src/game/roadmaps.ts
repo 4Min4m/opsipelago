@@ -6,7 +6,7 @@
  * lessons instead of copying them. Progress is shared by every role (`src/game/library.ts`).
  */
 
-export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'linux' | 'devsecops' | 'dbre' | 'ml-engineer' | 'junior';
+export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'linux' | 'devsecops' | 'dbre' | 'openshift' | 'ml-engineer' | 'junior';
 
 export interface Track {
   id: string;
@@ -236,7 +236,6 @@ const PLATFORM: Roadmap = {
     t('pe-delivery', 'Delivery & GitOps'),
     t('pe-infra', 'Infrastructure & self-service'),
     t('pe-paved', 'Platform engineering'),
-    t('pe-openshift', 'OpenShift'),
   ],
   branches: [
     b('pe-concepts', 'Core Concepts & Design', '🧭', 'pe-theory', ['first-job', 'foundations', 'system-design']),
@@ -254,11 +253,7 @@ const PLATFORM: Roadmap = {
     b('pe-tenancy', 'Multi-Tenancy', '🏘️', 'pe-paved', ['pe-tenancy']),
     b('pe-golden-paths', 'Golden Paths & Guardrails', '🛤️', 'pe-paved', ['pe-golden-paths']),
     b('pe-policy', 'Policy as Code (Kyverno)', '📏', 'pe-paved', ['policy-as-code']),
-    b('ocp-routes', 'Projects, Apps & Routes', '🚪', 'pe-openshift', ['ocp-routes']),
-    b('ocp-scc', 'Security Context Constraints', '🧱', 'pe-openshift', ['ocp-scc']),
-    b('ocp-console', 'The Web Console', '🧩', 'pe-openshift', ['ocp-console']),
-    b('ocp-builds', 'Builds & Pipelines', '🔨', 'pe-openshift', ['ocp-builds']),
-    b('ocp-admin', 'Users, Operators & Upgrades', '🧭', 'pe-openshift', ['ocp-admin']),
+    b('pe-openshift', 'OpenShift: First Steps', '🧩', 'pe-k8s', ['ocp-routes', 'ocp-scc']),
   ],
   capstones: ['kube-platform', 'ship-the-shop'],
   exams: ['cka', 'terraform'],
@@ -413,6 +408,43 @@ const DBRE: Roadmap = {
 };
 
 /**
+ * OpenShift Engineer (step 214): Linux, containers and the Kubernetes below OpenShift, then its own lessons in
+ * `src/content/openshift/` (apps and routes, security context constraints, the web console, builds and pipelines, running
+ * the cluster) and operations, with its own project, practice exam and interviews.
+ */
+const OPENSHIFT: Roadmap = {
+  id: 'openshift',
+  title: 'OpenShift Engineer',
+  icon: '🧩',
+  description: 'The Kubernetes many large companies run: projects, routes and stricter security, the web console, builds and pipelines, then users, operators and cluster upgrades.',
+  tracks: [
+    t('ocp-theory', 'Theory & interviews'),
+    t('ocp-linux', 'Linux & containers'),
+    t('ocp-k8s', 'Kubernetes below OpenShift'),
+    t('ocp-apps', 'Apps on OpenShift'),
+    t('ocp-cluster', 'Running the cluster'),
+  ],
+  branches: [
+    b('ocp-concepts', 'Core Concepts', '🧭', 'ocp-theory', ['first-job', 'foundations', 'networking', 'system-design']),
+    b('ocp-shell', 'The Shell', '📁', 'ocp-linux', ['linux-basics', 'files-permissions', 'processes', 'text-processing']),
+    b('ocp-services', 'Services & Networks', '🛠️', 'ocp-linux', ['systemd', 'network-tools']),
+    b('ocp-git', 'Git', '🌿', 'ocp-linux', ['git-basics', 'git-branching', 'git-remotes']),
+    b('ocp-containers', 'Containers', '📦', 'ocp-linux', ['docker-basics', 'images-dockerfile']),
+    b('ocp-workloads', 'Workloads', '🎛️', 'ocp-k8s', ['k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting']),
+    b('ocp-sharing', 'Storage, Quotas & Access', '⚖️', 'ocp-k8s', ['k8s-storage', 'k8s-scheduling', 'k8s-quotas', 'k8s-ingress-netpol', 'k8s-rbac-helm', 'kustomize']),
+    b('ocp-routes', 'Projects, Apps & Routes', '🚪', 'ocp-apps', ['ocp-routes']),
+    b('ocp-scc', 'Security Context Constraints', '🧱', 'ocp-apps', ['ocp-scc']),
+    b('ocp-console', 'The Web Console', '🧩', 'ocp-apps', ['ocp-console']),
+    b('ocp-builds', 'Builds & Pipelines', '🔨', 'ocp-apps', ['ocp-builds']),
+    b('ocp-admin', 'Users, Operators & Upgrades', '🧭', 'ocp-cluster', ['ocp-admin']),
+    b('ocp-operations', 'Observability, Security & Incidents', '📈', 'ocp-cluster', ['observability', 'security', 'incident-response']),
+  ],
+  capstones: ['kube-platform'],
+  exams: ['cka'],
+  examSims: ['cka-sim'],
+};
+
+/**
  * Junior / career changer (step 187, CONTENT_ROADMAP 1.4): the first 90 days in a first ops job. Base Camp's lessons in
  * a gentler order (theory before the hands-on lessons that use it, the deeper Kubernetes lessons last) and one
  * orientation lesson of its own in `src/content/junior/` (how a team ships, tickets, asking for help, on-call
@@ -446,7 +478,7 @@ const JUNIOR: Roadmap = {
   exams: ['lfcs'],
 };
 
-export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, LINUX, DEVSECOPS, DBRE, ML_ENGINEER, JUNIOR];
+export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, LINUX, DEVSECOPS, DBRE, OPENSHIFT, ML_ENGINEER, JUNIOR];
 export const DEFAULT_ROADMAP: RoadmapId = 'devops';
 
 export function findRoadmap(id: string | undefined): Roadmap {

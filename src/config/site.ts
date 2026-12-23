@@ -109,6 +109,7 @@ export const EXAM_NOTICE =
 const EXAM_TRADEMARKS: { names: string[]; owner: string }[] = [
   { names: ['LFCS', 'CKA', 'CKAD', 'CKS'], owner: 'The Linux Foundation' },
   { names: ['Terraform Associate', 'Terraform'], owner: 'HashiCorp, Inc.' },
+  { names: ['OpenShift'], owner: 'Red Hat, Inc.' },
   { names: ['AWS'], owner: 'Amazon.com, Inc. or its affiliates' },
 ];
 

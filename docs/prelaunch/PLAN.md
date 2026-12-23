@@ -1598,8 +1598,13 @@ exists, the finished lessons show under Platform Engineer.
   `clusterVersion`, `machineConfigPool`, `operatorInstalled`, `nodeFile`. Fixed on the way: `kubectl patch node` works; a console
   page starts at its top after a click far down in the menu. Not simulated, and says so: `oc adm upgrade recommend`,
   `accept` and `rollback`, other identity providers. L.
-- [ ] **214 · The path**: its own island (the eight places around Base Camp are taken: the map needs a new layout), Start
-  here, a project, a practice exam, three interviews. L.
+- [x] **214 · The OpenShift Engineer path** (2026-12-23): the roadmap `openshift` with 32 lessons (27 borrowed; the five `ocp-*`
+  lessons moved to `src/content/openshift/`, Platform keeps the first two). Island OpenShift Isle in olive: the sea map is
+  taller (880:720, 880:900 on a tablet) and holds four islands on its right edge; Base Camp's threshold went from four paths to
+  five, so Base Camp and the Junior path stayed the same. "Start here" with three routes, the project `moving-in` (six stages), the
+  practice exam `openshift-practice` (6 tasks from four terminal lessons, 8 questions from all five), the interviews
+  `nobody-logs-in`, `pool-degraded` and `release-never-arrives`. GitOps is not on the path: OpenShift GitOps isn't simulated, and
+  the Argo CD lesson needs three CI/CD lessons before it. L.
 - [ ] **215 · Exam simulator** in the style of EX280. L.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and

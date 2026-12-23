@@ -1,0 +1,104 @@
+id: pool-degraded
+title: The pool that says Degraded
+role: OpenShift engineer
+roadmaps: [openshift, platform]
+minutes: 20
+xp: 160
+summary: A monitoring alert says the worker pool is degraded, and all apps are fine. Find the difference, and make the nodes equal again.
+opening: |
+  "We got an alert during the night: the machine config pool `worker` is degraded. All the applications run, so nobody
+  is in a hurry. But tomorrow evening we want to upgrade the cluster, and I'm told that won't work like this. What
+  happened, and how do you get the pool healthy?"
+prompt: |
+  **Bring the pool `worker` back to healthy: up to date, not degraded, not paused.**
+
+  - Both workers have the time configuration that the MachineConfig `99-worker-chrony` declares.
+  - Don't change or delete that MachineConfig: it is right.
+  - Write the name of the node that was different to `~/node.txt`.
+initialState:
+  openshift: { login: admin }
+  files:
+    /tmp/chrony.yaml: |
+      apiVersion: machineconfiguration.openshift.io/v1
+      kind: MachineConfig
+      metadata:
+        name: 99-worker-chrony
+        labels:
+          machineconfiguration.openshift.io/role: worker
+      spec:
+        config:
+          ignition:
+            version: 3.4.0
+          storage:
+            files:
+              - path: /etc/chrony.conf
+                mode: 0644
+                overwrite: true
+                contents:
+                  source: data:,server%20ntp.corp.example.com%20iburst%0Adriftfile%20%2Fvar%2Flib%2Fchrony%2Fdrift%0Amakestep%201.0%203%0Artcsync%0A
+  setup:
+    - oc apply -f /tmp/chrony.yaml
+    - rm /tmp/chrony.yaml
+    - sleep 2400
+    - oc debug node/worker-1 -- chroot /host sh -c 'echo "server 10.0.9.9 iburst" >> /etc/chrony.conf' >/dev/null 2>&1
+    - sleep 21600
+validator:
+  checks:
+    - { type: machineConfigPool, name: worker, updated: true, paused: false }
+    - { type: kubeResource, kind: MachineConfigPool, name: worker, path: status.degradedMachineCount, equals: "0" }
+    - { type: nodeFile, pool: worker, path: /etc/chrony.conf, contains: ntp.corp.example.com }
+    - { type: fileContains, path: /home/student/node.txt, text: worker-1 }
+  guards:
+    - { type: kubeResource, kind: MachineConfig, name: 99-worker-chrony }
+par: 11
+solution:
+  - oc get machineconfigpools
+  - oc describe machineconfigpool worker | grep -i "node worker"
+  - echo worker-1 > ~/node.txt
+  - oc debug node/worker-1 -- chroot /host cat /etc/chrony.conf 2>/dev/null
+  - oc debug node/worker-0 -- chroot /host cat /etc/chrony.conf 2>/dev/null
+  - oc debug node/worker-1 -- chroot /host sed -i '/10.0.9.9/d' /etc/chrony.conf 2>/dev/null
+  - sleep 120
+  - oc get machineconfigpools
+followUps:
+  - kind: single
+    prompt: Why does OpenShift stop and report a difference in one file, instead of overwriting it?
+    options:
+      - "It can't know whether the change was a mistake or an urgent repair, so a person decides"
+      - "It has no right to write files on nodes"
+      - "The file is locked by the time service"
+      - "It only checks files once, at installation"
+    answer: 0
+    explain: "The Machine Config Operator owns the declared files and could write them. But a change on a node that nobody declared is a sign of something it doesn't understand. Overwriting could undo an emergency fix, so it stops at that node and says which file."
+  - kind: single
+    prompt: Suppose 10.0.9.9 really is a second time server that all workers should use. How do you do it right?
+    options:
+      - "Change the MachineConfig, so that every worker gets it, also those added later"
+      - "Add the line by hand on every worker"
+      - "Pause the pool, so that nothing complains"
+      - "Add the line only on nodes with a wrong clock"
+    answer: 0
+    explain: "The configuration of a node lives in the cluster, not on the node. Edit the MachineConfig, and the operator rolls it out, one node at a time, with a restart. New workers get it at their first start."
+  - kind: single
+    prompt: Why would the upgrade tomorrow fail with this pool?
+    options:
+      - "The upgrade gives the nodes a new configuration, and a degraded node doesn't accept one"
+      - "Upgrades need the exact same time on all nodes"
+      - "A degraded pool deletes its nodes during an upgrade"
+      - "It wouldn't: only the control plane counts"
+    answer: 0
+    explain: "The last part of an upgrade is a new machine configuration for every pool, with the new operating system. The operator first checks that a node is where it should be. A node that isn't stays as it is, and holds up its pool."
+rubric:
+  - "Started with the pool's conditions, and read which node and which file they name."
+  - "Compared the node with its neighbour or with the MachineConfig, instead of guessing."
+  - "Asked, or at least wondered aloud, who made the change and why, before removing it."
+  - "Restored the declared content on that one node, and waited until the pool was healthy."
+  - "Did not pause the pool, delete the MachineConfig or reinstall the node."
+  - "Named the lasting answer: changes to nodes go through a MachineConfig, ideally one that lives in Git."
+debrief: |
+  Somebody had added a second time server on `worker-1` by hand. The file is declared by `99-worker-chrony`, so the
+  operator compared, found a difference and reported it: *unexpected on-disk state*. Applications don't notice, but the pool
+  can't take any new configuration, and an upgrade is exactly that.
+
+  The strong answer has two halves. The small one is the repair. The big one is the question: was the extra line a mistake,
+  or did it solve a problem that somebody should have reported?

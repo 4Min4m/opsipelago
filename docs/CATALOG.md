@@ -20,16 +20,16 @@ Everything the app contains and simulates, listed from the source itself. For ho
 
 | What | Count |
 |---|---|
-| Roadmaps (career paths) | 9 |
+| Roadmaps (career paths) | 10 |
 | Lessons in the shared library | 117 |
 | Guided missions | 320 |
 | Free missions | 70 |
 | Boss fights | 96 |
 | Knowledge checks (quizzes) | 127 |
-| Capstone projects | 9 (49 stages) |
-| Practice exams | 10 |
+| Capstone projects | 10 (55 stages) |
+| Practice exams | 11 |
 | Exam simulators | 6 (94 tasks) |
-| Practice interviews | 21 |
+| Practice interviews | 24 |
 | Terminal commands | 259 |
 | Kubernetes kinds | 88 |
 | Terraform resource types | 62 |
@@ -228,7 +228,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-47 lessons (7 from its own folder, 40 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
+44 lessons (2 from its own folder, 42 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -267,6 +267,8 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🔐 Kubernetes in the browser (Headlamp) | `headlamp-ui` | 4 guided, 1 boss, 1 quiz |
 | 🔐 Kustomize | `kustomize` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔐 Workload security | `k8s-security` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🧩 OpenShift: projects, apps and routes | `ocp-routes` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🧩 OpenShift: why won't my container start here? | `ocp-scc` | 3 guided, 1 free, 1 boss, 1 quiz |
 
 **Delivery & GitOps** — From a commit to a running service
 
@@ -301,16 +303,6 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🏘️ Multi-tenancy — onboard a team onto a shared cluster | `pe-tenancy` | 4 guided, 1 boss, 1 quiz |
 | 🛤️ Golden paths and guardrails | `pe-golden-paths` | 4 guided, 1 boss, 1 quiz |
 | 📏 Policy as code (Kyverno) | `policy-as-code` | 3 guided, 1 free, 1 boss, 1 quiz |
-
-**OpenShift** — Red Hat's Kubernetes: projects, routes, stricter security and running the cluster
-
-| Lesson | Id | Missions |
-|---|---|---|
-| 🚪 OpenShift: projects, apps and routes | `ocp-routes` | 4 guided, 1 free, 1 boss, 1 quiz |
-| 🧱 OpenShift: why won't my container start here? | `ocp-scc` | 3 guided, 1 free, 1 boss, 1 quiz |
-| 🧩 OpenShift: the web console | `ocp-console` | 3 guided, 1 free, 1 boss, 1 quiz |
-| 🔨 OpenShift: builds, image streams and pipelines | `ocp-builds` | 4 guided, 1 free, 1 boss, 1 quiz |
-| 🧭 OpenShift: users, operators, nodes and upgrades | `ocp-admin` | 2 guided, 2 free, 1 boss, 1 quiz |
 
 ### ☁️ Cloud Engineer (`cloud`)
 
@@ -556,6 +548,69 @@ Databases that stay up: the servers they run on, PostgreSQL operations, replicat
 | 📟 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 📟 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
 
+### 🧩 OpenShift Engineer (`openshift`)
+
+The Kubernetes many large companies run: projects, routes and stricter security, the web console, builds and pipelines, then users, operators and cluster upgrades.
+
+32 lessons (5 from its own folder, 27 borrowed from the shared library). Projects: `moving-in`, `kube-platform`. Practice exams: `openshift-practice`, `cka`. Exam simulators: `cka-sim`.
+
+**Theory & interviews** — Knowledge checks on operations, networks and design. Open any time.
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
+| 🧭 Core concepts & culture | `foundations` | 3 quiz |
+| 🧭 Networking fundamentals | `networking` | 5 quiz |
+| 🧭 System design interviews | `system-design` | 4 quiz |
+
+**Linux & containers** — The shell, services, Git and images: what every pod is made of
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📁 Finding your way around | `linux-basics` | 2 guided |
+| 📁 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
+| 📁 Processes & signals | `processes` | 1 guided, 1 free |
+| 📁 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
+| 🛠️ Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🛠️ Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
+| 🌿 Git fundamentals | `git-basics` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🌿 Branching & merging | `git-branching` | 4 guided, 1 boss, 1 quiz |
+| 🌿 Remotes & teamwork | `git-remotes` | 4 guided, 1 boss, 1 quiz |
+| 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Building images | `images-dockerfile` | 1 guided, 1 free |
+
+**Kubernetes below OpenShift** — OpenShift is Kubernetes: workloads, storage, quotas and access come first
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🎛️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
+| 🎛️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| ⚖️ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
+| ⚖️ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
+| ⚖️ Quotas & limits | `k8s-quotas` | 3 guided, 1 free, 1 boss, 1 quiz |
+| ⚖️ Ingress & network policies | `k8s-ingress-netpol` | 3 guided, 1 boss, 1 quiz |
+| ⚖️ RBAC & Helm | `k8s-rbac-helm` | 3 guided, 1 boss, 1 quiz |
+| ⚖️ Kustomize | `kustomize` | 3 guided, 1 free, 1 boss, 1 quiz |
+
+**Apps on OpenShift** — Projects, routes, security constraints, the web console, builds and pipelines
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🚪 OpenShift: projects, apps and routes | `ocp-routes` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🧱 OpenShift: why won't my container start here? | `ocp-scc` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🧩 OpenShift: the web console | `ocp-console` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🔨 OpenShift: builds, image streams and pipelines | `ocp-builds` | 4 guided, 1 free, 1 boss, 1 quiz |
+
+**Running the cluster** — Users, operators, nodes and upgrades, then monitoring, security and incidents
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🧭 OpenShift: users, operators, nodes and upgrades | `ocp-admin` | 2 guided, 2 free, 1 boss, 1 quiz |
+| 📈 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📈 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 📈 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
+
 ### 🧠 ML Engineer (`ml-engineer`)
 
 Python and data foundations, classical machine learning, deep learning concepts, MLOps and LLM applications.
@@ -674,6 +729,7 @@ Multi-stage projects on one machine that keeps its state between stages.
 | Ship the shop | `ship-the-shop` | devops | Build the image → Publish it from CI → Terraform the infrastructure → Deploy with Argo CD → Add an alert → Survive the incident |
 | Breach week | `breach-week` | devsecops | Monday: something is reading passwords → Tuesday: replace what it took → Wednesday: how did they get in? → Thursday: only what the pipeline built → Friday morning: catch it on the first try → Friday afternoon: the report |
 | Train, ship and watch a model | `mlops` | ml-engineer | Two experiments, both tracked → Crown a champion → Serve the champion → A page when the inputs drift → Retrain, promote, redeploy |
+| The shop moves in | `moving-in` | openshift | A home for the team → From Git to a first page → Production, from the same image → One customer in ten → The vendor's program → A new cluster under an open shop |
 | A week on call | `incident-week` | sre | Monday: the alert that cried wolf → Tuesday: the slow product page → Wednesday: the release that broke the catalog → Thursday: the budget is burning and nobody is paged → Friday: write it down |
 
 ### Practice exams
@@ -692,6 +748,7 @@ Timed, no hints, tasks drawn from the lessons of the listed branches.
 | Platform engineering | `platform-practice` | hands-on platform engineering interviews | 6 | 45 | 66% |
 | Observability | `observability` | hands-on observability interviews | 5 | 45 | 66% |
 | Databases | `databases` | hands-on database reliability interviews | 5 | 45 | 66% |
+| OpenShift administration and apps | `openshift-practice` | EX280 and EX288, OpenShift | 6 | 60 | 70% |
 
 ### Exam simulators
 
@@ -733,6 +790,9 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 | A team can't deploy | `team-cant-deploy` | Platform engineer | platform, devops | 20 | 3 |
 | An unsigned image in production | `unsigned-image` | DevSecOps engineer | devops, platform, sre, devsecops | 25 | 3 |
 | The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud, junior | 20 | 3 |
+| Nobody can log in | `nobody-logs-in` | OpenShift engineer | openshift, platform | 20 | 3 |
+| The pool that says Degraded | `pool-degraded` | OpenShift engineer | openshift, platform | 20 | 3 |
+| The release that never arrives | `release-never-arrives` | OpenShift engineer | openshift, devops | 20 | 3 |
 
 ## 4. Commands
 

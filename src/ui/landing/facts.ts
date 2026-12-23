@@ -38,6 +38,7 @@ const CHIPS: Record<RoadmapId, [name: string, tone: string]> = {
   linux: ['Linux', 'linux'],
   devsecops: ['DevSecOps', 'devsecops'],
   dbre: ['Databases', 'dbre'],
+  openshift: ['OpenShift', 'openshift'],
   junior: ['Junior', 'basecamp'],
 };
 

@@ -39,10 +39,10 @@ describe('lesson catalog', () => {
       // ML Engineer roadmap
       'python-basics', 'experiment-tracking', 'data-versioning', 'model-monitoring',
       'numpy', 'pandas', 'statistics', 'ml-concepts', 'sklearn-models', 'model-evaluation', 'feature-engineering', 'neural-networks', 'model-serving', 'llm-basics', 'experiment-tracking-ui',
+      // OpenShift Engineer roadmap: its own lessons (step 214; they were in the Platform folder)
+      'ocp-routes', 'ocp-scc', 'ocp-console', 'ocp-builds', 'ocp-admin',
       // Platform Engineer roadmap: its own lessons (it borrows the rest from the DevOps folder)
       'pe-tenancy', 'pe-golden-paths',
-      // OpenShift (steps 210–215): shown under Platform until its own path opens
-      'ocp-routes', 'ocp-scc', 'ocp-console', 'ocp-builds', 'ocp-admin',
       // SRE roadmap: its own lessons (it borrows the rest from the DevOps folder)
       'slo-error-budgets', 'sre-oncall', 'sre-tracing',
     ]);

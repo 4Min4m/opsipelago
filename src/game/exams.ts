@@ -164,6 +164,19 @@ export const EXAMS: ExamDef[] = [
     passPercent: 66,
     xp: 220,
   },
+  {
+    id: 'openshift-practice',
+    roadmap: 'openshift',
+    title: 'OpenShift administration and apps',
+    modelledOn: 'EX280 and EX288, OpenShift',
+    description: 'Projects, routes and TLS, security context constraints, builds, image promotion and pipelines, users, operators, node configuration and cluster upgrades. Hands-on tasks and multiple-choice questions (EX280 and EX288 have only hands-on tasks).',
+    branches: ['ocp-routes', 'ocp-scc', 'ocp-console', 'ocp-builds', 'ocp-admin'],
+    tasks: 6,
+    questions: 8,
+    minutes: 60,
+    passPercent: 70,
+    xp: 240,
+  },
 ];
 
 /**

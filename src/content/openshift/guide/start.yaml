@@ -1,0 +1,177 @@
+title: Start here
+intro: |
+  OpenShift is Red Hat's Kubernetes for companies: the same pods and Deployments underneath, with a login, projects,
+  routes, stricter security, a build system, a big web console and a managed way to upgrade the whole cluster on top.
+  Banks, governments and hospitals like it for those reasons, and so it keeps turning up in job adverts for platform and DevOps
+  engineers.
+
+  This path starts with Linux and containers, goes through the Kubernetes you need, and then stays on OpenShift: apps,
+  security, the web console, builds and pipelines, and running the cluster itself.
+
+  **Progress is shared** between paths: every lesson you finished elsewhere is already done here. The cluster is simulated
+  (version 4.22) and lives in your browser; there is nothing to install and nothing to pay.
+howItWorks: |
+  1. **Theory** opens each lesson; **📖 Learn the topic** explains it from scratch with a worked example, and
+     **📚 Further reading** links to the official documentation.
+  2. **Guided missions** state the goal and offer **hints** (each costs a little XP).
+  3. **Free missions and boss fights** only state the goal: a route without pods, a refused program, an upgrade that
+     stopped. Look before you change anything.
+  4. **`oc` or the console, as you like.** Most missions can be solved both ways: 🌐 Browser → OpenShift opens the web
+     console of the same cluster. The mission says who you are logged in as.
+  5. **Check** tells you which goal is still unmet; the simulator also checks after every command.
+  6. **Hearts:** three per lesson. **Stuck?** The walkthrough appears after the last hint or two failed checks.
+  7. **Free play:** Sandbox → OpenShift is a cluster of your own, where you can break things.
+
+  Your progress lives in this browser only: **Profile → Export** now and then.
+paths:
+  - id: openshift-from-zero
+    title: From zero to OpenShift
+    icon: 🌱
+    goal: You are new to this work and want to run applications on OpenShift.
+    summary: |
+      The whole path in a calm order: how a team works, the shell, services, containers, Kubernetes, and then OpenShift, with
+      monitoring and incident work at the end. Count on a few months of evenings.
+    steps:
+      - lesson: first-job
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: foundations
+      - lesson: networking
+      - lesson: systemd
+      - lesson: network-tools
+      - lesson: docker-basics
+      - lesson: images-dockerfile
+        note: A good image for OpenShift doesn't need root. You will see why in the lesson about SCCs.
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: ocp-routes
+      - lesson: ocp-scc
+      - lesson: ocp-console
+      - lesson: k8s-storage
+      - lesson: k8s-scheduling
+      - lesson: k8s-quotas
+      - lesson: git-basics
+      - lesson: git-branching
+      - lesson: git-remotes
+        note: The next lesson builds straight from a repository.
+      - lesson: ocp-builds
+      - lesson: k8s-ingress-netpol
+      - lesson: k8s-rbac-helm
+        note: Roles work the same on OpenShift. `oc policy` and `oc adm policy` are short ways to write them.
+      - lesson: kustomize
+      - capstone: kube-platform
+        note: One project on plain Kubernetes first. It shows how much of OpenShift you already know.
+      - lesson: ocp-admin
+      - capstone: moving-in
+      - lesson: observability
+      - lesson: security
+      - lesson: incident-response
+      - lesson: system-design
+      - exam: openshift-practice
+      - exam: cka
+        note: The Kubernetes side, for those who want both.
+      - examSim: cka-sim
+  - id: kube-to-openshift
+    title: I know Kubernetes, show me OpenShift
+    icon: 🧩
+    goal: You have worked with kubectl and need OpenShift for a job or an interview.
+    summary: |
+      Three Kubernetes lessons to warm up (skip through them if they are easy), then all five OpenShift lessons, the
+      project and the practice exam.
+    steps:
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+        note: The first lessons only open the way. If you know the shell, they take minutes.
+      - lesson: text-processing
+      - lesson: docker-basics
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: ocp-routes
+        note: "`oc`, projects, `new-app`, and the address every app gets."
+      - lesson: ocp-scc
+        note: The first surprise for everybody who comes from Kubernetes. Your image worked there, and not here.
+      - lesson: ocp-console
+      - lesson: ocp-builds
+      - lesson: ocp-admin
+      - capstone: moving-in
+      - exam: openshift-practice
+  - id: exam-training
+    title: Training for EX280 or EX288
+    icon: 🎓
+    goal: You have booked, or want to book, one of Red Hat's OpenShift exams.
+    summary: |
+      EX280 is about running the cluster, EX288 about building and shipping applications. Both are practical: a live
+      cluster, a list of tasks, no multiple choice. This route covers what they share with this path. It is practice, not
+      an official course, so read the current exam objectives as well.
+    steps:
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+      - lesson: docker-basics
+      - lesson: images-dockerfile
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: k8s-storage
+      - lesson: k8s-scheduling
+      - lesson: k8s-quotas
+        note: Quotas and limit ranges are EX280 topics, and exactly the same objects.
+      - lesson: k8s-ingress-netpol
+        note: Network policies are asked too.
+      - lesson: k8s-rbac-helm
+      - lesson: kustomize
+      - lesson: ocp-routes
+      - lesson: ocp-scc
+      - lesson: ocp-console
+      - lesson: ocp-admin
+        note: "The core of EX280: users and groups, operators, upgrades."
+      - lesson: ocp-builds
+        note: "The core of EX288: builds, image streams, pipelines."
+      - capstone: moving-in
+      - exam: openshift-practice
+        note: Do it again a week later. The tasks are drawn anew each time.
+reading:
+  - track: ocp-theory
+    before: |
+      How teams ship software and run it afterwards. Short lessons, mostly questions, for any quiet moment.
+    links:
+      - title: Google SRE book (free online)
+        url: https://sre.google/sre-book/table-of-contents/
+  - track: ocp-linux
+    before: |
+      A pod is a Linux process with walls around it. Users, permissions, ports and logs mean the same inside, and most
+      "OpenShift problems" with an image are Linux permission problems.
+    links:
+      - title: The Linux Command Line (free book)
+        url: https://linuxcommand.org/tlcl.php
+  - track: ocp-k8s
+    before: |
+      Everything here works on OpenShift too, word for word. If you can say why a pod doesn't start, you know half of the
+      job.
+    links:
+      - title: Kubernetes — concepts
+        url: https://kubernetes.io/docs/concepts/
+  - track: ocp-apps
+    before: |
+      What OpenShift adds for people who ship applications. Keep the console open next to the terminal: seeing the same
+      object in both is the fastest way to learn either.
+    links:
+      - title: OpenShift — building applications, projects
+        url: https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/building_applications/projects
+      - title: Red Hat — EX288, the exam for application developers
+        url: https://www.redhat.com/en/services/training/ex288-red-hat-certified-openshift-application-developer-exam
+  - track: ocp-cluster
+    before: |
+      The other side: who may log in, which operators run, and how a cluster gets a new version while people use it. After
+      that, how to see trouble coming and how to act when it's there.
+    links:
+      - title: OpenShift — preparing to update a cluster
+        url: https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/updating_clusters/preparing-to-update-a-cluster
+      - title: Red Hat — EX280, the exam for administrators
+        url: https://www.redhat.com/en/services/training/red-hat-certified-openshift-administrator-exam

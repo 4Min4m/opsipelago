@@ -96,6 +96,21 @@ describe('practice exams', () => {
     for (const t of pool) expect(scoreTask(t, missionOf(t.missionId), new MissionSession(missionOf(t.missionId))).fraction, t.missionId).toBe(0);
   }, 20_000);
 
+  it('the OpenShift exam: a task from each of the terminal lessons, questions from all five (step 214)', () => {
+    const e = findExam('openshift-practice')!;
+    const pool = examPool(e, lessons);
+    expect(new Set(pool.map((t) => t.branch))).toEqual(new Set(['ocp-routes', 'ocp-scc', 'ocp-builds', 'ocp-admin']));
+    const quizzes = quizPool(e, lessons);
+    const loaded = quizzes.map((q) => missionOf(q.missionId));
+    expect(loaded.flatMap((m) => m.questions ?? []).filter(isChoice).length).toBeGreaterThanOrEqual(e.questions! * 2);
+    for (const seed of [1, 2, 3]) {
+      const tasks = pickExam(e, lessons, seed);
+      expect(tasks).toHaveLength(e.tasks);
+      expect(new Set(tasks.map((t) => t.branch)).size).toBe(4);
+      expect(new Set(pickQuestions(e, quizzes, loaded, seed).map((q) => q.branch))).toEqual(new Set(e.branches));
+    }
+  });
+
   it('scores a question: every right option and no other', () => {
     const task = { missionId: 'q', title: 'q', branch: 'b', weight: QUESTION_WEIGHT, question: 0 };
     const single = { kind: 'single' as const, prompt: 'p', options: ['a', 'b'], answer: 1 };
