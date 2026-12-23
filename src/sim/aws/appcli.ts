@@ -109,6 +109,11 @@ function action(a: Record<string, unknown>): elb.Action {
     const f = (a.FixedResponseConfig ?? {}) as Record<string, unknown>;
     return { type: 'fixed-response', fixed: { statusCode: String(f.StatusCode ?? ''), contentType: f.ContentType === undefined ? undefined : String(f.ContentType), body: f.MessageBody === undefined ? undefined : String(f.MessageBody) } };
   }
+  if (type === 'redirect') {
+    const r = (a.RedirectConfig ?? {}) as Record<string, unknown>;
+    const v = (k: string) => (r[k] === undefined ? undefined : String(r[k]));
+    return { type: 'redirect', redirect: { protocol: v('Protocol'), port: v('Port'), host: v('Host'), path: v('Path'), query: v('Query'), statusCode: v('StatusCode') ?? '' } };
+  }
   const fc = a.ForwardConfig as { TargetGroups?: { TargetGroupArn?: string }[] } | undefined;
   return { type: type as 'forward', targetGroupArn: String(a.TargetGroupArn ?? fc?.TargetGroups?.[0]?.TargetGroupArn ?? '') };
 }
@@ -145,6 +150,9 @@ function healthFrom(x: AppCtx): Partial<elb.HealthCheck> {
 }
 
 // ------------------------------------------------------------------ elbv2
+
+/** `--certificates CertificateArn=arn:...` */
+const certs = (x: AppCtx) => items(x, 'certificates').map((v) => String(v.CertificateArn ?? ''));
 
 export function elbv2(x: AppCtx): unknown {
   const { c } = x;
@@ -207,7 +215,7 @@ export function elbv2(x: AppCtx): unknown {
       return { TargetHealthDescriptions: rows.map((r) => elb.healthShape(tg, r.t, r.h)) };
     }
     case 'create-listener': {
-      const l = elb.createListener(c, x.need('load-balancer-arn'), x.one('protocol') ?? 'HTTP', needInt(x, 'port', 'Port'), items(x, 'default-actions').map(action));
+      const l = elb.createListener(c, x.need('load-balancer-arn'), x.one('protocol') ?? 'HTTP', needInt(x, 'port', 'Port'), items(x, 'default-actions').map(action), { certificates: certs(x), sslPolicy: x.one('ssl-policy') });
       return { Listeners: [elb.listenerShape(l)] };
     }
     case 'describe-listeners': {
@@ -220,9 +228,16 @@ export function elbv2(x: AppCtx): unknown {
     }
     case 'modify-listener': {
       const acts = x.many('default-actions').length ? items(x, 'default-actions').map(action) : undefined;
-      const l = elb.modifyListener(c, x.need('listener-arn'), acts, int(x, 'port', 'Port'));
+      const l = elb.modifyListener(c, x.need('listener-arn'), acts, int(x, 'port', 'Port'), { protocol: x.one('protocol'), certificates: certs(x), sslPolicy: x.one('ssl-policy') });
       return { Listeners: [elb.listenerShape(l)] };
     }
+    case 'add-listener-certificates':
+      return { Certificates: elb.addListenerCertificates(c, x.need('listener-arn'), certs(x)).map((CertificateArn) => ({ CertificateArn, IsDefault: false })) };
+    case 'remove-listener-certificates':
+      elb.removeListenerCertificates(c, x.need('listener-arn'), certs(x));
+      return undefined;
+    case 'describe-listener-certificates':
+      return { Certificates: (elb.listenerOf(c, x.need('listener-arn'), 'DescribeListenerCertificates').certificates ?? []).map((CertificateArn, i) => ({ CertificateArn, IsDefault: i === 0 })) };
     case 'delete-listener':
       elb.deleteListener(c, x.need('listener-arn'));
       return undefined;

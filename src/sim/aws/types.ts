@@ -8,6 +8,8 @@ export interface S3Object {
   etag: string;
   versionId?: string;
   contentType?: string;
+  /** Encrypted with a KMS key (`arn`); otherwise with S3 managed keys (SSE-S3), as S3 always does. */
+  kmsKey?: string;
 }
 
 export interface Bucket {
@@ -18,6 +20,8 @@ export interface Bucket {
   /** All four Block Public Access settings (new buckets block everything). */
   blockPublic: boolean;
   policy?: string;
+  /** Default encryption with KMS (without it: SSE-S3). `key`: as configured (key id, ARN or alias); unset = aws/s3. */
+  encryption?: { key?: string; bucketKey?: boolean };
   website?: { index: string; error?: string };
   objects: Record<string, S3Object>;
   /** Older versions when versioning is on: key → newest first. */
@@ -30,6 +34,7 @@ export interface Bucket {
 export interface Vpc { id: string; cidr: string; isDefault: boolean; tags: Tags; region: string; dnsHostnames?: boolean }
 export interface Subnet { id: string; vpcId: string; cidr: string; az: string; mapPublicIp: boolean; tags: Tags; region: string }
 export interface Igw { id: string; vpcId?: string; tags: Tags; region: string }
+/** `dest`: a CIDR block, or a prefix list (`pl-…`) for a gateway VPC endpoint. */
 export interface Route { dest: string; target: string }
 export interface RouteTable { id: string; vpcId: string; main: boolean; routes: Route[]; subnets: string[]; tags: Tags; region: string }
 export interface SgRule { protocol: string; from: number; to: number; cidrs: string[]; groups: string[]; description?: string }
@@ -95,6 +100,14 @@ export interface AwsState {
   iam?: import('./iam').IamState;
   /** Elastic Load Balancing v2: load balancers, target groups, listeners (`elb.ts`). */
   elb?: import('./elb').ElbState;
+  /** Route 53 hosted zones and registered domains (`route53.ts`). */
+  route53?: import('./route53').Route53State;
+  /** ACM certificates (`acm.ts`). */
+  acm?: import('./acm').AcmState;
+  /** KMS keys and aliases (`kms.ts`). */
+  kms?: import('./kms').KmsState;
+  /** Gateway VPC endpoints (`endpoints.ts`). */
+  endpoints?: import('./endpoints').VpcEndpoint[];
   /** RDS: DB subnet groups, DB instances (PostgreSQL machines) and snapshots. */
   rds?: import('./rds').RdsState;
   /** CloudWatch metrics and alarms. */

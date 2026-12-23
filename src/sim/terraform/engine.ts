@@ -650,7 +650,7 @@ export class Engine {
     const tagsAll = () => (rt.schema.tags_all ? (deepUnknown(cfg.tags) ? UNKNOWN : { ...defaults, ...((unwrap(cfg.tags) as Attrs) ?? {}) }) : undefined);
     let planned: Attrs = {};
     try {
-      planned = rt.plan ? rt.plan({ ...p, seed: hash(addr) }, deepUnknown(cfg) ? {} : (deepUnwrap(cfg) as Attrs)) : {};
+      planned = rt.plan ? rt.plan({ ...p, seed: hash(addr) }, deepUnknown(cfg) ? {} : (deepUnwrap(cfg) as Attrs), prior) : {};
     } catch (e) {
       if (!(e instanceof ProviderError)) throw e;
       throw new TfError([{ ...this.diagAt(m, rc.file, rc.block, e.summary, e.detail, this.ctxOf(rc)), addr }]);
@@ -858,8 +858,10 @@ function isSetLike(e: Expr): boolean {
 }
 
 function stripVolatile(a: Attrs): Attrs {
-  const { instance_state: _s, ...rest } = a;
+  // Computed states that settle after the create (a certificate being issued) aren't reported as drift.
+  const { instance_state: _s, status: _t, ...rest } = a;
   void _s;
+  void _t;
   return rest;
 }
 

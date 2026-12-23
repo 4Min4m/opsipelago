@@ -6,6 +6,10 @@ import { internetPath } from '../sim/aws/shapes';
 import { decide, iamOf } from '../sim/aws/iam';
 import { egressPath, natsOf, natState, privatePath } from '../sim/aws/vpc';
 import { albRequest, describeHealth, elbOf, lbsOfTg, lbState } from '../sim/aws/elb';
+import { certStatus, settleAcm, usersOf } from '../sim/aws/acm';
+import { endpointsOf, tablesOf } from '../sim/aws/endpoints';
+import { findKey, keyState, kmsOf } from '../sim/aws/kms';
+import { publicZone, r53Of } from '../sim/aws/route53';
 import { asgsOf, lifecycle, templatesOf } from '../sim/aws/asg';
 import { dbStatus, endpointOf, rdsOf, snapshotStatus, tidyRds } from '../sim/aws/rds';
 import { fnState, lambdaOf, roleOfFn } from '../sim/aws/lambda';
@@ -28,17 +32,23 @@ function get(o: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((x, k) => (x && typeof x === 'object' ? (x as Record<string, unknown>)[k] : undefined), o);
 }
 
+/** The alias of a KMS key given by id, ARN or alias (without `alias/`), or null. */
+function kmsAlias(state: SimState, ref: string | undefined, region: string): string | null {
+  const key = ref ? findKey(state.aws!, ref, region, state.clock) : undefined;
+  return key ? (kmsOf(state.aws!).aliases.find((a) => a.keyId === key.id)?.name.slice('alias/'.length) ?? null) : null;
+}
+
 function awsObjects(state: SimState, kind: string): Record<string, unknown>[] {
   const aws = state.aws;
   if (!aws) return [];
   switch (kind) {
     case 'bucket':
-      return Object.values(aws.buckets).map((b) => ({ ...b, objectCount: Object.keys(b.objects).length, public: publicRead(b), website: !!b.website }));
+      return Object.values(aws.buckets).map((b) => ({ ...b, objectCount: Object.keys(b.objects).length, public: publicRead(b), website: !!b.website, sse: b.encryption ? 'aws:kms' : 'AES256', kmsAlias: b.encryption ? (b.encryption.key ? kmsAlias(state, b.encryption.key, b.region) : 'aws/s3') : null }));
     case 'user':
       // A console password is never compared: `passwordReset` turns false once the user changed it.
       return Object.values(aws.users).map((u) => ({ name: u.name, arn: u.arn, console: !!u.login, passwordReset: u.login?.reset ?? false, accessKeys: Object.values(aws.keys).filter((k) => k.user === u.name).length }));
     case 'object':
-      return Object.values(aws.buckets).flatMap((b) => Object.entries(b.objects).map(([key, o]) => ({ bucket: b.name, key, ...o })));
+      return Object.values(aws.buckets).flatMap((b) => Object.entries(b.objects).map(([key, o]) => ({ bucket: b.name, key, ...o, sse: o.kmsKey ? 'aws:kms' : 'AES256', kmsAlias: kmsAlias(state, o.kmsKey, b.region) })));
     case 'instance':
       // What the next API call would report (pending → running, stopping → stopped...).
       return aws.instances.map((i) => ({ ...i, state: i.state === 'pending' && state.clock > i.launched ? 'running' : i.state === 'stopping' ? 'stopped' : i.state === 'shutting-down' ? 'terminated' : i.state, publicIp: i.publicIp ?? null }));
@@ -66,7 +76,7 @@ function awsObjects(state: SimState, kind: string): Record<string, unknown>[] {
     }
     case 'listener': {
       const e = elbOf(aws);
-      return e.listeners.map((l) => ({ ...l, loadBalancer: e.lbs.find((x) => x.arn === l.lbArn)?.name, rules: l.rules.length, forwardsTo: [...l.defaultActions, ...l.rules.flatMap((r) => r.actions)].map((a) => e.tgs.find((t) => t.arn === a.targetGroupArn)?.name).filter(Boolean) }));
+      return e.listeners.map((l) => ({ ...l, loadBalancer: e.lbs.find((x) => x.arn === l.lbArn)?.name, rules: l.rules.length, certificateDomains: (l.certificates ?? []).map((a) => aws.acm?.certs.find((x) => x.arn === a)?.domain), redirectsTo: l.defaultActions[0]?.redirect?.protocol ?? null, forwardsTo: [...l.defaultActions, ...l.rules.flatMap((r) => r.actions)].map((a) => e.tgs.find((t) => t.arn === a.targetGroupArn)?.name).filter(Boolean) }));
     }
     case 'targetGroup':
       return elbOf(aws).tgs.map((t) => {
@@ -81,12 +91,12 @@ function awsObjects(state: SimState, kind: string): Record<string, unknown>[] {
       return asgsOf(aws).map((g) => ({ ...g, instances: g.instances.length, inService: g.instances.filter((m) => lifecycle(aws, m) === 'InService').length, launchTemplate: g.lt.name, version: g.lt.version, targetGroupCount: g.targetGroups.length, policies: g.policies.map((p) => p.name), refresh: g.refreshes[0]?.status ?? null }));
     case 'dbInstance':
       tidyRds(state, aws);
-      return rdsOf(aws).instances.map((d) => ({ ...d, status: dbStatus(d, state.clock), endpoint: endpointOf(d), az: d.primary.az, standbyAz: d.standby?.az ?? null, pendingClass: d.pending.cls ?? null }));
+      return rdsOf(aws).instances.map((d) => ({ ...d, status: dbStatus(d, state.clock), endpoint: endpointOf(d), kmsAlias: d.encrypted ? (d.kmsKey ? kmsAlias(state, d.kmsKey, d.region) : 'aws/rds') : null, az: d.primary.az, standbyAz: d.standby?.az ?? null, pendingClass: d.pending.cls ?? null }));
     case 'dbSubnetGroup':
       return rdsOf(aws).subnetGroups.map((g) => ({ ...g, azs: [...new Set(g.subnetIds.map((id) => aws.subnets.find((s) => s.id === id)?.az))] }));
     case 'dbSnapshot':
       tidyRds(state, aws);
-      return rdsOf(aws).snapshots.map((s) => ({ ...s, data: undefined, status: snapshotStatus(s, state.clock) }));
+      return rdsOf(aws).snapshots.map((s) => ({ ...s, data: undefined, kmsAlias: s.encrypted ? (s.kmsKey ? kmsAlias(state, s.kmsKey, s.region) : 'aws/rds') : null, status: snapshotStatus(s, state.clock) }));
     case 'alarm':
       return (aws.cw?.alarms ?? []).map((a) => ({ ...a, alarmActions: a.alarmActions, okActions: a.okActions, actionCount: a.alarmActions.length }));
     case 'snsTopic':
@@ -100,6 +110,17 @@ function awsObjects(state: SimState, kind: string): Record<string, unknown>[] {
       });
     case 'logGroup':
       return (aws.logs?.groups ?? []).map((g) => ({ ...g, retentionDays: g.retentionDays ?? 0, streams: g.streams.length, events: g.streams.reduce((n, x) => n + x.events.length, 0) }));
+    case 'hostedZone':
+      return r53Of(aws).zones.map((z) => ({ ...z, delegated: publicZone(aws, z.name) === z, recordCount: z.records.length }));
+    case 'dnsRecord':
+      return r53Of(aws).zones.flatMap((z) => z.records.map((r) => ({ zone: z.name, zoneId: z.id, name: r.name, type: r.type, ttl: r.ttl ?? null, values: r.values ?? [], alias: r.alias?.dnsName ?? null, delegated: publicZone(aws, r.name) === z })));
+    case 'certificate':
+      settleAcm(state, aws);
+      return (aws.acm?.certs ?? []).map((x) => ({ ...x, pem: undefined, status: certStatus(x, state.clock), inUse: usersOf(aws, x.arn).length > 0 }));
+    case 'kmsKey':
+      return kmsOf(aws).keys.map((k) => ({ ...k, state: keyState(k), alias: kmsAlias(state, k.id, k.region) }));
+    case 'vpcEndpoint':
+      return endpointsOf(aws).map((e) => ({ ...e, routeTableIds: tablesOf(aws, e) }));
     case 'eventRule':
       return (aws.events?.rules ?? []).map((r) => ({ ...r, targetArns: r.targets.map((t) => t.arn), targetCount: r.targets.length }));
   }

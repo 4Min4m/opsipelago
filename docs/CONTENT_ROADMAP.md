@@ -121,7 +121,7 @@ What is thinner, in order of impact:
   `./script.sh: line N:`. PostgreSQL: ~~single-table `SELECT` only~~ (✅ step 178: joins, GROUP BY/HAVING, aliases,
   EXPLAIN, indexes, locks, streaming replication); not simulated: subqueries and CTEs, window functions, views,
   logical replication, synchronous standbys.
-  `dig` cannot query SOA records. Not simulated: `docker history`, `column`, `kubectl run --overrides`,
+  Not simulated: `docker history`, `column`, `kubectl run --overrides`,
   `kubectl get managed`/`crd`, `kubectl api-resources --api-group`; the `alpine` image has no `wget`.
   (The Learn examples work around all of these; fixing them lets the examples show the usual command.)
 - **Kubernetes:** VPA, Kustomize components/remote bases, CRD authoring, Gatekeeper (✅ Kyverno, step 166; ✅ `verifyImages` with public keys, step 167; not its generate/CEL rules or attestations), keyless
@@ -129,10 +129,12 @@ What is thinner, in order of impact:
 - **Chaos/mesh:** NetworkChaos bandwidth/duplicate/corrupt, IOChaos/TimeChaos/HTTPChaos, Istio native
   sidecars.
 - **Storage:** ~~RAID (mdadm), LUKS, NFS~~ (✅ step 192), filesystem quotas, LVM snapshots, shrinking.
-- **AWS:** Route 53, ACM + HTTPS listeners, KMS, Organizations/SCPs, VPC endpoints, NLBs, ECS/EKS,
+- **AWS:** ~~Route 53, ACM + HTTPS listeners, KMS, S3 gateway endpoints~~ (✅ step 195a; not simulated: Route 53 health checks,
+  weighted/latency routing and private zones, imported or email-validated certificates, `kms encrypt`/grants, interface
+  endpoints), Organizations/SCPs, NLBs, ECS/EKS,
   DynamoDB, SQS (✅ RDS, Lambda, ALB + Auto Scaling, CloudWatch in steps 68–73); RDS is PostgreSQL only; the
-  Lambda Python subset has no class definitions (except exceptions), `with` or sets; IAM resource policies (bucket policies) don't take part in IAM decisions; IAM conditions only
-  know `aws:RequestedRegion`, `aws:username` and `aws:PrincipalTag/*`.
+  Lambda Python subset has no class definitions (except exceptions), `with` or sets; a bucket policy's Deny binds IAM callers (step 195a), its Allow doesn't grant them anything; IAM conditions only
+  know `aws:RequestedRegion`, `aws:username`, `aws:PrincipalTag/*`, `aws:SourceVpc`/`SourceVpce` and `kms:ViaService`.
 - **Web UIs (steps 77–95):** AWS Console pages for RDS, Lambda, ELB/ASG, SNS and Logs (other services say
   "not simulated"), alarm creation in the console; Argo CD Settings (repositories, clusters, projects),
   ApplicationSets; Grafana alerting, users and teams; Prometheus TSDB status; Headlamp metrics charts, maps and
@@ -207,7 +209,7 @@ Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learner
 
 - **Needs the owner first:** 2.7 the placeholder theory of lessons 50–53 (from the owner's notes); a review of the
   Learn prose (the examples are tested, the explanations are not).
-- **Lessons:** ~~2.5 Redis~~ (✅ step 191), ~~2.6 NFS / RAID / LUKS~~ (✅ step 192), Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints),
+- **Lessons:** ~~2.5 Redis~~ (✅ step 191), ~~2.6 NFS / RAID / LUKS~~ (✅ step 192), Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints: simulator ✅ step 195a, lesson 195b next),
   MongoDB, Pulumi.
 - **Web UIs:** the AWS Console pages for RDS, Lambda, ELB/ASG, SNS,
   Logs; Argo CD settings and ApplicationSets; Grafana users and teams.

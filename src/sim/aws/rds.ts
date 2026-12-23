@@ -4,6 +4,7 @@
  * like an EC2 instance. Its status follows a timeline (creating → backing-up → available, modifying,
  * rebooting...), evaluated when someone looks. Snapshots keep a copy of the cluster's data.
  */
+import { findKey, managedKey, useKey } from './kms';
 import { createMachine } from '../machines';
 import { clusterOf, CONF, HBA } from '../pg/server';
 import type { PgCluster } from '../pg/types';
@@ -39,6 +40,8 @@ export interface DbInstance {
   storage: number;
   storageType: string;
   encrypted: boolean;
+  /** The KMS key it is encrypted with (none: the AWS managed key aws/rds). */
+  kmsKey?: string;
   masterUser: string;
   dbName?: string;
   subnetGroup: string;
@@ -79,6 +82,7 @@ export interface DbSnapshot {
   vpcId: string;
   az: string;
   encrypted: boolean;
+  kmsKey?: string;
   region: string;
   tags: Tags;
   /** The cluster's data (roles, databases) at the time of the snapshot. */
@@ -312,6 +316,7 @@ function snapshotOf(db: DbInstance, data: PgCluster, id: string, type: 'manual' 
     vpcId: db.vpcId,
     az: db.primary.az,
     encrypted: db.encrypted,
+    kmsKey: db.kmsKey,
     region: db.region,
     tags: type === 'manual' ? {} : { ...db.tags },
     data: JSON.parse(JSON.stringify({ ...data, loaded: undefined })) as PgCluster,
@@ -383,6 +388,7 @@ export interface CreateDbOptions {
   storage?: number;
   storageType?: string;
   encrypted?: boolean;
+  kmsKey?: string;
   masterUser?: string;
   password?: string;
   dbName?: string;
@@ -421,6 +427,8 @@ export function createDbInstance(c: Caller, o: CreateDbOptions): DbInstance {
   const sgIds = securityGroupsFor(c, o.sgIds, g.vpcId, op);
   if (o.publicly && !hasInternetRoute(c.aws, g.vpcId)) throw new AwsError('InvalidVPCNetworkStateFault', 'Cannot create a publicly accessible DBInstance. The specified VPC has no internet gateway attached.', op);
   const where = placements(c, g, !!o.multiAz, o.az, op);
+  if (o.kmsKey && !o.encrypted) throw new AwsError('InvalidParameterCombination', 'You must specify StorageEncrypted as true when you specify a KmsKeyId.', op);
+  const kmsKey = o.encrypted ? storageKey(c, o.kmsKey, op) : undefined;
   const now = c.state.clock;
   const db: DbInstance = {
     id,
@@ -431,6 +439,7 @@ export function createDbInstance(c: Caller, o: CreateDbOptions): DbInstance {
     storage,
     storageType,
     encrypted: !!o.encrypted,
+    kmsKey,
     masterUser: o.masterUser,
     dbName: o.dbName,
     subnetGroup: g.name,
@@ -634,6 +643,38 @@ export function deleteDbSnapshot(c: Caller, snapshotId: string): DbSnapshot {
   return s;
 }
 
+/** The AWS managed key aws/rds, as shown when no other key was chosen. */
+const defaultKey = (region: string) => `arn:aws:kms:${region}:${ACCOUNT}:key/5f1c2a4e-9b7d-4c3a-8e21-6d0f4b2a9c17`;
+
+/** The key for encrypted storage: it must exist, be enabled and be usable by the caller. */
+function storageKey(c: Caller, ref: string | undefined, op: string): string | undefined {
+  const key = ref ? findKey(c.aws, ref, c.region, c.state.clock) : managedKey(c, 'rds');
+  try {
+    if (!key) throw new AwsError('NotFoundException', '', op);
+    useKey(c, key, 'kms:CreateGrant', op, '', `rds.${c.region}.amazonaws.com`);
+  } catch (e) {
+    if (e instanceof AwsError) throw new AwsError('KMSKeyNotAccessibleFault', `The specified KMS key [${ref}] does not exist, is not enabled or you do not have permissions to access it.`, op);
+    throw e;
+  }
+  return key.arn;
+}
+
+/** Copy a snapshot; with a KMS key the copy is encrypted (the way to encrypt a database that wasn't). */
+export function copyDbSnapshot(c: Caller, source: string, target: string, o: { kmsKey?: string; copyTags?: boolean; tags?: Tags } = {}): DbSnapshot {
+  const op = 'CopyDBSnapshot';
+  authorize(c, 'rds:CopyDBSnapshot', op);
+  const name = source.startsWith('arn:') ? source.split(':snapshot:')[1] ?? source : source;
+  const s = snapshotByName(c, name, op);
+  validIdentifier(target, 'TargetDBSnapshotIdentifier', op);
+  const r = rdsOf(c.aws);
+  if (r.snapshots.some((x) => x.id === target && x.region === c.region)) throw new AwsError('DBSnapshotAlreadyExists', `Cannot create the snapshot because a snapshot with the identifier ${target} already exists.`, op);
+  if (snapshotStatus(s, c.state.clock) !== 'available') throw new AwsError('InvalidDBSnapshotState', `Snapshot ${s.id} is not available.`, op);
+  const kmsKey = o.kmsKey ? storageKey(c, o.kmsKey, op) : s.kmsKey;
+  const copy: DbSnapshot = { ...structuredClone(s), id: target, arn: dbArn(c, 'snapshot', target), type: 'manual', created: c.state.clock, encrypted: s.encrypted || !!kmsKey, kmsKey, tags: o.tags && Object.keys(o.tags).length ? o.tags : o.copyTags ? { ...s.tags } : {} };
+  r.snapshots.push(copy);
+  return copy;
+}
+
 export function restoreFromSnapshot(c: Caller, id: string, snapshotId: string, o: Omit<CreateDbOptions, 'id' | 'cls' | 'masterUser' | 'password'> & { cls?: string }): DbInstance {
   const op = 'RestoreDBInstanceFromDBSnapshot';
   authorize(c, 'rds:RestoreDBInstanceFromDBSnapshot', op);
@@ -658,6 +699,7 @@ export function restoreFromSnapshot(c: Caller, id: string, snapshotId: string, o
     storage: s.storage,
     storageType: o.storageType ?? 'gp2',
     encrypted: s.encrypted,
+    kmsKey: s.kmsKey,
     masterUser: s.masterUser,
     dbName: s.dbName,
     subnetGroup: g.name,
@@ -741,7 +783,7 @@ export function dbShape(state: SimState, aws: AwsState, db: DbInstance) {
     StorageType: db.storageType,
     DbInstancePort: 0,
     StorageEncrypted: db.encrypted,
-    ...(db.encrypted ? { KmsKeyId: `arn:aws:kms:${db.region}:${ACCOUNT}:key/5f1c2a4e-9b7d-4c3a-8e21-6d0f4b2a9c17` } : {}),
+    ...(db.encrypted ? { KmsKeyId: db.kmsKey ?? defaultKey(db.region) } : {}),
     DbiResourceId: db.resourceId,
     CACertificateIdentifier: 'rds-ca-rsa2048-g1',
     CopyTagsToSnapshot: false,
@@ -776,6 +818,7 @@ export function snapshotShape(state: SimState, s: DbSnapshot) {
     PercentProgress: status === 'available' ? 100 : 0,
     StorageType: 'gp2',
     Encrypted: s.encrypted,
+    ...(s.encrypted ? { KmsKeyId: s.kmsKey ?? defaultKey(s.region) } : {}),
     DBSnapshotArn: s.arn,
     IAMDatabaseAuthenticationEnabled: false,
     ProcessorFeatures: [],

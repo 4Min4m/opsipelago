@@ -32,7 +32,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Practice interviews | 21 |
 | Terminal commands | 255 |
 | Kubernetes kinds | 61 |
-| Terraform resource types | 52 |
+| Terraform resource types | 62 |
 | Installable packages (apt) | 30 |
 
 ## 2. Roadmaps and lessons
@@ -916,7 +916,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `ansible` | run one Ansible module on hosts (ansible web -m ping) |
 | `ansible-inventory` | show the parsed inventory (--list, --graph) |
 | `ansible-playbook` | run an Ansible playbook against inventory hosts |
-| `aws` | the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, elbv2, autoscaling, rds, cloudwatch, logs, sns, lambda, events, iam, ce, budgets) |
+| `aws` | the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, elbv2, autoscaling, rds, cloudwatch, logs, sns, lambda, events, route53, acm, kms, iam, ce, budgets) |
 | `packer` | build machine images (amazon-ebs) from HCL templates |
 | `terraform` | infrastructure as code: init, plan, apply, destroy (aws, random, local, null providers) |
 
@@ -1048,13 +1048,13 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 
 One mock account behind both the `aws` CLI and Terraform; every resource bills by the hour.
 
-`s3` · `s3api` · `ec2` · `elbv2` · `autoscaling` · `rds` · `cloudwatch` · `logs` · `sns` · `lambda` · `events` · `sts` · `iam` · `ce` · `budgets` · `resourcegroupstaggingapi` · `configure`
+`s3` · `s3api` · `ec2` · `elbv2` · `autoscaling` · `rds` · `cloudwatch` · `logs` · `sns` · `lambda` · `events` · `sts` · `iam` · `ce` · `budgets` · `resourcegroupstaggingapi` · `route53` · `route53domains` · `acm` · `kms` · `configure`
 
 ### Terraform provider `aws` (hashicorp/aws 5.72.1)
 
-**Resources:** `aws_alb`, `aws_alb_listener`, `aws_alb_target_group`, `aws_autoscaling_attachment`, `aws_autoscaling_group`, `aws_autoscaling_policy`, `aws_budgets_budget`, `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target`, `aws_cloudwatch_log_group`, `aws_cloudwatch_metric_alarm`, `aws_db_instance`, `aws_db_subnet_group`, `aws_ebs_volume`, `aws_eip`, `aws_iam_policy`, `aws_iam_role`, `aws_iam_role_policy_attachment`, `aws_instance`, `aws_internet_gateway`, `aws_lambda_function`, `aws_lambda_permission`, `aws_launch_template`, `aws_lb`, `aws_lb_listener`, `aws_lb_listener_rule`, `aws_lb_target_group`, `aws_lb_target_group_attachment`, `aws_nat_gateway`, `aws_route`, `aws_route_table`, `aws_route_table_association`, `aws_s3_bucket`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_versioning`, `aws_s3_bucket_website_configuration`, `aws_s3_object`, `aws_security_group`, `aws_sns_topic`, `aws_sns_topic_subscription`, `aws_subnet`, `aws_vpc`, `aws_vpc_security_group_ingress_rule`
+**Resources:** `aws_acm_certificate`, `aws_acm_certificate_validation`, `aws_alb`, `aws_alb_listener`, `aws_alb_target_group`, `aws_autoscaling_attachment`, `aws_autoscaling_group`, `aws_autoscaling_policy`, `aws_budgets_budget`, `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target`, `aws_cloudwatch_log_group`, `aws_cloudwatch_metric_alarm`, `aws_db_instance`, `aws_db_subnet_group`, `aws_ebs_volume`, `aws_eip`, `aws_iam_policy`, `aws_iam_role`, `aws_iam_role_policy_attachment`, `aws_instance`, `aws_internet_gateway`, `aws_kms_alias`, `aws_kms_key`, `aws_lambda_function`, `aws_lambda_permission`, `aws_launch_template`, `aws_lb`, `aws_lb_listener`, `aws_lb_listener_certificate`, `aws_lb_listener_rule`, `aws_lb_target_group`, `aws_lb_target_group_attachment`, `aws_nat_gateway`, `aws_route`, `aws_route53_record`, `aws_route53_zone`, `aws_route53domains_registered_domain`, `aws_route_table`, `aws_route_table_association`, `aws_s3_bucket`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_server_side_encryption_configuration`, `aws_s3_bucket_versioning`, `aws_s3_bucket_website_configuration`, `aws_s3_object`, `aws_security_group`, `aws_sns_topic`, `aws_sns_topic_subscription`, `aws_subnet`, `aws_vpc`, `aws_vpc_endpoint`, `aws_vpc_security_group_ingress_rule`
 
-**Data sources:** `aws_ami`, `aws_availability_zones`, `aws_caller_identity`, `aws_region`, `aws_subnets`, `aws_vpc`
+**Data sources:** `aws_ami`, `aws_availability_zones`, `aws_caller_identity`, `aws_region`, `aws_route53_zone`, `aws_subnets`, `aws_vpc`
 
 ### Terraform provider `random` (hashicorp/random 3.6.3)
 

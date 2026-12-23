@@ -60,7 +60,7 @@ const lb: ResourceType = {
     const c = p.aws();
     const l = elb.elbOf(c.aws).lbs.find((x) => x.arn === prior.arn || x.arn === prior.id);
     if (!l) return null;
-    return { name: l.name, internal: l.scheme === 'internal', load_balancer_type: 'application', security_groups: [...l.sgIds].sort(), subnets: [...l.subnets].sort(), arn: l.arn, arn_suffix: l.arn.split(':loadbalancer/')[1], id: l.arn, dns_name: l.dnsName, zone_id: 'Z35SXDOTRQ7X7K', vpc_id: l.vpcId, tags: diffTags(null, l.tags, p), tags_all: l.tags };
+    return { name: l.name, internal: l.scheme === 'internal', load_balancer_type: 'application', security_groups: [...l.sgIds].sort(), subnets: [...l.subnets].sort(), arn: l.arn, arn_suffix: l.arn.split(':loadbalancer/')[1], id: l.arn, dns_name: l.dnsName, zone_id: elb.ALB_ZONES[l.region], vpc_id: l.vpcId, tags: diffTags(null, l.tags, p), tags_all: l.tags };
   },
   update(p, prior, cfg) {
     const c = p.aws();
@@ -150,17 +150,25 @@ const targetGroup: ResourceType = {
 // ------------------------------------------------------------------ listener and rules
 
 const FIXED: Record<string, AttrSchema> = { content_type: { type: 'string', required: true }, message_body: { type: 'string', optional: true }, status_code: { type: 'string', optional: true } };
-const ACTION: Record<string, AttrSchema> = { type: { type: 'string', required: true }, target_group_arn: { type: 'string', optional: true }, fixed_response: { type: 'list', optional: true, maxItems: 1, block: FIXED } };
+const REDIRECT: Record<string, AttrSchema> = { protocol: { type: 'string', optional: true }, port: { type: 'string', optional: true }, host: { type: 'string', optional: true }, path: { type: 'string', optional: true }, query: { type: 'string', optional: true }, status_code: { type: 'string', required: true } };
+const ACTION: Record<string, AttrSchema> = { type: { type: 'string', required: true }, target_group_arn: { type: 'string', optional: true }, fixed_response: { type: 'list', optional: true, maxItems: 1, block: FIXED }, redirect: { type: 'list', optional: true, maxItems: 1, block: REDIRECT } };
 
 function actionsOf(cfg: Attrs, key: string): elb.Action[] {
   return ((cfg[key] as Attrs[] | undefined) ?? []).map((a) => {
     const f = first(a.fixed_response);
     if (a.type === 'fixed-response') return { type: 'fixed-response', fixed: { statusCode: String(f?.status_code ?? '200'), contentType: f?.content_type as string | undefined, body: f?.message_body as string | undefined } };
+    if (a.type === 'redirect') {
+      const r = first(a.redirect) ?? {};
+      const v = (k: string) => (r[k] === undefined || r[k] === null ? undefined : String(r[k]));
+      return { type: 'redirect', redirect: { protocol: v('protocol'), port: v('port'), host: v('host'), path: v('path'), query: v('query'), statusCode: v('status_code') ?? '' } };
+    }
     return { type: String(a.type) as 'forward', targetGroupArn: (a.target_group_arn as string) ?? undefined };
   });
 }
 
-const actionAttrs = (acts: elb.Action[]) => acts.map((a) => (a.type === 'fixed-response' ? { type: a.type, target_group_arn: null, fixed_response: [{ content_type: a.fixed?.contentType ?? 'text/plain', message_body: a.fixed?.body ?? null, status_code: a.fixed?.statusCode ?? null }] } : { type: a.type, target_group_arn: a.targetGroupArn ?? null, fixed_response: [] }));
+const actionAttrs = (acts: elb.Action[]) => acts.map((a) => (a.type === 'redirect' ? { type: a.type, target_group_arn: null, redirect: [Object.fromEntries(Object.entries({ protocol: a.redirect!.protocol, port: a.redirect!.port, host: a.redirect!.host, path: a.redirect!.path, query: a.redirect!.query, status_code: a.redirect!.statusCode }).filter(([, v]) => v !== undefined))] } : a.type === 'fixed-response' ? { type: a.type, target_group_arn: null, fixed_response: [{ content_type: a.fixed?.contentType ?? 'text/plain', message_body: a.fixed?.body ?? null, status_code: a.fixed?.statusCode ?? null }] } : { type: a.type, target_group_arn: a.targetGroupArn ?? null, fixed_response: [] }));
+
+const tlsOf = (cfg: Attrs) => ({ certificates: cfg.certificate_arn ? [String(cfg.certificate_arn)] : undefined, sslPolicy: cfg.protocol === 'HTTPS' && cfg.ssl_policy ? String(cfg.ssl_policy) : undefined });
 
 const listener: ResourceType = {
   label: 'ELBv2 Listener',
@@ -168,6 +176,8 @@ const listener: ResourceType = {
     load_balancer_arn: { type: 'string', required: true, forceNew: true },
     port: { type: 'number', required: true },
     protocol: { type: 'string', optional: true, default: 'HTTP' },
+    certificate_arn: { type: 'string', optional: true },
+    ssl_policy: { type: 'string', optional: true, computed: true },
     default_action: { type: 'list', required: true, block: ACTION },
     arn: { type: 'string', computed: true },
     id: { type: 'string', computed: true },
@@ -175,7 +185,7 @@ const listener: ResourceType = {
   },
   create(p, cfg) {
     const c = p.aws();
-    const l = awsCall('creating ELBv2 Listener', 'Elastic Load Balancing v2', 'CreateListener', () => elb.createListener(c, String(cfg.load_balancer_arn), String(cfg.protocol ?? 'HTTP'), Number(cfg.port), actionsOf(cfg, 'default_action')));
+    const l = awsCall('creating ELBv2 Listener', 'Elastic Load Balancing v2', 'CreateListener', () => elb.createListener(c, String(cfg.load_balancer_arn), String(cfg.protocol ?? 'HTTP'), Number(cfg.port), actionsOf(cfg, 'default_action'), tlsOf(cfg)));
     return { ...this.read(p, { arn: l.arn, tags: cfg.tags })!, tags: cfg.tags ?? null };
   },
   read(p, prior) {
@@ -184,11 +194,11 @@ const listener: ResourceType = {
     // Listener tags aren't kept by the ELB model: tags_all is the provider's default tags plus its own.
     const defaults = ((p.config.default_tags as Attrs[] | undefined)?.[0]?.tags as Record<string, string>) ?? {};
     const own = (prior.tags as Record<string, string> | null | undefined) ?? {};
-    return { load_balancer_arn: l.lbArn, port: l.port, protocol: l.protocol, default_action: actionAttrs(l.defaultActions), arn: l.arn, id: l.arn, tags: prior.tags ?? null, tags_all: { ...defaults, ...own } };
+    return { load_balancer_arn: l.lbArn, port: l.port, protocol: l.protocol, certificate_arn: l.certificates?.[0] ?? null, ssl_policy: l.sslPolicy ?? '', default_action: actionAttrs(l.defaultActions), arn: l.arn, id: l.arn, tags: prior.tags ?? null, tags_all: { ...defaults, ...own } };
   },
   update(p, prior, cfg) {
     const c = p.aws();
-    awsCall(`modifying ELBv2 Listener (${prior.arn})`, 'Elastic Load Balancing v2', 'ModifyListener', () => elb.modifyListener(c, String(prior.arn), actionsOf(cfg, 'default_action'), Number(cfg.port)));
+    awsCall(`modifying ELBv2 Listener (${prior.arn})`, 'Elastic Load Balancing v2', 'ModifyListener', () => elb.modifyListener(c, String(prior.arn), actionsOf(cfg, 'default_action'), Number(cfg.port), { protocol: String(cfg.protocol ?? 'HTTP'), ...tlsOf(cfg) }));
     return { ...this.read(p, { ...prior, tags: cfg.tags })!, tags: cfg.tags ?? null };
   },
   delete(p, prior) {

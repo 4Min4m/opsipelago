@@ -1451,6 +1451,12 @@ rest down. Sizes and **Ask first** as above.
   ALB listener, KMS keys for S3 and RDS encryption, VPC endpoints for S3; the CLI, Terraform resources and checks; a
   Cloud lesson (a domain for the shop, HTTPS on the load balancer, encryption at rest, quiz, boss). M–L: split into
   simulator + lesson if it grows.
+  Split in two. **195a, the simulator** (2026-12-23): `aws/route53.ts`, `acm.ts`, `kms.ts`, `endpoints.ts`, `s3crypt.ts` and
+  their CLI `edgecli.ts`; HTTPS listeners, SNI certificates and redirects in `elb.ts`; `copy-db-snapshot` with a key; Terraform
+  `awsedge.ts` + HTTPS/redirect on `aws_lb_listener`, bucket encryption, `kms_key_id`; `awsResource` kinds `hostedZone`,
+  `dnsRecord`, `certificate`, `kmsKey`, `vpcEndpoint`; seeds `aws.domains/zones/kmsKeys`, `buckets[].encryption`. Left out: health
+  checks, weighted/latency routing, private zones, imported certificates, interface endpoints, console pages.
+  **195b, the lesson** `cl-domain`: next.
 - [ ] **196 · Maintenance pass** (CONTENT_ROADMAP §6): Node.js 20 → 22 in the CI lessons and the offline image
   catalog (expected outputs regenerated), quoting in the Learn examples ShellCheck flags, `npm run accuracy` after. S.
 - [ ] **197 · Placeholder theory of lessons 50–53** (CONTENT_ROADMAP 2.7). **Ask first:** it rewrites lesson content,

@@ -18,6 +18,12 @@ function bool(x: AppCtx, k: string): boolean | undefined {
   return undefined;
 }
 
+/** Options the real command doesn't have: encryption is decided when storage is made, and only a snapshot copy changes it. */
+function unknown(x: AppCtx, ...keys: string[]): void {
+  const k = keys.find((n) => x.flag(n) || x.one(n) !== undefined);
+  if (k) throw x.usage(`\nusage: aws [options] <command> <subcommand> [<subcommand> ...] [parameters]\nTo see help text, you can run:\n\n  aws help\n  aws <command> help\n  aws <command> <subcommand> help\n\naws: [ERROR]: Unknown options: --${k}${x.flag(k) ? '' : `, ${x.one(k)}`}\n`);
+}
+
 export function rdsCli(x: AppCtx): unknown {
   const { c } = x;
   rds.tidyRds(c.state, c.aws);
@@ -46,6 +52,7 @@ export function rdsCli(x: AppCtx): unknown {
         storage: int(x, 'allocated-storage', 'AllocatedStorage'),
         storageType: x.one('storage-type'),
         encrypted: bool(x, 'storage-encrypted'),
+        kmsKey: x.one('kms-key-id'),
         masterUser: x.one('master-username'),
         password: x.one('master-user-password'),
         dbName: x.one('db-name'),
@@ -66,6 +73,7 @@ export function rdsCli(x: AppCtx): unknown {
       return { DBInstances: dbs.map(show) };
     }
     case 'modify-db-instance': {
+      unknown(x, 'storage-encrypted', 'no-storage-encrypted', 'kms-key-id');
       const db = rds.modifyDbInstance(c, x.need('db-instance-identifier'), {
         cls: x.one('db-instance-class'),
         storage: int(x, 'allocated-storage', 'AllocatedStorage'),
@@ -98,9 +106,12 @@ export function rdsCli(x: AppCtx): unknown {
       if (type) list = list.filter((s) => s.type === type);
       return { DBSnapshots: list.map(snap) };
     }
+    case 'copy-db-snapshot':
+      return { DBSnapshot: snap(rds.copyDbSnapshot(c, x.need('source-db-snapshot-identifier'), x.need('target-db-snapshot-identifier'), { kmsKey: x.one('kms-key-id'), copyTags: bool(x, 'copy-tags'), tags: tags(x) })) };
     case 'delete-db-snapshot':
       return { DBSnapshot: snap(rds.deleteDbSnapshot(c, x.need('db-snapshot-identifier'))) };
     case 'restore-db-instance-from-db-snapshot': {
+      unknown(x, 'storage-encrypted', 'no-storage-encrypted', 'kms-key-id');
       const db = rds.restoreFromSnapshot(c, x.need('db-instance-identifier'), x.need('db-snapshot-identifier'), {
         cls: x.one('db-instance-class'),
         subnetGroup: x.one('db-subnet-group-name'),

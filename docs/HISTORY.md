@@ -6,6 +6,13 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · **Domains, certificates and encryption keys in the simulated AWS account** (the lesson follows). Create a
+  Route 53 hosted zone and point a registered domain at it; until the nameservers match, the name does not resolve,
+  as in real life. Request a certificate from ACM, prove the domain with a DNS record, and serve HTTPS from a load
+  balancer with an HTTP redirect; `curl` and `openssl s_client` really check the certificate. Make your own KMS key for a
+  bucket or an RDS database (through an encrypted copy of a snapshot), and reach S3 from a private subnet through a
+  gateway endpoint. All of it works from the `aws` CLI and Terraform, and zones and keys are on the bill. Also fixed:
+  `dig NS example.com` (type before the name), `dig SOA`, and `command < /dev/null`.
 - **2026-12-23** · [post] **GitLab in the browser**: a new lesson, *Pipelines in the browser (GitLab)*, and the
   Pipelines Console (simulated GitLab) it is played in. Follow a red merge request to the line in the job's log, turn
   on "Pipelines must succeed" and let auto-merge do the waiting, press play on the right production job, find out why a

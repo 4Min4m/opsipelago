@@ -42,7 +42,7 @@ export interface ResourceType {
   delete(p: ProviderCtx, prior: Attrs): void;
   importer?(p: ProviderCtx, id: string): Attrs | null;
   /** Computed values that can be known at plan time. */
-  plan?(p: ProviderCtx, cfg: Attrs): Attrs;
+  plan?(p: ProviderCtx, cfg: Attrs, prior?: Attrs | null): Attrs;
   /** Seconds the create takes (progress lines). */
   createSeconds?: number;
 }

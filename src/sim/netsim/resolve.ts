@@ -48,16 +48,51 @@ export function askDnsServer(state: SimState, server: string): DnsServerAnswer |
   return undefined;
 }
 
-/** DNS lookup as a resolver sees it (no /etc/hosts), following CNAMEs. `records` defaults to the network's DNS data. */
-export function dnsLookup(state: SimState, name: string, type: RecordType, records: DnsRecord[] = state.net?.records ?? []): { chain: DnsRecord[]; answers: DnsRecord[] } | null {
+/** Public DNS data other simulators serve (Route 53 hosted zones, load balancer names), computed on each lookup. */
+export interface DnsSource {
+  records(state: SimState): DnsRecord[];
+  /** The name's delegation is broken: its nameservers refuse the question, so resolvers answer SERVFAIL. */
+  broken?(state: SimState, name: string): boolean;
+}
+const dnsSources: DnsSource[] = [];
+
+export function registerDnsSource(s: DnsSource): void {
+  if (!dnsSources.includes(s)) dnsSources.push(s);
+}
+
+/** Everything the public DNS answers with: the network's own data and every registered source. */
+export function publicRecords(state: SimState): DnsRecord[] {
+  const extra = dnsSources.flatMap((s) => s.records(state));
+  const own = state.net?.records ?? [];
+  return extra.length ? [...own, ...extra] : own;
+}
+
+export const dnsBroken = (state: SimState, name: string): boolean => dnsSources.some((s) => s.broken?.(state, strip(name)));
+
+/** The records at a name; a wildcard (`*.example.com`) answers for names that don't exist themselves. */
+function recordsAt(records: DnsRecord[], name: string): DnsRecord[] {
+  const own = records.filter((r) => r.name === name);
+  if (own.length) return own;
+  for (let rest = name; rest.includes('.'); ) {
+    rest = rest.slice(rest.indexOf('.') + 1);
+    const wild = records.filter((r) => r.name === `*.${rest}`);
+    if (wild.length) return wild.map((r) => ({ ...r, name }));
+    if (records.some((r) => r.name === rest)) return [];
+  }
+  return [];
+}
+
+/** DNS lookup as a resolver sees it (no /etc/hosts), following CNAMEs. `records` defaults to the public DNS data. */
+export function dnsLookup(state: SimState, name: string, type: RecordType, records: DnsRecord[] = publicRecords(state)): { chain: DnsRecord[]; answers: DnsRecord[] } | null {
   let current = strip(name);
   const chain: DnsRecord[] = [];
   for (let i = 0; i < 8; i++) {
-    const direct = records.filter((r) => r.name === current && r.type === type);
+    const at = recordsAt(records, current);
+    const direct = at.filter((r) => r.type === type);
     if (direct.length) return { chain, answers: direct };
-    const cname = records.find((r) => r.name === current && r.type === 'CNAME');
+    const cname = at.find((r) => r.type === 'CNAME');
     if (!cname || type === 'CNAME') {
-      const exists = records.some((r) => r.name === current);
+      const exists = at.length > 0;
       return exists || chain.length ? { chain, answers: [] } : null;
     }
     chain.push(cname);

@@ -131,12 +131,20 @@ export interface RequestContext {
   username?: string;
   /** Tags of the principal (`aws:PrincipalTag/...`). */
   principalTags?: Record<string, string>;
+  /** The VPC endpoint and VPC a request came through (`aws:SourceVpce`, `aws:SourceVpc`). */
+  sourceVpce?: string;
+  sourceVpc?: string;
+  /** The service that uses a KMS key for the caller (`kms:ViaService`). */
+  viaService?: string;
 }
 
 function conditionKey(key: string, ctx: RequestContext): string | undefined {
   const k = key.toLowerCase();
   if (k === 'aws:requestedregion') return ctx.region;
   if (k === 'aws:username') return ctx.username;
+  if (k === 'aws:sourcevpce') return ctx.sourceVpce;
+  if (k === 'aws:sourcevpc') return ctx.sourceVpc;
+  if (k === 'kms:viaservice') return ctx.viaService;
   if (k.startsWith('aws:principaltag/')) return ctx.principalTags?.[key.slice('aws:PrincipalTag/'.length)];
   return undefined;
 }

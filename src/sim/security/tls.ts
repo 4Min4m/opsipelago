@@ -121,7 +121,7 @@ export function trustStore(state: SimState): Cert[] {
   return out;
 }
 
-const hostMatches = (pat: string, host: string) => pat === host || (pat.startsWith('*.') && host.endsWith(pat.slice(1)) && host.split('.').length === pat.split('.').length);
+export const hostMatches = (pat: string, host: string) => pat === host || (pat.startsWith('*.') && host.endsWith(pat.slice(1)) && host.split('.').length === pat.split('.').length);
 
 /** Verify a server certificate like curl/OpenSSL: an error message (curl code 60) or null. */
 export function verifyCert(state: SimState, certPem: string, host: string, extraCa?: string): { code: number; reason: string; ossl: number } | null {
@@ -143,6 +143,15 @@ export function curlTlsMessage(e: { code: number; reason: string }, host: string
   if (e.reason === '__host__') return `SSL: no alternative certificate subject name matches target host name '${host}'\nMore details here: https://curl.se/docs/sslcerts.html\n\ncurl failed to verify the legitimacy of the server and therefore could not\nestablish a secure connection to it. To learn more about this situation and\nhow to fix it, please visit the webpage mentioned above.`;
   if (e.code !== 60) return e.reason;
   return `SSL certificate problem: ${e.reason}\nMore details here: https://curl.se/docs/sslcerts.html\n\ncurl failed to verify the legitimacy of the server and therefore could not\nestablish a secure connection to it. To learn more about this situation and\nhow to fix it, please visit the webpage mentioned above.`;
+}
+
+/** What a TLS server elsewhere (a load balancer) presents, with the public roots its chain needs. */
+export type RemoteTls = { pem: string; roots?: string } | { failure: 'timeout' | 'plain' };
+type RemoteTlsSource = (state: SimState, host: string, port: number, serverName: string) => RemoteTls | undefined;
+const remoteTls: RemoteTlsSource[] = [];
+
+export function registerRemoteTls(s: RemoteTlsSource): void {
+  if (!remoteTls.includes(s)) remoteTls.push(s);
 }
 
 /** The certificate a TLS service on this machine presents on `port` (as loaded at start). */
@@ -331,14 +340,23 @@ export const openssl: CommandDef = {
           const sni = typeof opts.servername === 'string' ? opts.servername : host;
           // nginx picks the certificate by the name sent in the handshake (SNI), else the port's default server's.
           const byName = ctx.state.processes.find((p) => p.tlsPorts?.[String(port)])?.tlsPorts?.[String(port)];
-          const certPem = !local ? undefined : byName ? (byName[sni] ?? byName['']) : servedCert(ctx.state, port);
+          const remote = local ? undefined : remoteTls.map((f) => f(ctx.state, host, port, sni)).find(Boolean);
+          if (remote && 'failure' in remote) {
+            if (remote.failure === 'timeout') ctx.err('4057A7F7A27F0000:error:8000006E:system library:BIO_connect:Connection timed out:../crypto/bio/bio_sock2.c:114:calling connect()\nconnect:errno=110\n');
+            else {
+              ctx.out('CONNECTED(00000003)\n');
+              ctx.err('4057A7F7A27F0000:error:0A00010B:SSL routines:ssl3_get_record:wrong version number:../ssl/record/ssl3_record.c:354:\n');
+            }
+            return 1;
+          }
+          const certPem = remote ? remote.pem : !local ? undefined : byName ? (byName[sni] ?? byName['']) : servedCert(ctx.state, port);
           if (!certPem) {
             ctx.err(`4057A7F7A27F0000:error:8000006F:system library:BIO_connect:Connection refused:../crypto/bio/bio_sock2.c:114:calling connect()\nconnect:errno=111\n`);
             return 1;
           }
           const c = unpem<Cert>('cert', certPem)[0];
           const name = typeof opts.servername === 'string' ? opts.servername : host;
-          const e = verifyCert(ctx.state, certPem, name, typeof opts.CAfile === 'string' ? read(opts.CAfile) : undefined);
+          const e = verifyCert(ctx.state, certPem, name, (typeof opts.CAfile === 'string' ? read(opts.CAfile) : '') + (remote?.roots ?? ''));
           const code = !e ? 0 : e.reason === '__host__' ? 0 : e.ossl;
           const reason = !e || e.reason === '__host__' ? 'ok' : e.reason;
           ctx.out(`CONNECTED(00000003)\n`);

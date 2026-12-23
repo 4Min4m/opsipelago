@@ -921,7 +921,7 @@ export class Shell {
       }
       if (r.op === '<') {
         try {
-          setStdin(vfs.readFile(resolvePath(this.state.cwd, target)));
+          setStdin(target === '/dev/null' ? '' : vfs.readFile(resolvePath(this.state.cwd, target)));
         } catch (e) {
           this.emit('stderr', `bash: ${target}: ${isVfsError(e) ? e.message : String(e)}\n`);
           return 1;

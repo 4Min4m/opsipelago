@@ -29,6 +29,12 @@ export const NAT_HOURLY = 0.045;
 /** An Application Load Balancer, per hour (plus LCUs, not simulated). */
 export const ALB_HOURLY = 0.0225;
 
+/** A Route 53 hosted zone, per month (first 25 zones). */
+export const ZONE_MONTH = 0.5;
+
+/** A customer managed KMS key, per month (AWS managed keys are free). */
+export const KMS_KEY_MONTH = 1;
+
 /** S3 Standard, per GB-month. */
 export const S3_GB_MONTH = 0.023;
 
@@ -40,5 +46,7 @@ export const SERVICE = {
   ipv4: 'Amazon Virtual Private Cloud',
   s3: 'Amazon Simple Storage Service',
   elb: 'Amazon Elastic Load Balancing',
+  route53: 'Amazon Route 53',
+  kms: 'AWS Key Management Service',
   rds: 'Amazon Relational Database Service',
 } as const;

@@ -2,7 +2,7 @@
  * What the mock account costs. Every resource bills by the hour from a price table; when a resource
  * stops or is deleted its usage so far is kept in a ledger, so Cost Explorer can still report it.
  */
-import { ALB_HOURLY, EBS_GB_MONTH, HOURS_PER_MONTH, INSTANCE_TYPES, NAT_HOURLY, PUBLIC_IPV4_HOURLY, S3_GB_MONTH, SERVICE } from './prices';
+import { ALB_HOURLY, EBS_GB_MONTH, HOURS_PER_MONTH, INSTANCE_TYPES, KMS_KEY_MONTH, NAT_HOURLY, PUBLIC_IPV4_HOURLY, S3_GB_MONTH, SERVICE, ZONE_MONTH } from './prices';
 import type { Address, AwsState, Instance, Tags, Volume } from './types';
 import { DB_CLASSES, DB_STORAGE_GB_MONTH, type DbInstance, type DbSnapshot } from './rds';
 
@@ -43,6 +43,11 @@ export function liveCharges(aws: AwsState, now: number): Charge[] {
     if (n.deleted === undefined) out.push({ service: SERVICE.ebs, usageType: 'NatGateway-Hours', resource: n.id, tags: n.tags, rate: NAT_HOURLY, from: n.created, to: now });
   }
   for (const lb of aws.elb?.lbs ?? []) out.push({ service: SERVICE.elb, usageType: 'LoadBalancerUsage', resource: lb.arn, tags: lb.tags, rate: ALB_HOURLY, from: lb.created, to: now });
+  for (const z of aws.route53?.zones ?? []) out.push({ service: SERVICE.route53, usageType: 'HostedZone', resource: z.id, tags: z.tags, rate: ZONE_MONTH / HOURS_PER_MONTH, from: z.created, to: now });
+  for (const k of aws.kms?.keys ?? []) {
+    // AWS managed keys are free; a key waiting for its deletion is not billed.
+    if (k.manager === 'CUSTOMER' && k.deletion === undefined) out.push({ service: SERVICE.kms, usageType: 'KMS-Keys', resource: k.arn, tags: k.tags, rate: KMS_KEY_MONTH / HOURS_PER_MONTH, from: k.billedFrom, to: now });
+  }
   for (const db of aws.rds?.instances ?? []) {
     if (db.billedFrom <= now) out.push(dbInstanceCharge(db, db.billedFrom, now));
     if (db.timeline.some((e) => e.status === 'deleting')) continue;
@@ -76,6 +81,11 @@ export function closeVolume(aws: AwsState, v: Volume, now: number): void {
 
 export function closeAddress(aws: AwsState, a: Address, now: number): void {
   ledger(aws).push({ service: SERVICE.ipv4, usageType: 'PublicIPv4:IdleAddress', resource: a.allocationId, tags: { ...a.tags }, rate: PUBLIC_IPV4_HOURLY, from: a.allocated ?? now, to: now });
+}
+
+/** Something with a flat rate ends (a hosted zone, a KMS key): keep what it cost. */
+export function closeCharge(aws: AwsState, c: Omit<Charge, 'to'>, now: number): void {
+  ledger(aws).push({ ...c, tags: { ...c.tags }, to: now });
 }
 
 /** A NAT gateway is deleted: keep what it ran. */

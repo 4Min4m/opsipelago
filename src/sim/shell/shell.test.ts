@@ -89,6 +89,7 @@ describe('shell execution', () => {
     expect(t.run('ls nope 2> err.txt')).toMatchObject({ out: '', err: '', code: 2 });
     expect(t.read('/home/student/err.txt')).toBe("ls: cannot access 'nope': No such file or directory\n");
     expect(t.run('ls nope 2>/dev/null')).toMatchObject({ err: '', code: 2 });
+    expect(t.run('wc -c < /dev/null')).toMatchObject({ out: '0\n', err: '', code: 0 });
     t.run('ls nope notes.txt > all.txt 2>&1');
     expect(t.read('/home/student/all.txt')).toBe("ls: cannot access 'nope': No such file or directory\nnotes.txt\n");
     expect(t.run('ls nope 2>&1 | wc -l')).toMatchObject({ out: '1\n', err: '' });

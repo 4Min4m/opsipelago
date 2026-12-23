@@ -177,8 +177,13 @@ export type Check = CheckBase &
      * subscriptions, confirmed), snsSubscription (topic, protocol, endpoint, confirmed), lambdaFunction (name,
      * runtime, state, roleName, timeout, env.X, invocations, lastStatus, lastError, lastSource, principals),
      * logGroup (name, retentionDays, events), eventRule (name, schedule, state, targetArns, fired).
+     * Names and keys (step 195): hostedZone (name, delegated = the internet asks this zone, recordCount),
+     * dnsRecord (zone, zoneId, name, type, ttl, values, alias = target name, delegated), certificate (domain, names, status,
+     * inUse), kmsKey (alias, state, rotation, manager), vpcEndpoint (service, vpcId, routeTableIds). `sse`
+     * (`AES256` or `aws:kms`) and `kmsAlias` on bucket (its default encryption), object, dbInstance, dbSnapshot;
+     * listener: certificateDomains, redirectsTo (protocol of a redirect default action).
      */
-    | { type: 'awsResource'; kind: 'user' | 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable' | 'natGateway' | 'loadBalancer' | 'targetGroup' | 'target' | 'listener' | 'launchTemplate' | 'autoScalingGroup' | 'dbInstance' | 'dbSubnetGroup' | 'dbSnapshot' | 'alarm' | 'snsTopic' | 'snsSubscription' | 'lambdaFunction' | 'logGroup' | 'eventRule'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
+    | { type: 'awsResource'; kind: 'user' | 'bucket' | 'object' | 'instance' | 'volume' | 'address' | 'securityGroup' | 'vpc' | 'subnet' | 'keyPair' | 'igw' | 'routeTable' | 'natGateway' | 'loadBalancer' | 'targetGroup' | 'target' | 'listener' | 'launchTemplate' | 'autoScalingGroup' | 'dbInstance' | 'dbSubnetGroup' | 'dbSnapshot' | 'alarm' | 'snsTopic' | 'snsSubscription' | 'lambdaFunction' | 'logGroup' | 'eventRule' | 'hostedZone' | 'dnsRecord' | 'certificate' | 'kmsKey' | 'vpcEndpoint'; where?: Record<string, string | number | boolean>; count?: number; min?: number; exists?: boolean }
     /** The account's monthly cost at its current hourly run rate (USD) is at most `max` (and at least `min`). */
     | { type: 'awsRunRate'; max: number; min?: number }
     /** An AWS budget named `name` exists (with exactly `limit`, or at most `maxLimit` USD). */
@@ -753,8 +758,18 @@ export interface InitialStateSpec {
     roles?: { name: string; trust?: string[]; policies?: string[]; inline?: Record<string, unknown>; description?: string }[];
     /** Instances (Name tag = name) launched `daysAgo` days ago, optionally stopped `stoppedDaysAgo` days ago. */
     instances?: { name: string; type: string; daysAgo: number; tags?: Record<string, string>; state?: 'running' | 'stopped'; stoppedDaysAgo?: number; publicIp?: boolean; disk?: number; region?: string }[];
-    /** S3 buckets with objects (key → body); `public`: Block Public Access off and a bucket policy letting anyone read. */
-    buckets?: { name: string; region?: string; public?: boolean; objects?: Record<string, string>; daysAgo?: number }[];
+    /**
+     * S3 buckets with objects (key → body); `public`: Block Public Access off and a bucket policy
+     * letting anyone read; `encryption`: the default encryption key (`alias/...`, or `aws:kms` for aws/s3), set after the
+     * objects were stored, so they keep SSE-S3.
+     */
+    buckets?: { name: string; region?: string; public?: boolean; objects?: Record<string, string>; daysAgo?: number; encryption?: string }[];
+    /** Domains registered in the account; without `nameservers` they are parked at another DNS provider. */
+    domains?: { name: string; nameservers?: string[] }[];
+    /** Route 53 hosted zones; `delegated`: the registered domain's nameservers are this zone's. */
+    zones?: { name: string; delegated?: boolean; daysAgo?: number; records?: { name: string; type: string; ttl?: number; values: string[] }[] }[];
+    /** Customer managed KMS keys (`alias` without `alias/`); `policy`: a key policy document instead of the default. */
+    kmsKeys?: { alias: string; description?: string; daysAgo?: number; rotation?: boolean; policy?: unknown }[];
     /** Unattached EBS volumes created `daysAgo` days ago. */
     volumes?: { size: number; type?: string; daysAgo: number; tags?: Record<string, string> }[];
     /** Elastic IPs allocated `daysAgo` days ago, optionally associated with an instance (by name). */

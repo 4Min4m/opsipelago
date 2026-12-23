@@ -135,7 +135,7 @@ describe('elbv2: target health and routing', () => {
     const err = (cmd: string) => s.t.run(cmd).err.trim();
     s.t.setup(`aws ec2 stop-instances --instance-ids ${s.ids[1]}`);
     expect(err(`aws elbv2 register-targets --target-group-arn ${s.tg} --targets Id=${s.ids[1]}`)).toBe(`An error occurred (InvalidTarget) when calling the RegisterTargets operation: The following targets are not in a running state and cannot be registered: '${s.ids[1]}'`);
-    expect(err(`aws elbv2 create-listener --load-balancer-arn ${s.lb} --protocol HTTPS --port 443 --default-actions Type=forward,TargetGroupArn=${s.tg}`)).toContain('opsipelago: HTTPS listeners (ACM certificates) are not simulated');
+    expect(err(`aws elbv2 create-listener --load-balancer-arn ${s.lb} --protocol HTTPS --port 443 --default-actions Type=forward,TargetGroupArn=${s.tg}`)).toContain('(ValidationError) when calling the CreateListener operation: A certificate must be specified for HTTPS listeners');
     s.t.setup(`aws elbv2 create-listener --load-balancer-arn ${s.lb} --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=${s.tg}`);
     expect(err(`aws elbv2 create-listener --load-balancer-arn ${s.lb} --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=${s.tg}`)).toContain('(DuplicateListener)');
     expect(err(`aws elbv2 delete-target-group --target-group-arn ${s.tg}`)).toBe(`An error occurred (ResourceInUse) when calling the DeleteTargetGroup operation: Target group '${s.tg}' is currently in use by a listener or a rule`);

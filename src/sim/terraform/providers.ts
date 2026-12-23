@@ -8,6 +8,8 @@ import { awsCall, b, block, diffTags, ProviderError, TAGS, tagsOf } from './kit'
 import type { Attrs, AttrSchema, DataType, ProviderCtx, ResourceType } from './kit';
 import { AWS_EXTRA } from './awsextra';
 import { AWS_APP } from './awsapp';
+import { AWS_EDGE, AWS_EDGE_DATA } from './awsedge';
+import { encryptionRule } from '../aws/s3crypt';
 import { AWS_RDS } from './awsrds';
 import { ARCHIVE_DATA, AWS_MON } from './awsmon';
 
@@ -158,6 +160,28 @@ const s3Policy = bucketSub(
     bk.policy = normJson(cfg.policy);
   },
   (bk) => (bk.policy ? { policy: bk.policy } : null),
+);
+
+const s3Encryption = bucketSub(
+  'S3 Bucket Server-side Encryption Configuration',
+  {
+    rule: {
+      type: 'set',
+      required: true,
+      block: {
+        bucket_key_enabled: { type: 'bool', optional: true },
+        apply_server_side_encryption_by_default: { type: 'list', optional: true, maxItems: 1, block: { sse_algorithm: { type: 'string', required: true }, kms_master_key_id: { type: 'string', optional: true } } },
+      },
+    },
+  },
+  (_p, bk, cfg) => {
+    const rule = cfg ? block(cfg, 'rule') : undefined;
+    const by = rule ? block(rule, 'apply_server_side_encryption_by_default') : undefined;
+    const enc = cfg ? encryptionRule({ Rules: [{ ApplyServerSideEncryptionByDefault: { SSEAlgorithm: by?.sse_algorithm, KMSMasterKeyID: by?.kms_master_key_id ?? undefined }, BucketKeyEnabled: b(rule?.bucket_key_enabled) }] }, 'PutBucketEncryption') : undefined;
+    if (enc) bk.encryption = enc;
+    else delete bk.encryption;
+  },
+  (bk) => ({ rule: [{ bucket_key_enabled: bk.encryption?.bucketKey ? true : null, apply_server_side_encryption_by_default: [{ sse_algorithm: bk.encryption ? 'aws:kms' : 'AES256', kms_master_key_id: bk.encryption?.key ?? null }] }] }),
 );
 
 const s3Website = bucketSub(
@@ -379,12 +403,12 @@ const routeTable: ResourceType = {
   read(p, prior) {
     const rt = p.aws().aws.routeTables.find((x) => x.id === prior.id);
     if (!rt) return null;
-    return { vpc_id: rt.vpcId, route: rt.routes.filter((r) => r.target !== 'local').map((r) => ({ cidr_block: r.dest, ...targetAttrs(r.target) })), id: rt.id, arn: `arn:aws:ec2:${rt.region}:${api.ACCOUNT}:route-table/${rt.id}`, owner_id: api.ACCOUNT, tags: diffTags(null, rt.tags, p), tags_all: rt.tags };
+    return { vpc_id: rt.vpcId, route: rt.routes.filter((r) => r.target !== 'local' && !r.dest.startsWith('pl-')).map((r) => ({ cidr_block: r.dest, ...targetAttrs(r.target) })), id: rt.id, arn: `arn:aws:ec2:${rt.region}:${api.ACCOUNT}:route-table/${rt.id}`, owner_id: api.ACCOUNT, tags: diffTags(null, rt.tags, p), tags_all: rt.tags };
   },
   update(p, prior, cfg) {
     const c = p.aws();
     const rt = c.aws.routeTables.find((x) => x.id === prior.id)!;
-    rt.routes = rt.routes.filter((r) => r.target === 'local');
+    rt.routes = rt.routes.filter((r) => r.target === 'local' || r.dest.startsWith('pl-'));
     for (const r of (cfg.route as Attrs[]) ?? []) awsCall(`creating Route in Route Table (${rt.id})`, 'EC2', 'CreateRoute', () => api.createRoute(c, rt.id, r.cidr_block as string, targetOf(r)));
     rt.tags = tagsOf(p, cfg);
     return this.read(p, prior)!;
@@ -914,6 +938,7 @@ export const PROVIDERS: Record<string, Provider> = {
       aws_s3_bucket_public_access_block: s3PublicAccess,
       aws_s3_bucket_policy: s3Policy,
       aws_s3_bucket_website_configuration: s3Website,
+      aws_s3_bucket_server_side_encryption_configuration: s3Encryption,
       aws_vpc: vpc,
       aws_subnet: subnet,
       aws_internet_gateway: igw,
@@ -928,9 +953,10 @@ export const PROVIDERS: Record<string, Provider> = {
       ...AWS_EXTRA,
       ...AWS_APP,
       ...AWS_RDS,
+      ...AWS_EDGE,
       ...AWS_MON,
     },
-    data: awsData,
+    data: { ...awsData, ...AWS_EDGE_DATA },
   },
   random: { source: 'hashicorp/random', version: '3.6.3', resources: randomTypes, data: {} },
   local: { source: 'hashicorp/local', version: '2.5.2', resources: { local_file: localFile }, data: localData },
