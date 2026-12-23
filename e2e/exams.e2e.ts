@@ -81,6 +81,23 @@ test('the observability exam: hands-on tasks, then multiple-choice questions wit
   await expect(page.locator('.ex-tasks__list li').filter({ hasText: /question · (right|wrong)/ })).toHaveCount(10);
 });
 
+test('the database exam on the DBRE path: five tasks and ten questions, and a weak area opens its lesson (step 206)', async ({ page }) => {
+  // A shared link opens the exam whatever path is active (a new visitor is on DevOps, which doesn't list it).
+  await page.goto('/exams/databases');
+  await expect(page.getByRole('list', { name: 'This exam' })).toContainText('10 questions');
+  await page.getByRole('button', { name: 'Start the exam' }).click();
+  await expect(page.locator('.xs-task__meta')).toHaveText('Task 1 of 5', { timeout: 60_000 });
+  await expect(page.locator('.ex-chip')).toHaveCount(15);
+  await page.locator('.xterm').first().waitFor({ state: 'attached' });
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Finish and score?' }).getByRole('button', { name: 'Yes, finish and score' }).click();
+  await expect(page.locator('.ex-tasks__list li')).toHaveCount(15);
+  // Weak areas open a lesson, though the active path is another one.
+  await expect(page.locator('.ex-next__list li')).toHaveCount(5);
+  await page.locator('.ex-next__list li button').first().click();
+  await expect(page).toHaveURL(/\/lessons\//);
+});
+
 test('a project: the stages and the restart dialog keep the machine on Keep @phone', async ({ page }) => {
   await page.goto('/projects');
   await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();

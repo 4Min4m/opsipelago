@@ -244,7 +244,7 @@ The **Start here** tab has these paths step by step, with your progress and a bu
 7. AWS → Terraform basics → Terraform patterns → Ansible → Packer → Crossplane → FinOps.
 8. Observability → Security → Incident Response, then Vault, PostgreSQL, Redis, Kafka and chaos engineering.
 
-**For an exam:** LFCS → the Linux track, the LFCS practice exam, then the LFCS **exam simulator**. CKA/CKAD/CKS →
+**For an exam:** Databases → the Database Reliability path's PostgreSQL, Redis and Kafka lessons, then the Databases practice exam. LFCS → the Linux track, the LFCS practice exam, then the LFCS **exam simulator**. CKA/CKAD/CKS →
 the Kubernetes track, the practice exams, then the **exam simulators** (*Exams → Simulators*), which run in exam
 conditions. AWS operations → the Cloud Engineer path's AWS lessons, the AWS practice exam, then the **Cloud operations
 simulator** (IAM, VPC, load balancing and Auto Scaling, RDS, alarms and Lambda, cost and S3 in one account).
@@ -346,14 +346,15 @@ stuck on a stage after two failed checks (or every hint), **Show walkthrough** g
 
 ### Practice exams
 
-**Exams** in the header lists timed exams modelled on LFCS, CKA, CKAD, CKS, Terraform Associate and AWS. Each
+**Exams** in the header lists timed exams modelled on LFCS, CKA, CKAD, CKS, Terraform Associate and AWS, and on hands-on interviews for SRE, platform, observability and database
+work. Each
 sitting draws different tasks from that exam's domains. Every task has its own machine; switch between
 tasks with the numbered buttons (your work is kept, the terminal screen is not), flag the ones you want
 to revisit, and press **Finish** (it asks first and tells you how many tasks you never opened) when done or
 let the clock run out; the clock turns ember with 10 minutes left. Leaving the page ends the sitting. There
 are no hints and no "mission complete" messages. The report shows your score in each area against the pass
 mark, links to the lessons worth repeating under **Practise next**, and every task with the requirements it
-met. Some exams (Observability) add **multiple-choice questions** after the tasks: dashed numbered buttons, no
+met. A requirement that was already met when the task started counts only once the rest of the task is done. Some exams (Observability, Databases) add **multiple-choice questions** after the tasks: dashed numbered buttons, no
 machine, and a question with several right answers counts only when you choose all of them and no other. Each exam card keeps your last 20 scores as a small trend line (the dashed line is the
 pass mark) with the change since the previous attempt.
 

@@ -6,6 +6,13 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **New practice exam: Databases** (Database Reliability path): five hands-on tasks on PostgreSQL,
+  replication, migrations, Redis and Kafka, and ten questions, in 45 minutes.
+- **2026-12-23** · **Exam links open for everyone**: a link to a practice exam works whatever path you have selected; it
+  used to say "Exam not found".
+- **2026-12-23** · **Fairer exam scores**: in practice exams and practice interviews, a requirement that was already met
+  before you started now counts only when you finish the rest of the task. Until now, some tasks gave points for doing
+  nothing.
 - **2026-12-23** · [post] **New project: Breach week** (DevSecOps path): a contractor's laptop is stolen, and you have five
   days. Find what runs in the cluster that shouldn't, replace what it took, find the token in the Git history, let only
   signed images run, write the alert that was missing, and report it. Falco, Vault, GitHub, gitleaks, cosign and Kyverno

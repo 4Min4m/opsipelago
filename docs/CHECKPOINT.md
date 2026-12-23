@@ -9,6 +9,42 @@ Change history and step-by-step history: `docs/HISTORY.md` (the README's "Status
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 19 — 2026-12-23, after step 206 (branch `claude/charming-franklin-qtu2jp`, steps 198–206)
+
+The growth plan before launch, finished two weeks before the feature freeze (2027-01-07). Steps in `docs/prelaunch/PLAN.md`
+("Growth plan"); what a learner sees in `docs/HISTORY.md`.
+
+### 1. What exists
+
+- **Content:** 112 lessons in one library across 9 paths; 368 hands-on missions, 91 boss fights, 122 knowledge checks;
+  9 capstones; 10 practice exams; 6 exam simulators; 21 practice interviews; 13 web UIs.
+- **New since Checkpoint 18:** a first load of 279 kB (294 before) and a new headline with every path (198–199); the "What's
+  simulated" page (200); "Try it on a real system" (201); AWS Console pages for load balancers, Auto Scaling, RDS, Route
+  53, ACM, KMS, Lambda, EventBridge, SNS and CloudWatch Logs (202–204) and the lesson `cl-serverless` on them; the
+  DevSecOps project *Breach week* (205); the Databases practice exam and fairer practice-exam scores (206).
+- **Checked together:** typecheck, unit tests, build, first-load budget, contrast, the full e2e suite, the similarity check.
+
+### 2. Known gaps
+
+- Closed from Checkpoint 18: first-load room, current GitHub Actions versions, link colours, console pages for the new AWS
+  services, a guard for the hand-written totals.
+- Two projects (*A week on call*, *Breach week*) need several seconds to build their machine, more on a slow phone.
+- No exam task on domains, certificates and keys; creating alarms in the AWS Console is not simulated.
+- `npm run check:links` has not been run for the links added in steps 200–204; *Actions → Live checks* does it.
+- Unchanged: placeholder theory in lessons 50–53 (step 197, waiting for the owner's notes), prose never reviewed by a
+  person, four theory-only ML lessons, the owner's launch steps in `LAUNCH-READINESS.md`.
+
+### 3. Must-haves before going public
+
+As in Checkpoint 18: the BCP drill, the design-QA review, the launch-day step, `v1.0.0`. Also the new social preview image
+and the About text on GitHub, and Discussions switched on (`COMMUNITY_OPEN` follows).
+
+### 4. Direction
+
+1. **Next:** merge this branch; then, from the freeze to the launch (2027-01-12), only fixes, the media recapture, the
+   design document for optional profiles and the outline of the AI sprint.
+2. **After launch:** the AI sprint, then the open rows of `docs/CONTENT_ROADMAP.md`, ordered by what learners ask for.
+
 ## Checkpoint 18 — 2026-12-23, after step 196 (branch `claude/charming-franklin-qtu2jp`, steps 195–196)
 
 The last two buildable steps of the plan 188–197. Step 197 (the theory of lessons 50–53) is skipped by the owner for now:

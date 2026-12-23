@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadMissions } from '../../content/load';
 import type { BadgeDef } from '../../game/badges';
 import { catalogOf } from '../../content/catalog';
-import { ExamResult, ExamTask, examsOf, findExam, isChoice, pickExam, pickQuestions, quizPool, scoreExam, scoreQuestion, taskKey } from '../../game/exams';
+import { ExamResult, ExamTask, findExam, isChoice, pickExam, pickQuestions, quizPool, scoreExam, scoreQuestion, taskKey } from '../../game/exams';
 import { findRoadmap } from '../../game/roadmaps';
 import { scoreTask } from '../../game/examScore';
 import { loadPacks, packsForMissions } from '../../game/packs';
@@ -39,7 +39,7 @@ export function ExamView({ examId }: { examId: string }) {
   const record = useProgress((p) => (def ? p.exams[def.id] : undefined));
   const [phase, setPhase] = useState<Phase>({ kind: 'intro' });
 
-  if (!def || !examsOf(roadmap.id).some((e) => e.id === def.id)) {
+  if (!def) {
     return (
       <EmptyState cap="off the map" title="Exam not found" action={<Button href="/exams">All exams</Button>} />
     );
@@ -93,7 +93,7 @@ export function ExamView({ examId }: { examId: string }) {
         <ul className="xs-promises">
           <li>Each task starts on its own machine. Move between tasks freely; their machines keep your work.</li>
           <li>No hints and no feedback while the clock runs: check your own work, as in the certification exams.</li>
-          <li>Partial credit: every requirement you meet counts. Destroying something a task says to keep halves that task.</li>
+          <li>Partial credit: every requirement you meet counts; one that already held at the start counts once the rest is done. Destroying something a task says to keep halves that task.</li>
           {def.questions ? <li>The questions come after the tasks. A question with several answers counts only when every right answer, and no other, is chosen.</li> : null}
           <li>The tasks are drawn from the lessons' missions, so a new sitting brings new tasks. Leaving the page ends the sitting.</li>
         </ul>

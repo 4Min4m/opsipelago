@@ -30,7 +30,7 @@ paths:
       The Linux server first, because every database problem is also a disk, memory, network or service
       problem. Then PostgreSQL: access, backups, replication, failover and schema changes that don't take
       the site down. Then Kafka, the same database on Amazon RDS, and the monitoring and on-call work
-      that tells you something is wrong before the users do. Three projects and two practice exams check you.
+      that tells you something is wrong before the users do. Three projects and three practice exams check you.
     steps:
       - lesson: first-job
         note: "How a team ships software, tickets, asking for help and on-call etiquette: a few quizzes before the tools."
@@ -70,6 +70,8 @@ paths:
       - lesson: kafka
       - lesson: dbre-streaming
         note: "The same cluster in a web console: a missing broker, a group falling behind, and a record nobody can read."
+      - exam: databases
+        note: Exam-style practice for PostgreSQL, Redis and Kafka — hands-on tasks and questions.
       - exam: lfcs
         note: Exam-style practice for the Linux half of the path.
       - lesson: sre

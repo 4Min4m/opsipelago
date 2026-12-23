@@ -54,5 +54,4 @@ test('Breach week, Monday: the workload behind the Falco alerts is contained and
   await page.getByRole('button', { name: /Next stage/ }).click();
   await expect(page.getByText('Tuesday: replace what it took').first()).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => capture(page, 'ls ~/incident | tr "\\n" ,')).toContain('falco.txt,new-payment-key');
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });

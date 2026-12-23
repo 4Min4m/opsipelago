@@ -27,7 +27,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Boss fights | 91 |
 | Knowledge checks (quizzes) | 122 |
 | Capstone projects | 9 (49 stages) |
-| Practice exams | 9 |
+| Practice exams | 10 |
 | Exam simulators | 6 (94 tasks) |
 | Practice interviews | 21 |
 | Terminal commands | 255 |
@@ -479,7 +479,7 @@ Security built into delivery: secret and image scanning, secrets management, wor
 
 Databases that stay up: the servers they run on, PostgreSQL operations, replication and failover, migrations without downtime, Kafka, managed databases, monitoring and on-call.
 
-40 lessons (4 from its own folder, 36 borrowed from the shared library). Projects: `slow-database`, `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
+40 lessons (4 from its own folder, 36 borrowed from the shared library). Projects: `slow-database`, `build-a-server`, `three-tier`. Practice exams: `databases`, `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on storage, databases and reliability. Open any time.
 
@@ -681,6 +681,7 @@ Timed, no hints, tasks drawn from the lessons of the listed branches.
 | Site reliability engineering | `sre-practice` | hands-on SRE interviews | 6 | 45 | 66% |
 | Platform engineering | `platform-practice` | hands-on platform engineering interviews | 6 | 45 | 66% |
 | Observability | `observability` | hands-on observability interviews | 5 | 45 | 66% |
+| Databases | `databases` | hands-on database reliability interviews | 5 | 45 | 66% |
 
 ### Exam simulators
 

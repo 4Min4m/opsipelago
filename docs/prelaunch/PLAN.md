@@ -1536,7 +1536,13 @@ stays parked until then. If time runs short, 206 moves after the launch first, t
   `/var/run/secrets/kubernetes.io/serviceaccount` (`mountApiAccess` in `kube/tokens.ts`, written on the first look,
   `automountServiceAccountToken: false` respected), `grep -m`, images already in the registry are pullable from clusters
   seeded with `kubeClusters`. M.
-- [ ] **206 · Database practice exam**: PostgreSQL, Redis, Kafka. S–M.
+- [x] **206 · Database practice exam** (2026-12-23): `databases` in `src/game/exams.ts`, home DBRE: 5 hands-on tasks, one each
+  from PostgreSQL, replication and failover, migrations, Redis and Kafka (a pool of 21), + 10 multiple-choice questions
+  from the same lessons' knowledge checks, the Kafka console's included; 45 minutes, 66 %. In the path's "Start here". Not
+  on DevOps: two of its five areas are taught only on the DBRE path. Fixed on the way, for every practice exam and
+  practice interview: 46 of the 196 tasks gave part of their points to an untouched machine, because a requirement ("keep
+  this working") already held; such requirements now count once the rest of the task is done, as in the exam simulators
+  (`creditedChecks` in `examScore.ts`, shared by both; `MissionSession.heldAtStart`). `/exams/<id>` opens on any active path. Checkpoint 19. S–M.
 
 **2027-01-07 to 12 (paper and media only):** screenshots, GIFs and vertical recordings (H), the design document for
 optional profiles (C; nothing built before the owner reviews it), the outline of the AI sprint.

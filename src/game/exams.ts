@@ -150,6 +150,20 @@ export const EXAMS: ExamDef[] = [
     passPercent: 66,
     xp: 200,
   },
+  {
+    id: 'databases',
+    roadmap: 'dbre',
+    title: 'Databases',
+    modelledOn: 'hands-on database reliability interviews',
+    interviews: true,
+    description: 'PostgreSQL access, backups, replication, failover and migrations without downtime, Redis memory and persistence, Kafka topics and consumer groups. Hands-on tasks and multiple-choice questions.',
+    branches: ['dbre-postgres', 'dbre-replication', 'dbre-migrations', 'dbre-cache', 'dbre-streaming'],
+    tasks: 5,
+    questions: 10,
+    minutes: 45,
+    passPercent: 66,
+    xp: 220,
+  },
 ];
 
 /**

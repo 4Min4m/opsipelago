@@ -8,7 +8,7 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 112 lessons in one library across 9 roadmaps (DevOps 79, SRE 33, Platform 42, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, ML 15,
-Junior 25); 368 hands-on missions, 91 boss fights, 122 knowledge checks; 9 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
+Junior 25); 368 hands-on missions, 91 boss fights, 122 knowledge checks; 9 capstones; 10 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
 style and Cloud operations, AWS-style); 13 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
@@ -49,6 +49,7 @@ Learn prose never reviewed.
 | 3.3 | ✅ **Terraform exam simulator** (step 186, `terraform-sim`: 12 tasks on tfvars, validate/fmt, a broken backend and state migration, a stale lock, modules with `moved`, import, drift, `-replace`, workspaces, `for_each`, lifecycle, data sources; the simulator gained workspaces, `moved`/`import` blocks, `-refresh-only` and `-target`) | engine exists | M |
 | 3.4 | ~~**Observability practice exam** (PromQL, LogQL, alerting; Prometheus-Certified-Associate-style multiple choice + hands-on)~~ ✅ step 182 (`observability`: 5 hands-on tasks + 10 multiple-choice questions, on SRE and DevOps) | quiz engine + checks exist | S |
 | 3.5 | ✅ **Cloud ops simulator** (step 185, `cloud-ops-sim`: 12 AWS-style tasks on IAM, VPC, ALB/ASG, RDS, alarms and Lambda, cost and S3, in the CLI or the AWS Console) | engine exists | M |
+| 3.6 | ✅ **Database practice exam** (PostgreSQL, replication, migrations, Redis, Kafka; step 206, `databases`: 5 hands-on tasks + 10 multiple-choice questions, on Database Reliability) | as 3.4 | S |
 
 ## 4. New web UIs (each with its own lesson, kept apart from "as code")
 

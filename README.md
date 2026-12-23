@@ -51,7 +51,7 @@ Counted from the content when the README is generated (`npm run readme`), never 
 | Boss fights (a broken system, no hints) | 91 |
 | Knowledge checks | 122 |
 | Capstone projects | 9 |
-| Practice exams | 9 |
+| Practice exams | 10 |
 | Exam simulators | 6 |
 | Simulated commands | 255 |
 | Simulated web consoles | 13 |
