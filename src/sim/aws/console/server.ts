@@ -8,12 +8,14 @@ import { PAGE_TYPE, registerWebApp, wantsPage } from '../../browser';
 import { registerHttpProvider, type HttpResult, type Request } from '../../net';
 import type { CommandContext } from '../../shell/types';
 import { homeOf, identityOf } from '../../shell/identity';
+import { writeZip } from '../../commands/linux/zip';
 import type { SimState } from '../../state';
 import { Vfs } from '../../vfs/vfs';
 import { AwsError, REGIONS, type Caller } from '../api';
 import { CliError, invoke } from '../cli';
 import { assumeRole, checkPassword } from '../iamcli';
 import { catchUp } from '../monitor';
+import { wireSnsLinks } from '../snslinks';
 import { tidyRds } from '../rds';
 import { buildPage, type ConsolePage } from './pages';
 import { consoleOf, COOKIE, SESSION_MS, type ConsoleSession } from './session';
@@ -174,7 +176,10 @@ function api(state: SimState, req: Request, path: string, params: URLSearchParam
   if (path === '/api/call' && req.method === 'POST') {
     catchUpAll(state);
     const region = REGIONS.includes(str(b.region)) ? str(b.region) : s.region;
-    const r = consoleCall(state, callerOf(state, s, region), str(b.service), str(b.op), (b.params ?? {}) as Record<string, string>);
+    const params = { ...((b.params ?? {}) as Record<string, string>) };
+    // Lambda's code editor sends source files; the browser packs them into the deployment package.
+    if (b.files && typeof b.files === 'object') params['zip-file'] = writeZip(Object.entries(b.files as Record<string, unknown>).map(([p, content]) => ({ path: p, content: String(content), mode: 0o644, mtime: state.clock })));
+    const r = consoleCall(state, callerOf(state, s, region), str(b.service), str(b.op), params);
     return 'error' in r ? json(400, { code: r.error.code, message: r.error.message }) : json(200, r.result);
   }
   // The browser saves a file in ~/Downloads (a key pair's .pem, an access key's .csv, an S3 object).
@@ -246,6 +251,7 @@ export function handleConsole(state: SimState, req: Request): Res {
 
 /** Requests to console.aws.amazon.com and the sign-in hosts, from the workstation. */
 export function wireConsole(): void {
+  wireSnsLinks();
   registerHttpProvider((state, req): HttpResult | undefined => {
     if (state.context || !state.aws) return undefined;
     const host = req.host.toLowerCase();

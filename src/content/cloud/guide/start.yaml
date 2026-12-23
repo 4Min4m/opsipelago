@@ -69,6 +69,8 @@ paths:
         note: "A domain for the shop, a certificate on the load balancer, your own encryption keys, and S3 without the internet."
       - lesson: cl-monitoring
         note: CloudWatch alarms that page someone, and Lambda functions that do the night shift on a schedule.
+      - lesson: cl-serverless
+        note: "Lambda, EventBridge, SNS and the logs in the AWS Console: find out why last night's job did not run."
       - lesson: finops
         note: Every resource has a price — find what costs money and stop it.
       - lesson: storage-databases

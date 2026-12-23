@@ -195,3 +195,39 @@ test('AWS Console: a KMS key with its own users, used as a bucket\'s default enc
   await expect(ui.getByText('Successfully edited default encryption')).toBeVisible();
   await expect.poll(() => capture(page, 'echo 1 > r.csv; aws s3 cp --quiet r.csv s3://mugs-reports-7/; aws s3api head-object --bucket mugs-reports-7 --key r.csv --query ServerSideEncryption --output text')).toBe('aws:kms');
 });
+
+test('AWS Console: a function on a schedule, its failed run in the logs, and the retention @phone', async ({ page }) => {
+  await sandbox(page, 'aws');
+  const ui = await service(page, /Lambda/);
+  await ui.getByRole('button', { name: 'Create function' }).click();
+  await ui.getByLabel(/^Function name/).fill('digest');
+  await ui.getByRole('button', { name: 'Create function' }).click();
+  await ui.getByLabel('lambda_function.py').fill("def lambda_handler(event, context):\n    return event['shop']\n");
+  await ui.getByRole('button', { name: 'Deploy' }).click();
+  await expect(ui.getByText('Successfully updated the function digest.')).toBeVisible();
+  await ui.getByRole('tab', { name: 'Configuration' }).click();
+  await ui.getByRole('button', { name: 'Add trigger' }).click();
+  const dialog = ui.getByRole('dialog', { name: 'Add trigger' });
+  await dialog.getByLabel('Rule name').fill('digest-hourly');
+  await dialog.getByLabel(/^Schedule expression/).fill('rate(1 hour)');
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ui.getByText(/The trigger digest-hourly was successfully added/)).toBeVisible();
+  expect(await capture(page, 'sleep 3700; aws lambda get-policy --function-name digest --query Policy --output text | jq -r ".Statement[0].Principal.Service"')).toBe('events.amazonaws.com');
+
+  if (!(await ui.isVisible())) await browser(page);
+  await ui.getByRole('tab', { name: 'Monitor' }).click();
+  await ui.getByRole('button', { name: 'View CloudWatch logs' }).click();
+  await ui.getByRole('button', { name: 'Search all log streams' }).click();
+  await ui.getByLabel(/^Filter events/).fill('ERROR');
+  await ui.getByRole('button', { name: 'Search', exact: true }).click();
+  const events = ui.getByRole('table', { name: 'log events' });
+  await expect(events).toContainText("KeyError: 'shop'");
+  await expect(events.locator('tbody tr')).toHaveCount(1);
+  await ui.getByRole('link', { name: '/aws/lambda/digest' }).click();
+  await ui.getByRole('button', { name: /^Actions/ }).click();
+  await ui.getByRole('menuitem', { name: 'Edit retention setting' }).click();
+  await ui.getByLabel(/^Expire events after/).selectOption('30');
+  await ui.getByRole('button', { name: 'Save' }).click();
+  await expect(ui.getByText('30 days', { exact: true })).toBeVisible();
+  expect(await capture(page, "aws logs describe-log-groups --query 'logGroups[0].retentionInDays'")).toBe('30');
+});

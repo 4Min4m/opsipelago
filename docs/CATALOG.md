@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 9 |
-| Lessons in the shared library | 111 |
-| Guided missions | 300 |
-| Free missions | 62 |
-| Boss fights | 90 |
-| Knowledge checks (quizzes) | 121 |
+| Lessons in the shared library | 112 |
+| Guided missions | 304 |
+| Free missions | 64 |
+| Boss fights | 91 |
+| Knowledge checks (quizzes) | 122 |
 | Capstone projects | 8 (43 stages) |
 | Practice exams | 9 |
 | Exam simulators | 6 (94 tasks) |
@@ -306,7 +306,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 
 AWS accounts done right: IAM least privilege, VPC design, Terraform and golden images, cost control — on a solid Linux base.
 
-28 lessons (7 from its own folder, 21 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: `cloud-ops-sim`, `terraform-sim`, `lfcs-sim`.
+29 lessons (8 from its own folder, 21 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: `cloud-ops-sim`, `terraform-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind cloud architecture. Open any time.
 
@@ -345,6 +345,7 @@ AWS accounts done right: IAM least privilege, VPC design, Terraform and golden i
 | 🛢️ Managed databases with RDS | `cl-rds` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔏 A domain, HTTPS and encryption | `cl-domain` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 Alarms and automation with CloudWatch and Lambda | `cl-monitoring` | 4 guided, 1 free, 1 boss, 1 quiz |
+| ⚡ Functions, schedules and messages in the AWS Console | `cl-serverless` | 4 guided, 2 free, 1 boss, 1 quiz |
 | 💰 Cloud costs (FinOps) | `finops` | 3 guided, 1 free, 1 boss, 1 quiz |
 
 **Infrastructure as code** — Terraform, golden images and configuration management

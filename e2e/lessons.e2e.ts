@@ -337,6 +337,75 @@ test('cl-console boss: on call with read-only access', async ({ page }) => {
   await solved(page);
 });
 
+/** Sign in to the AWS Console with a mission's lab password and open a service. */
+async function awsService(page: Page, name: RegExp) {
+  const ui = await browser(page, /AWS Console/);
+  await ui.getByLabel(/^Account ID/).fill('123456789012');
+  await ui.getByLabel('IAM username').fill('student');
+  await ui.getByLabel('Password').fill('Opsipelago-Lab-2026');
+  await ui.getByRole('button', { name: 'Sign in' }).click();
+  const open = async (service: RegExp) => {
+    await ui.getByRole('button', { name: 'Services', exact: true }).click();
+    await ui.getByRole('menuitem', { name: service }).last().click();
+  };
+  await open(name);
+  return { ui, open };
+}
+
+test('cl-serverless first mission: write, deploy, test', async ({ page }) => {
+  await openMission(page, 'cl-serverless', 1);
+  const { ui } = await awsService(page, /Lambda/);
+  await ui.getByRole('button', { name: 'Create function' }).click();
+  await ui.getByLabel(/^Function name/).fill('basket-total');
+  await ui.getByRole('button', { name: 'Create function' }).click();
+  await expect(ui.getByText(/Successfully created the function basket-total/)).toBeVisible();
+  await ui.getByLabel('lambda_function.py').fill('def lambda_handler(event, context):\n    total = sum(item["price"] * item["qty"] for item in event["items"])\n    print(f"{len(event[\'items\'])} items, total {total}")\n    return {"total": total}\n');
+  await ui.getByRole('button', { name: 'Deploy' }).click();
+  await expect(ui.getByText('This is the deployed code.')).toBeVisible();
+  // The Hello World event is not a basket: the run fails, and says why.
+  await ui.getByRole('button', { name: 'Test', exact: true }).click();
+  await expect(ui.getByText('Executing function: failed')).toBeVisible();
+  await expect(ui.getByLabel('Log output')).toContainText("KeyError: 'items'");
+  await ui.getByRole('tab', { name: 'Test' }).click();
+  await ui.getByLabel('Event JSON').fill('{"items": [{"price": 12.5, "qty": 2}, {"price": 5, "qty": 1}]}');
+  await ui.getByRole('button', { name: 'Test', exact: true }).click();
+  await expect(ui.getByLabel('Response')).toContainText('"total": 30');
+  await solved(page);
+});
+
+test('cl-serverless boss: the refunds that went quiet', async ({ page }) => {
+  await openMission(page, 'cl-serverless', 8);
+  const { ui, open } = await awsService(page, /EventBridge/);
+  // The schedule was switched off.
+  await ui.getByRole('link', { name: 'refund-check-daily' }).click();
+  await expect(ui.getByText('None: the rule is disabled.')).toBeVisible();
+  await ui.getByRole('button', { name: /^Actions/ }).click();
+  await ui.getByRole('menuitem', { name: 'Enable' }).click();
+  await expect(ui.getByRole('list', { name: 'Next trigger dates' }).getByRole('listitem')).toHaveCount(10);
+  // The function publishes to the topic that is gone.
+  await ui.getByRole('table', { name: 'targets' }).getByRole('link', { name: 'refund-check' }).click();
+  await ui.getByRole('button', { name: 'Test', exact: true }).click();
+  await expect(ui.getByLabel('Log output')).toContainText('finance-old');
+  await ui.getByRole('tab', { name: 'Configuration' }).click();
+  await ui.getByRole('button', { name: 'Edit environment variables' }).click();
+  await ui.getByLabel('Value 1').fill('arn:aws:sns:us-east-1:123456789012:finance');
+  await ui.getByRole('button', { name: 'Save' }).click();
+  await expect(ui.getByText('Successfully updated the function refund-check.')).toBeVisible();
+  // The address never confirmed.
+  const link = await capture(page, "grep -o 'https://sns.*confirmation.html.*' /var/mail/student");
+  if (!(await ui.isVisible())) await browser(page);
+  await open(/Simple Notification Service/);
+  await ui.getByRole('link', { name: 'finance', exact: true }).click();
+  await expect(ui.getByRole('table', { name: 'subscriptions' })).toContainText('Pending confirmation');
+  await ui.getByRole('button', { name: 'Confirm subscription' }).click();
+  const dialog = ui.getByRole('dialog', { name: 'Confirm subscription' });
+  await dialog.getByLabel(/confirmation url/).fill(link);
+  await dialog.getByRole('button', { name: 'Confirm subscription' }).click();
+  await expect(ui.getByText(/confirmed successfully/)).toBeVisible();
+  await sh(page, 'sleep 86400');
+  await solved(page);
+});
+
 test('mlflow-ui first mission: tag the best run', async ({ page }) => {
   await openMission(page, 'mlflow-ui', 1);
   const ui = await browser(page, /MLflow/);

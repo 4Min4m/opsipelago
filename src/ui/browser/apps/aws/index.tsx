@@ -6,12 +6,16 @@ import { CloudWatch } from './CloudWatch';
 import { A, Alert, type Ctx, type Flash, type Page } from './common';
 import { Ec2 } from './Ec2';
 import { ConsoleHome, SwitchRole, Unsupported } from './Home';
+import { EventBridge } from './EventBridge';
 import { Iam } from './Iam';
 import { Kms } from './Kms';
+import { Lambda } from './Lambda';
+import { Logs } from './Logs';
 import { Rds } from './Rds';
 import { Route53 } from './Route53';
 import { S3 } from './S3';
 import { ChangePassword, SignIn } from './Signin';
+import { Sns } from './Sns';
 import { Vpc } from './Vpc';
 import './aws.css';
 
@@ -25,12 +29,15 @@ const NAV: Record<string, [string, string][]> = {
   route53: [['/route53/home', 'Dashboard'], ['/route53/hosted-zones', 'Hosted zones'], ['', 'Domains'], ['/route53/domains', 'Registered domains']],
   acm: [['/acm/certificates', 'List certificates'], ['/acm/request', 'Request certificate']],
   kms: [['/kms/aws-keys', 'AWS managed keys'], ['/kms/keys', 'Customer managed keys']],
-  cloudwatch: [['/cloudwatch/alarms', 'All alarms']],
+  lambda: [['/lambda/functions', 'Functions'], ['/lambda/create', 'Create function']],
+  events: [['', 'Buses'], ['/events/rules', 'Rules'], ['/events/create', 'Create rule']],
+  sns: [['/sns/topics', 'Topics'], ['/sns/subscriptions', 'Subscriptions']],
+  cloudwatch: [['', 'Alarms'], ['/cloudwatch/alarms', 'All alarms'], ['', 'Logs'], ['/cloudwatch/log-groups', 'Log groups']],
   billing: [['/billing/home', 'Home']],
 };
 
 /** Services that open on a list instead of a dashboard. */
-const FIRST: Record<string, string> = { s3: '/s3/buckets', cloudwatch: '/cloudwatch/alarms', acm: '/acm/certificates', kms: '/kms/keys' };
+const FIRST: Record<string, string> = { s3: '/s3/buckets', cloudwatch: '/cloudwatch/alarms', acm: '/acm/certificates', kms: '/kms/keys', lambda: '/lambda/functions', events: '/events/rules', sns: '/sns/topics' };
 
 const fmtAccount = (a: string) => a.replace(/(\d{4})(\d{4})(\d{4})/, '$1-$2-$3');
 
@@ -49,7 +56,7 @@ export default function AwsConsole({ page: raw, url, navigate, api }: AppPagePro
   const flash = flashed?.f ?? null;
   const [menu, setMenu] = useState<'services' | 'account' | 'nav' | null>(null);
   const call: Ctx['call'] = (service, op, params = {}, opts = {}) => {
-    const r = api('POST', '/api/call', { service, op, params, ...(opts.region ? { region: opts.region } : {}) });
+    const r = api('POST', '/api/call', { service, op, params, ...(opts.region ? { region: opts.region } : {}), ...(opts.files ? { files: opts.files } : {}) }, { wait: opts.wait });
     if (r.ok) return r.data as never;
     if (!opts.quiet) setFlash({ kind: 'error', text: <>{r.error}</> });
     return undefined;
@@ -233,7 +240,14 @@ function Route({ p, ctx }: { p: Page; ctx: Ctx }) {
       return <Acm key={p.view + p.id} p={p} ctx={ctx} />;
     case 'kms':
       return <Kms key={p.view + p.id} p={p} ctx={ctx} />;
+    case 'lambda':
+      return <Lambda key={p.view + p.id} p={p} ctx={ctx} />;
+    case 'events':
+      return <EventBridge key={p.view + p.id} p={p} ctx={ctx} />;
+    case 'sns':
+      return <Sns key={p.view + p.id} p={p} ctx={ctx} />;
     case 'cloudwatch':
+      if (p.view === 'log-groups') return <Logs key={p.id} p={p} ctx={ctx} />;
       return <CloudWatch key={p.view + p.id} p={p} ctx={ctx} />;
     case 'billing':
       return <Billing p={p} ctx={ctx} />;

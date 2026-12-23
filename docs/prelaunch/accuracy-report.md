@@ -5,18 +5,18 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## ShellCheck
 
-655 scripts (3604 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
+663 scripts (3648 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
 
 | Level | Findings |
 |---|---|
 | error | 0 |
-| warning | 65 |
-| info | 226 |
+| warning | 66 |
+| info | 234 |
 | style | 0 |
 
 ### warning
 
-**SC2046** (60×): Quote this to prevent word splitting.
+**SC2046** (61×): Quote this to prevent word splitting.
 
 - cl-elb / alb-unhealthy: `curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)`
 - cl-elb / alb-path-routing: `aws elbv2 register-targets --target-group-arn $API --targets Id=$(aws ec2 describe-instances --filters Name=tag:Name,Values=api --query 'Res`
@@ -37,6 +37,7 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - cl-domain / domain-encrypt-db: `aws rds restore-db-instance-from-db-snapshot --db-instance-identifier crm-encrypted --db-snapshot-identifier crm-locked --vpc-security-group`
 - cl-domain / boss-domain-padlock: `aws route53domains update-domain-nameservers --domain-name brightmugs.example --nameservers $(for ns in $NS; do echo "Name=$ns"; done) --que`
 - cl-domain / learn example: `aws route53domains update-domain-nameservers --domain-name brightmugs.example --nameservers $(for ns in $NS; do echo "Name=$ns"; done) --que`
+- cl-serverless / boss-svl-silent-refunds: `aws sns confirm-subscription --topic-arn arn:aws:sns:us-east-1:123456789012:finance --token $(grep -o 'Token=[0-9a-f]*' /var/mail/student | `
 - secrets-vault / vault-policy: `vault token capabilities $(cat ~/shop/app-token) secret/data/billing/db`
 - secrets-vault / vault-approle: `vault write auth/approle/login role_id=$(cat ~/ci/role-id) secret_id=$(cat ~/ci/secret-id)`
 - secrets-vault / vault-approle: `vault write auth/approle/login role_id=$(cat ~/ci/role-id) secret_id=$(cat ~/ci/secret-id)`
@@ -98,12 +99,12 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ### info
 
-**SC2086** (155×): Double quote to prevent globbing and word splitting.
+**SC2086** (162×): Double quote to prevent globbing and word splitting.
 
 - cl-vpc / vpc-public-private: `aws ec2 create-route --route-table-id $PUB_RT --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4`
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PUB_RT --subnet-id subnet-0b52e5b899e262bea`
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PRIV_RT --subnet-id subnet-009c71aefb242dc95`
-- … and 152 more
+- … and 159 more
 
 **SC2317** (59×): Command appears to be unreachable. Check usage (or ignore if invoked indirectly).
 
@@ -119,6 +120,11 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - pipeline-design-gitlab / boss-release-day: `sed -i 's/web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA /web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA /' .gitlab-ci.yml`
 - … and 5 more
 
+**SC2013** (2×): To read lines rather than words, pipe/redirect to a 'while read' loop.
+
+- cl-serverless / svl-release-news: `for t in $(grep -o 'Token=[0-9a-f]*' /var/mail/student | cut -d= -f2); do aws sns confirm-subscription --topic-arn $TOPIC --token $t --query`
+- mlflow-ui / mlflow-ui-cleanup: `for id in $(cat /tmp/typos); do curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/delete -d "{\"run_id\":\"$id\"}"; done`
+
 **SC2009** (2×): Consider using pgrep instead of grepping ps output.
 
 - processes / stubborn-worker: `ps aux | grep stuck`
@@ -128,13 +134,9 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 - linux-basics / learn example: `cd ..; pwd`
 
-**SC2013** (1×): To read lines rather than words, pipe/redirect to a 'while read' loop.
-
-- mlflow-ui / mlflow-ui-cleanup: `for id in $(cat /tmp/typos); do curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/delete -d "{\"run_id\":\"$id\"}"; done`
-
 ## Cheatsheets
 
-600 entries are shell commands, 193 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
+608 entries are shell commands, 193 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
 
 ### Answered with a `opsipelago:` note (9)
 

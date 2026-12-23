@@ -6,6 +6,13 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **New lesson: functions, schedules and messages in the AWS Console** (Cloud path): write and test
+  a function, find out why last night's job did nothing, schedule one for every morning, tell a team by email, and tidy
+  the logs. The boss: a daily email about refunds that quietly stopped.
+- **2026-12-23** · [post] **Lambda, EventBridge, SNS and CloudWatch Logs in the AWS Console**: edit, deploy and test a
+  function in the browser, build a schedule and see its next ten runs, publish messages, and search the logs.
+- **2026-12-23** · **Links in AWS emails work**: the confirmation and unsubscribe links of SNS emails open in the simulated
+  browser and with `curl`.
 - **2026-12-23** · [post] **Domains, certificates and encryption keys in the AWS Console**: create a hosted zone and its
   records, point a domain at it, get an HTTPS certificate with its DNS records created for you, and make and use
   encryption keys, all with buttons and forms. The AWS sandbox comes with a practice domain.

@@ -157,7 +157,7 @@ export const EXAMS: ExamDef[] = [
  * missions are never exam tasks; web UIs stay in the lessons (`exams.test.ts` fails when a pooled mission points at
  * the Browser).
  */
-export const WEB_UI_LESSONS = ['cl-console', 'argocd-ui', 'prometheus-ui', 'headlamp-ui', 'vault-ui', 'loki-explore', 'github-ui', 'gitlab-ui', 'grafana-dashboards', 'grafana-alerting', 'sre-tracing', 'mlflow-ui', 'pgadmin-ui', 'alertmanager-ui', 'dbre-streaming'];
+export const WEB_UI_LESSONS = ['cl-console', 'cl-serverless', 'argocd-ui', 'prometheus-ui', 'headlamp-ui', 'vault-ui', 'loki-explore', 'github-ui', 'gitlab-ui', 'grafana-dashboards', 'grafana-alerting', 'sre-tracing', 'mlflow-ui', 'pgadmin-ui', 'alertmanager-ui', 'dbre-streaming'];
 
 /** The practice exams a roadmap shows: its own, then the ones it borrows (`Roadmap.exams`). */
 export const examsOf = (roadmap: RoadmapId): ExamDef[] => {

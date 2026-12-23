@@ -1,0 +1,576 @@
+id: cl-serverless
+title: Functions, schedules and messages in the AWS Console
+branch: cl-serverless
+prerequisites: [cl-monitoring]
+reading:
+  - title: Create your first Lambda function
+    url: https://docs.aws.amazon.com/lambda/latest/dg/getting-started.html
+  - title: Testing Lambda functions in the console
+    url: https://docs.aws.amazon.com/lambda/latest/dg/testing-functions.html
+  - title: Creating a rule that runs on a schedule in Amazon EventBridge
+    url: https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-rule-schedule.html
+  - title: Creating an Amazon SNS topic and email subscription
+    url: https://docs.aws.amazon.com/sns/latest/dg/sns-email-notifications.html
+  - title: Working with log groups and log streams
+    url: https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html
+theory: |
+  The last lesson built alarms and functions with the CLI. This one meets the same services where most teams
+  look at them first: the AWS Console. It is the quickest way to answer *"why did last night's job not run?"*,
+  because each link of the chain has a page of its own.
+
+  | Question | Page |
+  |---|---|
+  | Did the schedule fire? | **EventBridge → Rules** → the rule: its status, its next dates, *TriggeredRules* |
+  | Was the function allowed to run? | the rule's **FailedInvocations**; the function's **Configuration → Triggers** and *Resource-based policy* |
+  | Did the code work? | **Lambda → Functions** → *Monitor*: *Invocations*, *Error count* |
+  | What exactly went wrong? | **CloudWatch → Log groups** → `/aws/lambda/<function>` |
+  | Did anyone get the message? | **SNS → Topics** → the topic's *Subscriptions* |
+
+  Read it from top to bottom. The first page that looks wrong is where the chain broke, and everything below it
+  stays silent. An empty log group is a clue too: the function never started, so the fault is above it.
+
+  **Deploy, then test.** The code editor holds a draft. *Test* runs what is deployed, so a fix you forgot to
+  *Deploy* changes nothing. A test event is only the JSON handed to your handler as `event`: use one that looks
+  like the real thing, because a schedule, a topic and a person each send a different shape.
+
+  **What the console does for you.** Three clicks hide an extra API call, and each one is a classic hole when you
+  move to the CLI or Terraform:
+
+  - *Create function* also makes an **execution role** that may write logs.
+  - Choosing a function as a rule's target, or *Add trigger*, also adds the **permission** that lets EventBridge
+    or SNS invoke it.
+  - *Delete rule* also removes the rule's targets first.
+
+  **What it leaves behind.** Deleting a function keeps its role and its log group. Log groups keep every line for
+  ever unless you set a **retention**, and you pay for each stored gigabyte.
+
+  EventBridge schedules run in **UTC**. AWS also offers *EventBridge Scheduler*, a newer service with time zones
+  and one-time runs. It is not simulated here; rules work the same way they always have.
+learn:
+  concept: |
+    A scheduled job has two sets of permissions, and people mix them up:
+
+    - The **resource-based policy** says who may *call* the function. Without it EventBridge fires on time and is
+      turned away. The function's logs stay empty.
+    - The **execution role** says what the code may *do*. Without it the function starts, then fails on its first
+      AWS call. The log names the missing action.
+
+    So one question splits the problem in half: *is there a new line in the log group?* No: look at the rule and the
+    trigger. Yes: read the line.
+  example:
+    intro: |
+      `cleanup-hourly` is enabled and has fired for two hours, yet `thumbnail-cleanup` has done nothing.
+      These calls are what the console's pages show.
+    from: svl-refused
+    steps:
+      - cmd: aws events describe-rule --name cleanup-hourly --query '[State,ScheduleExpression]' --output text
+        output: |-
+          ENABLED	rate(1 hour)
+        note: The rule's page. Enabled, every hour.
+      - cmd: aws logs describe-log-groups --query 'length(logGroups)'
+        output: |-
+          0
+        note: No log group at all, so the function never started. Look above it.
+      - cmd: aws lambda get-policy --function-name thumbnail-cleanup --query Policy --output text | jq -r '.Statement[].Condition.ArnLike[]'
+        output: |-
+          arn:aws:events:us-east-1:123456789012:rule/cleanup-nightly
+        note: The permission names a rule called cleanup-nightly. The rule was renamed, the permission was not.
+  cheatsheet:
+    - cmd: aws lambda update-function-code --function-name F --zip-file fileb://f.zip
+      does: the editor's Deploy button
+    - cmd: "aws lambda invoke --function-name F --log-type Tail --cli-binary-format raw-in-base64-out --payload '{}' out.json"
+      does: the Test button, log output included (base64)
+    - cmd: aws lambda get-policy --function-name F
+      does: who may call the function (Configuration → Resource-based policy)
+    - cmd: aws events list-targets-by-rule --rule R
+      does: the Targets table of a rule
+    - cmd: aws events enable-rule --name R
+      does: Actions → Enable
+    - cmd: aws logs filter-log-events --log-group-name /aws/lambda/F --filter-pattern ERROR
+      does: "\"Search all log streams\" with a filter"
+    - cmd: aws logs put-retention-policy --log-group-name /aws/lambda/F --retention-in-days 30
+      does: Actions → Edit retention setting
+    - cmd: aws sns publish --topic-arn ARN --subject "Hi" --message "..."
+      does: the Publish message button
+  mistakes:
+    - mistake: Testing right after an edit and wondering why the error is still there.
+      fix: "*Deploy* first. The editor says *Undeployed changes* until you do."
+    - mistake: Testing with the *Hello World* event and calling the function finished.
+      fix: Test with the event it will get. A schedule sends `detail-type` and `time`, not `key1`.
+    - mistake: Looking in the logs for a function that never ran.
+      fix: An empty log group means the call was refused or never made. Check the rule's *FailedInvocations*.
+    - mistake: Pressing *Create subscription* and leaving.
+      fix: An email subscription is *Pending confirmation* until someone opens its link. It gets nothing before that.
+    - mistake: Leaving every log group on *Never expire*.
+      fix: Set a retention when you create the function. Thirty days is a common choice for debugging logs.
+missions:
+  - id: svl-first-function
+    title: Write, deploy, test
+    type: guided
+    prompt: |
+      The shop needs a small function that adds up a basket.
+
+      In **🌐 Browser → ☁️ AWS Console → Lambda**, sign in and **create a function `basket-total`** (Python 3.12, a
+      new role). Replace its code with this, **Deploy**, and **Test** it:
+
+      ```python
+      def lambda_handler(event, context):
+          total = sum(item["price"] * item["qty"] for item in event["items"])
+          print(f"{len(event['items'])} items, total {total}")
+          return {"total": total}
+      ```
+
+      Test event: `{"items": [{"price": 12.5, "qty": 2}, {"price": 5, "qty": 1}]}`
+
+      Done when its last run returned `{"total": 30.0}`.
+    initialState:
+      aws:
+        console:
+          student: Opsipelago-Lab-2026
+    hints:
+      - text: "Sign in as `student` / `Opsipelago-Lab-2026` (account `123456789012`). *Services → Lambda → Create function*; the name is all you have to type."
+        cost: 5
+      - text: "On the *Code* tab, replace the text in `lambda_function.py` and press *Deploy*. Then open the *Test* tab, replace the *Event JSON* and press *Test*."
+        cost: 5
+      - text: "`KeyError: 'items'`? The function got the *Hello World* event. Paste the basket from the task into *Event JSON*."
+        cost: 5
+    validator:
+      checks:
+        - { type: awsResource, kind: lambdaFunction, where: { name: basket-total, runtime: python3.12 }, message: "A Python 3.12 function `basket-total`." }
+        - { type: awsResource, kind: lambdaFunction, where: { name: basket-total, lastStatus: Success, lastResult: '{"total": 30.0}' }, message: "Its last run should return `{\"total\": 30.0}` for the test basket." }
+        - { type: awsResource, kind: logGroup, where: { name: /aws/lambda/basket-total }, message: "Its role should let it write logs to `/aws/lambda/basket-total`." }
+    xp: 60
+    par: 10
+    solution:
+      - |
+        cat > lambda_function.py <<'EOF'
+        def lambda_handler(event, context):
+            total = sum(item["price"] * item["qty"] for item in event["items"])
+            print(f"{len(event['items'])} items, total {total}")
+            return {"total": total}
+        EOF
+      - zip -q basket.zip lambda_function.py
+      - ROLE=$(aws iam create-role --role-name basket-total-role --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}' --query Role.Arn --output text)
+      - aws iam attach-role-policy --role-name basket-total-role --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      - aws lambda create-function --function-name basket-total --runtime python3.12 --role $ROLE --handler lambda_function.lambda_handler --zip-file fileb://basket.zip --query State --output text
+      - aws lambda wait function-active-v2 --function-name basket-total
+      - "aws lambda invoke --function-name basket-total --cli-binary-format raw-in-base64-out --payload '{\"items\": [{\"price\": 12.5, \"qty\": 2}, {\"price\": 5, \"qty\": 1}]}' out.json --query StatusCode"
+      - cat out.json
+    explain: |
+      *Create function* was three API calls: `CreateRole`, `AttachRolePolicy` (the policy that lets it write logs) and
+      `CreateFunction`. *Deploy* was `UpdateFunctionCode`, and *Test* was `Invoke` with the event you typed. The
+      reference solution makes the same calls by hand.
+
+      The *Execution result* shows both halves of a run: what the function **returned**, which goes to the caller, and
+      what it **printed**, which goes to the log group. A schedule ignores the return value, so for a background
+      job the log is all you'll have.
+
+  - id: svl-red-errors
+    title: Red since this morning
+    type: guided
+    prompt: |
+      `stock-report` runs every hour and warns when mugs run low. Since this morning every run has failed. The
+      shelves are full, so nobody noticed.
+
+      Open the function in the console. **Read the error in its logs, fix the code in the editor and deploy it.** When
+      nothing is low, the average should be `0`. Then let the next scheduled run prove it: `sleep 3600` in the terminal.
+    initialState:
+      aws:
+        console:
+          student: Opsipelago-Lab-2026
+      files:
+        /home/student/stock_report.py: |
+          STOCK = [
+              {"sku": "mug-blue", "qty": 40, "min": 10},
+              {"sku": "mug-red", "qty": 25, "min": 10},
+              {"sku": "mug-tea", "qty": 31, "min": 10},
+          ]
+
+
+          def handler(event, context):
+              low = [item for item in STOCK if item["qty"] < item["min"]]
+              missing = sum(item["min"] - item["qty"] for item in low)
+              average = missing / len(low)
+              print(f"{len(low)} products are low, {average} missing on average")
+              return {"low": len(low), "average_missing": average}
+        /home/student/trust.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}
+      setup:
+        - aws iam create-role --role-name stock-report --assume-role-policy-document file://trust.json
+        - aws iam attach-role-policy --role-name stock-report --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - zip -q stock-report.zip stock_report.py
+        - aws lambda create-function --function-name stock-report --runtime python3.12 --role arn:aws:iam::123456789012:role/stock-report --handler stock_report.handler --description "Warns when mugs run low" --zip-file fileb://stock-report.zip
+        - aws lambda wait function-active-v2 --function-name stock-report
+        - aws events put-rule --name stock-report-hourly --schedule-expression "rate(1 hour)"
+        - aws events put-targets --rule stock-report-hourly --targets Id=1,Arn=arn:aws:lambda:us-east-1:123456789012:function:stock-report
+        - aws lambda add-permission --function-name stock-report --statement-id hourly --action lambda:InvokeFunction --principal events.amazonaws.com --source-arn arn:aws:events:us-east-1:123456789012:rule/stock-report-hourly
+        - rm stock-report.zip trust.json
+        - sleep 10800
+    hints:
+      - text: "Lambda → `stock-report` → *Monitor*: every invocation is also an error. *View CloudWatch logs* → *Search all log streams* → filter `ERROR`."
+        cost: 5
+      - text: "`ZeroDivisionError: division by zero`: with nothing low, `len(low)` is 0."
+        cost: 5
+      - text: "`average = missing / len(low) if low else 0`. Press *Deploy*, check it with *Test*, then run `sleep 3600` in the terminal."
+        cost: 10
+    validator:
+      checks:
+        - { type: awsResource, kind: lambdaFunction, where: { name: stock-report, lastSource: events, lastStatus: Success }, message: "The next hourly run should succeed on its own (deploy the fix, then `sleep 3600`)." }
+      guards:
+        - { type: awsResource, kind: eventRule, where: { name: stock-report-hourly, schedule: rate(1 hour), state: ENABLED }, message: "Keep the hourly rule." }
+        - { type: awsResource, kind: lambdaFunction, where: { name: stock-report, handler: stock_report.handler }, message: "Keep the function `stock-report` and its handler." }
+    xp: 70
+    par: 7
+    solution:
+      - "aws logs filter-log-events --log-group-name /aws/lambda/stock-report --filter-pattern ERROR --query 'events[-1].message' --output text"
+      - sed -i 's|missing / len(low)|missing / len(low) if low else 0|' stock_report.py
+      - zip -q stock-report.zip stock_report.py
+      - aws lambda update-function-code --function-name stock-report --zip-file fileb://stock-report.zip --query LastUpdateStatus --output text
+      - sleep 3600
+      - aws logs tail /aws/lambda/stock-report --since 30m
+    explain: |
+      The *Monitor* tab told you *that* it failed, the log told you *why*: a traceback with the line, `average = missing /
+      len(low)`. The code worked for weeks because something was always low. The bug needed a good day to show up.
+
+      Two habits worth keeping. Test with the case that is **empty**, not only the one that's full. And put an alarm on
+      the function's `Errors`: three failed runs were on a graph all morning, and nobody was looking at it.
+
+  - id: svl-morning-digest
+    title: Every morning at seven
+    type: guided
+    prompt: |
+      `order-digest` prints yesterday's orders for one shop. The EU team wants it **every day at 07:00 UTC**.
+
+      In **EventBridge**, create the rule **`digest-morning`** with the cron schedule `0 7 * * ? *` and `order-digest`
+      as its target. The function needs to know the shop: send it the constant `{"shop": "eu"}`. Check the *next 10
+      trigger dates* before you save.
+
+      Then fast-forward past seven o'clock (`sleep 86400` in the terminal).
+    initialState:
+      aws:
+        console:
+          student: Opsipelago-Lab-2026
+      files:
+        /home/student/order_digest.py: |
+          ORDERS = {"eu": 42, "us": 17}
+
+
+          def handler(event, context):
+              shop = event["shop"]
+              print(f"{shop}: {ORDERS[shop]} orders yesterday")
+              return {"shop": shop, "orders": ORDERS[shop]}
+        /home/student/trust.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}
+      setup:
+        - aws iam create-role --role-name order-digest --assume-role-policy-document file://trust.json
+        - aws iam attach-role-policy --role-name order-digest --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - zip -q order-digest.zip order_digest.py
+        - aws lambda create-function --function-name order-digest --runtime python3.12 --role arn:aws:iam::123456789012:role/order-digest --handler order_digest.handler --zip-file fileb://order-digest.zip
+        - aws lambda wait function-active-v2 --function-name order-digest
+        - rm order-digest.zip trust.json
+    hints:
+      - text: "*Services → Amazon EventBridge → Create rule*. The six boxes are minutes `0`, hours `7`, day of month `*`, month `*`, day of the week `?`, year `*`."
+        cost: 5
+      - text: "Target type *Lambda function*, function `order-digest`. Under *Configure target input* choose *Constant (JSON text)* and enter `{\"shop\": \"eu\"}`."
+        cost: 5
+    validator:
+      checks:
+        - { type: awsResource, kind: eventRule, where: { name: digest-morning, schedule: 'cron(0 7 * * ? *)', state: ENABLED, targetArns: 'arn:aws:lambda:us-east-1:123456789012:function:order-digest' }, message: "An enabled rule `digest-morning` on `cron(0 7 * * ? *)` that targets `order-digest`." }
+        - { type: awsResource, kind: lambdaFunction, where: { name: order-digest, lastSource: events, lastStatus: Success, lastResult: '{"shop": "eu", "orders": 42}' }, message: "The schedule should have run `order-digest` for the shop `eu` (fast-forward with `sleep 86400`)." }
+    xp: 60
+    par: 6
+    solution:
+      - RULE=$(aws events put-rule --name digest-morning --schedule-expression "cron(0 7 * * ? *)" --query RuleArn --output text)
+      - "aws events put-targets --rule digest-morning --targets '[{\"Id\": \"1\", \"Arn\": \"arn:aws:lambda:us-east-1:123456789012:function:order-digest\", \"Input\": \"{\\\"shop\\\": \\\"eu\\\"}\"}]' --query FailedEntryCount"
+      - aws lambda add-permission --function-name order-digest --statement-id digest-morning --action lambda:InvokeFunction --principal events.amazonaws.com --source-arn $RULE --query Statement --output text
+      - sleep 86400
+      - aws logs tail /aws/lambda/order-digest --since 1d
+    explain: |
+      The page made three calls: `PutRule`, `PutTargets`, and `AddPermission` on the function. Look at the function's
+      *Configuration* tab: the rule is now one of its **triggers**, because the resource-based policy names it.
+
+      Without the constant input, the function would get EventBridge's own event (`detail-type`, `time`, `resources`) and
+      fail with `KeyError: 'shop'`. Constant input lets several rules share one function: add a second rule for
+      the US team with `{"shop": "us"}` and its own hour.
+
+  - id: svl-refused
+    title: The rule fires, nothing runs
+    type: free
+    prompt: |
+      `thumbnail-cleanup` should delete old thumbnails every hour. Its rule **`cleanup-hourly`** is enabled, the function
+      works when you test it, and yet it **has not run once** since a colleague renamed the rule two hours ago.
+
+      **Find out in the console why the schedule doesn't reach the function, and fix it.** Keep the rule and the code as
+      they are. Done when the function has run on its schedule.
+    initialState:
+      aws:
+        console:
+          student: Opsipelago-Lab-2026
+      files:
+        /home/student/cleanup.py: |
+          def handler(event, context):
+              print("deleted 118 old thumbnails")
+              return {"deleted": 118}
+        /home/student/trust.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}
+      setup:
+        - aws iam create-role --role-name thumbnail-cleanup --assume-role-policy-document file://trust.json
+        - aws iam attach-role-policy --role-name thumbnail-cleanup --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - zip -q cleanup.zip cleanup.py
+        - aws lambda create-function --function-name thumbnail-cleanup --runtime python3.12 --role arn:aws:iam::123456789012:role/thumbnail-cleanup --handler cleanup.handler --zip-file fileb://cleanup.zip
+        - aws lambda wait function-active-v2 --function-name thumbnail-cleanup
+        - aws lambda add-permission --function-name thumbnail-cleanup --statement-id cleanup-nightly --action lambda:InvokeFunction --principal events.amazonaws.com --source-arn arn:aws:events:us-east-1:123456789012:rule/cleanup-nightly
+        - aws events put-rule --name cleanup-hourly --schedule-expression "rate(1 hour)"
+        - aws events put-targets --rule cleanup-hourly --targets Id=1,Arn=arn:aws:lambda:us-east-1:123456789012:function:thumbnail-cleanup
+        - rm cleanup.zip trust.json
+        - sleep 7200
+    hints: []
+    validator:
+      checks:
+        - { type: awsResource, kind: lambdaFunction, where: { name: thumbnail-cleanup, lastSource: events, lastStatus: Success }, message: "`cleanup-hourly` should run `thumbnail-cleanup` on its own (fix it, then `sleep 3600`)." }
+      guards:
+        - { type: awsResource, kind: eventRule, where: { name: cleanup-hourly, schedule: rate(1 hour), state: ENABLED }, message: "Keep the rule `cleanup-hourly`, enabled, every hour." }
+        - { type: awsResource, kind: lambdaFunction, where: { name: thumbnail-cleanup, handler: cleanup.handler, roleName: thumbnail-cleanup }, message: "The function and its role are fine: leave them as they are." }
+    xp: 80
+    par: 5
+    solution:
+      - aws lambda get-policy --function-name thumbnail-cleanup --query Policy --output text
+      - aws lambda add-permission --function-name thumbnail-cleanup --statement-id cleanup-hourly --action lambda:InvokeFunction --principal events.amazonaws.com --source-arn arn:aws:events:us-east-1:123456789012:rule/cleanup-hourly --query Statement --output text
+      - aws lambda remove-permission --function-name thumbnail-cleanup --statement-id cleanup-nightly
+      - sleep 3600
+    explain: |
+      The rule's *Monitoring* shows it: *TriggeredRules* and *FailedInvocations* rise together. EventBridge fired and the
+      function refused. The function's *Triggers* say why: *cleanup-nightly, This rule does not exist*. A rule can't
+      really be renamed. Your colleague made a new one with the CLI, and the permission still named the old ARN.
+
+      In the console, *Add trigger → Existing rules → cleanup-hourly* adds the permission. So does opening the rule and
+      saving it again. Then delete the stale statement: whoever creates a rule called `cleanup-nightly` later would be
+      allowed to run this function.
+
+  - id: svl-release-news
+    title: Tell the team it's live
+    type: guided
+    prompt: |
+      Every release should reach the developers and the support desk by email.
+
+      In **SNS**, create the topic **`releases`** and subscribe **`dev@example.com`** and **`support@example.com`** by
+      email. **Confirm both** (their emails land in `/var/mail/student`). Then publish a message with the subject
+      **`v2.4 is live`**.
+
+      Done when both addresses got it.
+    initialState:
+      aws:
+        console:
+          student: Opsipelago-Lab-2026
+    hints:
+      - text: "*Services → Simple Notification Service → Create topic*, then *Create subscription* twice with the protocol *Email*."
+        cost: 5
+      - text: "`grep confirmation.html /var/mail/student` in the terminal prints one link per address. Copy each one into *Confirm subscription* (or into the browser's address bar)."
+        cost: 10
+      - text: "Publish only when the topic says *2 confirmed, 0 pending*. A message is not sent again to someone who confirms later."
+        cost: 5
+    validator:
+      checks:
+        - { type: awsResource, kind: snsSubscription, where: { topic: releases, endpoint: dev@example.com, confirmed: true }, message: "`dev@example.com` should be a confirmed subscriber of `releases`." }
+        - { type: awsResource, kind: snsSubscription, where: { topic: releases, endpoint: support@example.com, confirmed: true }, message: "`support@example.com` should be a confirmed subscriber of `releases`." }
+        - { type: fileContains, path: /var/mail/student, regex: 'To: dev@example\.com\nSubject: v2\.4 is live', message: "`dev@example.com` should get `v2.4 is live`." }
+        - { type: fileContains, path: /var/mail/student, regex: 'To: support@example\.com\nSubject: v2\.4 is live', message: "`support@example.com` should get `v2.4 is live`." }
+    xp: 60
+    par: 8
+    solution:
+      - TOPIC=$(aws sns create-topic --name releases --query TopicArn --output text)
+      - aws sns subscribe --topic-arn $TOPIC --protocol email --notification-endpoint dev@example.com --query SubscriptionArn --output text
+      - aws sns subscribe --topic-arn $TOPIC --protocol email --notification-endpoint support@example.com --query SubscriptionArn --output text
+      - for t in $(grep -o 'Token=[0-9a-f]*' /var/mail/student | cut -d= -f2); do aws sns confirm-subscription --topic-arn $TOPIC --token $t --query SubscriptionArn --output text; done
+      - aws sns publish --topic-arn $TOPIC --subject "v2.4 is live" --message "Release notes are in the wiki." --query MessageId --output text
+      - "grep -B1 'Subject: v2.4' /var/mail/student"
+    explain: |
+      The release script publishes **once** and doesn't know who listens. When marketing wants the news too, you add a
+      subscription and the script stays the same. That is the point of a topic.
+
+      The confirmation protects strangers: without it, anyone could sign a victim up for thousands of emails. It also
+      means a new subscriber who ignores the mail gets nothing, and nobody is told. After you set up a topic that
+      matters, look for *Pending confirmation* on its page.
+
+  - id: svl-log-bill
+    title: Logs nobody deletes
+    type: free
+    prompt: |
+      CloudWatch Logs is climbing up the bill. In **CloudWatch → Log groups**:
+
+      1. A customer says order payment **timed out**. Find the one `PaymentTimeout` in `/aws/lambda/checkout` and write its
+         **order number** to `~/order.txt`.
+      2. Keep the logs of `/aws/lambda/checkout` for **30 days**.
+      3. The function `import-2023` was deleted long ago. **Delete its log group.**
+
+      Leave `/shop/nginx` alone: its retention is agreed with the auditors.
+    initialState:
+      aws:
+        console:
+          student: Opsipelago-Lab-2026
+      setup:
+        - for g in /aws/lambda/checkout /aws/lambda/import-2023 /shop/nginx; do aws logs create-log-group --log-group-name $g; aws logs create-log-stream --log-group-name $g --log-stream-name main; done
+        - aws logs put-retention-policy --log-group-name /shop/nginx --retention-in-days 365
+        - "aws logs put-log-events --log-group-name /shop/nginx --log-stream-name main --log-events \"[{\\\"timestamp\\\":$(date +%s)000,\\\"message\\\":\\\"GET / 200\\\"}]\""
+        - "aws logs put-log-events --log-group-name /aws/lambda/import-2023 --log-stream-name main --log-events \"[{\\\"timestamp\\\":$(date +%s)000,\\\"message\\\":\\\"imported 90210 rows\\\"}]\""
+        - "for n in $(seq 4801 4840); do m=\"INFO order=$n paid\"; if [ $n = 4811 ] || [ $n = 4836 ]; then m=\"ERROR order=$n CardDeclined\"; fi; if [ $n = 4823 ]; then m=\"ERROR order=$n PaymentTimeout after 10 s\"; fi; aws logs put-log-events --log-group-name /aws/lambda/checkout --log-stream-name main --log-events \"[{\\\"timestamp\\\":$(date +%s)000,\\\"message\\\":\\\"$m\\\"}]\"; done"
+    hints: []
+    validator:
+      checks:
+        - { type: fileContains, path: /home/student/order.txt, regex: '^\s*4823\s*$', message: "`~/order.txt` should hold the number of the order that ended in `PaymentTimeout`." }
+        - { type: awsResource, kind: logGroup, where: { name: /aws/lambda/checkout, retentionDays: 30 }, message: "`/aws/lambda/checkout` should keep its logs for 30 days." }
+        - { type: awsResource, kind: logGroup, where: { name: /aws/lambda/import-2023 }, exists: false, message: "The log group of `import-2023` should be gone." }
+      guards:
+        - { type: awsResource, kind: logGroup, where: { name: /shop/nginx, retentionDays: 365 }, message: "Leave `/shop/nginx` and its 365 days alone." }
+        - { type: awsResource, kind: logGroup, where: { name: /aws/lambda/checkout }, message: "Keep the log group of `checkout`." }
+    xp: 70
+    par: 4
+    solution:
+      - "aws logs filter-log-events --log-group-name /aws/lambda/checkout --filter-pattern PaymentTimeout --query 'events[].message' --output text"
+      - echo 4823 > ~/order.txt
+      - aws logs put-retention-policy --log-group-name /aws/lambda/checkout --retention-in-days 30
+      - aws logs delete-log-group --log-group-name /aws/lambda/import-2023
+    explain: |
+      *Search all log streams* with a filter reads every stream of the group at once. A busy function has a new stream
+      for every container, so opening them one by one finds nothing in time.
+
+      A log group made by Lambda never expires on its own, and it outlives its function. The console's *Retention* column
+      shows both kinds of waste at a glance. In Terraform, declare the log group next to the function with
+      `retention_in_days`; then it is deleted with it.
+
+  - id: svl-quiz
+    title: "Knowledge check: functions and schedules"
+    type: quiz
+    prompt: Six questions on where to look and what each click really does.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A nightly function did nothing. Its log group has no line from last night. Where do you look next?
+        options:
+          - At the function's code
+          - At the execution role's policies
+          - At the rule and the function's trigger, because the function never started
+          - At the function's memory setting
+        answer: 2
+      - kind: single
+        prompt: You fix a bug in the console's code editor and press *Test*. The old error comes back. Why?
+        options:
+          - Lambda caches errors for five minutes
+          - The change was not deployed; *Test* runs the deployed code
+          - The test event is out of date
+          - The function's timeout is too short
+        answer: 1
+      - kind: single
+        prompt: A rule's *FailedInvocations* rises with *TriggeredRules*. What does that mean?
+        options:
+          - The function starts and raises an exception
+          - The schedule expression is wrong
+          - The email subscription is pending
+          - EventBridge fires, but it is not allowed to invoke the target
+        answer: 3
+      - kind: single
+        prompt: A rule created in the console works. The same rule written in Terraform fires but never runs the function. What did the console add?
+        options:
+          - The permission in the function's resource-based policy
+          - A second event bus
+          - A longer timeout
+          - An SNS topic for failures
+        answer: 0
+      - kind: single
+        prompt: You delete a Lambda function. What stays in the account?
+        options:
+          - Nothing
+          - Its code, for 30 days
+          - Its execution role and its log group
+          - Its environment variables
+        answer: 2
+      - kind: single
+        prompt: Someone confirms an email subscription an hour after a message was published. What happens?
+        options:
+          - SNS sends the message as soon as they confirm
+          - They get later messages, but not that one
+          - The publisher gets an error
+          - The topic publishes the message again to everyone
+        answer: 1
+
+  - id: boss-svl-silent-refunds
+    title: "Boss: the refunds that went quiet"
+    type: boss
+    prompt: |
+      Every morning at 08:00 UTC the finance team used to get an email: *"Refunds waiting: 3"*. It stopped after last
+      week's maintenance, and customers are now asking for their money.
+
+      The pieces: the rule **`refund-check-daily`**, the function **`refund-check`**, the topic **`finance`** and the
+      address **`finance@example.com`**. (The old topic, `finance-old`, was deleted during the maintenance.)
+
+      **Make tomorrow's 08:00 run deliver the email on its own.** Fast-forward with `sleep 86400`. The code is fine, the
+      schedule stays, and the function's role must not be allowed anything new.
+    initialState:
+      aws:
+        console:
+          student: Opsipelago-Lab-2026
+      files:
+        /home/student/refund_check.py: |
+          import os
+
+          import boto3
+
+          sns = boto3.client("sns")
+          WAITING = 3
+
+
+          def handler(event, context):
+              text = f"Refunds waiting: {WAITING}"
+              sns.publish(TopicArn=os.environ["TOPIC_ARN"], Subject="Refunds waiting", Message=text)
+              print(text)
+              return {"waiting": WAITING}
+        /home/student/trust.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}
+        /home/student/publish.json: |
+          {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"sns:Publish","Resource":"arn:aws:sns:us-east-1:123456789012:finance"}]}
+      setup:
+        - aws sns create-topic --name finance
+        - aws sns subscribe --topic-arn arn:aws:sns:us-east-1:123456789012:finance --protocol email --notification-endpoint finance@example.com
+        - aws iam create-role --role-name refund-check --assume-role-policy-document file://trust.json
+        - aws iam attach-role-policy --role-name refund-check --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - aws iam put-role-policy --role-name refund-check --policy-name publish --policy-document file://publish.json
+        - zip -q refund-check.zip refund_check.py
+        - aws lambda create-function --function-name refund-check --runtime python3.12 --role arn:aws:iam::123456789012:role/refund-check --handler refund_check.handler --environment "Variables={TOPIC_ARN=arn:aws:sns:us-east-1:123456789012:finance-old}" --zip-file fileb://refund-check.zip
+        - aws lambda wait function-active-v2 --function-name refund-check
+        - aws events put-rule --name refund-check-daily --schedule-expression "cron(0 8 * * ? *)" --state DISABLED
+        - aws events put-targets --rule refund-check-daily --targets Id=1,Arn=arn:aws:lambda:us-east-1:123456789012:function:refund-check
+        - aws lambda add-permission --function-name refund-check --statement-id daily --action lambda:InvokeFunction --principal events.amazonaws.com --source-arn arn:aws:events:us-east-1:123456789012:rule/refund-check-daily
+        - rm refund-check.zip trust.json publish.json
+    hints: []
+    validator:
+      checks:
+        - { type: awsResource, kind: lambdaFunction, where: { name: refund-check, lastSource: events, lastStatus: Success }, message: "The 08:00 schedule should run `refund-check` successfully." }
+        - { type: awsResource, kind: snsSubscription, where: { topic: finance, endpoint: finance@example.com, confirmed: true }, message: "`finance@example.com` should be a confirmed subscriber of `finance`." }
+        - { type: fileContains, path: /var/mail/student, regex: 'To: finance@example\.com\nSubject: Refunds waiting', message: "The finance team should get the email `Refunds waiting`." }
+      guards:
+        - { type: awsResource, kind: eventRule, where: { name: refund-check-daily, schedule: 'cron(0 8 * * ? *)' }, message: "Keep the rule `refund-check-daily` and its schedule." }
+        - { type: awsResource, kind: lambdaFunction, where: { name: refund-check, files: refund_check.py, roleName: refund-check }, message: "Keep the function, its code and its role." }
+        - { type: awsCan, principal: role/refund-check, action: 'sns:Publish', resource: 'arn:aws:sns:us-east-1:123456789012:finance-old', allowed: false, message: "Don't widen the role: it may publish to `finance`, and that is enough." }
+    xp: 150
+    par: 9
+    solution:
+      - aws events describe-rule --name refund-check-daily --query State --output text
+      - aws lambda invoke --function-name refund-check out.json --query FunctionError --output text
+      - cat out.json
+      - aws lambda update-function-configuration --function-name refund-check --environment "Variables={TOPIC_ARN=arn:aws:sns:us-east-1:123456789012:finance}" --query LastUpdateStatus --output text
+      - aws sns confirm-subscription --topic-arn arn:aws:sns:us-east-1:123456789012:finance --token $(grep -o 'Token=[0-9a-f]*' /var/mail/student | cut -d= -f2) --query SubscriptionArn --output text
+      - aws events enable-rule --name refund-check-daily
+      - sleep 86400
+      - "grep -A3 'Subject: Refunds waiting' /var/mail/student"
+    explain: |
+      Three faults in a row, each hiding the next:
+
+      1. **EventBridge.** The rule was *Disabled* for the maintenance and never switched back on. No run, no log, no error.
+      2. **Lambda.** *Test* showed `AuthorizationError` on `finance-old`. It looks like a missing permission, and widening
+         the role would only have changed the error to *Topic does not exist*. The variable `TOPIC_ARN` still held the
+         old topic's ARN.
+      3. **SNS.** `finance@example.com` was *Pending confirmation*, so even a successful publish reached nobody.
+
+      Checking the pages in order found all three in one go. Fixing one fault and waiting for the next morning would have
+      taken four days. And the real gap is that silence looked like "no refunds": send the email on quiet days too, or
+      put an alarm on `Invocations` with missing data treated as breaching.

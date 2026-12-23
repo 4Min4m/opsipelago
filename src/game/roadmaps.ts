@@ -288,6 +288,7 @@ const CLOUD: Roadmap = {
     b('cl-rds', 'Managed Databases (RDS)', '🛢️', 'cl-aws', ['cl-rds']),
     b('cl-domain', 'Domains, HTTPS & Encryption', '🔏', 'cl-aws', ['cl-domain']),
     b('cl-monitoring', 'Alarms & Automation', '🚨', 'cl-aws', ['cl-monitoring']),
+    b('cl-serverless', 'Functions & Schedules in the Console', '⚡', 'cl-aws', ['cl-serverless']),
     b('cl-finops', 'Cost (FinOps)', '💰', 'cl-aws', ['finops']),
     b('cl-terraform', 'Terraform', '🏗️', 'cl-iac', ['terraform-basics', 'terraform-patterns']),
     b('cl-images', 'Images & Configuration', '📦', 'cl-iac', ['packer', 'ansible']),

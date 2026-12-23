@@ -1518,7 +1518,14 @@ stays parked until then. If time runs short, 206 moves after the launch first, t
   matched (the console's own key policy uses them); `kms list-resource-tags` ignored permissions; a key past its waiting
   period stayed listed; `aws s3 cp --quiet` was a usage error. Not simulated: private zones, routing policies, DNSSEC,
   email validation, asymmetric keys. Unit tests `edgePages.test.ts`, e2e `aws.e2e.ts`. M.
-- [ ] **204 · AWS Console: Lambda, EventBridge, SNS, CloudWatch Logs**, and one lesson played in the new pages. M–L.
+- [x] **204 · AWS Console: Lambda, EventBridge, SNS, CloudWatch Logs** (2026-12-23), and the lesson `cl-serverless` played in
+  them. `aws/console/monPages.ts` = page models; pages `Lambda`, `LambdaFunction` (code editor with Deploy, test events with
+  the log output, metrics), `LambdaConfig` (triggers, permissions, environment), `EventBridge` (scheduled rules with their
+  next 10 dates), `Sns`, `Logs`, shared `mon.tsx`. `/api/call` packs the editor's `files` into a zip; `aws/schedule.ts` =
+  rate/cron (shared with the rule form), `aws/snslinks.ts` = the confirm and unsubscribe links of SNS emails, which now open
+  in the browser and with curl. Fixed on the way: ReadOnlyAccess could not search logs (`logs:FilterLogEvents`). Not
+  simulated: event patterns, EventBridge Scheduler, FIFO topics, creating alarms in the console. Unit tests
+  `monPages.test.ts`, e2e `aws.e2e.ts` and `lessons.e2e.ts`. M–L.
 - [ ] **205 · DevSecOps capstone "Breach week"**: GitHub, gitleaks, cosign, Kyverno, Falco and Vault in one story. M.
 - [ ] **206 · Database practice exam**: PostgreSQL, Redis, Kafka. S–M.
 

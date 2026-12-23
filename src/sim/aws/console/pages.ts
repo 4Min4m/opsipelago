@@ -10,6 +10,7 @@ import { REGION_NAMES } from '../alarms';
 import { publicRead } from '../api';
 import { ec2AppPage, rdsPage } from './appPages';
 import { acmPage, kmsPage, route53Page } from './edgePages';
+import { eventsPage, lambdaPage, logsPage, snsPage } from './monPages';
 import { callerOf, consoleCall, type CallResult } from './server';
 import { consoleOf, type ConsoleSession } from './session';
 
@@ -23,11 +24,14 @@ export const SERVICES: { id: string; name: string; icon: string; global?: boolea
   { id: 'route53', name: 'Route 53', icon: '🧭', global: true, summary: 'Scalable DNS and domain name registration' },
   { id: 'acm', name: 'Certificate Manager', icon: '📜', summary: 'Provision and manage SSL/TLS certificates' },
   { id: 'kms', name: 'Key Management Service', icon: '🗝️', summary: 'Securely generate and manage encryption keys' },
+  { id: 'lambda', name: 'Lambda', icon: '⚡', summary: 'Run code without thinking about servers' },
+  { id: 'events', name: 'Amazon EventBridge', icon: '⏰', summary: 'Serverless service for building event-driven applications' },
+  { id: 'sns', name: 'Simple Notification Service', icon: '📣', summary: 'SNS managed message topics for Pub/Sub' },
   { id: 'cloudwatch', name: 'CloudWatch', icon: '📈', summary: 'Monitor resources and applications' },
   { id: 'billing', name: 'Billing and Cost Management', icon: '💲', global: true, summary: 'Costs, Cost Explorer and budgets' },
 ];
 /** Services the real console has that this one doesn't (they say so instead of failing silently). */
-export const NOT_SIMULATED: Record<string, string> = { lambda: 'Lambda', sns: 'Simple Notification Service', cloudformation: 'CloudFormation', eks: 'Elastic Kubernetes Service', events: 'EventBridge', logs: 'CloudWatch Logs' };
+export const NOT_SIMULATED: Record<string, string> = { cloudformation: 'CloudFormation', cloudfront: 'CloudFront', cloudtrail: 'CloudTrail', dynamodb: 'DynamoDB', eks: 'Elastic Kubernetes Service', sqs: 'Simple Queue Service' };
 
 export type ConsolePage = WebPage & {
   app: 'aws-console';
@@ -183,7 +187,20 @@ export function buildPage(state: SimState, s: ConsoleSession, path: string, q: U
       call('nats', 'ec2', 'describe-nat-gateways');
       if (view === 'home') call('securityGroups', 'ec2', 'describe-security-groups');
       break;
+    case 'lambda':
+      lambdaPage({ call, ok, extra }, view, id, q, c);
+      break;
+    case 'events':
+      eventsPage({ call, ok, extra }, view, id, c);
+      break;
+    case 'sns':
+      snsPage({ call, ok, extra }, view, id, c);
+      break;
     case 'cloudwatch': {
+      if (view === 'log-groups') {
+        logsPage({ call, ok, extra }, id, q, c);
+        break;
+      }
       call('alarms', 'cloudwatch', 'describe-alarms', id ? { 'alarm-names': [id] } : {});
       const a = id ? ((ok('alarms')?.MetricAlarms as Record<string, unknown>[] | undefined) ?? [])[0] : undefined;
       if (a) {

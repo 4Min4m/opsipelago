@@ -7,8 +7,8 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-111 lessons in one library across 9 roadmaps (DevOps 79, SRE 33, Platform 42, Cloud 28, Linux 22, DevSecOps 34, Database Reliability 40, ML 15,
-Junior 25); 362 hands-on missions, 90 boss fights, 121 knowledge checks; 8 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
+112 lessons in one library across 9 roadmaps (DevOps 79, SRE 33, Platform 42, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, ML 15,
+Junior 25); 368 hands-on missions, 91 boss fights, 122 knowledge checks; 8 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
 style and Cloud operations, AWS-style); 13 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
@@ -135,7 +135,7 @@ What is thinner, in order of impact:
   DynamoDB, SQS (✅ RDS, Lambda, ALB + Auto Scaling, CloudWatch in steps 68–73); RDS is PostgreSQL only; the
   Lambda Python subset has no class definitions (except exceptions), `with` or sets; a bucket policy's Deny binds IAM callers (step 195a), its Allow doesn't grant them anything; IAM conditions only
   know `aws:RequestedRegion`, `aws:username`, `aws:PrincipalTag/*`, `aws:SourceVpc`/`SourceVpce`, `kms:ViaService` and `kms:GrantIsForAWSResource`.
-- **Web UIs (steps 77–95):** AWS Console pages for Lambda, EventBridge, SNS and Logs (✅ load balancers, Auto Scaling and RDS, step 202; Route 53, ACM and KMS, step 203) (other services say
+- **Web UIs (steps 77–95):** ✅ AWS Console pages for load balancers, Auto Scaling and RDS (step 202), Route 53, ACM and KMS (step 203), Lambda, EventBridge, SNS and Logs (step 204) (other services say
   "not simulated"), alarm creation in the console; Argo CD Settings (repositories, clusters, projects),
   ApplicationSets; Grafana alerting, users and teams; Prometheus TSDB status; Headlamp metrics charts, maps and
   plugins; Vault PKI/Transit/OIDC/namespaces in the UI; Explore live tail, "Add to dashboard", level filter from the
@@ -211,8 +211,8 @@ Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learner
   Learn prose (the examples are tested, the explanations are not).
 - **Lessons:** ~~2.5 Redis~~ (✅ step 191), ~~2.6 NFS / RAID / LUKS~~ (✅ step 192), ~~Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints)~~ (✅ step 195, lesson `cl-domain`),
   MongoDB, Pulumi.
-- **Web UIs:** the AWS Console pages for Lambda, EventBridge, SNS
-  and Logs (step 204); Argo CD settings and ApplicationSets; Grafana users and teams.
+- **Web UIs:** ~~the AWS Console pages for Lambda, EventBridge, SNS
+  and Logs~~ (✅ step 204), creating alarms there; Argo CD settings and ApplicationSets; Grafana users and teams.
 - **Large:** 2.8 Azure or GCP (a second cloud API + Terraform provider), a Data Engineer roadmap.
 - **Features (§7.3):** a mistake journal, a lesson editor in the app, translations, optional sync without a server.
 - **Maintenance (§6; ✅ step 196):** Node.js 20 → 22/24 in the CI lessons and quoting in Learn examples, at the next edit of those

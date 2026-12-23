@@ -1249,6 +1249,12 @@ export function invoke(c: Caller, svc: string, op: string, opts: Record<string, 
   api.settle(c);
   reconcileAsgs(c.state);
   const app: AppCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), flag: (k) => x.args[k] === true, usage: (m) => new CliError(m, 252) };
+  if (svc === 'lambda' && op === 'invoke') {
+    // The API returns the payload in its response; the CLI is what writes it to a file.
+    let Payload = '';
+    const r = monCli(svc, { ...monCtx(x, app, ['-']), rawBinary: true, writeFile: (_, t) => void (Payload = t) }) as Record<string, unknown>;
+    return { ...r, Payload };
+  }
   return apiResult(x, svc, app, []);
 }
 
