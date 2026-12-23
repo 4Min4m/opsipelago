@@ -1,7 +1,8 @@
 /** lsblk over the storage model: disks, partitions and the LVM volumes on them (-f, -o, -p, -n, -d). */
 import type { CommandContext } from '../shell/types';
 import { diskUsage } from '../disk';
-import { allocation, blkSize, devices, lvDev, partDev, storageOf, type Device } from './model';
+import { allocation, blkSize, devices, lvDev, mdOf, partDev, signature, storageOf, type Device } from './model';
+import { mdUuid } from './raid';
 
 interface Row {
   dev: Device;
@@ -53,9 +54,9 @@ export function lsblkCommand(ctx: CommandContext): number {
   };
   const children = (d: Device): Device[] => {
     if (nodeps) return [];
-    if (d.kind === 'disk') return d.disk!.parts.length ? d.disk!.parts.map((p) => all.find((x) => x.dev === partDev(d.disk!.name, p.num))!) : lvsOn(d.dev);
-    if (d.kind === 'part') return lvsOn(d.dev);
-    return [];
+    if (d.kind === 'disk' && d.disk!.parts.length) return d.disk!.parts.map((p) => all.find((x) => x.dev === partDev(d.disk!.name, p.num))!);
+    // An array under each of its members, an open LUKS mapping under the encrypted device, LVs under their PVs.
+    return [...all.filter((x) => (x.kind === 'raid' && x.md!.members.some((m) => m.dev === d.dev)) || x.below === d.dev), ...lvsOn(d.dev)];
   };
   let roots = all.filter((d) => d.kind === 'disk');
   if (ops.length) {
@@ -76,8 +77,9 @@ export function lsblkCommand(ctx: CommandContext): number {
     kids.forEach((k, i) => walk(k, depth + 1, [...last, i === kids.length - 1]));
   };
   roots.forEach((r) => walk(r, 0, []));
+  const lvCount = Math.max(0, ...Object.values(st.vgs).flatMap((g) => Object.values(g.lvs).map((l) => l.seq)));
   const majMin = (d: Device) => {
-    const [maj, min] = d.kind === 'lvm' ? [252, st.vgs[d.vg!].lvs[d.lv!].seq - 1] : [8, st.disks.indexOf(d.disk!) * 16 + (d.part?.num ?? 0)];
+    const [maj, min] = d.kind === 'lvm' ? [252, st.vgs[d.vg!].lvs[d.lv!].seq - 1] : d.kind === 'crypt' ? [252, lvCount + Object.keys(st.crypt!).indexOf(d.dev.slice(12))] : d.kind === 'raid' ? [9, Number(d.dev.slice(7))] : [8, st.disks.indexOf(d.disk!) * 16 + (d.part?.num ?? 0)];
     return `${String(maj).padStart(3)}:${String(min).padEnd(3)}`;
   };
   const cell = (r: Row, c: string): string => {
@@ -88,7 +90,7 @@ export function lsblkCommand(ctx: CommandContext): number {
     switch (c) {
       case 'NAME': {
         const prefix = r.last.slice(1).map((l) => (l ? '  ' : '│ ')).join('') + (r.depth ? (r.last[r.last.length - 1] ? '└─' : '├─') : '');
-        return prefix + (full ? d.dev : d.kind === 'lvm' ? d.dev.slice(12) : d.dev.slice(5));
+        return prefix + (full ? d.dev : d.dev.startsWith('/dev/mapper/') ? d.dev.slice(12) : d.dev.slice(5));
       }
       case 'PATH':
         return d.dev;
@@ -100,18 +102,18 @@ export function lsblkCommand(ctx: CommandContext): number {
       case 'SIZE':
         return blkSize(d.sizeMiB);
       case 'TYPE':
-        return d.kind;
+        return d.kind === 'raid' ? `raid${d.md!.level}` : d.kind;
       case 'MOUNTPOINTS':
       case 'MOUNTPOINT':
         return m;
       case 'FSTYPE':
-        return f?.type ?? (st.pvs[d.dev] ? 'LVM2_member' : '');
+        return signature(st, d.dev) ?? '';
       case 'FSVER':
-        return f ? (f.type === 'ext4' ? '1.0' : f.type === 'swap' ? '1' : '') : st.pvs[d.dev] ? 'LVM2 001' : '';
+        return f ? (f.type === 'ext4' ? '1.0' : f.type === 'swap' ? '1' : '') : st.pvs[d.dev] ? 'LVM2 001' : st.luks?.[d.dev] ? '2' : signature(st, d.dev) ? '1.2' : '';
       case 'LABEL':
-        return f?.label ?? '';
+        return f?.label ?? st.luks?.[d.dev]?.label ?? mdOf(st, d.dev)?.array.name ?? '';
       case 'UUID':
-        return f?.uuid ?? st.pvs[d.dev]?.uuid ?? '';
+        return f?.uuid ?? st.pvs[d.dev]?.uuid ?? st.luks?.[d.dev]?.uuid ?? mdUuid(mdOf(st, d.dev)?.array.uuid ?? st.mdStale?.[d.dev]);
       case 'PARTUUID':
         return d.part?.uuid ?? '';
       case 'MODEL':

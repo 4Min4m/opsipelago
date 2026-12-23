@@ -21,7 +21,7 @@ export const GIT_CHECK_TYPES = ['gitRepo', 'gitBranch', 'gitHead', 'gitClean', '
 
 export const KUBE_CHECK_TYPES = ['kubeResource', 'kubePods', 'kubeRollout', 'kubeEndpoints', 'kubeAvailability', 'meshSplit', 'meshSidecars', 'kubeHttp', 'kubeIngress', 'gatewayHttp', 'kubeCanI', 'kubeSecretEncrypted', 'kubeAdmission', 'helmRelease', 'kubeVolumeFile', 'argoApp', 'argoPassword', 'kubeToken', 'kyvernoResult'] as const;
 
-export const CI_CHECK_TYPES = ['ciRun', 'registryImage', 'pullRequest', 'branchProtection', 'jenkinsBuild', 'jenkinsJob', 'jenkinsCredential', 'jenkinsNode'] as const;
+export const CI_CHECK_TYPES = ['ciRun', 'registryImage', 'pullRequest', 'branchProtection', 'gitlabProject', 'jenkinsBuild', 'jenkinsJob', 'jenkinsCredential', 'jenkinsNode'] as const;
 
 export const INFRA_CHECK_TYPES = ['packageInstalled', 'ansibleRun', 'awsResource', 'awsHttp', 'tfState', 'tfNoChanges', 'awsRunRate', 'awsBudget', 'awsTagged', 'awsImage', 'awsCan', 'awsReach', 'awsLbHttp'] as const;
 
@@ -29,9 +29,9 @@ export const OPS_CHECK_TYPES = ['promqlMatches', 'logqlMatches', 'traceqlMatches
 
 export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts', 'modelDrift'] as const;
 
-export const STORAGE_CHECK_TYPES = ['mountedFs', 'bootMount', 'bootClean', 'lvmVolume', 'swapActive', 'fsInfo'] as const;
+export const STORAGE_CHECK_TYPES = ['mountedFs', 'bootMount', 'bootClean', 'lvmVolume', 'swapActive', 'fsInfo', 'raidArray', 'luksDevice', 'nfsExport'] as const;
 
-export const PLATFORM_CHECK_TYPES = ['vaultStatus', 'vaultSecret', 'vaultCan', 'vaultAppRole', 'vaultUser', 'pgQuery', 'pgConnect', 'pgadminServer', 'pgadminPref', 'kafkaTopic', 'kafkaGroup', 'kafkaHealthy', 'kafkaMessages'] as const;
+export const PLATFORM_CHECK_TYPES = ['vaultStatus', 'vaultSecret', 'vaultCan', 'vaultAppRole', 'vaultUser', 'pgQuery', 'pgConnect', 'pgadminServer', 'pgadminPref', 'kafkaTopic', 'kafkaGroup', 'kafkaHealthy', 'kafkaMessages', 'redisKey', 'redisKeys', 'redisConfig'] as const;
 
 /** Which pack evaluates which check types (CI lives in the kube pack, servers/AWS/Terraform in cloud). */
 export const PACK_CHECK_TYPES: Record<PackId, readonly string[]> = {

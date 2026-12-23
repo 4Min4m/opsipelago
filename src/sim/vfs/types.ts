@@ -45,7 +45,10 @@ export type VfsErrorCode =
   | 'ENOTEMPTY'
   | 'EINVAL'
   | 'ENOSPC'
-  | 'ELOOP';
+  | 'ELOOP'
+  | 'EROFS'
+  | 'ESTALE'
+  | 'EIO';
 
 /** Human messages exactly as libc's strerror() prints them. */
 export const ERROR_MESSAGES: Record<VfsErrorCode, string> = {
@@ -59,6 +62,9 @@ export const ERROR_MESSAGES: Record<VfsErrorCode, string> = {
   EINVAL: 'Invalid argument',
   ENOSPC: 'No space left on device',
   ELOOP: 'Too many levels of symbolic links',
+  EROFS: 'Read-only file system',
+  ESTALE: 'Stale file handle',
+  EIO: 'Input/output error',
 };
 
 export class VfsError extends Error {

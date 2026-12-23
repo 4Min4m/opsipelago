@@ -250,6 +250,58 @@ test("github-ui boss: the release that can't merge", async ({ page }) => {
   await solved(page);
 });
 
+test('gitlab-ui 2: auto-merge when the pipeline succeeds', async ({ page }) => {
+  await openMission(page, 'gitlab-ui', 2);
+  const ui = await browser(page, /GitLab/);
+  await ui.getByRole('link', { name: 'acme/web', exact: true }).click();
+  const project = ui.getByRole('navigation', { name: 'Project' });
+  await project.getByRole('link', { name: 'Settings' }).click();
+  await ui.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Merge requests' }).click();
+  await ui.getByLabel(/Pipelines must succeed/).check();
+  await ui.getByRole('button', { name: 'Save changes' }).click();
+  await project.getByRole('link', { name: 'Merge requests' }).click();
+  await ui.getByRole('button', { name: 'New merge request' }).click();
+  await ui.getByLabel('Source branch', { exact: true }).selectOption('student/free-shipping');
+  await ui.getByRole('form', { name: 'New merge request' }).getByRole('button', { name: 'Create merge request' }).click();
+  await ui.getByRole('button', { name: 'Set to auto-merge' }).click();
+  await expect(ui.getByText('Merged by student')).toBeVisible({ timeout: 40_000 });
+  await solved(page);
+});
+
+test("gitlab-ui boss: the hotfix that can't ship", async ({ page }) => {
+  await openMission(page, 'gitlab-ui', 7);
+  // The job is stuck: no runner has its tag. The fix goes on the hotfix branch.
+  const ui = await browser(page, /GitLab/);
+  await ui.getByRole('link', { name: 'Fix the checkout error' }).click();
+  await ui.getByRole('region', { name: 'Merge request status' }).getByRole('link', { name: /^#\d+$/ }).click();
+  await ui.getByRole('link', { name: 'unit-tests' }).click();
+  await expect(ui.getByText(/This job is stuck because/)).toContainText('acme-docker');
+  await sh(page, "git switch -q hotfix/checkout && sed -i 's/acme-docker/acme-linux/' .gitlab-ci.yml && git commit -qam 'Use the runner that exists' && git push -q");
+  const kubeconfig = await capture(page, 'cat ~/ci-kubeconfig.yaml');
+  // The deleted variable comes back as a protected file.
+  await browser(page, /GitLab/);
+  await ui.getByRole('link', { name: 'acme/web', exact: true }).first().click();
+  const project = ui.getByRole('navigation', { name: 'Project' });
+  await project.getByRole('link', { name: 'Settings' }).click();
+  await ui.getByRole('button', { name: 'Add variable' }).click();
+  const form = ui.getByRole('form', { name: 'Add variable' });
+  await form.getByLabel('Type').selectOption('file');
+  await form.getByLabel('Key').fill('KUBECONFIG');
+  await form.getByRole('textbox', { name: 'Value' }).fill(kubeconfig);
+  await form.getByRole('button', { name: 'Add variable' }).click();
+  await project.getByRole('link', { name: /Merge requests/ }).click();
+  await ui.getByRole('link', { name: 'Fix the checkout error' }).click();
+  const widget = ui.getByRole('region', { name: 'Merge request status' });
+  await expect(widget.getByText('Ready to merge!')).toBeVisible({ timeout: 40_000 });
+  await widget.getByRole('button', { name: 'Merge', exact: true }).click();
+  await expect(widget).toContainText('Merged by student');
+  // main's pipeline: staging by itself, production by hand.
+  await project.getByRole('link', { name: 'Pipelines' }).click();
+  await ui.getByRole('list', { name: 'Pipelines' }).getByRole('listitem').first().getByRole('link', { name: /Merge branch/ }).click();
+  await ui.getByRole('button', { name: 'Run deploy_production' }).click({ timeout: 60_000 });
+  await solved(page);
+});
+
 test('cl-console boss: on call with read-only access', async ({ page }) => {
   await openMission(page, 'cl-console', 7);
   const ui = await browser(page, /AWS Console/);
@@ -398,5 +450,51 @@ test('alertmanager-ui: the silence that matched too much, narrowed in the browse
   await expect(ui.locator('.am-facts').getByText('env="staging"')).toBeVisible();
   // On-call hears about payments at the group's next interval.
   await sh(page, 'sleep 70');
+  await solved(page);
+});
+
+test('dbre-streaming boss: the order that stopped the warehouse', async ({ page }) => {
+  await openMission(page, 'dbre-streaming', 6);
+  const ui = await browser(page, /Kafka UI/);
+  await ui.getByRole('table', { name: 'Clusters' }).getByRole('button', { name: 'shop' }).click();
+  await ui.getByRole('navigation', { name: 'Kafka UI' }).getByRole('button', { name: 'Consumers' }).click();
+  await ui.getByRole('table', { name: 'Consumer groups' }).getByRole('button', { name: 'warehouse' }).click();
+  // One partition is far behind; its committed offset is the record nobody can read.
+  const behind = ui.getByRole('table', { name: 'Partitions of orders' }).getByRole('row').filter({ hasText: 'wh1-3' }).getByRole('cell');
+  const partition = await behind.nth(0).innerText();
+  const offset = Number(await behind.nth(4).innerText());
+  await ui.getByRole('button', { name: 'Topics', exact: true }).click();
+  await ui.getByRole('table', { name: 'Topics' }).getByRole('button', { name: 'orders' }).click();
+  await ui.getByRole('button', { name: 'Messages', exact: true }).click();
+  await ui.getByLabel('Seek').selectOption('FROM_OFFSET');
+  await ui.getByLabel('Offset', { exact: true }).fill(String(offset));
+  await ui.getByLabel('Partitions').selectOption(partition);
+  await ui.getByRole('button', { name: 'Submit' }).click();
+  await ui.getByRole('button', { name: `Message ${offset} of partition ${partition}` }).click();
+  await expect(ui.getByText('not valid JSON')).toBeVisible();
+  const record = await ui.locator('.ku-content').innerText();
+  // A copy on the dead letter topic.
+  await ui.getByRole('button', { name: 'Topics', exact: true }).click();
+  await ui.getByRole('button', { name: 'Add a Topic' }).click();
+  await ui.getByLabel('Topic Name').fill('orders.dlq');
+  await ui.getByLabel('Number of Partitions').fill('1');
+  await ui.getByLabel('Replication Factor').fill('3');
+  await ui.getByRole('button', { name: 'Create topic' }).click();
+  await ui.getByRole('button', { name: 'Produce Message' }).click();
+  await ui.getByRole('textbox', { name: 'Value', exact: true }).fill(record);
+  await ui.getByRole('button', { name: 'Produce', exact: true }).click();
+  await expect(ui.getByText('Message successfully sent')).toBeVisible();
+  // Stop the consumers, step over that one record, start them again.
+  await sh(page, 'ssh ubuntu@wh1 sudo systemctl stop warehouse');
+  await ui.getByRole('navigation', { name: 'Kafka UI' }).getByRole('button', { name: 'Consumers' }).click();
+  await ui.getByRole('table', { name: 'Consumer groups' }).getByRole('button', { name: 'warehouse' }).click();
+  await ui.getByRole('button', { name: 'Reset offset' }).click();
+  await ui.getByLabel('Reset Type').selectOption('OFFSET');
+  await ui.getByLabel(`Partition #${partition}`).check();
+  await ui.getByLabel(`Offset for partition ${partition}`).fill(String(offset + 1));
+  await ui.getByRole('button', { name: 'Submit' }).click();
+  await expect(ui.getByText('Consumer group offsets have been reset')).toBeVisible();
+  await sh(page, 'ssh ubuntu@wh1 sudo systemctl start warehouse');
+  await sh(page, 'sleep 900');
   await solved(page);
 });

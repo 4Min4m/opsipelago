@@ -1365,23 +1365,88 @@ rest down. Sizes and **Ask first** as above.
   `git-basics` and one on `git-remotes` (a pushed branch reviewed as a pull request: the first lesson's loop by hand);
   Month 1's reading adds Pro Git and its track text names Git. `archipelago.test.ts` checks the Junior path is Base
   Camp plus the Git lessons and that none of them became a Base Camp lesson; `guide.test.ts` keeps the order.
-- [ ] **190 · "The slow database" capstone** (CONTENT_ROADMAP 1.3, still open): a DBRE project on one machine across
+- [x] **190 · "The slow database" capstone** (CONTENT_ROADMAP 1.3, still open): a DBRE project on one machine across
   stages: find the slow query with `pg_stat_activity` and `EXPLAIN ANALYZE`, an index built `CONCURRENTLY`, a lock queue
   behind a migration, a standby that fell behind, a postmortem. On DBRE, borrowed by SRE. M.
-- [ ] **191 · Redis** (CONTENT_ROADMAP 2.5): a small server in `sim/redis/` like `pg/` (`redis-server` with
+  **Done:** project `slow-database` (`src/content/dbre/capstones/slow-database.yaml`), in the DBRE "Start here" after
+  `pgadmin-ui` and in SRE's after `incident-week`. One day on a primary `db1` and its standby `db2`: *09:00* the
+  statement six web connections share, its `EXPLAIN ANALYZE` saved as evidence; *09:40* an index on `customer_id` built
+  `CONCURRENTLY` (checked in db1's log) and the new plan; *14:00* a migration and the checkouts queued behind an export
+  left idle in transaction, then `idle_in_transaction_session_timeout` and a `lock_timeout` in the migration file;
+  *16:00* the standby "streaming" but paused since last night's export, so without the new orders or the index: resume,
+  and a `replica-lag` script for monitoring; *17:00* the postmortem. No dead ends: a plain index can be rebuilt, an
+  ended migration run by hand, a promoted standby rebuilt (tested). Engine: a capstone stage may carry `postgres` (as
+  `initialState.postgres`: SQL and client sessions that appear when the stage starts). Simulator: `log_statement`
+  (`ddl`/`mod`/`all`) writes statements to the server log, and `pg_wal_replay_pause()` logs "recovery has paused" with
+  its hint. All five stages played in a browser at phone and desktop width, both themes; e2e `pgadmin.e2e.ts` (the lock
+  queue, before and after a reload). The similarity check (17 of 17 sources) flags nothing; its report and the accuracy
+  report are left for the merge.
+- [x] **191 · Redis** (CONTENT_ROADMAP 2.5): a small server in `sim/redis/` like `pg/` (`redis-server` with
   `redis.conf` at start, `redis-cli`: strings, TTLs, lists, hashes, `INFO`, `CONFIG`, RDB/AOF persistence, `maxmemory`
   and eviction policies, a replica); lesson `redis` (cache with TTLs, a full cache evicting the wrong keys, persistence
   after a restart, quiz, the-cache-that-ate-the-RAM boss). On DevOps and DBRE. M.
-- [ ] **192 · NFS, RAID and LUKS** (CONTENT_ROADMAP 2.6): extend `sim/storage/` (`mdadm` RAID 1/5 with a failed disk
+  **Done:** `src/sim/redis/` = Redis 7.0.15 from Ubuntu's apt (`redis-server` + `redis-tools`), its output copied from
+  a real server: `redis.conf` read and checked at start, `redis-cli` (terminal, raw and CSV formats, stdin, `--scan`,
+  `--bigkeys`, passwords), about 70 data commands, `INFO`, `CONFIG GET/SET/REWRITE`, RDB save points and the multi-part
+  AOF as files in `/var/lib/redis`, every eviction policy, replicas, protected mode, the kernel's out-of-memory killer
+  with systemd's restart, and an application's traffic that fills the cache as time passes. Seed `initialState.redis`,
+  checks `redisKey`/`redisKeys`/`redisConfig`. Lesson 76 `redis` (branch `redis`, and `dbre-cache` on DBRE): TTLs, a
+  full cache evicting the feature flags, carts that survive the reboot (an AOF switched on in the file starts empty),
+  quiz, the boss. systemd learned unit aliases (`systemctl restart redis`) and exit hooks (a program that saves when it
+  is stopped, not on `kill -9`). Not simulated, and says so: the interactive prompt, pub/sub, `MULTI`, streams,
+  scripting, Sentinel, Cluster. First load 291 kB.
+- [x] **192 · NFS, RAID and LUKS** (CONTENT_ROADMAP 2.6): extend `sim/storage/` (`mdadm` RAID 1/5 with a failed disk
   and a rebuild, `cryptsetup` LUKS with `/etc/crypttab`, an NFS server and client with `/etc/exports` and fstab); lesson
   on the Linux path (`lx-storage`), one new task in the LFCS simulator. M.
-- [ ] **193 · Kafka UI** (CONTENT_ROADMAP 4.4): a web console on `sim/kafka/` (brokers, topics with partitions and ISR,
+  **Done:** `sim/storage/` gained `raid.ts` + `mdadm.ts` (levels 0, 1, 5, 6, 10; fail, remove, add, spares; a resync or
+  rebuild takes simulated time and shows in `/proc/mdstat`; an array is `md127` after the next boot unless its `ARRAY`
+  line is in the initramfs), `luks.ts` (`cryptsetup` with key slots and key files, `/etc/crypttab`,
+  `cryptdisks_start`/`stop`) and `nfs.ts` (`/etc/exports`, `exportfs`, `showmount`, client mounts that share the
+  server's directory). Read-only mounts, read-only exports and root_squash are enforced for every command through a
+  mount policy in `Vfs`. `bootReport` follows the boot's order: RAID, LUKS, LVM, fstab. `machines[].storage` gives a
+  server its own disks. Checks `raidArray`, `luksDevice`, `nfsExport`. Lesson `storage-advanced`
+  (`src/content/linux/01-storage-advanced.yaml`, 6 missions, quiz, the-NAS-after-the-reboot boss) on `lx-storage`
+  (now "Disks, RAID & NFS"); LFCS simulator task 19 (`nfs`; six other weights went down by 1). Not simulated:
+  Kerberos and `idmapd`, NFSv3 options, LUKS1, `mdadm --grow`, and a hanging hard mount (a mount whose server is gone
+  answers `Input/output error`).
+- [x] **193 · Kafka UI** (CONTENT_ROADMAP 4.4): a web console on `sim/kafka/` (brokers, topics with partitions and ISR,
   consumer groups and lag, messages), its console label, a web-UI lesson on DBRE (`dbre-streaming`) and DevOps: a
   consumer group falling behind, an under-replicated partition after a broker stops, a topic with too few partitions.
   M.
-- [ ] **194 · GitLab-like pipelines view** (CONTENT_ROADMAP 4.5): pipelines, jobs and their logs, merge requests with
+  **Done:** the "Event Streaming Console (simulated Kafka UI)", modelled on Kafbat UI 1.4 (`sim/kafka/ui/`, renderer
+  `ui/browser/apps/kafka-ui/`): clusters, brokers (URP, out-of-sync replicas), topics (create, settings, add
+  partitions, clear, remove), messages (browse by offset or time, produce), consumer groups (members, lag per
+  partition, reset offsets, delete) and a Refresh rate that lets time pass. For lag to be real, clusters now carry live
+  traffic (`sim/kafka/traffic.ts`): producers and consumer services on machines that read their `consumer.properties`,
+  share partitions, and stop at a record they cannot parse; the CLI shows active members (`--members`, `--state`) and
+  refuses to reset or delete an active group. Lesson `dbre-streaming` *Kafka in the browser* (4 missions, quiz, boss
+  "the order that stopped the warehouse") on DBRE and, as its own branch `kafka-ui`, on DevOps; `kafkaGroup`
+  `members`/`maxSkipped` and `kafkaTopic` `minPartitions` checks, sandbox preset `kafka`, e2e `kafka-ui.e2e.ts` and the
+  boss in `lessons.e2e.ts`. The new prose was not compared with the official docs repositories (`npm run similarity
+  -- --fetch`; the weekly workflow does it).
+- [x] **194 · GitLab-like pipelines view** (2026-12-23; CONTENT_ROADMAP 4.5): pipelines, jobs and their logs, merge requests with
   their pipeline, retry and manual jobs, on `sim/ci/` GitLab CI, reusing the forge renderer's pieces; a web-UI lesson on
   the CI/CD branch next to `pipeline-design-gitlab`. M.
+  **Done:** https://gitlab.com in the 🌐 Browser ("Pipelines Console (simulated GitLab)"). Simulator: merge requests on
+  GitLab projects (`sim/ci/mrs.ts`: drafts, approvals, notes, squash, delete source branch, "Pipelines must succeed",
+  auto-merge that finishes when the pipeline did and is cancelled by a push), merge request pipelines
+  (`$CI_PIPELINE_SOURCE == "merge_request_event"`, `CI_MERGE_REQUEST_*`), protected branches with wildcards (protected
+  variables follow them), deployments recorded per environment. `gitlab-web/`: `rest.ts` = the REST API under
+  `/api/v4` (curl needs a `PRIVATE-TOKEN`), `pages.ts` + `server.ts` = page models. `glab` learned `mr` (list, view,
+  create, merge, approve, revoke, update, note, close, reopen, checkout) and `api` (wording from glab 1.48). UI:
+  `ui/browser/apps/gitlab/` shares the forge's code pages (a `Site` says what differs) and its live updates
+  (`forge/shell.tsx`): the stage graph with play and retry, job logs, the stuck-job notice, the merge widget,
+  Environments with Rollback, CI/CD variables, runners, protected branches, merge checks. Seeds `forge[].protectedBranches`
+  and `mergeSettings`, `pullRequests` for GitLab URLs; checks `gitlabProject` (new) and `pullRequest` (GitLab too);
+  sandbox preset `gitlab`. Lesson 77 `gitlab-ui` (DevOps branch `cicd-gitlab-ui`, Platform `pe-ci`; a web-UI lesson): a
+  red merge request, auto-merge behind the merge check, releasing the right pipeline, a protected variable on a
+  release branch, a rollback from Environments, quiz, the-hotfix-that-can't-ship boss. In both "Start here" guides (the
+  DevOps one now also takes `pipeline-design-gitlab`). Tests: `gitlab-web.test.ts`, e2e `gitlab.e2e.ts` and two
+  missions in `lessons.e2e.ts`. Not simulated, and said so: cancelling or deleting a pipeline, `glab mr rebase`,
+  issues, releases, GraphQL. The similarity check doesn't compare with GitLab's docs (they aren't on GitHub).
+  **Merge of 190–194** (2026-12-23): the five steps were built on parallel branches and merged one at a time, in step
+  order. Generated files were regenerated, not merged; the accuracy report and the similarity check (17 of 17 sources,
+  nothing flagged) now cover all five; the hand-written totals were recounted (each branch had written "+1").
 - [ ] **195 · AWS, part 3** (parked "Cloud part 3"): Route 53 hosted zones and records, ACM certificates on an HTTPS
   ALB listener, KMS keys for S3 and RDS encryption, VPC endpoints for S3; the CLI, Terraform resources and checks; a
   Cloud lesson (a domain for the shop, HTTPS on the load balancer, encryption at rest, quiz, boss). M–L: split into

@@ -1,5 +1,5 @@
 import { basename, dirname, joinPath, normalize, splitPath } from './path';
-import { DirNode, FileNode, FsNode, LinkNode, VfsError } from './types';
+import { DirNode, FileNode, FsNode, LinkNode, VfsError, VfsErrorCode } from './types';
 
 export interface Identity {
   name: string;
@@ -42,6 +42,20 @@ export function nodeSize(node: FsNode): number {
  */
 export type SpaceGuard = (path: string, need: { inodes: number; bytes: number }) => boolean;
 
+/**
+ * What the mount a path is on allows (read-only mounts, NFS): refuse writes, act as `nobody` on the server
+ * (root_squash), or fail altogether. Undefined: an ordinary filesystem.
+ */
+export interface MountAccess {
+  readOnly?: boolean;
+  squash?: boolean;
+  error?: VfsErrorCode;
+}
+export type MountPolicy = (path: string) => MountAccess | undefined;
+
+/** The user squashed NFS clients become. */
+const NOBODY: Identity = { name: 'nobody', groups: ['nogroup'] };
+
 export function cloneNode<T extends FsNode>(node: T): T {
   return structuredClone(node);
 }
@@ -57,7 +71,17 @@ export class Vfs {
     public readonly user: Identity,
     private readonly now: () => number = Date.now,
     private readonly space?: SpaceGuard,
+    private readonly mounts?: MountPolicy,
   ) {}
+
+  /** The view to use for `path`: this one, or the same tree as `nobody` where the mount squashes the user. */
+  private on(path: string, write = false): Vfs {
+    const a = this.mounts?.(path);
+    if (!a) return this;
+    if (a.error) throw new VfsError(a.error, path);
+    if (write && a.readOnly) throw new VfsError('EROFS', path);
+    return a.squash && this.user.name !== NOBODY.name ? new Vfs(this.root, NOBODY, this.now, this.space, this.mounts) : this;
+  }
 
   private reserve(path: string, inodes: number, bytes: number): void {
     if (this.space && (inodes > 0 || bytes > 0) && !this.space(path, { inodes, bytes })) {
@@ -89,6 +113,8 @@ export class Vfs {
    * followed on the way, and at the end unless `follow` is false (lstat).
    */
   lookup(path: string, follow = true): FsNode {
+    const v = this.on(path);
+    if (v !== this) return v.lookup(path, follow);
     return this.resolve(path, follow, 0).node;
   }
 
@@ -144,6 +170,8 @@ export class Vfs {
 
   /** `ln -s target path` */
   symlink(target: string, path: string): void {
+    const v = this.on(path, true);
+    if (v !== this) return v.symlink(target, path);
     const parent = this.parentDir(path);
     const name = basename(path);
     if (parent.children[name]) throw new VfsError('EEXIST', path);
@@ -195,6 +223,8 @@ export class Vfs {
   // ---------- files ----------
 
   readFile(path: string): string {
+    const v = this.on(path);
+    if (v !== this) return v.readFile(path);
     const node = this.lookup(path);
     if (node.type === 'dir') throw new VfsError('EISDIR', path);
     if (node.type === 'link') throw new VfsError('ELOOP', path);
@@ -203,6 +233,8 @@ export class Vfs {
   }
 
   writeFile(path: string, content: string, opts: { append?: boolean } = {}, depth = 0): void {
+    const v = this.on(path, true);
+    if (v !== this) return v.writeFile(path, content, opts, depth);
     // Writing through a symlink writes its target (creating it if the link dangles).
     const target = this.linkTargetPath(path);
     if (target !== null) {
@@ -243,6 +275,8 @@ export class Vfs {
 
   /** `touch`: create an empty file, or bump mtime of an existing node. */
   touch(path: string): void {
+    const v = this.on(path, true);
+    if (v !== this) return v.touch(path);
     const target = this.linkTargetPath(path);
     if (target !== null && target !== path) return this.touch(target);
     const parent = this.parentDir(path);
@@ -260,6 +294,8 @@ export class Vfs {
   // ---------- directories ----------
 
   readdir(path: string): string[] {
+    const v = this.on(path);
+    if (v !== this) return v.readdir(path);
     const node = this.lookup(path);
     if (node.type !== 'dir') throw new VfsError('ENOTDIR', path);
     if (!this.can(node, R)) throw new VfsError('EACCES', path);
@@ -267,6 +303,8 @@ export class Vfs {
   }
 
   mkdir(path: string, opts: { parents?: boolean } = {}): void {
+    const v = this.on(path, true);
+    if (v !== this) return v.mkdir(path, opts);
     if (opts.parents) {
       let cur = '/';
       const segs = splitPath(path);
@@ -298,6 +336,8 @@ export class Vfs {
 
   /** Remove a node. Directories need `recursive` unless empty-dir removal is requested. */
   remove(path: string, opts: { recursive?: boolean; dirOnlyIfEmpty?: boolean } = {}): void {
+    const v = this.on(path, true);
+    if (v !== this) return v.remove(path, opts);
     if (path === '/') throw new VfsError('EPERM', path);
     const parent = this.parentDir(path);
     const name = basename(path);
@@ -325,6 +365,8 @@ export class Vfs {
 
   /** Place `node` at `path` (parent must exist; replaces an existing file). */
   insert(path: string, node: FsNode): void {
+    const v = this.on(path, true);
+    if (v !== this) return v.insert(path, node);
     const parent = this.parentDir(path);
     const name = basename(path);
     const existing = parent.children[name];
@@ -337,6 +379,7 @@ export class Vfs {
 
   /** Rename/move. Caller is responsible for the "into a directory" decision. */
   move(src: string, dst: string): void {
+    this.on(src, true);
     const srcParent = this.parentDir(src);
     const name = basename(src);
     const node = srcParent.children[name];
@@ -350,12 +393,16 @@ export class Vfs {
   // ---------- metadata ----------
 
   chmod(path: string, mode: number): void {
+    const v = this.on(path, true);
+    if (v !== this) return v.chmod(path, mode);
     const node = this.lookup(path);
     if (!this.isRoot && node.owner !== this.user.name) throw new VfsError('EPERM', path);
     node.mode = mode & 0o7777;
   }
 
   chown(path: string, owner: string | undefined, group: string | undefined): void {
+    const v = this.on(path, true);
+    if (v !== this) return v.chown(path, owner, group);
     const node = this.lookup(path);
     if (!this.isRoot) {
       // Non-root may only change the group of their own file to a group they belong to.

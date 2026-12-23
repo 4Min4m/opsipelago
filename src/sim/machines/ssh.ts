@@ -5,6 +5,9 @@ import { resolveHost } from '../netsim/resolve';
 import { findMachine, machineShell, reach } from './index';
 import { sshdEffective } from '../security/hardening';
 
+/** Whether programs run over ssh right now have a terminal: `ssh host command` gives them none (without -t). */
+export const remoteSession = { tty: true };
+
 function quote(a: string): string {
   return /^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`;
 }
@@ -100,6 +103,7 @@ export const ssh: CommandDef = {
     const args = [...ctx.args];
     let identity: string | undefined;
     let jump: string | undefined;
+    let tty = false;
     const rest: string[] = [];
     while (args.length) {
       const a = args.shift()!;
@@ -110,7 +114,8 @@ export const ssh: CommandDef = {
       if (a === '-i') identity = args.shift();
       else if (a === '-J') jump = args.shift();
       else if (a === '-o') args.shift();
-      else if (a === '-t' || a === '-T' || a === '-q') continue;
+      else if (a === '-t' || a === '-tt') tty = true;
+      else if ( a === '-T' || a === '-q') continue;
       else if (a === '-p') {
         const p = args.shift();
         if (p !== '22') {
@@ -154,7 +159,14 @@ export const ssh: CommandDef = {
     const m = loginAs(t.m, t.user);
     if (cmd.length) {
       const line = cmd.length === 1 ? cmd[0] : cmd.map(quote).join(' ');
-      const r = machineShell(m).run(line, ctx.stdin);
+      const outer = remoteSession.tty;
+      remoteSession.tty = outer && tty;
+      let r;
+      try {
+        r = machineShell(m).run(line, ctx.stdin);
+      } finally {
+        remoteSession.tty = outer;
+      }
       for (const c of r.output) (c.stream === 'stdout' ? ctx.out : c.note ? ctx.note : ctx.err)(c.text);
       return r.exitCode;
     }

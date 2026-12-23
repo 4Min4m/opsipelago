@@ -80,6 +80,8 @@ paths:
         note: A page from start to finish — triage, rollback, verify, postmortem.
       - capstone: incident-week
         note: A week on call on one platform — a noisy alert, a slow page in the traces, a GitOps rollback, a burn-rate page, the postmortem. Wednesday rolls back through Argo CD; the DevOps lesson *GitOps with Argo CD* teaches it.
+      - capstone: slow-database
+        note: One bad day on a PostgreSQL primary and its standby — a missing index, a migration stuck in the lock queue, a stale replica, the postmortem. The Database Reliability lessons *Migrations without downtime* and *Replication and failover* teach the PostgreSQL side.
       - lesson: system-design
       - lesson: k8s-storage
       - lesson: k8s-scheduling

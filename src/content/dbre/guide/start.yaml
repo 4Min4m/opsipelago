@@ -30,7 +30,7 @@ paths:
       The Linux server first, because every database problem is also a disk, memory, network or service
       problem. Then PostgreSQL: access, backups, replication, failover and schema changes that don't take
       the site down. Then Kafka, the same database on Amazon RDS, and the monitoring and on-call work
-      that tells you something is wrong before the users do. Two projects and a practice exam check you.
+      that tells you something is wrong before the users do. Three projects and two practice exams check you.
     steps:
       - lesson: first-job
         note: "How a team ships software, tickets, asking for help and on-call etiquette: a few quizzes before the tools."
@@ -63,7 +63,13 @@ paths:
         note: Locks, the lock queue, CONCURRENTLY and backfills in batches.
       - lesson: pgadmin-ui
         note: The web console the rest of the team uses, and a Query Tool that held a lock through lunch.
+      - capstone: slow-database
+        note: One bad day on one primary and its standby — a query without an index, a migration stuck in the lock queue, a replica stuck on last night, the postmortem.
+      - lesson: redis
+        note: The other place an application keeps its data, with its own ideas about memory and durability.
       - lesson: kafka
+      - lesson: dbre-streaming
+        note: "The same cluster in a web console: a missing broker, a group falling behind, and a record nobody can read."
       - exam: lfcs
         note: Exam-style practice for the Linux half of the path.
       - lesson: sre
@@ -114,6 +120,8 @@ reading:
         url: https://www.postgresql.org/docs/current/admin.html
       - title: PostgreSQL — high availability, load balancing and replication
         url: https://www.postgresql.org/docs/current/high-availability.html
+      - title: Redis — persistence
+        url: https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
       - title: Apache Kafka — documentation
         url: https://kafka.apache.org/documentation/
   - track: dbre-cloud

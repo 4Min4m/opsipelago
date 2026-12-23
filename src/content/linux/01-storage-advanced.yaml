@@ -1,0 +1,639 @@
+id: storage-advanced
+title: RAID, LUKS & NFS
+branch: lx-storage
+prerequisites: [storage-lvm]
+sources: []
+reading:
+  - title: mdadm(8) manual page
+    url: https://man7.org/linux/man-pages/man8/mdadm.8.html
+  - title: cryptsetup(8) manual page
+    url: https://man7.org/linux/man-pages/man8/cryptsetup.8.html
+  - title: exports(5) manual page
+    url: https://man7.org/linux/man-pages/man5/exports.5.html
+  - title: Ubuntu Server — Network File System (NFS)
+    url: https://documentation.ubuntu.com/server/how-to/networking/install-nfs/
+theory: |
+  Three tools that sit between a disk and the files on it. **RAID** keeps a server running when a disk
+  dies, **LUKS** keeps the data unreadable when a disk is stolen, and **NFS** lets other machines use a
+  directory over the network. All three have the same trap: they work now and are gone after the next
+  boot, unless you also write the right file in `/etc`.
+
+  **Software RAID with `mdadm`.** Several disks become one device, `/dev/md0`:
+
+  | Level | Disks | Capacity (n disks) | Survives |
+  |---|---|---|---|
+  | 0 stripe | 2+ | n | nothing |
+  | 1 mirror | 2+ | 1 disk | all but one disk |
+  | 5 parity | 3+ | n − 1 | one disk |
+  | 6 double parity | 4+ | n − 2 | two disks |
+  | 10 mirrored stripes | 4+ | n ÷ 2 | one disk of each pair |
+
+  ```
+  sudo mdadm --create /dev/md0 --run --level=1 --raid-devices=2 /dev/sdb /dev/sdc
+  cat /proc/mdstat                         # [UU] = both disks fine, [U_] = one is missing
+  sudo mdadm --detail /dev/md0
+  ```
+
+  For a mirror, `mdadm` asks `Continue creating array?`; `--run` skips the question. You can format the
+  array at once, the first sync goes on in the background.
+
+  *Replacing a disk* takes three steps: `--fail` (if the kernel has not marked it already), `--remove`,
+  then `--add` the new one. The rebuild starts by itself; `mdadm --wait` returns when it is done.
+
+  *Keeping the name.* An array the boot does not know about is still assembled, but as `/dev/md127`. Add its
+  `ARRAY` line to `/etc/mdadm/mdadm.conf` and rebuild the initramfs, which holds the copy that the boot reads:
+
+  ```
+  sudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf
+  sudo update-initramfs -u
+  ```
+
+  **Encryption with LUKS.** `cryptsetup` turns a device into an encrypted container. Opening it gives a
+  second device, `/dev/mapper/NAME`, and that is the one you format and mount:
+
+  ```
+  sudo cryptsetup luksFormat /dev/sdb         # destroys what was there
+  sudo cryptsetup open /dev/sdb vault         # → /dev/mapper/vault
+  sudo mkfs.ext4 /dev/mapper/vault
+  sudo cryptsetup close vault                 # after umount: locked again
+  ```
+
+  On a real terminal `cryptsetup` asks for the passphrase. This terminal cannot, so pipe it in:
+  `printf 'my passphrase' | sudo cryptsetup open /dev/sdb vault`. A LUKS device has several **key slots**,
+  and any one of them opens it. That is how you add a key file (`luksAddKey`) or retire an old passphrase
+  (`luksRemoveKey`) without encrypting anything again.
+
+  `/etc/crypttab` is the fstab of encrypted devices, read before fstab:
+
+  ```
+  # <name>  <device>                                    <key file>        <options>
+  vault     UUID=533b0663-523b-44d0-a53b-0989543b07f6   /root/vault.key   luks
+  ```
+
+  The UUID is the one of the LUKS device (`cryptsetup luksUUID`), not of the filesystem inside. With `none`
+  in the third column the boot stops and waits for someone to type. `sudo cryptdisks_start vault` tests a line
+  without a reboot.
+
+  **Sharing with NFS.** The server (package `nfs-kernel-server`) lists its shares in `/etc/exports`:
+
+  ```
+  # <directory>   <client>(<options>) ...
+  /srv/projects   10.0.1.0/24(rw,sync,no_subtree_check)
+  ```
+
+  - `sudo exportfs -ra` loads the file; `sudo exportfs -v` shows what is really shared.
+  - Left out, `rw` means **read-only**.
+  - **root_squash** is the default: root on a client acts as `nobody` on the server. Everyone else keeps their
+    numeric user ID, so the permissions of the shared directory still decide.
+  - **No space** before the parenthesis. `10.0.1.15 (rw)` gives 10.0.1.15 the default options, and `rw` to the
+    whole world.
+
+  The client needs `nfs-common`. `showmount -e nfs1` lists the shares, and the mount and its fstab line look
+  like any other:
+
+  ```
+  sudo mount -t nfs nfs1:/srv/projects /mnt/projects
+  nfs1:/srv/projects  /mnt/projects  nfs  defaults,_netdev  0  0
+  ```
+
+  `_netdev` tells the boot to wait for the network. When a mount fails, read the message: `Connection
+  refused` = no NFS server running, `access denied by server` = your address is not in the export,
+  `No such file or directory` = that path is not shared.
+learn:
+  concept: |
+    RAID, encryption and network shares are layers you can stack, like LVM. Each one takes a device or a
+    directory and gives you a new one:
+
+    ```
+    sdb ┐
+    sdc ┼─▶ RAID /dev/md0 ─▶ LUKS /dev/mapper/vault ─▶ ext4 on /srv/files ─▶ NFS ─▶ /mnt/files elsewhere
+    sdd ┘
+    ```
+
+    - **RAID** (`mdadm`) spreads data over several disks so that one can fail. A failed disk leaves the
+      array *degraded*: everything works, but the protection is gone until you replace the disk and the
+      rebuild ends. RAID is **not a backup**: a deleted file is deleted on every disk at once.
+    - **LUKS** (`cryptsetup`) encrypts a device. It protects a disk that is lost, stolen or thrown away.
+      It does not protect a running server, where the device is open.
+    - **NFS** shares a directory with other machines. The server decides who may mount it and whether they may
+      write (`/etc/exports`), and by default treats a client's root user as `nobody`.
+
+    Every layer has a file that brings it back at boot, and they are used in this order:
+
+    | Layer | File | Test without rebooting |
+    |---|---|---|
+    | RAID | `/etc/mdadm/mdadm.conf` + `update-initramfs -u` | `sudo mdadm --detail --scan` |
+    | LUKS | `/etc/crypttab` | `sudo cryptdisks_start NAME` |
+    | mounts, NFS clients | `/etc/fstab` | `sudo mount -a` |
+    | NFS server | `/etc/exports` | `sudo exportfs -ra` |
+  example:
+    intro: Build a mirror from two disks, break one of them and put a new disk in its place.
+    initialState:
+      storage:
+        disks: { sdb: 1G, sdc: 1G, sdd: 1G }
+    steps:
+      - cmd: sudo mdadm --create /dev/md0 --run --level=1 --raid-devices=2 /dev/sdb /dev/sdc
+        output: |-
+          mdadm: Note: this array has metadata at the start and
+              may not be suitable as a boot device.  If you plan to
+              store '/boot' on this device please ensure that
+              your boot-loader understands md/v1.x metadata, or use
+              --metadata=0.90
+          mdadm: Defaulting to version 1.2 metadata
+          mdadm: array /dev/md0 started.
+      - cmd: sudo mdadm --wait /dev/md0
+        output: ''
+        note: The first sync copies one disk to the other. The array can be used meanwhile.
+      - cmd: cat /proc/mdstat
+        output: |-
+          Personalities : [raid0] [raid1] [raid6] [raid5] [raid4] [raid10]
+          md0 : active raid1 sdc[1] sdb[0]
+                1043456 blocks super 1.2 [2/2] [UU]
+
+          unused devices: <none>
+        note: "[2/2] [UU]: two disks wanted, two working."
+      - cmd: sudo mdadm /dev/md0 --fail /dev/sdc
+        output: |-
+          mdadm: set /dev/sdc faulty in /dev/md0
+      - cmd: cat /proc/mdstat
+        output: |-
+          Personalities : [raid0] [raid1] [raid6] [raid5] [raid4] [raid10]
+          md0 : active raid1 sdc[1](F) sdb[0]
+                1043456 blocks super 1.2 [2/1] [U_]
+
+          unused devices: <none>
+        note: "(F) marks the failed disk and [U_] the empty place. The array still works."
+      - cmd: sudo mdadm /dev/md0 --remove /dev/sdc
+        output: |-
+          mdadm: hot removed /dev/sdc from /dev/md0
+      - cmd: sudo mdadm /dev/md0 --add /dev/sdd
+        output: |-
+          mdadm: added /dev/sdd
+      - cmd: sudo mdadm --wait /dev/md0
+        output: ''
+      - cmd: cat /proc/mdstat
+        output: |-
+          Personalities : [raid0] [raid1] [raid6] [raid5] [raid4] [raid10]
+          md0 : active raid1 sdd[2] sdb[0]
+                1043456 blocks super 1.2 [2/2] [UU]
+
+          unused devices: <none>
+        note: Protected again, with sdd in the place of sdc.
+  cheatsheet:
+    - cmd: sudo mdadm --create /dev/md0 --run --level=1 --raid-devices=2 /dev/sdb /dev/sdc
+      does: build a mirror (level 5 needs 3 disks, 6 and 10 need 4)
+    - cmd: cat /proc/mdstat
+      does: "the state of all arrays: [UU] good, [U_] degraded, and any rebuild"
+    - cmd: sudo mdadm /dev/md0 --fail /dev/sdc --remove /dev/sdc
+      does: take a disk out of an array
+    - cmd: sudo mdadm /dev/md0 --add /dev/sdd
+      does: put a new one in; the rebuild starts by itself
+    - cmd: sudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf && sudo update-initramfs -u
+      does: keep the name /dev/md0 after a reboot
+    - cmd: sudo cryptsetup luksFormat /dev/sdb · sudo cryptsetup open /dev/sdb NAME · sudo cryptsetup close NAME
+      does: encrypt a device, unlock it as /dev/mapper/NAME, lock it
+    - cmd: sudo cryptsetup luksAddKey /dev/sdb /root/vault.key
+      does: let a key file open the device too
+    - cmd: sudo exportfs -ra · sudo exportfs -v
+      does: load /etc/exports, then show what is shared and how
+    - cmd: showmount -e nfs1 · sudo mount -t nfs nfs1:/srv/projects /mnt/projects
+      does: list a server's shares, then mount one
+  mistakes:
+    - mistake: The array was `/dev/md0`, and after a reboot it is `/dev/md127`.
+      fix: The boot did not know its name. Add the `ARRAY` line to `/etc/mdadm/mdadm.conf`, run `sudo update-initramfs -u`, and mount by UUID.
+    - mistake: Treating RAID as a backup.
+      fix: RAID covers a dead disk, not a deleted file, a bad release or a fire. Keep backups somewhere else.
+    - mistake: Writing `UUID=` of the filesystem in `/etc/crypttab`.
+      fix: The boot needs the UUID of the encrypted device, from `sudo cryptsetup luksUUID /dev/sdb`.
+    - mistake: "Writing `/srv/data 10.0.1.15 (rw)` in `/etc/exports`."
+      fix: "The space shares the directory with everyone. Write `10.0.1.15(rw)` and check with `exportfs -v`: `<world>` should not be there."
+    - mistake: "`Permission denied` for root on an NFS mount."
+      fix: Root is squashed to `nobody`. Fix the owner or mode of the directory on the server; do not reach for `no_root_squash`.
+missions:
+  - id: raid-mirror
+    title: Two disks, one copy each
+    type: guided
+    prompt: |
+      The photo archive must survive a dead disk. This server has two empty 3 GiB disks, `/dev/sdb` and
+      `/dev/sdc`.
+
+      **Build a RAID 1 array `/dev/md0` from both, with an ext4 filesystem mounted on `/srv/photos` now and at
+      every boot. The array must still be called `/dev/md0` after a reboot.**
+    initialState:
+      storage:
+        disks: {sdb: 3G, sdc: 3G}
+    hints:
+      - text: "`sudo mdadm --create /dev/md0 --run --level=1 --raid-devices=2 /dev/sdb /dev/sdc`, then look at `cat /proc/mdstat`."
+        cost: 5
+      - text: "`sudo mkfs.ext4 /dev/md0`, create `/srv/photos`, add `/dev/md0 /srv/photos ext4 defaults 0 2` to `/etc/fstab` and run `sudo mount -a`."
+        cost: 10
+      - text: "For the name: `sudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf`, then `sudo update-initramfs -u`."
+        cost: 15
+    validator:
+      checks:
+        - {type: raidArray, device: /dev/md0, level: 1, members: [/dev/sdb, /dev/sdc]}
+        - {type: mountedFs, target: /srv/photos, source: /dev/md0, fstype: ext4}
+        - {type: raidArray, device: /dev/md0, persistent: true}
+        - {type: bootMount, target: /srv/photos, source: /dev/md0}
+        - {type: bootClean}
+    xp: 70
+    par: 12
+    solution:
+      - lsblk
+      - sudo mdadm --create /dev/md0 --run --level=1 --raid-devices=2 /dev/sdb /dev/sdc
+      - cat /proc/mdstat
+      - sudo mkfs.ext4 /dev/md0
+      - sudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf
+      - sudo update-initramfs -u
+      - sudo mkdir -p /srv/photos
+      - echo '/dev/md0 /srv/photos ext4 defaults 0 2' | sudo tee -a /etc/fstab
+      - sudo mount -a
+      - lsblk
+    explain: |
+      `lsblk` shows `md0` under both disks: 3 GiB of space from 6 GiB of disks, that is the price of a
+      mirror. The boot reads the copy of `mdadm.conf` inside the initramfs, so editing the file without
+      `update-initramfs -u` changes nothing. `UUID=` in fstab would have mounted the array under either name.
+
+  - id: raid-replace-disk
+    title: A disk died
+    type: guided
+    prompt: |
+      Monitoring says the RAID 5 array `/dev/md0` (mounted on `/srv/archive`) is **degraded**: one disk
+      failed. A new disk, `/dev/sde`, is already in the server.
+
+      **Take the failed disk out of the array, put `/dev/sde` in, and wait until the array is healthy again.
+      The files must stay available the whole time.**
+    initialState:
+      storage:
+        disks: {sdb: 2G, sdc: 2G, sdd: 2G, sde: 2G}
+      setup:
+        - sudo mdadm --create /dev/md0 --run --level=5 --raid-devices=3 /dev/sdb /dev/sdc /dev/sdd
+        - sudo mdadm --wait /dev/md0
+        - sudo mkfs.ext4 /dev/md0 > /dev/null
+        - sudo mkdir -p /srv/archive
+        - sudo mount /dev/md0 /srv/archive
+        - echo 'contracts 2019-2026' | sudo tee /srv/archive/index.txt > /dev/null
+        - sudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf > /dev/null
+        - sudo update-initramfs -u > /dev/null
+        - echo '/dev/md0 /srv/archive ext4 defaults 0 2' | sudo tee -a /etc/fstab > /dev/null
+        - sudo mdadm /dev/md0 --fail /dev/sdc
+    hints:
+      - text: "`cat /proc/mdstat` marks the failed disk with `(F)`; `sudo mdadm --detail /dev/md0` lists it as `faulty`."
+        cost: 5
+      - text: "`sudo mdadm /dev/md0 --remove /dev/sdc`, then `sudo mdadm /dev/md0 --add /dev/sde`."
+        cost: 10
+      - text: "The rebuild takes a moment: `sudo mdadm --wait /dev/md0`, then look at `/proc/mdstat` again."
+        cost: 15
+    validator:
+      checks:
+        - {type: raidArray, device: /dev/md0, level: 5, members: [/dev/sdb, /dev/sdd, /dev/sde]}
+        - {type: raidArray, device: /dev/md0, healthy: true}
+        - {type: mountedFs, target: /srv/archive, source: /dev/md0}
+      guards:
+        - {type: fileExists, path: /srv/archive/index.txt, message: "keep the archive online: /srv/archive/index.txt must stay readable"}
+    xp: 70
+    par: 7
+    solution:
+      - cat /proc/mdstat
+      - sudo mdadm --detail /dev/md0
+      - sudo mdadm /dev/md0 --remove /dev/sdc
+      - sudo mdadm /dev/md0 --add /dev/sde
+      - sudo mdadm --wait /dev/md0
+      - cat /proc/mdstat
+    explain: |
+      RAID 5 works out the missing blocks from the parity on the other disks, so nobody noticed the failure.
+      Until the rebuild ends, a second failure loses everything, and on large disks it can take many hours.
+      That is why big arrays use RAID 6, or a **hot spare** (`--spare-devices=1`) that starts the rebuild at
+      once, without waiting for you.
+
+  - id: luks-vault
+    title: An encrypted disk
+    type: guided
+    prompt: |
+      The payroll files must be unreadable if someone walks away with the disk.
+
+      **Encrypt `/dev/sdb` with LUKS using the passphrase `blue-harbour-42`, open it as `vault`, put an ext4
+      filesystem inside and mount it on `/srv/payroll`.**
+
+      `cryptsetup` cannot ask for the passphrase here, so pipe it in: `printf 'blue-harbour-42' | sudo cryptsetup ...`
+    initialState:
+      storage:
+        disks: {sdb: 2G}
+    hints:
+      - text: "`printf 'blue-harbour-42' | sudo cryptsetup luksFormat /dev/sdb` encrypts the disk."
+        cost: 5
+      - text: "`printf 'blue-harbour-42' | sudo cryptsetup open /dev/sdb vault` gives you `/dev/mapper/vault`."
+        cost: 10
+      - text: "Format and mount the mapped device, not the disk: `sudo mkfs.ext4 /dev/mapper/vault`, `sudo mkdir -p /srv/payroll`, `sudo mount /dev/mapper/vault /srv/payroll`."
+        cost: 15
+    validator:
+      checks:
+        - {type: luksDevice, device: /dev/sdb, passphrase: blue-harbour-42}
+        - {type: luksDevice, device: /dev/sdb, open: vault}
+        - {type: mountedFs, target: /srv/payroll, source: /dev/mapper/vault, fstype: ext4}
+    xp: 60
+    par: 7
+    solution:
+      - printf 'blue-harbour-42' | sudo cryptsetup luksFormat /dev/sdb
+      - printf 'blue-harbour-42' | sudo cryptsetup open /dev/sdb vault
+      - sudo mkfs.ext4 /dev/mapper/vault
+      - sudo mkdir -p /srv/payroll
+      - sudo mount /dev/mapper/vault /srv/payroll
+      - lsblk -f
+    explain: |
+      `lsblk -f` shows both layers: `crypto_LUKS` on the disk, ext4 on `vault`. Everything written to
+      `/dev/mapper/vault` is encrypted on its way to `/dev/sdb`. `printf` matters: `echo` adds a newline,
+      which is harmless for a piped passphrase but becomes part of a key *file*.
+
+  - id: luks-boot
+    title: Unlock it at boot
+    type: guided
+    prompt: |
+      `/dev/sdb` is encrypted and open as `vault`, mounted on `/srv/payroll`. After a reboot it would stay
+      locked. Nobody is in the server room to type a passphrase, so a key file on the system disk will do it.
+
+      **Create a random key file `/root/vault.key` (mode 400), let it open `/dev/sdb`, and set up
+      `/etc/crypttab` and `/etc/fstab` so that `/srv/payroll` is there after a reboot.**
+
+      The passphrase `blue-harbour-42` must keep working.
+    initialState:
+      storage:
+        disks: {sdb: 2G}
+      setup:
+        - printf 'blue-harbour-42' | sudo cryptsetup luksFormat /dev/sdb
+        - printf 'blue-harbour-42' | sudo cryptsetup open /dev/sdb vault
+        - sudo mkfs.ext4 /dev/mapper/vault > /dev/null
+        - sudo mkdir -p /srv/payroll
+        - sudo mount /dev/mapper/vault /srv/payroll
+        - echo 'november' | sudo tee /srv/payroll/run.txt > /dev/null
+    hints:
+      - text: "`sudo dd if=/dev/urandom of=/root/vault.key bs=512 count=4`, `sudo chmod 400 /root/vault.key`, then `printf 'blue-harbour-42' | sudo cryptsetup luksAddKey /dev/sdb /root/vault.key`."
+        cost: 5
+      - text: "`sudo cryptsetup luksUUID /dev/sdb` prints the UUID. The crypttab line is `vault UUID=<uuid> /root/vault.key luks`."
+        cost: 10
+      - text: "The fstab line is `/dev/mapper/vault /srv/payroll ext4 defaults 0 2`. To test: unmount, `sudo cryptdisks_stop vault`, `sudo cryptdisks_start vault`, `sudo mount -a`."
+        cost: 15
+    validator:
+      checks:
+        - {type: fileMode, path: /root/vault.key, mode: '400'}
+        - {type: luksDevice, device: /dev/sdb, keyFile: /root/vault.key}
+        - {type: luksDevice, device: /dev/sdb, bootUnlock: vault}
+        - {type: bootMount, target: /srv/payroll, source: /dev/mapper/vault}
+        - {type: bootClean}
+        - {type: mountedFs, target: /srv/payroll, source: /dev/mapper/vault}
+      guards:
+        - {type: luksDevice, device: /dev/sdb, passphrase: blue-harbour-42, message: "the passphrase blue-harbour-42 must keep opening /dev/sdb: add a key, do not replace it"}
+    xp: 80
+    par: 13
+    solution:
+      - sudo dd if=/dev/urandom of=/root/vault.key bs=512 count=4
+      - sudo chmod 400 /root/vault.key
+      - printf 'blue-harbour-42' | sudo cryptsetup luksAddKey /dev/sdb /root/vault.key
+      - echo "vault UUID=$(sudo cryptsetup luksUUID /dev/sdb) /root/vault.key luks" | sudo tee -a /etc/crypttab
+      - echo '/dev/mapper/vault /srv/payroll ext4 defaults 0 2' | sudo tee -a /etc/fstab
+      - sudo umount /srv/payroll
+      - sudo cryptdisks_stop vault
+      - sudo cryptdisks_start vault
+      - sudo mount -a
+      - cat /srv/payroll/run.txt
+    explain: |
+      The boot opens crypttab's devices first, then mounts fstab's. The key file lives on the system disk, so
+      this protects the data disk alone: a thief who takes both disks has the key too. Encrypt the system
+      disk as well, or fetch the key over the network (Tang and Clevis), when that matters.
+
+  - id: nfs-share
+    title: Share a directory
+    type: guided
+    prompt: |
+      The team wants one projects directory for every workstation. The server `nfs1` (10.0.1.30,
+      `ssh nfs1`) already runs the NFS server and has the directory `/srv/projects`, owned by `student`.
+
+      **On `nfs1`, export `/srv/projects` read-write to the office network `10.0.1.0/24` and to nobody else.
+      On this workstation, mount it on `/mnt/projects`, now and at every boot.**
+    initialState:
+      storage:
+        disks: {}
+      machines:
+        - hostname: nfs1
+          ip: 10.0.1.30
+          user: student
+          packages: [nfs-kernel-server]
+          files:
+            /srv/projects/README.md: "Shared projects\n"
+      setup:
+        - ssh nfs1 'sudo chown -R student:student /srv/projects'
+    hints:
+      - text: "On nfs1: `echo '/srv/projects 10.0.1.0/24(rw,sync,no_subtree_check)' | sudo tee -a /etc/exports`, then `sudo exportfs -ra` and `sudo exportfs -v`. Then `exit`."
+        cost: 5
+      - text: "Here: `sudo apt-get update && sudo apt-get install -y nfs-common`, then `showmount -e nfs1`."
+        cost: 10
+      - text: "Create `/mnt/projects`, add `nfs1:/srv/projects /mnt/projects nfs defaults,_netdev 0 0` to `/etc/fstab` and run `sudo mount -a`."
+        cost: 15
+    validator:
+      checks:
+        - {type: onHost, host: nfs1, check: {type: nfsExport, path: /srv/projects, client: 10.0.1.15, access: rw, squash: root}}
+        - {type: onHost, host: nfs1, check: {type: nfsExport, path: /srv/projects, client: 203.0.113.50, access: none}}
+        - {type: mountedFs, target: /mnt/projects, source: 'nfs1:/srv/projects', fstype: nfs4}
+        - {type: bootMount, target: /mnt/projects, source: 'nfs1:/srv/projects'}
+        - {type: bootClean}
+    xp: 80
+    par: 13
+    solution:
+      - ssh nfs1
+      - echo '/srv/projects 10.0.1.0/24(rw,sync,no_subtree_check)' | sudo tee -a /etc/exports
+      - sudo exportfs -ra
+      - sudo exportfs -v
+      - exit
+      - sudo apt-get update
+      - sudo apt-get install -y nfs-common
+      - showmount -e nfs1
+      - sudo mkdir -p /mnt/projects
+      - echo 'nfs1:/srv/projects /mnt/projects nfs defaults,_netdev 0 0' | sudo tee -a /etc/fstab
+      - sudo mount -a
+      - touch /mnt/projects/hello.txt
+    explain: |
+      `touch` works because `student` has the same user ID on both machines: NFS sends numbers, not names.
+      `sudo touch` would fail with `Permission denied`, since root arrives as `nobody`. On servers without
+      matching user IDs, that is the first thing to check.
+
+  - id: nfs-space
+    title: One space too many
+    type: free
+    prompt: |
+      The backup job on this workstation fails with `Read-only file system` when it writes to `/mnt/backups`,
+      an NFS mount from `nfs1` (`ssh nfs1`). At the same time the security team reports that **any** machine
+      can write to that share.
+
+      **Make `/srv/backups` on `nfs1` writable for this workstation (10.0.1.15) only, keep root squashed, and
+      write the file `/mnt/backups/ok.txt` from here.**
+    initialState:
+      storage:
+        disks: {}
+      machines:
+        - hostname: nfs1
+          ip: 10.0.1.30
+          user: student
+          packages: [nfs-kernel-server]
+          files:
+            /srv/backups/monday.tar: "monday\n"
+            /etc/exports: |
+              # Backups: only the workstation
+              /srv/backups 10.0.1.15 (rw,sync,no_subtree_check)
+      setup:
+        - ssh nfs1 'sudo chown -R student:student /srv/backups && sudo exportfs -ra'
+        - sudo apt-get update > /dev/null
+        - sudo apt-get install -y nfs-common > /dev/null
+        - sudo mkdir -p /mnt/backups
+        - echo 'nfs1:/srv/backups /mnt/backups nfs defaults,_netdev 0 0' | sudo tee -a /etc/fstab > /dev/null
+        - sudo mount -a
+    hints: []
+    validator:
+      checks:
+        - {type: onHost, host: nfs1, check: {type: nfsExport, path: /srv/backups, client: 10.0.1.15, access: rw, squash: root}}
+        - {type: onHost, host: nfs1, check: {type: nfsExport, path: /srv/backups, client: 203.0.113.50, access: none}}
+        - {type: mountedFs, target: /mnt/backups, source: 'nfs1:/srv/backups'}
+        - {type: onHost, host: nfs1, check: {type: fileExists, path: /srv/backups/ok.txt}}
+    xp: 90
+    par: 6
+    solution:
+      - touch /mnt/backups/ok.txt || true
+      - ssh nfs1 'cat /etc/exports; sudo exportfs -v'
+      - ssh nfs1 "sudo sed -i 's/10.0.1.15 (rw/10.0.1.15(rw/' /etc/exports"
+      - ssh nfs1 'sudo exportfs -ra; sudo exportfs -v'
+      - echo ok > /mnt/backups/ok.txt
+    explain: |
+      With the space, the line had two clients: `10.0.1.15` without options, which means read-only, and `(rw)`
+      without a name, which means everyone. The entry that names a client most exactly wins, so the one
+      machine that should write was the only one that could not. `exportfs -v` prints `<world>` for such a line.
+      The mount picked up the new rights at once, without remounting.
+
+  - id: storage-advanced-check
+    title: "Knowledge check: RAID, LUKS and NFS"
+    type: quiz
+    prompt: Five questions on arrays, encrypted disks and network shares.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Four 2 TB disks in RAID 6. How much space do you get, and how many disks may fail?
+        options:
+          - 4 TB, and any two disks may fail
+          - 6 TB, and one disk may fail
+          - 4 TB, and one disk may fail
+          - 8 TB, and no disk may fail
+        answer: 0
+      - kind: single
+        prompt: "`/proc/mdstat` shows `[3/2] [U_U]`. What does it mean?"
+        options:
+          - One of three disks is missing; the array works but is degraded
+          - The array is stopped
+          - Two disks failed and the data is lost
+          - A spare disk is ready
+        answer: 0
+      - kind: single
+        prompt: You added a key file to a LUKS device with luksAddKey. What happened to the old passphrase?
+        options:
+          - It still works; each key has its own slot
+          - It was replaced by the key file
+          - It works only until the next reboot
+          - It now protects the key file
+        answer: 0
+      - kind: single
+        prompt: Root on an NFS client gets "Permission denied" creating a file in a share exported rw. What is the usual reason?
+        options:
+          - root_squash makes root act as nobody, and the directory is not writable for nobody
+          - NFS never allows root to mount
+          - The share needs no_subtree_check
+          - The client has to run exportfs first
+        answer: 0
+      - kind: single
+        prompt: What does RAID 1 not protect you from?
+        options:
+          - Someone deleting a directory
+          - One of the disks failing
+          - Bad sectors on one disk
+          - Replacing a disk while the server runs
+        answer: 0
+
+  - id: boss-nas-after-reboot
+    title: "Boss: the NAS after the reboot"
+    type: boss
+    prompt: |
+      🗄️ `nas1` (10.0.1.40, `ssh nas1`) was rebooted for the first time in two years. Since then its
+      encrypted files volume is missing and the workstations get nothing from it. The colleague who built it
+      left a note: *"RAID 5, LUKS on top, key in `/root/vault.key`. Used to be `/dev/md0`. New disk is in the
+      server already: `/dev/sde`."*
+
+      Bring it back, without losing data:
+
+      - on `nas1`, the array is **healthy** with three working disks, and `/srv/files` is unlocked and mounted
+        **now and at the next boot**;
+      - `/srv/files` is exported **read-write to `10.0.1.0/24` only**;
+      - this workstation mounts it on `/mnt/files`, now and at every boot.
+    initialState:
+      storage:
+        disks: {}
+      machines:
+        - hostname: nas1
+          ip: 10.0.1.40
+          user: student
+          packages: [nfs-kernel-server]
+          storage:
+            disks: {sdb: 2G, sdc: 2G, sdd: 2G, sde: 2G}
+          files:
+            /etc/exports: |
+              /srv/files 10.0.7.0/24(rw,sync,no_subtree_check)
+      setup:
+        - ssh nas1 'sudo mdadm --create /dev/md127 --run --level=5 --raid-devices=3 /dev/sdb /dev/sdc /dev/sdd'
+        - ssh nas1 'sudo mdadm --wait /dev/md127'
+        - ssh nas1 'sudo dd if=/dev/urandom of=/root/vault.key bs=512 count=4; sudo chmod 400 /root/vault.key'
+        - ssh nas1 'sudo cryptsetup luksFormat -q /dev/md127 /root/vault.key; sudo cryptsetup open --key-file /root/vault.key /dev/md127 vault'
+        - ssh nas1 'sudo mkfs.ext4 /dev/mapper/vault > /dev/null; sudo mkdir -p /srv/files; sudo mount /dev/mapper/vault /srv/files'
+        - ssh nas1 'echo "2026 budget" | sudo tee /srv/files/budget.txt > /dev/null; sudo chown -R student:student /srv/files; sudo umount /srv/files; sudo cryptsetup close vault'
+        - ssh nas1 'echo "vault /dev/md0 /root/vault.key luks" | sudo tee -a /etc/crypttab > /dev/null'
+        - ssh nas1 'echo "/dev/mapper/vault /srv/files ext4 defaults 0 2" | sudo tee -a /etc/fstab > /dev/null'
+        - ssh nas1 'sudo mdadm /dev/md127 --fail /dev/sdc; sudo exportfs -ra'
+        - sudo apt-get update > /dev/null
+        - sudo apt-get install -y nfs-common > /dev/null
+    hints: []
+    validator:
+      checks:
+        - type: anyOf
+          checks:
+            - {type: onHost, host: nas1, check: {type: raidArray, device: /dev/md127, level: 5, members: [/dev/sde], healthy: true}}
+            - {type: onHost, host: nas1, check: {type: raidArray, device: /dev/md0, level: 5, members: [/dev/sde], healthy: true}}
+        - {type: onHost, host: nas1, check: {type: mountedFs, target: /srv/files, source: /dev/mapper/vault}}
+        - {type: onHost, host: nas1, check: {type: bootMount, target: /srv/files, source: /dev/mapper/vault}}
+        - {type: onHost, host: nas1, check: {type: bootClean}}
+        - {type: onHost, host: nas1, check: {type: fileContains, path: /srv/files/budget.txt, text: 2026 budget}}
+        - {type: onHost, host: nas1, check: {type: nfsExport, path: /srv/files, client: 10.0.1.15, access: rw}}
+        - {type: onHost, host: nas1, check: {type: nfsExport, path: /srv/files, client: 203.0.113.50, access: none}}
+        - {type: mountedFs, target: /mnt/files, source: 'nas1:/srv/files'}
+        - {type: fileContains, path: /mnt/files/budget.txt, text: 2026 budget}
+        - {type: bootMount, target: /mnt/files, source: 'nas1:/srv/files'}
+        - {type: bootClean}
+    xp: 220
+    par: 20
+    solution:
+      - ssh nas1
+      - cat /proc/mdstat
+      - lsblk -f
+      - cat /etc/crypttab /etc/fstab /etc/exports
+      - sudo mdadm /dev/md127 --remove /dev/sdc
+      - sudo mdadm /dev/md127 --add /dev/sde
+      - sudo mdadm --wait /dev/md127
+      - sudo sed -i "s#/dev/md0#UUID=$(sudo cryptsetup luksUUID /dev/md127)#" /etc/crypttab
+      - sudo cryptdisks_start vault
+      - sudo mount -a
+      - sudo sed -i 's#10.0.7.0/24#10.0.1.0/24#' /etc/exports
+      - sudo exportfs -ra
+      - exit
+      - sudo mkdir -p /mnt/files
+      - echo 'nas1:/srv/files /mnt/files nfs defaults,_netdev 0 0' | sudo tee -a /etc/fstab
+      - sudo mount -a
+      - cat /mnt/files/budget.txt
+    explain: |
+      One missing `ARRAY` line caused most of it: the array came back as `/dev/md127`, crypttab looked for
+      `/dev/md0`, the volume stayed locked, and fstab had nothing to mount. Work from the bottom layer up, as
+      the boot does: RAID, LUKS, filesystem, export, client. Naming devices by UUID breaks the chain for good;
+      adding the `ARRAY` line and running `update-initramfs -u` would also have worked. The failed disk was a
+      second, silent problem: `mdadm --monitor` mails root about it, if someone reads root's mail.

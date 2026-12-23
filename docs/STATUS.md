@@ -8,7 +8,7 @@ to look: the change log is
 [HISTORY.md](HISTORY.md) ("Changes (newest first)"), the launch checklist [LAUNCH-READINESS.md](LAUNCH-READINESS.md),
 the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the code is organised `CLAUDE.md`.
 
-## Status snapshot (2026-12-23, after step 189)
+## Status snapshot (2026-12-23, after step 194)
 
 | | |
 |---|---|
@@ -24,9 +24,9 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | Reports | "Report a mistake" opens a pre-filled GitHub issue form in the public repository (email as the fallback). |
 | App version | `0.1.0` in `package.json`; no `v*` release yet. |
 | Tags | `last-mit-release` on GitHub (with a release); no `v*` release tags. |
-| `main` | This snapshot describes `main` as of step 167 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge: steps 161–166 in [4Min4m/opsipelago#38](https://github.com/4Min4m/opsipelago/pull/38) (2026-12-20). The monitor's outage path is proven both ways (issue #35 opened and closed itself). The commit each host serves: the drift check. |
-| Tests | Vitest: 189 test files; Playwright: 38 spec files (desktop, Pixel 7, component gallery; since step 158 the journeys also on WebKit desktop, an iPhone and Firefox), run in CI. Lighthouse on the live site and the link check: *Actions → Live checks* (by hand). Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
-| First load | 291 kB of 300 kB (96 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
+| `main` | This snapshot describes `main` as of step 194 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge before it: steps up to 189 in [4Min4m/opsipelago#41](https://github.com/4Min4m/opsipelago/pull/41) (2026-12-23). The monitor's outage path is proven both ways (issue #35 opened and closed itself). The commit each host serves: the drift check. |
+| Tests | Vitest: 194 test files; Playwright: 40 spec files (desktop, Pixel 7, component gallery; since step 158 the journeys also on WebKit desktop, an iPhone and Firefox), run in CI. Lighthouse on the live site and the link check: *Actions → Live checks* (by hand). Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
+| First load | 293 kB of 300 kB (97 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
 | Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
 
 <!-- generated:try -->
@@ -39,27 +39,27 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | | |
 |---|---|
 | Career paths | 9 |
-| Lessons (one shared library) | 106 |
-| Hands-on missions | 339 |
-| Boss fights (a broken system, no hints) | 85 |
-| Knowledge checks | 116 |
-| Capstone projects | 7 |
+| Lessons (one shared library) | 110 |
+| Hands-on missions | 357 |
+| Boss fights (a broken system, no hints) | 89 |
+| Knowledge checks | 120 |
+| Capstone projects | 8 |
 | Practice exams | 9 |
 | Exam simulators | 6 |
-| Simulated commands | 246 |
-| Simulated web consoles | 11 |
+| Simulated commands | 255 |
+| Simulated web consoles | 13 |
 <!-- /generated:numbers -->
 
 **Career paths** (one shared library; a lesson can be on several paths):
 
 <!-- generated:paths -->
-- **DevOps Engineer**: 76 lessons
+- **DevOps Engineer**: 79 lessons
 - **Site Reliability Engineer**: 33 lessons
-- **Platform Engineer**: 41 lessons
+- **Platform Engineer**: 42 lessons
 - **Cloud Engineer**: 27 lessons
-- **Linux System Administrator**: 21 lessons
+- **Linux System Administrator**: 22 lessons
 - **DevSecOps Engineer**: 34 lessons
-- **Database Reliability Engineer**: 38 lessons
+- **Database Reliability Engineer**: 40 lessons
 - **ML Engineer**: 15 lessons
 - **Junior / Career changer**: 25 lessons
 <!-- /generated:paths -->
@@ -67,7 +67,7 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 **Consoles:**
 
 <!-- generated:consoles -->
-- In the Browser: Metrics Console (simulated Prometheus), Alert Routing Console (simulated Alertmanager), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Automation Server Console (simulated Jenkins), Database Console (simulated pgAdmin 4), Experiment Tracking Console (simulated MLflow).
+- In the Browser: Metrics Console (simulated Prometheus), Alert Routing Console (simulated Alertmanager), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Pipelines Console (simulated GitLab), Automation Server Console (simulated Jenkins), Database Console (simulated pgAdmin 4), Event Streaming Console (simulated Kafka UI), Experiment Tracking Console (simulated MLflow).
 - Beside the terminal: Containers Console (simulated Docker), Cluster Console (simulated Kubernetes), Cloud Network Console (simulated AWS), Chart Console (simulated Prometheus queries).
 <!-- /generated:consoles -->
 

@@ -47,7 +47,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | Practice interviews for your path: a broken machine and the interviewer's opening line, then follow-up questions, a score, what a strong answer covers and a debrief. Open to everyone. Below them, a timed replay: 3 random missions you've already solved, 10 minutes, no hints; it opens once you have solved three hands-on missions. |
-| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces, Alertmanager and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, HashiCorp Vault, GitHub pull requests, Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), or a PostgreSQL server with pgAdmin (the Database Console). The web UIs open in the 🌐 Browser view. |
+| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces, Alertmanager and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, HashiCorp Vault, GitHub pull requests, GitLab pipelines (merge requests, environments, `glab`), Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), a PostgreSQL server with pgAdmin (the Database Console), or a Kafka cluster with live traffic and Kafka UI (the Event Streaming Console). The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
 | **Every lesson** (footer) | Every lesson of every path, by stage, with what each holds; a link opens it. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
@@ -175,13 +175,13 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 | Cloud & IaC | a mock AWS account (`aws` CLI: IAM users, policies and roles with real policy evaluation and `sts assume-role`, S3, EC2/VPC with NAT gateways, load balancers and Auto Scaling, RDS for PostgreSQL, CloudWatch metrics/alarms/logs, SNS, Lambda (Python handlers), EventBridge schedules, Cost Explorer, Budgets, tagging) that bills every resource, Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles), Packer golden images, Crossplane (providers, XRDs, Compositions, claims — an internal developer platform) |
 | Observability | Prometheus/PromQL (`promtool`), alert and recording rules, Alertmanager (`amtool`), Loki logs (`logcli`); 31 days of metric history for 30-day SLO windows |
 | Security | `trivy` (images, IaC, secrets, SBOMs), `gitleaks`, `syft` SBOMs, `cosign` signatures and attestations, `openssl` and TLS, `ufw`, `sshd`, key rotation, HashiCorp Vault (KV, policies, AppRole, seal/unseal) |
-| Data & streaming | PostgreSQL operations (joins and grouping, `EXPLAIN` and indexes, locks and `pg_stat_activity`, streaming replication with `pg_basebackup` and promotion), Kafka (topics, partitions, consumer groups, brokers) |
+| Data & streaming | PostgreSQL operations (joins and grouping, `EXPLAIN` and indexes, locks and `pg_stat_activity`, streaming replication with `pg_basebackup` and promotion), Redis (`redis-cli`, expiry, `maxmemory` and eviction policies, RDB and AOF persistence, replicas), Kafka (topics, partitions, consumer groups and lag, brokers; Kafka UI in the browser) |
 | Site Reliability Engineer (roadmap) | the operations lessons of the DevOps roadmap (shared, with shared progress) plus SLOs and error budgets (SLI queries, recording rules, multi-window burn-rate alerts, budget left), on call (triage, rollback, postmortem), distributed tracing, and a project of its own, *A week on call*: five days on one platform (a noisy Grafana alert to tune, a slow page found in Tempo traces, a bad release rolled back with `git revert` through Argo CD, the multi-window burn-rate page that was missing, the postmortem) |
 | Platform Engineer (roadmap) | the Kubernetes, delivery and infrastructure lessons of the DevOps roadmap (shared, with shared progress), its capstones and exams; multi-tenancy (namespaces, quotas, group RBAC, network fences), golden paths (Kustomize) and guardrails (ValidatingAdmissionPolicy, Kyverno) |
 | Cloud Engineer (roadmap) | the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap (shared progress), plus five lessons of its own (IAM least privilege, VPC design, load balancing and Auto Scaling, RDS, CloudWatch alarms and Lambda) and two Terraform projects: a landing zone (state, network, IAM, budget, drift) and a three-tier shop (RDS, ALB + Auto Scaling, alarms, nightly snapshots, a game day); the Cloud operations exam simulator (12 AWS-style tasks in one account, in the CLI or the AWS Console) |
 | Linux System Administrator (roadmap) | the Linux lessons of the DevOps roadmap in a sysadmin's order (shared progress): the shell, services, performance and scripts, users and cron, disks and LVM, web servers and HTTPS, routing, firewalls and DNS, Ansible; the build-a-server project and the LFCS-style practice exam |
 | DevSecOps Engineer (roadmap) | the security lessons of the DevOps library with the Linux, Git, container and Kubernetes lessons they build on (shared progress): scanning, Vault, workload and runtime security, policy as code, CI and IAM; plus security in CI (a gitleaks check required on `main`, a leaked key cleaned out of a pull request, cosign signing in the Release workflow, Kyverno `verifyImages` at admission); the ship-the-shop project, the CKS-style practice exam and simulator |
-| Database Reliability Engineer (roadmap) | the Linux server, PostgreSQL, Kafka, RDS, containers, observability and on-call lessons of the shared library (shared progress), plus two lessons of its own: replication and failover (a standby with `pg_basebackup` and a slot, a slot that fills the disk, promoting the standby when the primary dies, a standby that stopped streaming) and migrations without downtime (the lock queue, `CREATE INDEX CONCURRENTLY`, expand and contract, a backfill in batches under `statement_timeout`, an INVALID unique index), and pgAdmin in the browser (install it with `setup-web.sh`, the Query Tool's plan tree, a read-only role through the Grant Wizard, cancel or terminate on the Dashboard, a Query Tool that held a lock through lunch); the build-a-server and three-tier projects, the LFCS and AWS practice exams, the LFCS simulator |
+| Database Reliability Engineer (roadmap) | the Linux server, PostgreSQL, Redis, Kafka, RDS, containers, observability and on-call lessons of the shared library (shared progress), plus two lessons of its own: replication and failover (a standby with `pg_basebackup` and a slot, a slot that fills the disk, promoting the standby when the primary dies, a standby that stopped streaming) and migrations without downtime (the lock queue, `CREATE INDEX CONCURRENTLY`, expand and contract, a backfill in batches under `statement_timeout`, an INVALID unique index), and pgAdmin in the browser (install it with `setup-web.sh`, the Query Tool's plan tree, a read-only role through the Grant Wizard, cancel or terminate on the Dashboard, a Query Tool that held a lock through lunch), and Kafka in the browser (a topic with settings, a stopped broker, a group falling behind, too few partitions, a record no consumer can read); its own project, The slow database (a missing index, a lock queue, a stale standby and the postmortem, on one primary and its standby); the build-a-server and three-tier projects, the LFCS and AWS practice exams, the LFCS simulator |
 | ML Engineer (roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
 | Junior / Career changer (roadmap) | your first 90 days: one orientation lesson of its own (how a team ships software, tickets, asking for help, on-call etiquette and blameless postmortems, in five quizzes), then the lessons every infrastructure path shares (Base Camp on the map) in a gentle order: theory first, one Linux server and Git, containers, Kubernetes and AWS, then observability, security and incidents; the build-a-server project and the LFCS practice exam. It has no island of its own: Base Camp is its island |
 
@@ -240,7 +240,7 @@ The **Start here** tab has these paths step by step, with your progress and a bu
    Runtime & Supply Chain → Policy as Code (Kyverno) → Cluster Maintenance (plus service mesh, cert-manager, Gateway API).
 6. CI/CD, deployment strategies and GitOps.
 7. AWS → Terraform basics → Terraform patterns → Ansible → Packer → Crossplane → FinOps.
-8. Observability → Security → Incident Response, then Vault, PostgreSQL, Kafka and chaos engineering.
+8. Observability → Security → Incident Response, then Vault, PostgreSQL, Redis, Kafka and chaos engineering.
 
 **For an exam:** LFCS → the Linux track, the LFCS practice exam, then the LFCS **exam simulator**. CKA/CKAD/CKS →
 the Kubernetes track, the practice exams, then the **exam simulators** (*Exams → Simulators*), which run in exam
@@ -359,7 +359,7 @@ pass mark) with the change since the previous attempt.
 
 At the top of **Exams**, the **exam simulators** come closest to the real thing: CKA (19 tasks, three
 clusters, including a cluster upgrade), CKAD (18 tasks, clusters `dev` and `prod`) and CKS (14 tasks,
-clusters `cks1` and `cks2`), and on the Linux, DevOps and Cloud paths LFCS (18 tasks on a workstation and the
+clusters `cks1` and `cks2`), and on the Linux, DevOps and Cloud paths LFCS (19 tasks on a workstation and the
 servers `web1`, `app1`, `ns1` and `mon1`: a task that says *on `web1`* starts with `ssh web1`, or press *copy ssh*),
 and on the DevOps, Cloud and Platform paths Terraform (12 tasks, each in its own working directory under `~/exam/`,
 checked by running `terraform plan` there: finish with a clean plan).
@@ -416,7 +416,12 @@ console password, and the terminal is there if you prefer it.
 `kubectl port-forward svc/argocd-server -n argocd 8080:443` and the bookmark appears. Sign in as `admin`; the password
 is in the secret (`kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`).
 The DevOps lesson *Argo CD in the browser* is played here. Create, sync, diff, roll back and delete applications, open any resource for its manifest, events and logs. While a sync
-is running the page watches it and simulated time passes; *Pause* stops that. The `argocd` CLI sees the same apps. Any other address shows what the server
+is running the page watches it and simulated time passes; *Pause* stops that. The `argocd` CLI sees the same apps.
+⛓️ **GitLab** (`https://gitlab.com/`, missions with a GitLab project) shows merge requests with their pipeline and the
+merge button (*Merge*, *Set to auto-merge*), pipelines as a graph of stages with ▶ on manual jobs and ↻ on finished
+ones, job logs, Environments with *Rollback*, and Settings: CI/CD variables and runners, protected branches, merge
+checks. `glab mr`, `glab ci`, `glab variable` and `glab api` work on the same project. The DevOps lesson *Pipelines in
+the browser (GitLab)* is played here. Any other address shows what the server
 sends (an nginx page, JSON, text).
 
 ### MLOps missions
@@ -450,6 +455,19 @@ draws `EXPLAIN` and `EXPLAIN ANALYZE` as a plan tree, and has *Auto commit?* and
 commit off the transaction stays open, locks included, until *Commit* or *Rollback*. *Object → Create → Login/Group
 Role…* and *Tools → Grant Wizard* show the SQL they will run. *File → Preferences* sets the defaults for new Query
 Tools. The DBRE lesson *pgAdmin in the browser* is played there; the sandbox preset `pgadmin` has it ready.
+
+### Kafka UI (Event Streaming Console)
+
+The lab's `kafka-ui.service` reads `/etc/kafka-ui/config.yml` (each cluster's name and `bootstrapServers`) when it
+starts; the 🌐 Browser's 📨 **Kafka UI** bookmark opens `http://localhost:8080`. It is one more Kafka client: the pages
+show what `kafka-topics.sh` and `kafka-consumer-groups.sh` show, and it cannot start a stopped broker or consumer.
+*Brokers* counts under-replicated partitions (URP) and out-of-sync replicas. *Topics* creates topics, edits their
+settings, adds partitions (Edit settings → Danger Zone), and under *Messages* browses records by offset, time,
+partition or text; *Produce Message* writes one. *Consumers* shows a group's members and lag per partition; *Reset
+offset* works only while the group is EMPTY, so stop its application first. *Refresh rate* lets simulated time pass
+while you watch. Producers and consumer services run on the lab's machines (`journalctl -u <service>`,
+`/etc/<service>/consumer.properties`), so stopping one makes the lag grow. The lesson *Kafka in the browser* is played
+there; the sandbox preset `kafka` has it ready.
 
 ### Notebook missions
 

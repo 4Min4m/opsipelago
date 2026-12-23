@@ -87,6 +87,7 @@ export const GUC_DEFAULTS: Record<string, string> = {
   enable_indexscan: 'on',
   enable_bitmapscan: 'on',
   log_lock_waits: 'off',
+  log_statement: 'none',
   deadlock_timeout: '1s',
 };
 

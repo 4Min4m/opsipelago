@@ -3,6 +3,7 @@ import type { BinarySpec } from '../systemd/types';
 import { GRAFANA_FILES, GRAFANA_POSTINST, GRAFANA_UNIT } from '../grafana/package';
 import { PGADMIN_FILES, SETUP_WEB } from '../pgadmin/package';
 import { CERTBOT_CRON, CERTBOT_SERVICE, CERTBOT_TIMER } from '../certbot/package';
+import { REDIS_CONF, REDIS_UNIT } from '../redis/package';
 import { FALCO_LOCAL, FALCO_RULES, FALCO_VERSION, FALCO_YAML } from '../falco/defaults';
 
 export interface PackageSpec {
@@ -22,6 +23,12 @@ export interface PackageSpec {
   postinst?: string[];
   summary: string;
 }
+
+const NFS_EXPORTS = `# /etc/exports: the directories this server shares over NFS, and with whom (see exports(5)).
+# Example:
+# /srv/homes  hostname1(rw,sync,no_subtree_check)  10.0.0.0/24(ro,sync,no_subtree_check)
+#
+`;
 
 const NGINX_DEFAULT = `<!DOCTYPE html>
 <html>
@@ -102,14 +109,18 @@ export const PACKAGES: Record<string, PackageSpec> = {
     start: ['apache2.service'],
   },
   'redis-server': {
-    version: '5:7.0.15-1build2',
+    version: '5:7.0.15-1ubuntu0.24.04.6',
     size: 1170,
+    deps: ['redis-tools'],
     summary: 'Persistent key-value database with network interface',
-    files: { '/etc/redis/redis.conf': 'bind 127.0.0.1 -::1\nport 6379\n' },
-    binaries: { '/usr/bin/redis-server': { name: 'redis-server', listen: 6379, startLog: ['Ready to accept connections tcp'] } },
-    units: { 'redis-server.service': unit('Advanced key-value store', '/usr/bin/redis-server /etc/redis/redis.conf') },
+    files: { '/etc/redis/redis.conf': REDIS_CONF },
+    // `listen` is the port without the platform pack; with it, redis.conf decides (sim/redis/lifecycle.ts).
+    binaries: { '/usr/bin/redis-server': { name: 'redis-server', app: 'redis', listen: 6379, startLog: [] } },
+    units: { 'redis-server.service': REDIS_UNIT },
     start: ['redis-server.service'],
+    users: [{ name: 'redis', system: true, home: '/var/lib/redis', shell: '/usr/sbin/nologin' }],
   },
+  'redis-tools': { version: '5:7.0.15-1ubuntu0.24.04.6', size: 3_200, summary: 'Persistent key-value database with network interface (client)' },
   postgresql: {
     version: '16+257build1.1',
     size: 4,
@@ -168,6 +179,34 @@ export const PACKAGES: Record<string, PackageSpec> = {
   jq: { version: '1.7.1-3build1', size: 65, summary: 'lightweight and flexible command-line JSON processor' },
   ufw: { version: '0.36.2-6', size: 169, summary: 'program for managing a Netfilter firewall' },
   'python3-pip': { version: '24.0+dfsg-1ubuntu1', size: 1324, summary: 'Python package installer' },
+  mdadm: { version: '4.3-1ubuntu2.1', size: 465, summary: 'tool for managing Linux MD devices (software RAID)' },
+  cryptsetup: { version: '2:2.7.0-1ubuntu4.1', size: 213, summary: 'disk encryption support - startup scripts' },
+  rpcbind: {
+    version: '1.2.6-7ubuntu2',
+    size: 46,
+    summary: 'converts RPC program numbers into universal addresses',
+    binaries: { '/usr/sbin/rpcbind': { name: 'rpcbind', listen: 111 } },
+    units: { 'rpcbind.service': unit('RPC bind portmap service', '/usr/sbin/rpcbind -f -w') },
+    start: ['rpcbind.service'],
+  },
+  'nfs-common': {
+    version: '1:2.6.4-3ubuntu5.1',
+    size: 248,
+    deps: ['rpcbind'],
+    summary: 'NFS support files common to client and server',
+    users: [{ name: 'nobody', uid: 65534, group: 'nogroup', system: true, home: '/nonexistent', shell: '/usr/sbin/nologin', comment: 'nobody' }],
+  },
+  'nfs-kernel-server': {
+    version: '1:2.6.4-3ubuntu5.1',
+    size: 169,
+    deps: ['rpcbind', 'nfs-common'],
+    summary: 'support for NFS kernel server',
+    files: { '/etc/exports': NFS_EXPORTS },
+    binaries: { '/usr/sbin/rpc.nfsd': { name: 'rpc.nfsd', listen: 2049 } },
+    units: { 'nfs-server.service': unit('NFS server and services', '/usr/sbin/rpc.nfsd', 'ExecStartPre=-/usr/sbin/exportfs -r\nExecReload=-/usr/sbin/exportfs -r\n') },
+    start: ['nfs-server.service'],
+    postinst: ['', 'Creating config file /etc/exports with new version', '', 'Creating config file /etc/default/nfs-kernel-server with new version'],
+  },
   fail2ban: {
     version: '1.0.2-3ubuntu0.1',
     size: 409,

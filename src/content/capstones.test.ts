@@ -39,7 +39,8 @@ describe('capstone catalog', () => {
     );
     expect(capstonesOf('devops').map((c) => c.id)).toEqual(['build-a-server', 'kube-platform', 'ship-the-shop']);
     expect(capstonesOf('ml-engineer').map((c) => c.id)).toEqual(['mlops']);
-    expect(capstonesOf('sre').map((c) => c.id)).toEqual(['incident-week', 'build-a-server', 'kube-platform']);
+    expect(capstonesOf('sre').map((c) => c.id)).toEqual(['incident-week', 'build-a-server', 'kube-platform', 'slow-database']);
+    expect(capstonesOf('dbre').map((c) => c.id)).toEqual(['slow-database', 'build-a-server', 'three-tier']);
     expect(new Set(capstones.map((c) => c.id)).size).toBe(capstones.length);
   });
 
@@ -52,6 +53,7 @@ describe('capstone catalog', () => {
     expect(() => parseCapstone('id: x\ntitle: X\nsummary: s\nintro: i\ninitialState: {}\nstages:\n  - id: a\n    title: A\n    prompt: p\n    hints: []\n    xp: 0\n    solution: [ls]\n    validator: { checks: [{ type: teleport }] }\n', 'bad.yaml')).toThrow(
       /a capstone needs at least two stages[\s\S]*'xp' must be a positive number[\s\S]*unknown check type 'teleport'/,
     );
+    expect(() => parseCapstone('id: x\ntitle: X\nstages:\n  - { id: a, postgres: [{ host: db1 }] }\n', 'bad.yaml')).toThrow(/'postgres' must be a list/);
   });
 });
 
@@ -101,6 +103,57 @@ describe.each(capstones.map((c) => [c.id, c] as const))('capstone %s', (_id, cap
     },
     60_000,
   );
+});
+
+describe('the slow database: other ways through', () => {
+  const capstone = capstones.find((c) => c.id === 'slow-database')!;
+  const at = (stage: number) => {
+    const s = new CapstoneSession(capstone);
+    for (let i = 0; i < stage; i++) {
+      solveStage(s);
+      s.advance();
+    }
+    return s;
+  };
+  const psql = (host: string, sql: string) => `ssh ubuntu@${host} "sudo -u postgres psql -d shop -c \\"${sql}\\""`;
+  const failing = (s: CapstoneSession) => s.check().results.filter((r) => !r.passed).map((r) => r.message);
+
+  it('a plain index build does not count until it is rebuilt CONCURRENTLY', () =>
+    withOnlyPacks(packsForCapstone(capstone), () => {
+      const s = at(1);
+      s.run(psql('db1', 'CREATE INDEX by_customer ON orders (customer_id)'));
+      s.run(psql('db1', "EXPLAIN ANALYZE SELECT id, status, total FROM orders WHERE customer_id = 77 AND status = 'open' ORDER BY id DESC") + ' > ~/incident/after.txt');
+      expect(failing(s)).toEqual([expect.stringContaining('CONCURRENTLY')]);
+      s.run(psql('db1', 'DROP INDEX CONCURRENTLY by_customer'));
+      s.run(psql('db1', 'CREATE INDEX CONCURRENTLY by_customer ON orders (customer_id)'));
+      expect(failing(s)).toEqual([]);
+    }));
+
+  it('the lock queue opens with its stage, and an ended migration can be run by hand from its file', () =>
+    withOnlyPacks(packsForCapstone(capstone), () => {
+      const s = at(2);
+      const waiting = "SELECT application_name FROM pg_stat_activity WHERE wait_event_type = 'Lock' ORDER BY query_start";
+      const names = (r: ReturnType<typeof s.run>) => r.result.output.map((c) => c.text).join('').match(/migrate|checkout|web/g);
+      expect(names(s.run(psql('db1', waiting)))).toEqual(['migrate', 'checkout', 'web', 'checkout']);
+      s.run(psql('db1', "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'migrate'"));
+      s.run(psql('db1', "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'order-export'"));
+      expect(failing(s)).toContain('The migration should have added the column delivery_slot to orders.');
+      s.run("sed -i \"2i SET lock_timeout = '5s';\" ~/shop/migrations/0052_delivery_slot.sql");
+      s.run('ssh ubuntu@db1 "sudo -u postgres psql -d shop" < ~/shop/migrations/0052_delivery_slot.sql');
+      s.run("ssh ubuntu@db1 \"echo 'idle_in_transaction_session_timeout = 5min' | sudo tee -a /etc/postgresql/16/main/postgresql.conf && sudo systemctl reload postgresql\"");
+      expect(failing(s)).toEqual([]);
+    }));
+
+  it('a promoted standby is not the answer, and can be rebuilt', () =>
+    withOnlyPacks(packsForCapstone(capstone), () => {
+      const s = at(3);
+      s.run('ssh ubuntu@db2 "sudo pg_ctlcluster 16 main promote"');
+      expect(failing(s)).toContain('db2 should still be a standby of db1.');
+      s.run('ssh ubuntu@db2 "sudo systemctl stop postgresql && sudo rm -rf /var/lib/postgresql/16/main"');
+      s.run('ssh ubuntu@db2 "sudo -u postgres PGPASSWORD=rep-pw pg_basebackup -h db1 -U replicator -D /var/lib/postgresql/16/main -R -S db2"');
+      s.run('ssh ubuntu@db2 "sudo systemctl start postgresql"');
+      expect(failing(s).filter((m) => !m!.includes('replica-lag'))).toEqual([]);
+    }));
 });
 
 describe('capstone session', () => {

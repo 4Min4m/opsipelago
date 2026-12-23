@@ -1,6 +1,7 @@
 import { argoCommands } from '../argocd';
 import { wireArgoWeb } from '../argocd/web';
 import { wireForgeWeb } from '../ci/web/server';
+import { wireGitlabWeb } from '../ci/gitlab-web/server';
 import { wireHeadlampWeb } from '../headlamp/web';
 import { ciCommands, setRunnerShellFactory } from '../ci';
 import { createShell } from '../core';
@@ -22,6 +23,7 @@ wireKyverno();
 wireGatewayApi();
 wireArgoWeb();
 wireForgeWeb();
+wireGitlabWeb();
 wireHeadlampWeb();
 
 // Commands inside pods (shell images, kubectl exec) and on CI runner machines run through the same shell.

@@ -3,6 +3,8 @@ import { onPreReceive, onPush } from '../git/hooks';
 import { isHosted, kindOf } from '../forge';
 import { githubOnPush } from './github';
 import { gitlabOnPush } from './gitlab';
+import { registerTick } from '../registry';
+import { mrOnPush, settleMrs } from './mrs';
 import { gh } from './gh';
 import { glab } from './glab';
 import { node, npm } from './npm';
@@ -15,8 +17,10 @@ onPush((state, url, remote, updates) => {
   if (!isHosted(url)) return;
   for (const u of updates) {
     try {
-      if (kindOf(url) === 'gitlab') gitlabOnPush(state, url, remote, u);
-      else {
+      if (kindOf(url) === 'gitlab') {
+        gitlabOnPush(state, url, remote, u);
+        mrOnPush(state, url, remote, u);
+      } else {
         githubOnPush(state, url, remote, u);
         prOnPush(state, url, remote, u);
       }
@@ -27,9 +31,13 @@ onPush((state, url, remote, updates) => {
     }
   }
   settleAutoMerges(state);
+  settleMrs(state);
 });
 
 wireJenkins();
+
+/** GitLab's auto-merge follows the clock: the merge happens when the pipeline has succeeded. */
+registerTick((state) => settleMrs(state));
 
 /** GitHub branch protection: direct pushes, required checks, deleting the branch. */
 onPreReceive((state, url, _remote, u) => {

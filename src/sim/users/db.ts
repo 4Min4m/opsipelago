@@ -45,7 +45,8 @@ export function addUser(state: SimState, u: NewUser): UserEntry {
   let primary = u.group ? state.groups.find((g) => g.name === u.group || String(g.gid) === u.group) : state.groups.find((g) => g.name === u.name);
   const uid = u.uid ?? nextId(state.users.map((x) => x.uid), u.system ? 100 : 1000);
   if (!primary) {
-    primary = { name: u.name, gid: nextId(state.groups.map((g) => g.gid), state.groups.some((g) => g.gid === uid) ? (u.system ? 100 : 1000) : uid), members: [] };
+    // System accounts of packages may name a group of their own (nobody:nogroup).
+    primary = { name: u.system && u.group && !/^\d+$/.test(u.group) ? u.group : u.name, gid: nextId(state.groups.map((g) => g.gid), state.groups.some((g) => g.gid === uid) ? (u.system ? 100 : 1000) : uid), members: [] };
     state.groups.push(primary);
   }
   const entry: UserEntry = { name: u.name, uid, gid: primary.gid, home: u.home ?? `/home/${u.name}`, shell: u.shell ?? '/bin/sh', ...(u.comment ? { gecos: u.comment } : {}) };

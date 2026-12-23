@@ -5,7 +5,7 @@
 import type { Disk, SimState } from '../state';
 import { dirname, basename, isWithin } from '../vfs/path';
 import type { DirNode, FsNode } from '../vfs/types';
-import type { BlockDisk, Filesystem, FsType, Partition, StorageState } from './types';
+import type { BlockDisk, Filesystem, FsType, Held, MdArray, Partition, StorageState } from './types';
 
 export const EXTENT_MiB = 4;
 
@@ -27,7 +27,7 @@ function fnv(s: string): number {
   return h;
 }
 
-function hexOf(seed: string, n: number): string {
+export function hexOf(seed: string, n: number): string {
   let out = '';
   for (let i = 0; out.length < n; i++) out += fnv(`${seed}#${i}`).toString(16).padStart(8, '0');
   return out.slice(0, n);
@@ -93,13 +93,19 @@ export const lvDev = (vg: string, lv: string) => `/dev/mapper/${esc(vg)}-${esc(l
 
 export interface Device {
   dev: string;
-  kind: 'disk' | 'part' | 'lvm';
+  kind: 'disk' | 'part' | 'lvm' | 'raid' | 'crypt';
   sizeMiB: number;
   disk?: BlockDisk;
   part?: Partition;
   vg?: string;
   lv?: string;
+  md?: MdArray;
+  /** For an open LUKS mapping: the encrypted device below it. */
+  below?: string;
 }
+
+/** LUKS2 keeps its headers in the first 16 MiB of the device. */
+export const LUKS_HEADER_MiB = 16;
 
 export function devices(st: StorageState): Device[] {
   const out: Device[] = [];
@@ -107,7 +113,9 @@ export function devices(st: StorageState): Device[] {
     out.push({ dev: `/dev/${d.name}`, kind: 'disk', sizeMiB: d.sizeMiB, disk: d });
     for (const p of d.parts) out.push({ dev: partDev(d.name, p.num), kind: 'part', sizeMiB: p.sizeMiB, disk: d, part: p });
   }
+  for (const [name, a] of Object.entries(st.md ?? {})) if (a.running) out.push({ dev: `/dev/${name}`, kind: 'raid', sizeMiB: a.sizeMiB, md: a });
   for (const [vg, g] of Object.entries(st.vgs)) for (const [lv, l] of Object.entries(g.lvs)) out.push({ dev: lvDev(vg, lv), kind: 'lvm', sizeMiB: l.extents * EXTENT_MiB, vg, lv });
+  for (const [name, below] of Object.entries(st.crypt ?? {})) out.push({ dev: `/dev/mapper/${name}`, kind: 'crypt', sizeMiB: (out.find((d) => d.dev === below)?.sizeMiB ?? 0) - LUKS_HEADER_MiB, below });
   return out;
 }
 
@@ -128,6 +136,7 @@ export function canonical(st: StorageState, spec: string): string | undefined {
     if (kind === 'PARTUUID') return devices(st).find((d) => d.part?.uuid === value)?.dev;
     for (const [dev, f] of Object.entries(st.fs)) if ((kind === 'UUID' ? f.uuid : f.label) === value) return dev;
     if (kind === 'UUID') for (const [dev, p] of Object.entries(st.pvs)) if (p.uuid === value) return dev;
+    for (const [dev, l] of Object.entries(st.luks ?? {})) if ((kind === 'UUID' ? l.uuid : l.label) === value) return dev;
     return undefined;
   }
   const vglv = /^\/dev\/([^/]+)\/([^/]+)$/.exec(spec);
@@ -150,9 +159,42 @@ export function inUse(state: SimState, dev: string): string | undefined {
   if (st.mounts.some((m) => m.source === dev) || state.disks.some((d) => d.filesystem === dev)) return 'mounted';
   if (st.swaps.includes(dev)) return 'swap';
   if (st.pvs[dev]?.vg) return 'pv';
+  if (mdOf(st, dev)?.array.running) return 'raid';
+  if (Object.values(st.crypt ?? {}).includes(dev)) return 'crypt';
   const d = device(st, dev);
   if (d?.kind === 'disk') for (const p of d.disk!.parts) if (inUse(state, partDev(d.disk!.name, p.num))) return 'partition';
   return undefined;
+}
+
+/** The array a device is a member of. */
+export function mdOf(st: StorageState, dev: string): { name: string; array: MdArray } | undefined {
+  for (const [name, array] of Object.entries(st.md ?? {})) if (array.members.some((m) => m.dev === dev)) return { name, array };
+  return undefined;
+}
+
+/** The type blkid reports for whatever is on a device: ext4, LVM2_member, crypto_LUKS, linux_raid_member... */
+export function signature(st: StorageState, dev: string): string | undefined {
+  if (st.fs[dev]) return st.fs[dev].type;
+  if (st.pvs[dev]) return 'LVM2_member';
+  if (st.luks?.[dev]) return 'crypto_LUKS';
+  if (mdOf(st, dev) || st.mdStale?.[dev]) return 'linux_raid_member';
+  return undefined;
+}
+
+/** Take what a device holds away with it (an array stopped, a LUKS device closed). */
+export function takeHeld(st: StorageState, dev: string): Held {
+  const h: Held = { ...(st.fs[dev] ? { fs: st.fs[dev] } : {}), ...(st.pvs[dev] ? { pv: st.pvs[dev] } : {}), ...(st.luks?.[dev] ? { luks: st.luks[dev] } : {}) };
+  delete st.fs[dev];
+  delete st.pvs[dev];
+  delete st.luks?.[dev];
+  return h;
+}
+
+/** ... and put it back when the device returns (perhaps under another name). */
+export function putHeld(st: StorageState, dev: string, h: Held | undefined): void {
+  if (h?.fs) st.fs[dev] = h.fs;
+  if (h?.pv) st.pvs[dev] = h.pv;
+  if (h?.luks) (st.luks ??= {})[dev] = h.luks;
 }
 
 // ------------------------------------------------------------------ LVM
@@ -208,6 +250,11 @@ export function newFs(state: SimState, dev: string, type: FsType, sizeMiB: numbe
 export function forgetDevice(st: StorageState, dev: string): void {
   delete st.fs[dev];
   delete st.pvs[dev];
+  delete st.luks?.[dev];
+  delete st.mdStale?.[dev];
+  // A member of a stopped array: the array loses this disk.
+  const md = mdOf(st, dev);
+  if (md && !md.array.running) md.array.members = md.array.members.filter((m) => m.dev !== dev);
 }
 
 /** df's view of a mounted filesystem: size and the space its own metadata takes. */
@@ -217,7 +264,7 @@ function diskFigures(f: Filesystem): Pick<Disk, 'size' | 'used' | 'inodes' | 'in
   return { size: Math.round(kb * 0.951), used: 24, inodes: f.sizeMiB * 64, inodesUsed: 11 };
 }
 
-function parentAndName(state: SimState, target: string): { parent: DirNode; name: string } | undefined {
+export function parentAndName(state: SimState, target: string): { parent: DirNode; name: string } | undefined {
   let node: FsNode = state.fs;
   for (const seg of dirname(target).split('/').filter(Boolean)) {
     if (node.type !== 'dir') return undefined;
@@ -276,7 +323,7 @@ export function syncDev(state: SimState): void {
   const dir = (children: Record<string, FsNode> = {}): DirNode => ({ type: 'dir', children, ...meta(0o755, 'root') });
   const devDir = (state.fs.children.dev as DirNode | undefined) ?? dir();
   state.fs.children.dev = devDir;
-  for (const name of Object.keys(devDir.children)) if (/^(sd[a-z]+|vd[a-z]+|nvme\d+n\d+)(p?\d+)?$/.test(name) || name === 'mapper' || st.vgs[name] || name === 'disk') delete devDir.children[name];
+  for (const name of Object.keys(devDir.children)) if (/^(sd[a-z]+|vd[a-z]+|nvme\d+n\d+)(p?\d+)?$|^md\d+$/.test(name) || name === 'mapper' || st.vgs[name] || name === 'disk') delete devDir.children[name];
   for (const name of ['null', 'zero']) devDir.children[name] ??= { type: 'file', content: '', ...meta(0o666, 'root') };
   const mapper = dir();
   const byUuid = dir();
@@ -288,9 +335,10 @@ export function syncDev(state: SimState): void {
       const vgDir = (devDir.children[d.vg!] as DirNode | undefined) ?? dir();
       vgDir.children[d.lv!] = { type: 'link', target: `../mapper/${name}`, ...meta(0o777, 'root') };
       devDir.children[d.vg!] = vgDir;
-    } else devDir.children[d.dev.slice(5)] = node;
-    const f = st.fs[d.dev];
-    if (f) byUuid.children[f.uuid] = { type: 'link', target: d.kind === 'lvm' ? `../../mapper/${d.dev.slice(12)}` : `../../${d.dev.slice(5)}`, ...meta(0o777, 'root') };
+    } else if (d.kind === 'crypt') mapper.children[d.dev.slice('/dev/mapper/'.length)] = node;
+    else devDir.children[d.dev.slice(5)] = node;
+    const f = st.fs[d.dev] ?? st.luks?.[d.dev];
+    if (f) byUuid.children[f.uuid] = { type: 'link', target: d.dev.startsWith('/dev/mapper/') ? `../../mapper/${d.dev.slice(12)}` : `../../${d.dev.slice(5)}`, ...meta(0o777, 'root') };
   }
   mapper.children.control = { type: 'file', content: '', ...meta(0o600, 'root') };
   devDir.children.mapper = mapper;
@@ -324,4 +372,4 @@ export function parseFstab(text: string): { entries: FstabEntry[]; errors: numbe
 }
 
 export const hasOption = (options: string, opt: string) => options.split(',').includes(opt);
-export const SUPPORTED_FS = ['ext4', 'xfs', 'swap', 'auto', 'tmpfs', 'ext3', 'ext2', 'vfat', 'nfs', 'none', 'proc'];
+export const SUPPORTED_FS = ['ext4', 'xfs', 'swap', 'auto', 'tmpfs', 'ext3', 'ext2', 'vfat', 'nfs', 'nfs4', 'none', 'proc'];

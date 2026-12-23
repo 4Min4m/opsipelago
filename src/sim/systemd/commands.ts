@@ -2,7 +2,6 @@ import { reloadHooks } from './hooks';
 import type { CommandContext, CommandDef } from '../shell/types';
 import { LoadedUnit, Systemd, waitsForStart } from './manager';
 import type { JournalEntry } from './types';
-import { unitName } from './unitfile';
 import { calendarStamp } from './calendar';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -30,7 +29,7 @@ export function relative(ms: number): string {
 /** "Nov 03 09:00:01 opsipelago myapp[1234]: message" */
 export function journalLine(e: JournalEntry, host: string): string {
   const d = new Date(e.time);
-  return `${MONTHS[d.getUTCMonth()]} ${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())} ${host} ${e.ident}[${e.pid}]: ${e.message}`;
+  return `${MONTHS[d.getUTCMonth()]} ${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())} ${host} ${e.ident}${e.pid ? `[${e.pid}]` : ''}: ${e.message}`;
 }
 
 function noSystemd(ctx: CommandContext): Systemd | number {
@@ -150,7 +149,7 @@ function listTimers(ctx: CommandContext, sd: Systemd, all: boolean): number {
 function lifecycle(ctx: CommandContext, sd: Systemd, verb: 'start' | 'stop' | 'restart', units: string[]): number {
   let code = 0;
   for (const raw of units) {
-    const name = unitName(raw);
+    const name = sd.unitName(raw);
     if (!sd.unitPath(name)) {
       ctx.err(`Failed to ${verb} ${name}: Unit ${name} not found.\n`);
       code = 5;
@@ -228,7 +227,7 @@ export const systemctl: CommandDef = {
         }
         let code = 0;
         units.forEach((raw, i) => {
-          const name = unitName(raw);
+          const name = sd.unitName(raw);
           const u = sd.unitPath(name) ? sd.load(name) : null;
           if (!u) {
             ctx.err(`Unit ${name} could not be found.\n`);
@@ -252,7 +251,7 @@ export const systemctl: CommandDef = {
         return lifecycle(ctx, sd, verb, units);
       }
       case 'reload': {
-        const name = unitName(units[0] ?? '');
+        const name = sd.unitName(units[0] ?? '');
         const u = sd.load(name);
         if (!u) {
           ctx.err(`Failed to reload ${name}: Unit ${name} not found.\n`);
@@ -273,7 +272,7 @@ export const systemctl: CommandDef = {
       case 'disable': {
         let code = 0;
         for (const raw of units) {
-          const name = unitName(raw);
+          const name = sd.unitName(raw);
           const u = sd.load(name);
           if (!u) {
             ctx.err(`Failed to ${verb} unit: Unit file ${name} does not exist.\n`);
@@ -308,7 +307,7 @@ export const systemctl: CommandDef = {
       case 'is-failed': {
         let code = 0;
         for (const raw of units) {
-          const name = unitName(raw);
+          const name = sd.unitName(raw);
           const u = sd.unitPath(name) ? sd.load(name) : null;
           if (verb === 'is-enabled') {
             if (!u) {
@@ -329,7 +328,7 @@ export const systemctl: CommandDef = {
       case 'cat': {
         let code = 0;
         for (const raw of units) {
-          const name = unitName(raw);
+          const name = sd.unitName(raw);
           const path = sd.unitPath(name);
           if (!path) {
             ctx.err(`No files found for ${name}.\n`);
@@ -348,7 +347,7 @@ export const systemctl: CommandDef = {
         return 0;
       case 'reset-failed':
         if (!needRoot(ctx, 'reset-failed', units[0] ?? '')) return 1;
-        for (const n of units.length ? units.map(unitName) : sd.allUnits()) {
+        for (const n of units.length ? units.map((n) => sd.unitName(n)) : sd.allUnits()) {
           const u = sd.load(n);
           if (u && u.runtime.active === 'failed') {
             u.runtime.active = 'inactive';
@@ -377,8 +376,8 @@ export const journalctl: CommandDef = {
     const args = ctx.args;
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
-      if (a === '-u' || a === '--unit') units.push(unitName(args[++i] ?? ''));
-      else if (a.startsWith('--unit=')) units.push(unitName(a.slice(7)));
+      if (a === '-u' || a === '--unit') units.push(sd.unitName(args[++i] ?? ''));
+      else if (a.startsWith('--unit=')) units.push(sd.unitName(a.slice(7)));
       else if (a === '-n' || a === '--lines') lines = Number(args[++i]);
       else if (/^-n\d+$/.test(a)) lines = Number(a.slice(2));
       else if (a === '-p' || a === '--priority') {
@@ -389,7 +388,7 @@ export const journalctl: CommandDef = {
       else if (a === '--since' || a === '--until' || a === '-S' || a === '-U') i++;
       else if (/^-[xebq]+$/.test(a) || a === '--no-pager') {
         if (a.includes('e') && lines === null) lines = 1000;
-      } else if (/^-[xe]*u$/.test(a)) units.push(unitName(args[++i] ?? ''));
+      } else if (/^-[xe]*u$/.test(a)) units.push(sd.unitName(args[++i] ?? ''));
       else {
         ctx.err(`journalctl: opsipelago supports -u UNIT, -n N, -p PRIORITY, -f, -x, -e, --since/--until (got ${a})\n`);
         return 1;

@@ -9,7 +9,8 @@
     "aws-fundamentals: aws configure",
     "terraform-patterns: terraform workspace new staging",
     "users-sudo: sudo passwd alice",
-    "secrets-vault: vault operator unseal"
+    "secrets-vault: vault operator unseal",
+    "storage-advanced: sudo mount -t nfs nfs1:/srv/projects /mnt/projects"
   ],
   "unknown": [
     "files-permissions: go-w",

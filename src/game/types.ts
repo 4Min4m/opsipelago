@@ -354,11 +354,21 @@ export type Check = CheckBase &
     | { type: 'pgadminServer'; name: string; host?: string; db?: string; username?: string; connected?: boolean }
     /** pgAdmin's Query Tool preferences of `user` (default: its first account): auto-commit and auto-rollback defaults. */
     | { type: 'pgadminPref'; user?: string; autoCommit?: boolean; autoRollback?: boolean }
+    // ---- Redis (platform pack)
+    /** `key` on the server of `host` (or, with exists: false, no such key), optionally of this kind, with this value (of hash `field`), and an expiry: seconds left between ttlMin and ttlMax, or `ttl: false` = never expires. */
+    | { type: 'redisKey'; host: string; key: string; exists?: boolean; kind?: import('../sim/redis/types').RedisKind; field?: string; value?: string; ttlMin?: number; ttlMax?: number; ttl?: boolean }
+    /** How many keys match the glob `pattern`: only those without an expiry with `withoutTtl`; `onDisk` = those a restart would load now. */
+    | { type: 'redisKeys'; host: string; pattern: string; min?: number; max?: number; withoutTtl?: boolean; onDisk?: boolean }
+    /** Setting `name` is one of `values` both in the running server and in redis.conf (memory sizes compare as bytes: 512mb = 536870912). For a number, `min`/`max` instead. */
+    | { type: 'redisConfig'; host: string; name: string; values?: string[]; min?: string; max?: string }
     // ---- Kafka (platform pack)
-    /** Topic exists, optionally with this many partitions, replication factor and configs. */
-    | { type: 'kafkaTopic'; topic: string; partitions?: number; replication?: number; config?: Record<string, string> }
-    /** Consumer group `group` has committed offsets on `topic`, with total lag within min/max (or exactly `lag`). */
-    | { type: 'kafkaGroup'; group: string; topic: string; lag?: number; minLag?: number; maxLag?: number }
+    /** Topic exists, optionally with this many (or at least `minPartitions`) partitions, replication factor and configs. */
+    | { type: 'kafkaTopic'; topic: string; partitions?: number; minPartitions?: number; replication?: number; config?: Record<string, string> }
+    /**
+     * Consumer group `group` has committed offsets on `topic`, with total lag within min/max (or exactly `lag`), at least
+     * `members` active consumers holding partitions, and at most `maxSkipped` records its applications never processed.
+     */
+    | { type: 'kafkaGroup'; group: string; topic: string; lag?: number; minLag?: number; maxLag?: number; members?: number; maxSkipped?: number }
     /** Every broker is up and no partition is under-replicated or without a leader. */
     | { type: 'kafkaHealthy' }
     /** `topic` holds at least `min` records (default 1), one of them with value containing `contains`. */
@@ -377,6 +387,22 @@ export type Check = CheckBase &
     | { type: 'lvmVolume'; vg: string; lv?: string; minSizeMiB?: number; pvs?: string[]; minPvs?: number }
     /** Swap is active (on `device`, a device or file), with at least `minSizeMiB` in total. */
     | { type: 'swapActive'; device?: string; minSizeMiB?: number }
+    /**
+     * Software RAID array `device` (/dev/md0; the boot may name it otherwise) with this level, these active or
+     * spare `members` and at least `minSpares`. `healthy`: every slot active, nothing rebuilding, no failed disk
+     * left in it. `persistent`: the next boot gives it the same name (mdadm.conf + update-initramfs).
+     */
+    | { type: 'raidArray'; device: string; level?: 0 | 1 | 5 | 6 | 10; members?: string[]; minSpares?: number; healthy?: boolean; persistent?: boolean }
+    /**
+     * `device` is LUKS-encrypted. `open`: mapped as /dev/mapper/`open` now; `passphrase`/`keyFile`: opens a key slot;
+     * `lostPassphrase`: opens none; `bootUnlock`: /etc/crypttab opens it under this name at boot without anyone typing.
+     */
+    | { type: 'luksDevice'; device: string; open?: string; passphrase?: string; lostPassphrase?: string; keyFile?: string; bootUnlock?: string }
+    /**
+     * The NFS server (use `onHost`) gives `client` (an IP) this access to `path`, now and after a restart
+     * (/etc/exports agrees, the service is enabled).
+     */
+    | { type: 'nfsExport'; path: string; client: string; access: 'rw' | 'ro' | 'none'; squash?: 'root' | 'all' | 'none' }
     /** `device` holds a filesystem of `fstype` (and `label`). */
     | { type: 'fsInfo'; device: string; fstype?: string; label?: string }
     // ---- Docker
@@ -504,11 +530,18 @@ export type Check = CheckBase &
      */
     | { type: 'ciRun'; repo: string; workflow?: string; branch?: string; event?: string; status?: string; job?: string; jobStatus?: string; anyCommit?: boolean; minRuns?: number }
     /**
-     * Some pull request on a hosted GitHub repo matches every given field: `state` (default open),
+     * Some pull request (GitHub) or merge request (GitLab) of a hosted repo matches every given field: `state` (default open),
+     * on GitLab `checks` is the status of its newest pipeline;
      * `checks` = pass/fail/pending on its head commit, `review` = the review decision, `reviewedBy`
      * = a user whose latest review is APPROVED/CHANGES_REQUESTED/COMMENTED (`reviewState`), `method` of a merge.
      */
     | { type: 'pullRequest'; repo: string; number?: number; head?: string; base?: string; title?: string; author?: string; state?: 'open' | 'closed' | 'merged'; method?: 'merge' | 'squash' | 'rebase'; checks?: 'pass' | 'fail' | 'pending'; review?: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | 'NONE'; reviewedBy?: string; reviewState?: 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED'; draft?: boolean; label?: string }
+    /**
+     * Settings and deployments of a hosted GitLab project: a CI/CD `variable` and its flags, branch names that are (or
+     * must not be) covered by a protected branch or wildcard, "Pipelines must succeed", a branch that is gone, and what
+     * an `environment` runs: its latest successful deployment's commit has `file` matching `regex` (`minDeployments`).
+     */
+    | { type: 'gitlabProject'; repo: string; variable?: { key: string; exists?: boolean; protected?: boolean; masked?: boolean; file?: boolean }; protectedBranches?: string[]; unprotectedBranches?: string[]; pipelinesMustSucceed?: boolean; deletedBranch?: string; environment?: { name: string; file?: string; regex?: string; minDeployments?: number } }
     /** The branch has a protection rule with at least these settings; `notRequiredChecks` must not be required. */
     | { type: 'branchProtection'; repo: string; branch: string; requirePullRequest?: boolean; requiredApprovals?: number; requiredChecks?: string[]; notRequiredChecks?: string[]; dismissStaleReviews?: boolean; strict?: boolean; enforceAdmins?: boolean }
     /**
@@ -653,6 +686,9 @@ export interface InitialStateSpec {
       variables?: Record<string, string | { value: string; protected?: boolean; masked?: boolean; file?: boolean }>;
       environments?: Record<string, { secrets?: Record<string, string> }>;
       runnerTags?: string[];
+      /** GitLab: protected branches and wildcards (default: the default branch) and the merge checks. */
+      protectedBranches?: string[];
+      mergeSettings?: { pipelinesMustSucceed?: boolean; removeSourceBranch?: boolean };
     }
   >;
   /** How each project's simulated npm toolchain behaves (tests, lint, build), by package name. */
@@ -679,6 +715,8 @@ export interface InitialStateSpec {
     downAfterSetup?: boolean;
     hosts?: boolean;
     aptUpdated?: boolean;
+    /** Extra empty disks on this machine, as `storage` gives the workstation. */
+    storage?: { disks: Record<string, string> };
     /** Routed networks: the machine's links (name, CIDR addresses, up), routes and IPv4 forwarding. */
     links?: import('../sim/netsim/lab').LinkSpec[];
     routes?: import('../sim/netsim/lab').RouteSpec[];
@@ -785,16 +823,24 @@ export interface InitialStateSpec {
    * unsealed, kv-v2 at secret/. `env` exports VAULT_ADDR (true) or VAULT_ADDR + the root token
    * ("token"); `keysFile` writes the unseal keys and root token like `vault operator init` printed them.
    */
+  /** Block storage on the workstation: extra empty disks by name and size, e.g. { sdb: 5G, sdc: 5G } (sda holds /). */
+  storage?: { disks: Record<string, string> };
   /**
    * An Apache Kafka cluster (KRaft) on these machines (node ids 1..n), with topics (records as "value"
    * or "key:value" when keyed) and consumer groups positioned at the start, the end or given offsets.
+   * `producers` write to a topic at a steady rate and `apps` are consumer services on machines (one per machine,
+   * `perMinute` records per consumer), both running since `history` minutes ago; `inserted` places single records in
+   * that past (a record its consumers can't read). `ui` installs Kafbat UI (kafka-ui.service, port 8080) on the workstation.
    */
-  /** Block storage on the workstation: extra empty disks by name and size, e.g. { sdb: 5G, sdc: 5G } (sda holds /). */
-  storage?: { disks: Record<string, string> };
   kafka?: {
     brokers: string[];
     topics?: { name: string; partitions: number; replication: number; config?: Record<string, string>; keyed?: boolean; messages?: string[] }[];
     groups?: { name: string; topic: string; at: 'start' | 'end' | number[] }[];
+    history?: number;
+    producers?: { topic: string; perMinute: number; keys?: number | string[]; value: string; first?: number }[];
+    apps?: import('../sim/kafka/traffic').AppSeed[];
+    inserted?: { topic: string; minutesAgo: number; key?: string; value: string }[];
+    ui?: { name: string; readOnly?: boolean };
   };
   /** SQL run as the postgres superuser on a machine running PostgreSQL (after machines are created, before setup). */
   postgres?: {
@@ -804,6 +850,8 @@ export interface InitialStateSpec {
     /** Client connections already open (pg_stat_activity), holding or waiting for table locks; see SessionSeed in sim/pg/seed.ts. */
     sessions?: import('../sim/pg/seed').SessionSeed[];
   }[];
+  /** Redis servers on machines with the redis-server package: settings, data, application traffic; see RedisSeed in sim/redis/seed.ts. */
+  redis?: import('../sim/redis/seed').RedisSeed[];
   /** pgAdmin 4 in web mode on the workstation: apache2 + pgadmin4-web installed, setup-web.sh run with this account, these servers registered (not connected) and these Query Tool preferences. */
   pgadmin?: { email: string; password: string; servers?: { name: string; host: string; port?: number; db?: string; username: string; password?: string }[]; prefs?: { autoCommit?: boolean; autoRollback?: boolean } };
   vault?: { servers: { addr: string; dev?: boolean; sealed?: boolean; initialized?: boolean; shares?: number; threshold?: number; tls?: boolean; ip?: string; env?: boolean | 'token'; keysFile?: string }[] };

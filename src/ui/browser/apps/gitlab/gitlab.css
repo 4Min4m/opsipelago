@@ -1,0 +1,43 @@
+/* The Pipelines console (simulated GitLab): what it adds to the Code Hosting styles (forge.css). Tokens only. */
+.gl-icon { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 12px; font-weight: 700; line-height: 1; flex: none; }
+.gl-icon.ok, .gl-badge.ok { color: var(--fg-green); }
+.gl-icon.bad, .gl-badge.bad { color: var(--fg-red); }
+.gl-icon.warn, .gl-badge.warn { color: var(--fg-amber); }
+.gl-icon.info, .gl-badge.info { color: var(--fg-accent); }
+.gl-icon.muted, .gl-badge.muted { color: var(--fg-muted); }
+.gl-badge { display: inline-flex; align-items: center; gap: 5px; border: 1px solid currentColor; border-radius: var(--dq-radius-pill); padding: 1px 10px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.gl-icon.spin, .gl-badge .spin { animation: fg-pulse 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .gl-icon.spin, .gl-badge .spin { animation: none; } }
+.gl-stages { display: inline-flex; gap: 6px; }
+.gl-stages .fg-link:hover { text-decoration: none; }
+.gl-prow { display: flex; gap: 14px; align-items: center; padding: 12px 16px; }
+.gl-prow-status { width: 150px; flex: none; }
+.gl-tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--fg-border); }
+.gl-tabs a { padding: 8px 12px; color: var(--fg-muted); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; }
+.gl-tabs a.active { color: var(--fg-text); font-weight: 600; border-bottom-color: var(--dq-primary); }
+.gl-graph { display: flex; gap: 28px; overflow-x: auto; padding: 14px; border: 1px solid var(--fg-border); border-radius: var(--dq-radius-xs); background: var(--fg-soft); }
+.gl-stage { width: 230px; flex: none; position: relative; }
+.gl-stage + .gl-stage::before { content: ''; position: absolute; left: -28px; top: 52px; width: 28px; border-top: 2px solid var(--fg-input); }
+.gl-stage-name { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
+.gl-job { display: flex; align-items: center; gap: 8px; border: 1px solid var(--fg-border); border-radius: var(--dq-radius-pill); background: var(--fg-card); padding: 5px 8px; min-height: 34px; box-sizing: border-box; }
+.gl-act { width: 28px; height: 28px; flex: none; border: 1px solid var(--fg-input); border-radius: 50%; background: var(--fg-card); padding: 0; line-height: 1; }
+.gl-act:hover { background: var(--fg-hover); }
+.gl-stuck { display: inline-block; border-radius: var(--dq-radius-pill); background: var(--fg-tint-warn); color: var(--fg-amber); font-size: 12px; font-weight: 600; padding: 0 8px; }
+.gl-taglist { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 160px; }
+.gl-name { flex: 1 1 200px; }
+.gl-line { border-top: 1px solid var(--fg-border); }
+.gl-log { max-height: 560px; overflow: auto; }
+.gl-log .good { color: var(--fg-green); font-weight: 600; }
+.gl-fieldset { border: 1px solid var(--fg-border); border-radius: var(--dq-radius-xs); padding: 10px 14px; margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.gl-fieldset legend { font-weight: 600; padding: 0 6px; }
+.gl-var-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gl-var-row input { min-width: 0; }
+
+@container (max-width: 760px) {
+  .gl-prow { flex-wrap: wrap; gap: 8px; }
+  .gl-prow-status { width: 100%; display: flex; align-items: center; gap: 8px; }
+  .gl-graph { flex-direction: column; gap: 16px; }
+  .gl-stage { width: auto; }
+  .gl-stage + .gl-stage::before { display: none; }
+  .gl-act { width: 36px; height: 36px; }
+}

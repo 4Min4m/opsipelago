@@ -42,7 +42,7 @@ const KNOWN: Record<string, string[]> = {
   Unit: ['Description', 'After', 'Before', 'Requires', 'Wants', 'Documentation'],
   Service: [
     'ExecStart', 'ExecStartPre', 'ExecReload', 'PIDFile', 'ExecStop', 'Type', 'User', 'Group', 'Restart', 'RestartSec', 'Environment',
-    'EnvironmentFile', 'WorkingDirectory', 'LimitNOFILE', 'TimeoutStopSec', 'StandardOutput', 'StandardError', 'RemainAfterExit',
+    'EnvironmentFile', 'WorkingDirectory', 'LimitNOFILE', 'TimeoutStopSec', 'StandardOutput', 'StandardError', 'RemainAfterExit', 'RuntimeDirectory',
   ],
   Timer: ['OnCalendar', 'OnBootSec', 'OnStartupSec', 'OnActiveSec', 'OnUnitActiveSec', 'OnUnitInactiveSec', 'Persistent', 'Unit', 'AccuracySec', 'RandomizedDelaySec', 'WakeSystem', 'FixedRandomDelay'],
   Install: ['WantedBy', 'RequiredBy', 'Alias'],
@@ -199,5 +199,7 @@ function pick(t: Partial<TimerConfig>): Partial<TimerConfig> {
 
 /** "nginx" → "nginx.service"; other suffixes are kept. */
 export function unitName(n: string): string {
+  // Ubuntu's nfs-kernel-server.service is an alias.
+  if (/^nfs-kernel-server(\.service)?$/.test(n)) return 'nfs-server.service';
   return /\.(service|socket|timer|target|mount)$/.test(n) ? n : `${n}.service`;
 }

@@ -4,6 +4,7 @@ import type { BranchProtection, ForgeRepo } from '../../forge/types';
 import type { Repo } from '../../git/types';
 import type { SimState } from '../../state';
 import { GH_USER } from '../ghpr';
+import { isProtectedRef } from '../gitlab';
 import { protectionFor } from '../pulls';
 
 export const WEB_HOST = 'github.com';
@@ -51,6 +52,7 @@ export function rulesOf(c: RepoCtx): Record<string, BranchProtection> {
 }
 
 export function ruleFor(c: RepoCtx, branch: string): BranchProtection | undefined {
+  if (c.repo.kind === 'gitlab') return isProtectedRef(c.repo, c.remote, branch) ? {} : undefined;
   return protectionFor(c.repo, branch) ?? (c.remote.protectedBranches?.includes(branch) ? { requirePullRequest: true } : undefined);
 }
 

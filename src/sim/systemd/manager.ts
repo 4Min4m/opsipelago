@@ -4,9 +4,9 @@ import { resolveHost } from '../netsim/resolve';
 import type { Process, SimState } from '../state';
 import { Vfs } from '../vfs/vfs';
 import type { BinarySpec, JournalEntry, SystemdState, UnitRuntime } from './types';
-import { parseUnit, UnitConfig } from './unitfile';
+import { parseUnit, UnitConfig, unitName } from './unitfile';
 import { unpem } from '../security/tls';
-import { appStart, scriptRunner, startHooks } from './hooks';
+import { appStart, exitHooks, scriptRunner, startHooks } from './hooks';
 import { nextElapse, parseCalendar } from './calendar';
 import type { Cert } from '../security/tls';
 
@@ -56,6 +56,13 @@ export class Systemd {
       if (this.read(p) !== null) return p;
     }
     return null;
+  }
+
+  /** The unit a name typed by the user means: "nginx" = nginx.service, and an alias (redis = redis-server.service). */
+  unitName(raw: string): string {
+    const name = unitName(raw);
+    if (this.unitPath(name)) return name;
+    return this.allUnits().find((u) => new RegExp(`^Alias=(.* )?${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`, 'm').test(this.read(this.unitPath(u) ?? '') ?? '')) ?? name;
   }
 
   /** All unit names that have a file or runtime state. */
@@ -369,6 +376,8 @@ export class Systemd {
       rt.nextElapse = null;
     } else if (rt.active === 'active' && rt.mainPid && rt.sub !== 'exited') {
       this.log('systemd', 1, name, `Stopping ${name} - ${u.config.description}...`);
+      const main = this.state.processes.find((p) => p.pid === rt.mainPid);
+      if (main) for (const h of exitHooks) h(this.state, main, 15);
       this.state.processes = this.state.processes.filter((p) => p.pid !== rt.mainPid);
       this.log('systemd', 1, name, `${name}: Deactivated successfully.`);
       this.log('systemd', 1, name, `Stopped ${name} - ${u.config.description}.`);

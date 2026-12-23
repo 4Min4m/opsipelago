@@ -21,19 +21,19 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 9 |
-| Lessons in the shared library | 106 |
-| Guided missions | 281 |
-| Free missions | 58 |
-| Boss fights | 85 |
-| Knowledge checks (quizzes) | 116 |
-| Capstone projects | 7 (38 stages) |
+| Lessons in the shared library | 110 |
+| Guided missions | 296 |
+| Free missions | 61 |
+| Boss fights | 89 |
+| Knowledge checks (quizzes) | 120 |
+| Capstone projects | 8 (43 stages) |
 | Practice exams | 9 |
-| Exam simulators | 6 (93 tasks) |
+| Exam simulators | 6 (94 tasks) |
 | Practice interviews | 21 |
-| Terminal commands | 246 |
+| Terminal commands | 255 |
 | Kubernetes kinds | 61 |
 | Terraform resource types | 52 |
-| Installable packages (apt) | 24 |
+| Installable packages (apt) | 30 |
 
 ## 2. Roadmaps and lessons
 
@@ -44,7 +44,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-76 lessons (75 from its own folder, 1 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `terraform-sim`, `lfcs-sim`.
+79 lessons (77 from its own folder, 2 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `terraform-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -79,6 +79,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🧱 Firewalls with iptables | `firewalls` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 📇 Running a DNS server | `dns-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🐘 Running PostgreSQL | `database-ops` | 2 guided, 1 free, 1 boss, 1 quiz |
+| ⚡ Caching with Redis | `redis` | 2 guided, 1 free, 1 boss, 1 quiz |
 
 **Containers** — Docker, images, Compose and boss fights
 
@@ -128,6 +129,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🚀 CI pipelines with GitHub Actions | `ci-github-actions` | 3 guided, 1 boss, 1 quiz |
 | 🔀 CI/CD in the browser (GitHub) | `github-ui` | 4 guided, 1 boss, 1 quiz |
 | ⛓️ Pipeline design with GitLab CI | `pipeline-design-gitlab` | 3 guided, 1 boss, 1 quiz |
+| 🖥️ Pipelines in the browser (GitLab) | `gitlab-ui` | 5 guided, 1 boss, 1 quiz |
 | 🏗️ CI with Jenkins | `jenkins-pipelines` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🐤 Deployment strategies | `deployment-strategies` | 3 guided, 1 boss, 1 quiz |
 | ⛵ GitOps with Argo CD | `gitops-argocd` | 3 guided, 1 boss, 1 quiz |
@@ -159,6 +161,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🔔 Alerting in Grafana | `grafana-alerting` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🚦 Alertmanager: routing, inhibition and silences | `alertmanager-ui` | 4 guided, 1 boss, 1 quiz |
 | 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 📬 Kafka in the browser | `dbre-streaming` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
 | 🎲 Chaos engineering | `chaos-engineering` | 3 guided, 1 boss, 1 quiz |
 
@@ -166,7 +169,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-33 lessons (3 from its own folder, 30 borrowed from the shared library). Projects: `incident-week`, `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `observability`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
+33 lessons (3 from its own folder, 30 borrowed from the shared library). Projects: `incident-week`, `build-a-server`, `kube-platform`, `slow-database`. Practice exams: `sre-practice`, `observability`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
@@ -225,7 +228,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-41 lessons (2 from its own folder, 39 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
+42 lessons (2 from its own folder, 40 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -272,6 +275,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🔁 CI pipelines with GitHub Actions | `ci-github-actions` | 3 guided, 1 boss, 1 quiz |
 | 🔁 CI/CD in the browser (GitHub) | `github-ui` | 4 guided, 1 boss, 1 quiz |
 | 🔁 Pipeline design with GitLab CI | `pipeline-design-gitlab` | 3 guided, 1 boss, 1 quiz |
+| 🔁 Pipelines in the browser (GitLab) | `gitlab-ui` | 5 guided, 1 boss, 1 quiz |
 | 🔁 CI with Jenkins | `jenkins-pipelines` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔁 Deployment strategies | `deployment-strategies` | 3 guided, 1 boss, 1 quiz |
 | ⛵ GitOps with Argo CD | `gitops-argocd` | 3 guided, 1 boss, 1 quiz |
@@ -355,7 +359,7 @@ AWS accounts done right: IAM least privilege, VPC design, Terraform and golden i
 
 One Linux server end to end: the shell, services, users and scheduled jobs, disks and LVM, web servers, networks, firewalls and DNS, then automation with Ansible.
 
-21 lessons (0 from its own folder, 21 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: `lfcs-sim`.
+22 lessons (1 from its own folder, 21 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind running systems. Open any time.
 
@@ -385,6 +389,7 @@ One Linux server end to end: the shell, services, users and scheduled jobs, disk
 | 👥 Users, groups and sudo | `users-sudo` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 👥 Scheduled jobs and log rotation | `cron-logs` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 💽 Disks, LVM & Swap | `storage-lvm` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 💽 RAID, LUKS & NFS | `storage-advanced` | 5 guided, 1 free, 1 boss, 1 quiz |
 
 **Network services** — Web servers, routing, firewalls and DNS
 
@@ -472,7 +477,7 @@ Security built into delivery: secret and image scanning, secrets management, wor
 
 Databases that stay up: the servers they run on, PostgreSQL operations, replication and failover, migrations without downtime, Kafka, managed databases, monitoring and on-call.
 
-38 lessons (3 from its own folder, 35 borrowed from the shared library). Projects: `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
+40 lessons (4 from its own folder, 36 borrowed from the shared library). Projects: `slow-database`, `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on storage, databases and reliability. Open any time.
 
@@ -511,7 +516,9 @@ Databases that stay up: the servers they run on, PostgreSQL operations, replicat
 | 🔁 Replication and failover | `dbre-replication` | 3 guided, 1 boss, 1 quiz |
 | 🧬 Migrations without downtime | `dbre-migrations` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🗄️ pgAdmin in the browser | `pgadmin-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
+| ⚡ Caching with Redis | `redis` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 📨 Kafka in the browser | `dbre-streaming` | 3 guided, 1 free, 1 boss, 1 quiz |
 
 **Managed databases** — PostgreSQL on Amazon RDS
 
@@ -649,6 +656,7 @@ Multi-stage projects on one machine that keeps its state between stages.
 |---|---|---|---|
 | Build a landing zone | `landing-zone` | cloud | Remote state first → The network → Roles, not keys → Guardrails → Someone clicked |
 | Ship a three-tier app on AWS | `three-tier` | cloud | Tiers and the database → The app tier → Someone gets paged → Nightly snapshots → Game day |
+| The slow database | `slow-database` | dbre | 09:00: the site is slow → 09:40: an index, with the shop open → 14:00: the release that hangs → 16:00: yesterday's numbers → 17:00: write it down |
 | Stand up a server | `build-a-server` | devops | Accounts and sudo → Lock the doors → Serve the site → HTTPS from the internal CA → Nightly backups → The 2 AM page |
 | Run a Kubernetes platform | `kube-platform` | devops | A namespace for the team → A production-ready deployment → Ingress and isolation → Scale with load, survive maintenance → A ledger that keeps its data → The stuck release |
 | Ship the shop | `ship-the-shop` | devops | Build the image → Publish it from CI → Terraform the infrastructure → Deploy with Argo CD → Add an alert → Survive the incident |
@@ -682,7 +690,7 @@ Fixed task sets on kubeadm clusters, scored per task.
 | Kubernetes application developer — exam simulator | `ckad-sim` | CKAD | 18 | 120 | 66% |
 | Kubernetes security specialist — exam simulator | `cks-sim` | CKS | 14 | 120 | 67% |
 | Terraform — exam simulator | `terraform-sim` | Terraform Associate | 12 | 120 | 70% |
-| Linux system administrator — exam simulator | `lfcs-sim` | LFCS | 18 | 120 | 67% |
+| Linux system administrator — exam simulator | `lfcs-sim` | LFCS | 19 | 120 | 67% |
 
 ### Practice interviews
 
@@ -888,7 +896,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `etcdutl` | etcd offline tool: snapshot status/restore |
 | `falco` | runtime security (runs as the falco service; --version, -L, -V FILE) |
 | `gh` | GitHub CLI (simulated: pr, run, workflow, secret, variable, auth) |
-| `glab` | GitLab CLI (simulated: ci, variable, auth) |
+| `glab` | GitLab CLI (simulated: ci, mr, variable, api, auth) |
 | `helm` | the Kubernetes package manager (simulated) |
 | `istioctl` | configure and debug the (simulated) Istio service mesh |
 | `java` | Java runtime (runs the Jenkins CLI jar) |
@@ -946,7 +954,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `mlflow` | MLflow tracking, registry and model tools |
 | `python3` | run a (simulated) Python training script |
 
-### Vault, PostgreSQL, Kafka — pack `platform`
+### Vault, PostgreSQL, Kafka, Redis — pack `platform`
 
 Loaded on demand, the first time a mission or the sandbox needs it.
 
@@ -968,6 +976,8 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `pg_lsclusters` | show information about all PostgreSQL clusters |
 | `pg_restore` | restore a custom-format pg_dump archive |
 | `psql` | PostgreSQL interactive terminal (scripts, -c, -f) |
+| `redis-cli` | talk to a Redis server (redis-cli [-h host] [-a password] command ...) |
+| `redis-server` | the Redis server (systemd runs it: systemctl start redis-server) |
 | `setup-web.sh` | configure pgAdmin 4 in web mode under Apache |
 | `vault` | HashiCorp Vault client (secrets, policies, tokens) |
 
@@ -978,9 +988,13 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | Command | What it does |
 |---|---|
 | `blkid` | show block device attributes: UUID, LABEL, TYPE (-s TAG -o value) |
+| `cryptdisks_start` | unlock a device as /etc/crypttab describes it (what the boot does) |
+| `cryptdisks_stop` | lock a device listed in /etc/crypttab |
+| `cryptsetup` | encrypt disks with LUKS (luksFormat, open, close, status, luksDump, luksAddKey, luksRemoveKey) |
 | `dd` | copy blocks (simulated: if=/dev/zero of=FILE bs=1M count=N to make a file of zeros) |
 | `e2fsck` | check an ext4 filesystem (unmounted; -f to force) |
 | `e2label` | show or set the label of an ext4 filesystem |
+| `exportfs` | maintain the table of exported NFS directories (-ra re-reads /etc/exports, -v lists, -o OPTIONS CLIENT:/DIR, -u) |
 | `fallocate` | preallocate a file of a given size (-l 1G FILE) |
 | `fdisk` | list partition tables (-l), or partition a disk from commands on stdin |
 | `findmnt` | list mounted filesystems; --verify checks /etc/fstab |
@@ -994,6 +1008,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `lvrename` | not simulated |
 | `lvresize` | resize a logical volume (growing is simulated; -r grows the filesystem) |
 | `lvs` | list logical volumes |
+| `mdadm` | manage Linux software RAID (--create, --detail [--scan], --fail/--remove/--add, --stop, --assemble, --examine, --wait) |
 | `mke2fs` | make an ext2/3/4 filesystem (-t ext4) |
 | `mkfs` | make a filesystem (-t ext4\|xfs) |
 | `mkfs.btrfs` | not simulated (use mkfs.ext4 or mkfs.xfs) |
@@ -1011,9 +1026,11 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `pvremove` | remove the LVM label from a physical volume |
 | `pvs` | list physical volumes |
 | `resize2fs` | grow an ext4 filesystem to the size of its device (works while mounted) |
+| `showmount` | list an NFS server's exports (showmount -e SERVER) |
 | `swapoff` | disable swap (a device, a file, or -a) |
 | `swapon` | enable swap (a device, a file, or -a from /etc/fstab); --show lists it |
 | `umount` | unmount a filesystem (by mount point or device) |
+| `update-initramfs` | rebuild the initramfs (-u): the boot then knows the arrays in /etc/mdadm/mdadm.conf |
 | `vgchange` | not simulated |
 | `vgcreate` | create a volume group from physical volumes |
 | `vgdisplay` | show volume groups in detail |
@@ -1022,7 +1039,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `vgremove` | remove a volume group |
 | `vgrename` | not simulated |
 | `vgs` | list volume groups |
-| `wipefs` | list (or with -a erase) filesystem, LVM and partition-table signatures |
+| `wipefs` | list (or with -a erase) filesystem, LVM, LUKS, RAID and partition-table signatures |
 | `xfs_growfs` | grow a mounted xfs filesystem to the size of its device |
 
 ## 5. Simulated systems in detail
@@ -1145,6 +1162,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `bind9` | 1:9.18.28-0ubuntu0.24.04.1 | Internet Domain Name Server |
 | `bind9-utils` | 1:9.18.28-0ubuntu0.24.04.1 | Utilities for BIND 9 |
 | `certbot` | 2.9.0-1 | automatically configure HTTPS using Let's Encrypt |
+| `cryptsetup` | 2:2.7.0-1ubuntu4.1 | disk encryption support - startup scripts |
 | `curl` | 8.5.0-2ubuntu10.4 | command line tool for transferring data with URL syntax |
 | `fail2ban` | 1.0.2-3ubuntu0.1 | ban hosts that cause multiple authentication errors |
 | `falco` | 0.39.2 | Falco - Cloud Native Runtime Security |
@@ -1152,6 +1170,9 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `grafana` | 11.3.0 | Grafana (from the Grafana APT repository): dashboards and Explore for Prometheus, Loki and more |
 | `htop` | 3.3.0-4build1 | interactive processes viewer |
 | `jq` | 1.7.1-3build1 | lightweight and flexible command-line JSON processor |
+| `mdadm` | 4.3-1ubuntu2.1 | tool for managing Linux MD devices (software RAID) |
+| `nfs-common` | 1:2.6.4-3ubuntu5.1 | NFS support files common to client and server |
+| `nfs-kernel-server` | 1:2.6.4-3ubuntu5.1 | support for NFS kernel server |
 | `nginx` | 1.24.0-2ubuntu7.1 | small, powerful, scalable web/proxy server |
 | `nginx-common` | 1.24.0-2ubuntu7.1 | small, powerful, scalable web/proxy server - common files |
 | `pgadmin4-web` | 8.14 | pgAdmin 4 in web (server) mode, from the pgAdmin APT repository: a web UI for PostgreSQL |
@@ -1161,7 +1182,9 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `python3-certbot` | 2.9.0-1 | main library for certbot |
 | `python3-certbot-nginx` | 2.9.0-1 | Nginx plugin for Certbot |
 | `python3-pip` | 24.0+dfsg-1ubuntu1 | Python package installer |
-| `redis-server` | 5:7.0.15-1build2 | Persistent key-value database with network interface |
+| `redis-server` | 5:7.0.15-1ubuntu0.24.04.6 | Persistent key-value database with network interface |
+| `redis-tools` | 5:7.0.15-1ubuntu0.24.04.6 | Persistent key-value database with network interface (client) |
+| `rpcbind` | 1.2.6-7ubuntu2 | converts RPC program numbers into universal addresses |
 | `tree` | 2.1.1-2ubuntu3 | displays an indented directory tree, in color |
 | `ufw` | 0.36.2-6 | program for managing a Netfilter firewall |
 | `unzip` | 6.0-28ubuntu4 | De-archiver for .zip files |
@@ -1186,6 +1209,7 @@ The Browser view opens web UIs over the simulated network: the page only loads w
 | 🏗️ Jenkins | `jenkins` |
 | ⛵ Argo CD | `argocd` |
 | 🔀 GitHub | `forge` |
+| ⛓️ GitLab | `gitlab` |
 | 🔦 Headlamp | `headlamp` |
 | ☁️ AWS Console | `aws-console` |
 | 📈 Prometheus | `prometheus` |
@@ -1194,6 +1218,7 @@ The Browser view opens web UIs over the simulated network: the page only loads w
 | 🧪 MLflow | `mlflow` |
 | 🔐 Vault | `vault` |
 | 🗄️ pgAdmin 4 | `pgadmin` |
+| 📨 Kafka UI | `kafka-ui` |
 
 ## 7. For lesson authors: checks and starting state
 
@@ -1205,9 +1230,9 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `commandResult`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
 | git | `gitRepo`, `gitBranch`, `gitHead`, `gitClean`, `gitCommit`, `gitFile`, `gitHistory`, `gitTracked`, `gitRemote`, `gitStash` | `gitHosted` |
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
-| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |
+| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `gitlabProject`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `certbotCert`, `tlsServed`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |
-| platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `pgadminServer`, `pgadminPref`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages` | `vault`, `postgres`, `kafka`, `pgadmin` |
-| storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo` | `storage` |
+| platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `pgadminServer`, `pgadminPref`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages`, `redisKey`, `redisKeys`, `redisConfig` | `vault`, `postgres`, `kafka`, `pgadmin`, `redis` |
+| storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo`, `raidArray`, `luksDevice`, `nfsExport` | `storage` |

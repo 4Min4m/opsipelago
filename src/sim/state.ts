@@ -105,10 +105,14 @@ export interface SimState {
   ml?: import('./ml/types').MlState;
   /** Apache Kafka clusters whose brokers run on the machines. */
   kafka?: import('./kafka/cluster').KafkaState;
+  /** Kafbat UI on this machine: its configuration as read at the last start. */
+  kafkaUi?: import('./kafka/ui/service').KafkaUiState;
   /** A Jenkins controller (`initialState.jenkins`). */
   jenkins?: import('./ci/jenkins/types').JenkinsState;
   /** PostgreSQL cluster on this machine (created when the server first starts). */
   pg?: import('./pg/types').PgCluster;
+  /** Redis on this machine (created when the server first starts). */
+  redis?: import('./redis/types').RedisServer;
   /** HashiCorp Vault servers on the network (the vault CLI and curl talk to them). */
   vault?: import('./vault/types').VaultState;
   /** Set on a managed machine: what reaches it and how. */
@@ -119,6 +123,8 @@ export interface SimState {
   containerdRuntimes?: string[];
   /** Block storage: disks, partitions, filesystems, LVM, mounts and swap (the storage pack). */
   storage?: import('./storage/types').StorageState;
+  /** The NFS server's export table (what the kernel serves; /etc/exports is only read by exportfs). */
+  nfs?: { table: import('./storage/nfs').NfsExport[] };
   /** Set when this state is a container's view of the world (docker exec). */
   context?: ContainerContext;
 }

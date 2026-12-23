@@ -26,6 +26,7 @@
 | Loki (logcli) | 3.3.0 |
 | PostgreSQL (psql) | 16.4 |
 | Kafka | 3.6.2 |
+| Redis | 7.0.15 |
 | Trivy | 0.56.2 |
 | Syft | 1.14.0 |
 | Gitleaks | 8.21.2 |
@@ -47,5 +48,6 @@
 | Chaos Mesh | v2.7.0 |
 | cosign | v2.4.1 |
 | pgAdmin 4 (server mode) | 8.14 |
+| Kafbat UI (Kafka UI) | 1.4.2 |
 | Amazon RDS for PostgreSQL engines | 17.2, 16.6, 16.4, 16.3, 15.10 |
 | boto3 (in Lambda functions) | 1.34.145 |
