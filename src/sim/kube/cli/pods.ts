@@ -7,6 +7,7 @@ import { containerEnv, isPodReady } from '../controllers';
 import { imageShell, processLine, resolveImage } from '../images';
 import { podState } from '../podshell';
 import { kyaml, table } from '../printers';
+import { mountApiAccess } from '../tokens';
 import type { KObj } from '../types';
 import { authorize, findOne, Flags, KCtx, KubectlError, namespaceOf, parseFlags, podFor, resolveResource, selectorMatches } from './common';
 import { setAttach } from './workloads';
@@ -121,6 +122,7 @@ export function containerShell(k: KCtx, pod: KObj, cname: string) {
   if (!img.ok) throw new KubectlError(`error: Internal error occurred: unable to upgrade connection: container not found ("${cname}")`);
   const env = containerEnv(k.ks, pod, c, img.image.spec);
   const fs = k.ks.runtime[pod.metadata.uid].fs!;
+  mountApiAccess(k.ks, pod, fs, k.now);
   const state = podState(k.ctx.state, pod, cname, fs, 'env' in env ? env.env : {}, img.image);
   state.processes[0].command = processLine(img.image, c);
   return { state, image: img.image };

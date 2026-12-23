@@ -48,6 +48,9 @@ export function withContext<T>(state: SimState, name: string | undefined, fn: ()
 export function addCluster(state: SimState, ks: KubeState): void {
   const host = hostOf(state);
   provisionNodes(host, ks);
+  // Images already in the registry are pullable from every cluster.
+  const pushed = Object.keys(host.registry?.images ?? {});
+  if (pushed.length) ks.pushed = [...new Set([...(ks.pushed ?? []), ...pushed])];
   if (!host.kube) {
     host.kube = ks;
     return;

@@ -79,6 +79,12 @@ describe('grep', () => {
     expect(t.run('grep -n ERROR app.log').out).toBe('2:ERROR disk full\n4:ERROR timeout\n');
     expect(t.run('grep -c ERROR app.log').out).toBe('2\n');
     expect(t.run('grep -o "disk [a-z]*" app.log').out).toBe('disk full\n');
+    t.run("printf 'a1\\nb\\na2\\na3\\n' > many.txt");
+    expect(t.run('grep -m1 a many.txt').out).toBe('a1\n');
+    expect(t.run('grep --max-count=2 -n a many.txt').out).toBe('1:a1\n3:a2\n');
+    expect(t.run('grep -c -m 2 a many.txt').out).toBe('2\n');
+    expect(t.run('grep -m1 -A1 a many.txt').out).toBe('a1\nb\n');
+    expect(t.run('grep -m x a many.txt')).toMatchObject({ code: 2, err: 'grep: invalid max count\n' });
     expect(t.run('grep -w low app.log').out).toBe('warn: low memory\n');
     expect(t.run('grep -w lo app.log').code).toBe(1);
     expect(t.run('grep -x "info done" app.log').out).toBe('info done\n');

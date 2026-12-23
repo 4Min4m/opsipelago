@@ -8,7 +8,7 @@ to look: the change log is
 [HISTORY.md](HISTORY.md) ("Changes (newest first)"), the launch checklist [LAUNCH-READINESS.md](LAUNCH-READINESS.md),
 the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the code is organised `CLAUDE.md`.
 
-## Status snapshot (2026-12-23, after step 204)
+## Status snapshot (2026-12-23, after step 205)
 
 | | |
 |---|---|
@@ -24,9 +24,9 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | Reports | "Report a mistake" opens a pre-filled GitHub issue form in the public repository (email as the fallback). |
 | App version | `0.1.0` in `package.json`; no `v*` release yet. |
 | Tags | `last-mit-release` on GitHub (with a release); no `v*` release tags. |
-| `main` | This snapshot describes `main` as of step 204 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge before it: steps up to 194 in [4Min4m/opsipelago#42](https://github.com/4Min4m/opsipelago/pull/42) (2026-12-23). The monitor's outage path is proven both ways (issue #35 opened and closed itself). The commit each host serves: the drift check. |
+| `main` | This snapshot describes `main` as of step 205 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge before it: steps up to 194 in [4Min4m/opsipelago#42](https://github.com/4Min4m/opsipelago/pull/42) (2026-12-23). The monitor's outage path is proven both ways (issue #35 opened and closed itself). The commit each host serves: the drift check. |
 | Tests | Vitest: 203 test files; Playwright: 40 spec files (desktop, Pixel 7, component gallery; since step 158 the journeys also on WebKit desktop, an iPhone and Firefox), run in CI. Lighthouse on the live site and the link check: *Actions → Live checks* (by hand). Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
-| First load | 278 kB of 300 kB (91 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
+| First load | 279 kB of 300 kB (91 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
 | Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
 
 <!-- generated:try -->
@@ -43,7 +43,7 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | Hands-on missions | 368 |
 | Boss fights (a broken system, no hints) | 91 |
 | Knowledge checks | 122 |
-| Capstone projects | 8 |
+| Capstone projects | 9 |
 | Practice exams | 9 |
 | Exam simulators | 6 |
 | Simulated commands | 255 |

@@ -1,4 +1,4 @@
-import { expect, openMission, phoneTab, sh, test } from './fixtures';
+import { expect, openMission, phoneTab, capture, sh, test } from './fixtures';
 
 test('the map loads and the first mission can be played to the end @phone', async ({ page }) => {
   await page.goto('/map');
@@ -38,4 +38,21 @@ test('a mission ticks its objectives, offers help when stuck and ends in place o
   await expect(success).toContainText('commands (par 2) · 2 hints');
   await expect(success.getByRole('button', { name: /back to the map/ })).toBeFocused();
   await expect(page.getByRole('toolbar', { name: 'Extra keys' })).toBeHidden();
+});
+
+test('Breach week, Monday: the workload behind the Falco alerts is contained and Tuesday starts on the same machine', async ({ page }) => {
+  await page.goto('/projects/breach-week');
+  await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
+  await expect(page.getByText('Monday: something is reading passwords').first()).toBeVisible();
+  expect(await capture(page, "ssh prod-node1 'journalctl -u falco --no-pager' | grep -c /etc/shadow")).toMatch(/^\d{2,}$/);
+  await sh(page, "ssh prod-node1 'journalctl -u falco --no-pager' > ~/incident/falco.txt");
+  await sh(page, 'kubectl -n shop get deployment metrics-agent -o yaml > ~/incident/workload.yaml');
+  await sh(page, 'echo payment > ~/incident/stolen.txt');
+  await sh(page, 'kubectl -n shop scale deployment metrics-agent --replicas=0');
+  await sh(page, 'kubectl -n shop delete rolebinding metrics-agent');
+  await expect(page.getByRole('heading', { name: /Stage complete/ })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: /Next stage/ }).click();
+  await expect(page.getByText('Tuesday: replace what it took').first()).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => capture(page, 'ls ~/incident | tr "\\n" ,')).toContain('falco.txt,new-payment-key');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });

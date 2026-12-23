@@ -1526,7 +1526,16 @@ stays parked until then. If time runs short, 206 moves after the launch first, t
   in the browser and with curl. Fixed on the way: ReadOnlyAccess could not search logs (`logs:FilterLogEvents`). Not
   simulated: event patterns, EventBridge Scheduler, FIFO topics, creating alarms in the console. Unit tests
   `monPages.test.ts`, e2e `aws.e2e.ts` and `lessons.e2e.ts`. M–L.
-- [ ] **205 · DevSecOps capstone "Breach week"**: GitHub, gitleaks, cosign, Kyverno, Falco and Vault in one story. M.
+- [x] **205 · DevSecOps capstone "Breach week"** (2026-12-23): `src/content/devsecops/capstones/breach-week.yaml`, six stages
+  over one week on one machine: a rogue workload found through Falco's alerts and contained with the evidence kept; the
+  stolen payment key replaced in Vault, the Kubernetes Secret and the running pods, unknown Vault accounts removed; the
+  registry token in the Git history found with gitleaks, a required `secrets` check through a pull request; the shop moved
+  to the pipeline's signed image and a Kyverno policy that refuses unsigned ones; an own Falco rule for ServiceAccount
+  tokens, set off on purpose; the report. In the path's "Start here". The boss of `security-in-ci` is now "The hotfix
+  nobody signed". Fixed on the way: containers have their ServiceAccount token, namespace and CA under
+  `/var/run/secrets/kubernetes.io/serviceaccount` (`mountApiAccess` in `kube/tokens.ts`, written on the first look,
+  `automountServiceAccountToken: false` respected), `grep -m`, images already in the registry are pullable from clusters
+  seeded with `kubeClusters`. M.
 - [ ] **206 · Database practice exam**: PostgreSQL, Redis, Kafka. S–M.
 
 **2027-01-07 to 12 (paper and media only):** screenshots, GIFs and vertical recordings (H), the design document for

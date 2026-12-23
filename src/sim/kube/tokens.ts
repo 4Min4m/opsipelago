@@ -6,7 +6,9 @@
  */
 import { getObj, suffix } from './cluster';
 import { impersonate, type Identity } from './rbac';
-import type { KubeState } from './types';
+import type { KObj, KubeState } from './types';
+import { Vfs } from '../vfs/vfs';
+import type { DirNode } from '../vfs/types';
 
 export const DEFAULT_TOKEN_SECONDS = 3600;
 /** The API server's --service-account-max-token-expiration on kubeadm/kind clusters is unset; 48 h is plenty. */
@@ -30,20 +32,26 @@ export function createToken(ks: KubeState, ns: string, name: string, now: number
   const sa = getObj(ks, 'ServiceAccount', ns, name);
   if (!sa) throw new TokenError(`error: failed to create token: serviceaccounts "${name}" not found`);
   if (seconds < MIN_TOKEN_SECONDS) throw new TokenError(`error: failed to create token: TokenRequest.authentication.k8s.io "${name}" is invalid: spec.expirationSeconds: Invalid value: ${Math.round(seconds)}: may not specify a duration less than 10 minutes`);
-  const exp = Math.floor(now / 1000 + Math.min(seconds, MAX_TOKEN_SECONDS));
   ks.seq += 1;
+  return issue(ks, sa, now, Math.min(seconds, MAX_TOKEN_SECONDS), String(ks.seq));
+}
+
+/** Sign a token for `sa`; `salt` makes its id and signature unique. */
+function issue(ks: KubeState, sa: KObj, now: number, seconds: number, salt: string): string {
+  const { name, namespace: ns = 'default' } = sa.metadata;
+  const exp = Math.floor(now / 1000 + seconds);
   const iat = Math.floor(now / 1000);
   const payload = {
     aud: ['https://kubernetes.default.svc.cluster.local'],
     exp,
     iat,
     iss: 'https://kubernetes.default.svc.cluster.local',
-    jti: `${suffix(`jti-${ks.seq}`, 8)}-${suffix(`jti2-${ks.seq}`, 4)}-${suffix(`jti3-${ks.seq}`, 4)}`,
+    jti: `${suffix(`jti-${salt}`, 8)}-${suffix(`jti2-${salt}`, 4)}-${suffix(`jti3-${salt}`, 4)}`,
     'kubernetes.io': { namespace: ns, serviceaccount: { name, uid: sa.metadata.uid } },
     nbf: iat,
     sub: `system:serviceaccount:${ns}:${name}`,
   };
-  const sig = Array.from({ length: 6 }, (_, i) => suffix(`sig-${ks.seq}-${i}`, 43)).join('').slice(0, 342);
+  const sig = Array.from({ length: 6 }, (_, i) => suffix(`sig-${salt}-${i}`, 43)).join('').slice(0, 342);
   const token = `${b64url({ alg: 'RS256', kid: suffix(`kid-${ks.currentContext}`, 43) })}.${b64url(payload)}.${sig}`;
   (ks.saTokens ??= {})[token] = { ns, name, uid: sa.metadata.uid, exp: exp * 1000 };
   return token;
@@ -63,4 +71,29 @@ export function tokenIdentity(ks: KubeState, token: string, now: number): Identi
 export function tokenOwner(ks: KubeState, token: string): { ns: string; name: string } | undefined {
   const t = ks.saTokens?.[token.trim()];
   return t ? { ns: t.ns, name: t.name } : undefined;
+}
+
+const SA_DIR = '/var/run/secrets/kubernetes.io/serviceaccount';
+
+/**
+ * The `kube-api-access` volume: token, namespace and CA in every container, unless the pod or its ServiceAccount
+ * opts out with `automountServiceAccountToken: false`. Written when somebody looks inside the container, and
+ * renewed then if the token has expired (the kubelet renews it in the background).
+ */
+export function mountApiAccess(ks: KubeState, pod: KObj, fs: DirNode, now: number): void {
+  const ns = pod.metadata.namespace ?? 'default';
+  const sa = getObj(ks, 'ServiceAccount', ns, pod.spec?.serviceAccountName ?? 'default');
+  if (!sa || (pod.spec?.automountServiceAccountToken ?? sa.automountServiceAccountToken) === false) return;
+  const vfs = new Vfs(fs, { name: 'root', groups: ['root'] });
+  try {
+    const path = `${SA_DIR}/token`;
+    if (vfs.exists(path) && tokenIdentity(ks, vfs.readFile(path), now)) return;
+    vfs.mkdir(SA_DIR, { parents: true });
+    vfs.writeFile(path, issue(ks, sa, now, DEFAULT_TOKEN_SECONDS, `${pod.metadata.uid}-${now}`));
+    vfs.writeFile(`${SA_DIR}/namespace`, ns);
+    const body = Array.from({ length: 16 }, (_, i) => suffix(`ca-${ks.currentContext}-${i}`, 64)).join('\n');
+    vfs.writeFile(`${SA_DIR}/ca.crt`, `-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----\n`);
+  } catch {
+    /* an image with something odd at /var/run */
+  }
 }

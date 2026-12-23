@@ -89,7 +89,7 @@ export const grep: CommandDef = {
   run(ctx) {
     const p = parseArgs(ctx, {
       flags: 'ivnclLrRwxEFohHqs',
-      valued: 'eABC',
+      valued: 'eABCm',
       long: {
         'ignore-case': 'i',
         'invert-match': 'v',
@@ -109,7 +109,7 @@ export const grep: CommandDef = {
         silent: 'q',
         'no-messages': 's',
       },
-      longValued: { regexp: 'e', 'after-context': 'A', 'before-context': 'B', context: 'C' },
+      longValued: { regexp: 'e', 'after-context': 'A', 'before-context': 'B', context: 'C', 'max-count': 'm' },
       usageExit: 2,
     });
     if (typeof p === 'number') return p;
@@ -172,6 +172,11 @@ export const grep: CommandDef = {
     const after = num('A');
     const before = num('B');
     const context = after > 0 || before > 0;
+    const max = p.values.m === undefined ? Infinity : Number(p.values.m);
+    if (Number.isNaN(max)) {
+      ctx.err('grep: invalid max count\n');
+      return 2;
+    }
     let printedAny = false;
     for (const input of inputs) {
       let count = 0;
@@ -180,7 +185,8 @@ export const grep: CommandDef = {
       let afterLeft = 0;
       lines.forEach((line, idx) => {
         re.lastIndex = 0;
-        const matched = re.test(line) !== f.has('v');
+        // After the last match -m allows, only its trailing context is still printed.
+        const matched = count < max && re.test(line) !== f.has('v');
         const quiet = f.has('q') || f.has('l') || f.has('L') || f.has('c');
         const emit = (i: number, sep: string) => {
           if (context && lastPrinted >= 0 && i > lastPrinted + 1) ctx.out('--\n');

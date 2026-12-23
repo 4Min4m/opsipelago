@@ -4,7 +4,7 @@ The brief's checklist (BRIEF §Phase 6, item 3), each line with its evidence. **
 repository and checked by tests or a report. **Owner** means only the owner can do it, because it needs the live
 site, a GitHub or host setting, a decision, or real people. Launch when every line is ticked.
 
-**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-23, after step 204 (steps up to
+**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-23, after step 205 (steps up to
 194 merged by 2026-12-23). Since step 141: the product is renamed Opsipelago
 (step 143), the address is decided (`opsipelago.pages.dev`, mirror `opsipelago.netlify.app`, step 144), the repository
 is public and reports open GitHub issues (step 145). The current facts are in [STATUS.md](STATUS.md).
@@ -124,6 +124,7 @@ The rest of the old after-merge list that still applies. The branch notes and th
 | Web UIs | `src/sim/browser`, `src/sim/obs/web.ts`, `src/sim/grafana/`, `src/sim/aws/console/`, `src/sim/argocd/web.ts`; renderers in `src/ui/browser/apps/` | Their look follows each product loosely (no logos or copied assets; names are used to say what is simulated). Things that aren't simulated say so on the page. |
 | *Dashboards with Grafana* | `src/content/devops/63-grafana.yaml` | Theory, explanations and boss story (written by me, replayed by tests). |
 | Headlamp, Vault and Explore lessons | `src/content/devops/66-headlamp-ui.yaml`, `67-vault-ui.yaml`, `68-loki-explore.yaml` | Theory, explanations and boss stories (written by me, replayed by tests, played in a browser). In the Vault boss the unseal keys sit in a break-glass file on the machine, a lab shortcut: check the text doesn't read as advice to do that for real. |
+| *Breach week* project | `src/content/devsecops/capstones/breach-week.yaml` | The story, the explanations and the advice after an incident (written by me, replayed by tests, started in a browser). |
 | LogQL behaviour | `src/sim/obs/logql.ts` | Follows Loki 3's documented rules (left-open range windows, `__error__` on parser failures, a pipeline error only when such a line reaches a metric aggregation). The gaps are listed in `docs/CONTENT_ROADMAP.md`. |
 
 ### Before posting

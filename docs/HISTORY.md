@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **New project: Breach week** (DevSecOps path): a contractor's laptop is stolen, and you have five
+  days. Find what runs in the cluster that shouldn't, replace what it took, find the token in the Git history, let only
+  signed images run, write the alert that was missing, and report it. Falco, Vault, GitHub, gitleaks, cosign and Kyverno
+  in one story.
+- **2026-12-23** · **Closer to Kubernetes**: a container now has its ServiceAccount token where a real one has it
+  (`/var/run/secrets/kubernetes.io/serviceaccount`), unless the pod turns it off. `grep -m` works too.
 - **2026-12-23** · [post] **New lesson: functions, schedules and messages in the AWS Console** (Cloud path): write and test
   a function, find out why last night's job did nothing, schedule one for every morning, tell a team by email, and tidy
   the logs. The boss: a daily email about refunds that quietly stopped.

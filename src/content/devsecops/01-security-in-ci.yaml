@@ -662,7 +662,7 @@ missions:
         explain: Without a wildcard the pattern needs an exact match; use `ghcr.io/acme/shop:*` or `ghcr.io/acme/*`.
 
   - id: boss-dsci-breach-week
-    title: Breach week
+    title: The hotfix nobody signed
     type: boss
     prompt: |
       **Breach week.** On Monday a contractor's laptop was compromised; it had push rights to the registry

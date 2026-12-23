@@ -26,7 +26,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Free missions | 64 |
 | Boss fights | 91 |
 | Knowledge checks (quizzes) | 122 |
-| Capstone projects | 8 (43 stages) |
+| Capstone projects | 9 (49 stages) |
 | Practice exams | 9 |
 | Exam simulators | 6 (94 tasks) |
 | Practice interviews | 21 |
@@ -414,7 +414,7 @@ One Linux server end to end: the shell, services, users and scheduled jobs, disk
 
 Security built into delivery: secret and image scanning, secrets management, workload and runtime security, policy as code, signed images and least-privilege cloud access.
 
-34 lessons (1 from its own folder, 33 borrowed from the shared library). Projects: `ship-the-shop`. Practice exams: `cks`. Exam simulators: `cks-sim`.
+34 lessons (1 from its own folder, 33 borrowed from the shared library). Projects: `breach-week`, `ship-the-shop`. Practice exams: `cks`. Exam simulators: `cks-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind secure delivery. Open any time.
 
@@ -662,6 +662,7 @@ Multi-stage projects on one machine that keeps its state between stages.
 | Stand up a server | `build-a-server` | devops | Accounts and sudo → Lock the doors → Serve the site → HTTPS from the internal CA → Nightly backups → The 2 AM page |
 | Run a Kubernetes platform | `kube-platform` | devops | A namespace for the team → A production-ready deployment → Ingress and isolation → Scale with load, survive maintenance → A ledger that keeps its data → The stuck release |
 | Ship the shop | `ship-the-shop` | devops | Build the image → Publish it from CI → Terraform the infrastructure → Deploy with Argo CD → Add an alert → Survive the incident |
+| Breach week | `breach-week` | devsecops | Monday: something is reading passwords → Tuesday: replace what it took → Wednesday: how did they get in? → Thursday: only what the pipeline built → Friday morning: catch it on the first try → Friday afternoon: the report |
 | Train, ship and watch a model | `mlops` | ml-engineer | Two experiments, both tracked → Crown a champion → Serve the champion → A page when the inputs drift → Retrain, promote, redeploy |
 | A week on call | `incident-week` | sre | Monday: the alert that cried wolf → Tuesday: the slow product page → Wednesday: the release that broke the catalog → Thursday: the budget is burning and nobody is paged → Friday: write it down |
 
