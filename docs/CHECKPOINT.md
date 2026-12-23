@@ -37,7 +37,7 @@ The growth plan before launch, finished two weeks before the feature freeze (202
 ### 3. Must-haves before going public
 
 As in Checkpoint 18: the BCP drill, the design-QA review, the launch-day step, `v1.0.0`. Also the new social preview image
-and the About text on GitHub, and Discussions switched on (`COMMUNITY_OPEN` follows).
+and the About text on GitHub, and Discussions switched on (`COMMUNITY_OPEN` follows). ✅ All three on 2026-12-23 (step 208).
 
 ### 4. Direction
 

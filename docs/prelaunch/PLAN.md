@@ -1548,6 +1548,11 @@ stays parked until then. If time runs short, 206 moves after the launch first, t
   phases, four hosting options with cost at 1k/10k/100k learners, GDPR, migration, seven decisions; nothing is built before the
   owner has reviewed it) and the outline of the AI sprint (`docs/CONTENT_ROADMAP.md` §10). No change to the app. M.
 
+- [x] **208 · After the merge of 198–207** (2026-12-23): share images carry their hash (`/og/home.png?v=…`, `OG_VERSION`),
+  because LinkedIn kept the old picture under the old address; "Ask the community" is on (`COMMUNITY_OPEN`: the owner enabled
+  Discussions); the link checker asks again with GET before it calls a link dead (Kaggle answers HEAD with 404). The drift
+  failure was the About text, changed by the owner after the run: rerun, green, its issue closed. S.
+
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.
 

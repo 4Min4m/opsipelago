@@ -40,7 +40,7 @@ async function check(url) {
       const res = await fetch(url, { method, redirect: 'follow', signal: AbortSignal.timeout(30000), headers: { 'user-agent': 'link-check' } });
       if (res.ok) return null;
       last = res.status;
-      if (![403, 405, 429].includes(res.status)) return last;
+      // Step 208: some sites answer HEAD with 404 for a page that opens (Kaggle), so GET has the last word.
     } catch (e) {
       last = String(e.cause?.code ?? e.name ?? e.message);
     }
