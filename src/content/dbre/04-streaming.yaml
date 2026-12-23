@@ -1,0 +1,414 @@
+id: dbre-streaming
+title: Kafka in the browser
+branch: dbre-streaming
+prerequisites: [kafka]
+sources:
+  - written for Opsipelago (Kafbat UI on a three-broker KRaft cluster with live producers and consumers, played in the Browser view)
+reading:
+  - title: Kafbat UI, the open-source web UI for Apache Kafka
+    url: https://github.com/kafbat/kafka-ui
+  - title: Apache Kafka documentation, design (replication and consumer position)
+    url: https://kafka.apache.org/documentation/#design
+  - title: Apache Kafka documentation, basic operations (adding partitions, consumer lag, resetting offsets)
+    url: https://kafka.apache.org/documentation/#operations
+  - title: Consumer configuration reference
+    url: https://kafka.apache.org/documentation/#consumerconfigs
+theory: |
+  The command-line tools answer one question at a time. During an incident you want the whole
+  cluster on one screen: which broker is missing, which partitions lost a copy, which consumer group
+  is falling behind and on which partition. Teams run a web console for that. This lesson uses
+  **Kafbat UI**, the maintained continuation of the open-source "UI for Apache Kafka". It runs here
+  as `kafka-ui.service` on your workstation; open the 🌐 **Browser** next to the terminal, the
+  bookmark is *Kafka UI*.
+
+  **It is one more Kafka client.** `/etc/kafka-ui/config.yml` names each cluster and its
+  `bootstrapServers`; everything on the pages comes from the same admin API the scripts use. The
+  console has no agents on the brokers: it cannot start a stopped broker or a crashed consumer. It
+  tells you which machine to look at.
+
+  | Page | What to read there | The same on the command line |
+  |---|---|---|
+  | **Brokers** | broker count, partitions **online**, **URP** (under-replicated partitions), out-of-sync replicas | `kafka-topics.sh --describe --under-replicated-partitions` |
+  | **Topics** → a topic → **Overview** | per partition: replicas (leader marked), first and next offset | `kafka-topics.sh --describe --topic T` |
+  | a topic → **Messages** | records by newest, oldest or from an offset, filtered by partition or text | `kafka-console-consumer.sh --partition P --offset N` |
+  | a topic → **Edit settings** | retention, min in-sync replicas; the *Danger Zone* holds the number of partitions | `kafka-configs.sh --alter`, `kafka-topics.sh --alter --partitions N` |
+  | **Consumers** → a group | state, members, and per partition: which consumer has it, committed offset, **lag** | `kafka-consumer-groups.sh --describe --group G` |
+
+  **Reading lag.** Lag is the end offset minus the committed offset. A number alone says little; the
+  *shape* tells you the cause:
+
+  - Lag grows on **every** partition: the group is too slow as a whole. Count its members, and compare
+    their hosts with the machines that should be consuming.
+  - Some members have **no partition**: there are fewer partitions than consumers. A partition is read
+    by one consumer of the group at a time, so extra consumers sit idle. Add partitions.
+  - Lag grows on **one** partition while the others are at zero: one consumer is stuck, often on a
+    record it cannot read (a *poison pill*). Its committed offset stops moving.
+
+  **More partitions is a one-way door.** You can add partitions, never remove them, and records
+  already written stay where they are. Because a key's partition is `hash(key) % partitions`, the same
+  key may go to another partition afterwards, so order per key is only guaranteed within the records
+  written before, and within those written after. Real clients also notice new partitions only when
+  they refresh their metadata (up to five minutes, `metadata.max.age.ms`); in this simulator they
+  notice at once.
+
+  **Moving offsets.** Kafka refuses to reset a group's offsets while it has active members: stop the
+  application first (state **EMPTY**), reset, start it again. *Reset offset* offers **EARLIEST**
+  (process everything again), **LATEST** (skip everything unread), **TIMESTAMP** and **OFFSET** (an
+  exact position per partition). LATEST makes the lag graph look healthy by throwing the backlog
+  away.
+
+  The *Refresh rate* on the Brokers, Topics and Consumers pages lets time pass while you watch, like
+  leaving the page open; in the terminal, `sleep 300` does the same.
+missions:
+  - id: kafka-ui-topic
+    title: A topic without the terminal
+    type: guided
+    prompt: |
+      The notification service goes live tomorrow and needs a topic. Kafka UI is already running on this
+      machine and knows the cluster as `shop`.
+
+      1. Open 🌐 **Browser** → **Kafka UI** → cluster `shop` → **Topics** → *Add a Topic*.
+      2. **Create `notifications`: 4 partitions, replication factor 3, min in-sync replicas 2, and keep
+         the data for 1 day.**
+      3. Open the topic and use *Produce Message* to **send one test record with the key `c7` and the
+         value `{"type":"welcome","customer":"c7"}`**, then find it under *Messages*.
+    initialState: &quiet
+      machines: &brokers
+        - { hostname: kafka1, ip: 10.0.4.11 }
+        - { hostname: kafka2, ip: 10.0.4.12 }
+        - { hostname: kafka3, ip: 10.0.4.13 }
+      kafka:
+        brokers: [kafka1, kafka2, kafka3]
+        topics:
+          - { name: orders, partitions: 6, replication: 3, config: { min.insync.replicas: "2" }, keyed: true, messages: ['c1:{"order":1}', 'c2:{"order":2}', 'c3:{"order":3}'] }
+        ui: { name: shop }
+    hints:
+      - text: "One day is `86400000` ms. The form has a *1 day* button under *Time to retain data*."
+        cost: 5
+      - text: "With 3 replicas and min in-sync replicas 2, the topic still accepts writes when one broker is down."
+        cost: 5
+    validator:
+      checks:
+        - type: kafkaTopic
+          topic: notifications
+          partitions: 4
+          replication: 3
+          config: { min.insync.replicas: "2", retention.ms: "86400000" }
+          message: "`notifications` should have 4 partitions, 3 replicas, min.insync.replicas=2 and retention.ms=86400000."
+        - type: kafkaMessages
+          topic: notifications
+          contains: welcome
+          message: The test record (`"type":"welcome"`) is not on `notifications` yet.
+    xp: 40
+    par: 3
+    solution:
+      - kafka-topics.sh --bootstrap-server kafka1:9092 --create --topic notifications --partitions 4 --replication-factor 3 --config min.insync.replicas=2 --config retention.ms=86400000
+      - "echo 'c7|{\"type\":\"welcome\",\"customer\":\"c7\"}' | kafka-console-producer.sh --bootstrap-server kafka1:9092 --topic notifications --property parse.key=true --property 'key.separator=|'"
+    explain: |
+      The form wrote the same settings `kafka-topics.sh --create` takes. *Partition* was left empty when
+      producing, so the partitioner chose it from the key: every later record with the key `c7` lands
+      in that same partition, in order. The number of partitions is the one choice here you can't undo.
+
+  - id: kafka-ui-broker
+    title: One copy short
+    type: guided
+    prompt: |
+      The operating system on the Kafka brokers was patched last night and each machine was rebooted.
+      Nobody complains, but the morning check says the cluster is not healthy.
+
+      Open **Brokers** in Kafka UI: how many brokers are there, and what do **URP** and *Out Of Sync
+      Replicas* say? Then open the topic `orders` to see which broker is missing from the partitions.
+
+      **Bring the missing broker back, and make sure the next reboot does not take it away again.**
+    initialState:
+      machines: *brokers
+      kafka:
+        brokers: [kafka1, kafka2, kafka3]
+        topics:
+          - { name: orders, partitions: 6, replication: 3, config: { min.insync.replicas: "2" } }
+          - { name: payments, partitions: 3, replication: 3, config: { min.insync.replicas: "2" } }
+        producers:
+          - { topic: orders, perMinute: 20, keys: 40, value: '{"order":{n},"customer":"{key}"}', first: 5100 }
+        history: 30
+        ui: { name: shop }
+      setup:
+        - ssh ubuntu@kafka2 "sudo systemctl disable --now kafka" 2>/dev/null
+    hints:
+      - text: "In a topic's Overview the out-of-sync replicas are marked. The number that is marked in every partition is the broker's id; id 2 is `kafka2`."
+        cost: 5
+      - text: "The console can't start a broker: `ssh ubuntu@kafka2`, look at `systemctl status kafka` (note *disabled*), then `sudo systemctl enable --now kafka`."
+        cost: 10
+    validator:
+      checks:
+        - type: kafkaHealthy
+          message: A broker is still missing, or partitions are under-replicated (see Brokers → URP).
+        - type: onHost
+          host: kafka2
+          check: { type: serviceEnabled, unit: kafka }
+          message: kafka on `kafka2` will not start at the next boot (it is disabled).
+    xp: 45
+    par: 3
+    solution:
+      - kafka-topics.sh --bootstrap-server kafka1:9092 --describe --under-replicated-partitions
+      - ssh ubuntu@kafka2 "systemctl is-enabled kafka" || true
+      - ssh ubuntu@kafka2 "sudo systemctl enable --now kafka"
+    explain: |
+      With replication factor 3 and `min.insync.replicas=2`, one lost broker breaks nothing: leaders moved
+      to the other two and writes went on. That is why nobody noticed, and why **URP > 0** is the alert
+      every Kafka team has: the next broker to stop would have refused every write. The service had been
+      started by hand once and never enabled, so the reboot was the first time it mattered.
+
+  - id: kafka-ui-lag
+    title: Shipping is falling behind
+    type: guided
+    prompt: |
+      Parcels leave the warehouse later every hour, and some customers got two shipping mails. Two
+      machines, `worker1` and `worker2`, run the `shipping` service, which should read the topic
+      `orders` as **one** consumer group called `shipping`.
+
+      Open **Consumers** in Kafka UI. Compare the groups, their members and their lag, and look at which
+      hosts each group's partitions belong to.
+
+      **Get both workers into the group `shipping`, let the lag drain, and delete the stray group that
+      is left over.**
+    initialState:
+      machines: &workers
+        - { hostname: kafka1, ip: 10.0.4.11 }
+        - { hostname: kafka2, ip: 10.0.4.12 }
+        - { hostname: kafka3, ip: 10.0.4.13 }
+        - { hostname: worker1, ip: 10.0.4.21 }
+        - { hostname: worker2, ip: 10.0.4.22 }
+      kafka:
+        brokers: [kafka1, kafka2, kafka3]
+        topics:
+          - { name: orders, partitions: 6, replication: 3, config: { min.insync.replicas: "2" } }
+        producers:
+          - { topic: orders, perMinute: 60, keys: 60, value: '{"order":{n},"customer":"{key}"}', first: 7000 }
+        apps:
+          - { service: shipping, host: worker1, group: shipping, topic: orders, perMinute: 50 }
+          - { service: shipping, host: worker2, group: shipping-test, topic: orders, perMinute: 50 }
+        history: 40
+        ui: { name: shop }
+    hints:
+      - text: "`shipping` has one member (10.0.4.21, `worker1`). `worker2` (10.0.4.22) reads every order too, as the only member of `shipping-test`: that is where the second mail comes from."
+        cost: 5
+      - text: "The group is in `/etc/shipping/consumer.properties` on `worker2` (`group.id`). The service reads it when it starts: `sudo systemctl restart shipping`."
+        cost: 10
+      - text: "Set a *Refresh rate* on the group's page (or `sleep 900` in the terminal) to let the backlog drain. A group can be deleted once its state is EMPTY: the group's page → *Delete consumer group*."
+        cost: 5
+    validator:
+      checks:
+        - type: kafkaGroup
+          group: shipping
+          topic: orders
+          members: 2
+          message: The group `shipping` does not have two working consumers yet.
+        - type: kafkaGroup
+          group: shipping
+          topic: orders
+          maxLag: 30
+          message: The group `shipping` is still behind. Give two workers a few minutes.
+        - type: not
+          check: { type: kafkaGroup, group: shipping-test, topic: orders }
+          message: The stray group `shipping-test` still exists.
+      guards:
+        - type: kafkaGroup
+          group: shipping
+          topic: orders
+          maxSkipped: 0
+          message: Orders were skipped and will never ship. Reset the mission, and drain the lag instead of moving the offsets.
+    xp: 55
+    par: 6
+    solution:
+      - kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --describe --group shipping
+      - ssh ubuntu@worker2 "grep group.id /etc/shipping/consumer.properties"
+      - ssh ubuntu@worker2 "sudo sed -i 's/^group.id=.*/group.id=shipping/' /etc/shipping/consumer.properties && sudo systemctl restart shipping"
+      - kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --delete --group shipping-test
+      - sleep 1500
+      - kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --describe --group shipping
+    explain: |
+      Consumers share work only when they have the **same** `group.id`; each group gets its own copy of
+      every record. `worker2` was left in a test group, so `shipping` ran on half its capacity (50
+      orders a minute against 60 arriving) and every order was handled twice. After the restart the
+      group rebalanced: three partitions each, 100 a minute, and the lag went down instead of up.
+
+  - id: kafka-ui-partitions
+    title: Four consumers, two partitions
+    type: free
+    prompt: |
+      Confirmation mails are late. Yesterday the team doubled the `mailer` service from two consumers to
+      four (`worker1` and `worker2`, two each) and nothing got faster. The lag of the group `mailer` on
+      the topic `emails` keeps growing.
+
+      **Find out what the new consumers are doing, give every consumer something to do, and let the lag
+      drain. No mail may be lost.**
+    initialState:
+      machines: *workers
+      kafka:
+        brokers: [kafka1, kafka2, kafka3]
+        topics:
+          - { name: emails, partitions: 2, replication: 3, config: { min.insync.replicas: "2" } }
+        producers:
+          - { topic: emails, perMinute: 90, keys: 80, value: '{"mail":{n},"to":"{key}@example.com","template":"order-confirmed"}', first: 12000 }
+        apps:
+          - { service: mailer, host: worker1, group: mailer, topic: emails, threads: 2, perMinute: 40 }
+          - { service: mailer, host: worker2, group: mailer, topic: emails, threads: 2, perMinute: 40 }
+        history: 40
+        ui: { name: shop }
+    hints: []
+    validator:
+      checks:
+        - type: kafkaTopic
+          topic: emails
+          minPartitions: 4
+          message: "`emails` has fewer partitions than the group `mailer` has consumers."
+        - type: kafkaGroup
+          group: mailer
+          topic: emails
+          members: 4
+          message: Not every consumer of `mailer` has a partition.
+        - type: kafkaGroup
+          group: mailer
+          topic: emails
+          maxLag: 40
+          message: The group `mailer` is still behind. Give it a few minutes.
+      guards:
+        - type: kafkaGroup
+          group: mailer
+          topic: emails
+          maxSkipped: 0
+          message: Unread mails were skipped or deleted. Reset the mission and drain the lag instead.
+    xp: 55
+    par: 4
+    solution:
+      - kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --describe --group mailer --members
+      - kafka-topics.sh --bootstrap-server kafka1:9092 --alter --topic emails --partitions 4
+      - sleep 2400
+      - kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --describe --group mailer
+    explain: |
+      A partition is read by one consumer of a group, so two partitions keep two consumers busy and the
+      other two wait. With four partitions, everyone works. The backlog stays in the two old
+      partitions: new mails spread over four, so the old ones receive less and catch up.
+
+      The price: `hash(key) % 4` is not `hash(key) % 2`, so a customer's next mail may go to another
+      partition than the last one and overtake it. Fine for mails; for a topic where order per key
+      matters, let the group finish the backlog first, or move to a new topic. Plan partitions for the
+      consumers you expect in a year.
+
+  - id: kafka-ui-check
+    title: "Knowledge check: reading a Kafka console"
+    type: quiz
+    prompt: What the numbers on the pages mean, and what they ask you to do.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: The Brokers page shows *Online 24 of 24* and *URP 24*. Replication factor is 3. What happened?
+        options:
+          - All partitions are lost
+          - Every partition has a leader, but each is missing an in-sync copy; most likely one broker is down
+          - The consumers are 24 records behind
+          - The topics have too few partitions
+        answer: 1
+      - kind: single
+        prompt: A group has six partitions. Five show lag 0; one shows lag 4,200 with a committed offset that never moves. Its consumer is a member of the group. Where do you look first?
+        options:
+          - At the record at that committed offset, and the consumer's log
+          - At the number of partitions, which is too low
+          - At the retention time of the topic
+          - At the replication factor
+        answer: 0
+      - kind: single
+        prompt: You want to reset the offsets of the group `billing`, and the console answers that the group is in STABLE state. What now?
+        options:
+          - Delete the topic
+          - Restart the broker that coordinates the group
+          - Stop the consumers of `billing`, reset, and start them again
+          - Add a partition
+        answer: 2
+      - kind: multi
+        prompt: "`invoices` has 3 partitions and its group has 3 consumers, all busy, with growing lag. Which can help?"
+        options:
+          - Add 3 more consumers and change nothing else
+          - Raise the partitions to 6 and add 3 consumers
+          - Make processing one record faster
+          - Reset the group to LATEST so no invoice is late
+        answers: [1, 2]
+
+  - id: boss-kafka-ui
+    title: "Boss: the order that stopped the warehouse"
+    type: boss
+    prompt: |
+      🚨 A third of the shop's orders have not reached the warehouse for over half an hour. Brokers are
+      up, the `warehouse` service on `wh1` is running, nobody deployed anything. A colleague's advice in
+      the channel: "just reset the group to latest, that always clears it".
+
+      Those orders are paid for. **Find the record the consumer is stuck on, keep a copy of it on a new
+      topic `orders.dlq` (3 replicas) so somebody can repair it, and get the `warehouse` group working
+      through its backlog again, skipping that one record and not a single other.**
+    initialState:
+      machines:
+        - { hostname: kafka1, ip: 10.0.4.11 }
+        - { hostname: kafka2, ip: 10.0.4.12 }
+        - { hostname: kafka3, ip: 10.0.4.13 }
+        - { hostname: wh1, ip: 10.0.4.31 }
+      kafka:
+        brokers: [kafka1, kafka2, kafka3]
+        topics:
+          - { name: orders, partitions: 3, replication: 3, config: { min.insync.replicas: "2" } }
+        producers:
+          - { topic: orders, perMinute: 30, keys: 60, value: '{"order":{n},"customer":"{key}","status":"paid"}', first: 88150 }
+        apps:
+          - { service: warehouse, host: wh1, group: warehouse, topic: orders, threads: 3, perMinute: 60 }
+        inserted:
+          - { topic: orders, minutesAgo: 35, key: c7, value: "ORD;L-20417;c7;desk lamp;39.90;paid" }
+        history: 45
+        ui: { name: shop }
+    hints: []
+    validator:
+      checks:
+        - type: kafkaTopic
+          topic: orders.dlq
+          replication: 3
+          message: There is no topic `orders.dlq` with 3 replicas yet.
+        - type: kafkaMessages
+          topic: orders.dlq
+          contains: "ORD;L-20417;c7;desk lamp;39.90;paid"
+          message: The record that stopped the warehouse is not on `orders.dlq`.
+        - type: kafkaGroup
+          group: warehouse
+          topic: orders
+          members: 3
+          message: The three consumers of `warehouse` are not all working.
+        - type: kafkaGroup
+          group: warehouse
+          topic: orders
+          maxLag: 20
+          message: The group `warehouse` is still behind on `orders`.
+        - type: kafkaGroup
+          group: warehouse
+          topic: orders
+          maxSkipped: 1
+          message: Paid orders were skipped. Stop the service, reset the partition back to just after the bad record, and start it again.
+    xp: 160
+    par: 9
+    solution:
+      - kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --describe --group warehouse
+      - ssh ubuntu@wh1 "sudo journalctl -u warehouse --no-pager -n 2"
+      - kafka-topics.sh --bootstrap-server kafka1:9092 --create --topic orders.dlq --partitions 1 --replication-factor 3
+      - "kafka-console-consumer.sh --bootstrap-server kafka1:9092 --topic orders --partition 2 --offset 98 --max-messages 1 | kafka-console-producer.sh --bootstrap-server kafka1:9092 --topic orders.dlq"
+      - ssh ubuntu@wh1 "sudo systemctl stop warehouse"
+      - kafka-consumer-groups.sh --bootstrap-server kafka1:9092 --group warehouse --topic orders:2 --reset-offsets --to-offset 99 --execute
+      - ssh ubuntu@wh1 "sudo systemctl start warehouse"
+      - sleep 900
+    explain: |
+      One partition with growing lag and a committed offset that never moves is the signature of a
+      **poison pill**. The consumer's log named the place (`RecordDeserializationException ... partition
+      ... at offset ...`) and *Messages → From offset* showed why: an old import job had written a
+      semicolon-separated line to a topic where every consumer expects JSON. Kafka doesn't check what
+      producers write, and restarting the service only makes it hit the same record again.
+
+      The safe order: copy the record to a **dead letter topic**, stop the service (Kafka refuses to move
+      the offsets of an active group), reset **that one partition** to the next offset, start it. A reset
+      to LATEST would have made the graph green and dropped hundreds of paid orders. For good:
+      let the application send records it can't read to the dead letter topic by itself, and put a schema
+      check in front of the topic.

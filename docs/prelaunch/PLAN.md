@@ -1409,10 +1409,21 @@ rest down. Sizes and **Ask first** as above.
   (now "Disks, RAID & NFS"); LFCS simulator task 19 (`nfs`; six other weights went down by 1). Not simulated:
   Kerberos and `idmapd`, NFSv3 options, LUKS1, `mdadm --grow`, and a hanging hard mount (a mount whose server is gone
   answers `Input/output error`).
-- [ ] **193 · Kafka UI** (CONTENT_ROADMAP 4.4): a web console on `sim/kafka/` (brokers, topics with partitions and ISR,
+- [x] **193 · Kafka UI** (CONTENT_ROADMAP 4.4): a web console on `sim/kafka/` (brokers, topics with partitions and ISR,
   consumer groups and lag, messages), its console label, a web-UI lesson on DBRE (`dbre-streaming`) and DevOps: a
   consumer group falling behind, an under-replicated partition after a broker stops, a topic with too few partitions.
   M.
+  **Done:** the "Event Streaming Console (simulated Kafka UI)", modelled on Kafbat UI 1.4 (`sim/kafka/ui/`, renderer
+  `ui/browser/apps/kafka-ui/`): clusters, brokers (URP, out-of-sync replicas), topics (create, settings, add
+  partitions, clear, remove), messages (browse by offset or time, produce), consumer groups (members, lag per
+  partition, reset offsets, delete) and a Refresh rate that lets time pass. For lag to be real, clusters now carry live
+  traffic (`sim/kafka/traffic.ts`): producers and consumer services on machines that read their `consumer.properties`,
+  share partitions, and stop at a record they cannot parse; the CLI shows active members (`--members`, `--state`) and
+  refuses to reset or delete an active group. Lesson `dbre-streaming` *Kafka in the browser* (4 missions, quiz, boss
+  "the order that stopped the warehouse") on DBRE and, as its own branch `kafka-ui`, on DevOps; `kafkaGroup`
+  `members`/`maxSkipped` and `kafkaTopic` `minPartitions` checks, sandbox preset `kafka`, e2e `kafka-ui.e2e.ts` and the
+  boss in `lessons.e2e.ts`. The new prose was not compared with the official docs repositories (`npm run similarity
+  -- --fetch`; the weekly workflow does it).
 - [ ] **194 · GitLab-like pipelines view** (CONTENT_ROADMAP 4.5): pipelines, jobs and their logs, merge requests with
   their pipeline, retry and manual jobs, on `sim/ci/` GitLab CI, reusing the forge renderer's pieces; a web-UI lesson on
   the CI/CD branch next to `pipeline-design-gitlab`. M.

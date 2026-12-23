@@ -53,7 +53,8 @@ exam questions and do not predict a result.
 - Ansible and Red Hat are trademarks of Red Hat, Inc.
 - PostgreSQL is a trademark of the PostgreSQL Community Association. pgAdmin and pgAdmin 4 are names of the pgAdmin
   project (the pgAdmin Development Team).
-- Apache Kafka and Kafka are trademarks of the Apache Software Foundation.
+- Apache Kafka and Kafka are trademarks of the Apache Software Foundation. Kafbat UI (Kafka UI) is a project of the
+  Kafbat team.
 - Python is a trademark of the Python Software Foundation.
 - Ubuntu is a trademark of Canonical Ltd.
 - NGINX is a trademark of F5, Inc.

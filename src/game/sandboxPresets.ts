@@ -405,6 +405,40 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
       ],
     },
   },
+  {
+    id: 'kafka',
+    title: 'Kafka and Kafka UI',
+    icon: '📨',
+    summary: 'A three-broker Kafka cluster with a shop writing orders, a shipping service on two workers consuming them, and Kafka UI on this machine.',
+    tips: [
+      'Open \x1b[1m🌐 Browser\x1b[0m above → 📨 Kafka UI → cluster \x1b[1mshop\x1b[0m: Brokers, Topics, Consumers. Set a Refresh rate to watch time pass.',
+      'Stop a broker (\x1b[1mssh ubuntu@kafka2 sudo systemctl stop kafka\x1b[0m) or a worker (\x1b[1mssh ubuntu@worker2 sudo systemctl stop shipping\x1b[0m) and see URP and lag change.',
+      'From the terminal: \x1b[1mkafka-consumer-groups.sh --bootstrap-server kafka1:9092 --describe --group shipping\x1b[0m.',
+    ],
+    spec: {
+      machines: [
+        { hostname: 'kafka1', ip: '10.0.4.11' },
+        { hostname: 'kafka2', ip: '10.0.4.12' },
+        { hostname: 'kafka3', ip: '10.0.4.13' },
+        { hostname: 'worker1', ip: '10.0.4.21' },
+        { hostname: 'worker2', ip: '10.0.4.22' },
+      ],
+      kafka: {
+        brokers: ['kafka1', 'kafka2', 'kafka3'],
+        topics: [
+          { name: 'orders', partitions: 6, replication: 3, config: { 'min.insync.replicas': '2' } },
+          { name: 'payments', partitions: 3, replication: 3, config: { 'min.insync.replicas': '2' }, keyed: true, messages: ['c1:{"paid":10}', 'c2:{"paid":20}', 'c3:{"paid":7}'] },
+        ],
+        producers: [{ topic: 'orders', perMinute: 60, keys: 60, value: '{"order":{n},"customer":"{key}"}', first: 7000 }],
+        apps: [
+          { service: 'shipping', host: 'worker1', group: 'shipping', topic: 'orders', perMinute: 50 },
+          { service: 'shipping', host: 'worker2', group: 'shipping', topic: 'orders', perMinute: 50 },
+        ],
+        history: 30,
+        ui: { name: 'shop' },
+      },
+    },
+  },
 ];
 
 export const findPreset = (id: string | undefined): SandboxPreset => SANDBOX_PRESETS.find((p) => p.id === id) ?? SANDBOX_PRESETS[0];

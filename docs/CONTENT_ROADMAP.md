@@ -8,9 +8,9 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 107 lessons in one library across 9 roadmaps (DevOps 77, SRE 33, Platform 41, Cloud 27, Linux 22, DevSecOps 34, Database Reliability 39, ML 15,
-Junior 25); 348 hands-on missions, 86 boss fights, 117 knowledge checks; 8 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
-style and Cloud operations, AWS-style); 11 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
-forge, Jenkins, MLflow, pgAdmin). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
+Junior 25); 352 hands-on missions, 86 boss fights, 117 knowledge checks; 8 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
+style and Cloud operations, AWS-style); 12 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
+forge, Jenkins, MLflow, pgAdmin, Kafka UI). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
 Known thin spots (from Checkpoints 7–12): the ML roadmap (4 of 15 lessons are theory only since step 176), placeholder theory in
 DevOps lessons 50–53 (needs the owner's notes), ~~no SRE capstone~~ (✅ steps 181 and 190), no exam simulator for the Linux, Cloud or Terraform
@@ -57,7 +57,7 @@ Learn prose never reviewed.
 | 4.1 | ✅ **MLflow UI** (step 175: experiments, runs table, compare runs, artifacts, model registry with aliases and tags; lesson `mlflow-ui`) | `ml/server.ts` REST API already exists | M |
 | 4.2 | ✅ **Alertmanager UI** (step 183: alerts by receiver, silences with Preview Alerts, status and config, on a real routing, inhibition and notification engine; lesson `alertmanager-ui`) | `amtool` + Prometheus alerting exist | S |
 | 4.3 | ✅ **Trace explorer** (step 171: Grafana Explore for Tempo, search table and trace waterfall) | with 2.1 | M |
-| 4.4 | **Kafka UI** (topics, partitions, consumer lag) | `kafka/` exists | M |
+| 4.4 | **Kafka UI** (topics, partitions, consumer lag). ✅ **Done (step 193):** "Event Streaming Console (simulated Kafka UI)", lesson `dbre-streaming` on the DBRE and DevOps paths | `kafka/` exists | M |
 | 4.5 | **GitLab-like pipelines view** | `ci/` GitLab CI exists; the forge renderer can be reused | M |
 | 4.6 | **Database console** (query, explain, roles). ✅ **Done (step 180):** a simulated pgAdmin 4 in server mode ("Database Console (simulated pgAdmin 4)"), lesson `pgadmin-ui` on the DBRE path | `pg/` exists | M |
 | 4.7 | **Jenkins** (owner's request, step 157): an automation-server console (jobs, build history, console output, the Blue-Ocean-like stage view, credentials, agents) on a new `ci/jenkins/` simulator that runs declarative `Jenkinsfile` pipelines on the existing runner machines, with a lesson "the pipeline that only fails on Jenkins" (agent labels, credentials binding, `when`, `post`). Still common in enterprise job ads, and nothing in the app covers it today. Labelled "Automation Server Console (simulated Jenkins)", no logo or butler mascot. ✅ **Done: simulator (step 168), console (step 169), lesson `jenkins-pipelines` (step 170)** | `ci/` runners, forge, registry | L |
@@ -209,7 +209,7 @@ Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learner
   Learn prose (the examples are tested, the explanations are not).
 - **Lessons:** ~~2.5 Redis~~ (✅ step 191), ~~2.6 NFS / RAID / LUKS~~ (✅ step 192), Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints),
   MongoDB, Pulumi.
-- **Web UIs:** 4.4 Kafka UI, 4.5 GitLab-like pipelines view; the AWS Console pages for RDS, Lambda, ELB/ASG, SNS,
+- **Web UIs:** 4.5 GitLab-like pipelines view; the AWS Console pages for RDS, Lambda, ELB/ASG, SNS,
   Logs; Argo CD settings and ApplicationSets; Grafana users and teams.
 - **Large:** 2.8 Azure or GCP (a second cloud API + Terraform provider), a Data Engineer roadmap.
 - **Features (§7.3):** a mistake journal, a lesson editor in the app, translations, optional sync without a server.

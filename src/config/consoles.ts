@@ -29,6 +29,7 @@ export const CONSOLES: Record<string, ConsoleLabel> = {
   forge: { name: 'Code Hosting', simulates: 'GitHub', owner: 'GitHub' },
   jenkins: { name: 'Automation Server', simulates: 'Jenkins', owner: 'the Jenkins project or the Continuous Delivery Foundation' },
   pgadmin: { name: 'Database', simulates: 'pgAdmin 4', owner: 'the pgAdmin Development Team or the PostgreSQL Community Association' },
+  'kafka-ui': { name: 'Event Streaming', simulates: 'Kafka UI', owner: 'the Kafbat project or the Apache Software Foundation' },
   mlflow: { name: 'Experiment Tracking', simulates: 'MLflow', owner: 'the MLflow project, a Series of LF Projects, LLC' },
   // Views above the terminal
   docker: { name: 'Containers', simulates: 'Docker', owner: 'Docker, Inc.' },

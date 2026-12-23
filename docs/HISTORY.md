@@ -6,6 +6,13 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **A Kafka console in the browser**: Kafka UI, simulated, in the 🌐 Browser. See the brokers
+  and which partitions lost a replica, create topics and add partitions, read and produce messages, and watch each
+  consumer group's lag per partition while time passes. The simulated Kafka now has applications: a shop that keeps
+  writing orders and consumer services on other servers that fall behind, share partitions and get stuck, so the lag you
+  see has a cause you can find. A new lesson on the Database Reliability and DevOps paths, *Kafka in the browser*, ends
+  with the boss "the order that stopped the warehouse". Also a `kafka` sandbox preset, and
+  `kafka-consumer-groups.sh` learned `--members` and `--state` and refuses to move the offsets of a running group.
 - **2026-12-23** · [post] **RAID, disk encryption and NFS**: a new lesson on the Linux System Administrator path. Build a
   mirror with `mdadm`, replace a dead disk while the files stay online, encrypt a disk with LUKS and unlock it at
   boot with a key file, share a directory over NFS and find the one space in `/etc/exports` that opens it to the

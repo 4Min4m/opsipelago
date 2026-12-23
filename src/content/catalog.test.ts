@@ -16,11 +16,11 @@ describe('light catalog', () => {
         missions: l.missions.map((m) => ({ id: m.id, title: m.title, type: m.type, xp: m.xp })),
       })),
     );
-    expect(JSON.stringify(catalog).length).toBeLessThan(66_000); // grows with each lesson; the first-load budget (check:bundle) is the real limit
+    expect(JSON.stringify(catalog).length).toBeLessThan(68_000); // grows with each lesson; the first-load budget (check:bundle) is the real limit
   });
 
   it('finds lessons by id, roadmap and mission', () => {
-    expect(catalogOf('devops')).toHaveLength(77); // 76 of its folder + first-job (step 187)
+    expect(catalogOf('devops')).toHaveLength(78); // 76 of its folder + first-job (step 187) + dbre-streaming (step 193)
     expect(findLessonMeta('docker-basics')?.branch).toBe('docker-basics');
     expect(lessonOfMission('crashloop')?.id).toBe('troubleshooting');
     expect(findLessonMeta('nope')).toBeUndefined();

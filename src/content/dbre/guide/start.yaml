@@ -68,6 +68,8 @@ paths:
       - lesson: redis
         note: The other place an application keeps its data, with its own ideas about memory and durability.
       - lesson: kafka
+      - lesson: dbre-streaming
+        note: "The same cluster in a web console: a missing broker, a group falling behind, and a record nobody can read."
       - exam: lfcs
         note: Exam-style practice for the Linux half of the path.
       - lesson: sre

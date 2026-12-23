@@ -400,3 +400,49 @@ test('alertmanager-ui: the silence that matched too much, narrowed in the browse
   await sh(page, 'sleep 70');
   await solved(page);
 });
+
+test('dbre-streaming boss: the order that stopped the warehouse', async ({ page }) => {
+  await openMission(page, 'dbre-streaming', 6);
+  const ui = await browser(page, /Kafka UI/);
+  await ui.getByRole('table', { name: 'Clusters' }).getByRole('button', { name: 'shop' }).click();
+  await ui.getByRole('navigation', { name: 'Kafka UI' }).getByRole('button', { name: 'Consumers' }).click();
+  await ui.getByRole('table', { name: 'Consumer groups' }).getByRole('button', { name: 'warehouse' }).click();
+  // One partition is far behind; its committed offset is the record nobody can read.
+  const behind = ui.getByRole('table', { name: 'Partitions of orders' }).getByRole('row').filter({ hasText: 'wh1-3' }).getByRole('cell');
+  const partition = await behind.nth(0).innerText();
+  const offset = Number(await behind.nth(4).innerText());
+  await ui.getByRole('button', { name: 'Topics', exact: true }).click();
+  await ui.getByRole('table', { name: 'Topics' }).getByRole('button', { name: 'orders' }).click();
+  await ui.getByRole('button', { name: 'Messages', exact: true }).click();
+  await ui.getByLabel('Seek').selectOption('FROM_OFFSET');
+  await ui.getByLabel('Offset', { exact: true }).fill(String(offset));
+  await ui.getByLabel('Partitions').selectOption(partition);
+  await ui.getByRole('button', { name: 'Submit' }).click();
+  await ui.getByRole('button', { name: `Message ${offset} of partition ${partition}` }).click();
+  await expect(ui.getByText('not valid JSON')).toBeVisible();
+  const record = await ui.locator('.ku-content').innerText();
+  // A copy on the dead letter topic.
+  await ui.getByRole('button', { name: 'Topics', exact: true }).click();
+  await ui.getByRole('button', { name: 'Add a Topic' }).click();
+  await ui.getByLabel('Topic Name').fill('orders.dlq');
+  await ui.getByLabel('Number of Partitions').fill('1');
+  await ui.getByLabel('Replication Factor').fill('3');
+  await ui.getByRole('button', { name: 'Create topic' }).click();
+  await ui.getByRole('button', { name: 'Produce Message' }).click();
+  await ui.getByRole('textbox', { name: 'Value', exact: true }).fill(record);
+  await ui.getByRole('button', { name: 'Produce', exact: true }).click();
+  await expect(ui.getByText('Message successfully sent')).toBeVisible();
+  // Stop the consumers, step over that one record, start them again.
+  await sh(page, 'ssh ubuntu@wh1 sudo systemctl stop warehouse');
+  await ui.getByRole('navigation', { name: 'Kafka UI' }).getByRole('button', { name: 'Consumers' }).click();
+  await ui.getByRole('table', { name: 'Consumer groups' }).getByRole('button', { name: 'warehouse' }).click();
+  await ui.getByRole('button', { name: 'Reset offset' }).click();
+  await ui.getByLabel('Reset Type').selectOption('OFFSET');
+  await ui.getByLabel(`Partition #${partition}`).check();
+  await ui.getByLabel(`Offset for partition ${partition}`).fill(String(offset + 1));
+  await ui.getByRole('button', { name: 'Submit' }).click();
+  await expect(ui.getByText('Consumer group offsets have been reset')).toBeVisible();
+  await sh(page, 'ssh ubuntu@wh1 sudo systemctl start warehouse');
+  await sh(page, 'sleep 900');
+  await solved(page);
+});

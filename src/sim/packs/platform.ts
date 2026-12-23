@@ -3,6 +3,8 @@ import { registerPack } from '../registry';
 import { vault } from '../vault/cli';
 import '../pg/server';
 import '../kafka/install';
+import '../kafka/traffic';
+import { wireKafkaUi } from '../kafka/ui/web';
 import { kafkaCommands } from '../kafka/cli';
 import '../redis/lifecycle';
 import { redisCli, redisServer } from '../redis/cli';
@@ -18,3 +20,4 @@ registerPack('platform', [vault, psql, pgDump, pgRestore, createdb, dropdb, crea
 registerHttpProvider(vaultProvider, 5);
 wireVaultWeb();
 wirePgadminWeb();
+wireKafkaUi();

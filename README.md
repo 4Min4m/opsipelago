@@ -47,14 +47,14 @@ Counted from the content when the README is generated (`npm run readme`), never 
 |---|---|
 | Career paths | 9 |
 | Lessons (one shared library) | 107 |
-| Hands-on missions | 348 |
+| Hands-on missions | 352 |
 | Boss fights (a broken system, no hints) | 86 |
 | Knowledge checks | 117 |
 | Capstone projects | 8 |
 | Practice exams | 9 |
 | Exam simulators | 6 |
 | Simulated commands | 255 |
-| Simulated web consoles | 11 |
+| Simulated web consoles | 12 |
 <!-- /generated:numbers -->
 
 Paths share one library of lessons, so a lesson can belong to more than one path:
@@ -74,7 +74,7 @@ Paths share one library of lessons, so a lesson can belong to more than one path
 Every console is labelled as a simulation:
 
 <!-- generated:consoles -->
-- In the Browser: Metrics Console (simulated Prometheus), Alert Routing Console (simulated Alertmanager), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Automation Server Console (simulated Jenkins), Database Console (simulated pgAdmin 4), Experiment Tracking Console (simulated MLflow).
+- In the Browser: Metrics Console (simulated Prometheus), Alert Routing Console (simulated Alertmanager), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Automation Server Console (simulated Jenkins), Database Console (simulated pgAdmin 4), Event Streaming Console (simulated Kafka UI), Experiment Tracking Console (simulated MLflow).
 - Beside the terminal: Containers Console (simulated Docker), Cluster Console (simulated Kubernetes), Cloud Network Console (simulated AWS), Chart Console (simulated Prometheus queries).
 <!-- /generated:consoles -->
 

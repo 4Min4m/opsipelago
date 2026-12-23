@@ -7,6 +7,7 @@ import { alive } from '../sim/pgadmin/conn';
 import { DEFAULT_PREFS } from '../sim/pgadmin/types';
 import { describeRedis, evaluateRedis, RedisCheck } from './redisChecks';
 import { applyRetention, brokerUp, endOffset, isr, leader } from '../sim/kafka/cluster';
+import { advance, membersOf, skippedCount } from '../sim/kafka/traffic';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
 import type { Check } from './types';
@@ -108,6 +109,7 @@ type KafkaCheck = Extract<PlatformCheck, { type: 'kafkaTopic' | 'kafkaGroup' | '
 function evaluateKafka(check: KafkaCheck, state: SimState): boolean {
   const c = state.kafka?.clusters[0];
   if (!c) return false;
+  advance(state);
   switch (check.type) {
     case 'kafkaHealthy':
       return c.brokers.every((b) => brokerUp(state, b)) && Object.values(c.topics).every((t) => t.partitions.every((p) => leader(state, c, p) !== null && isr(state, c, p).length === p.replicas.length));
@@ -115,6 +117,7 @@ function evaluateKafka(check: KafkaCheck, state: SimState): boolean {
       const t = c.topics[check.topic];
       if (!t) return false;
       if (check.partitions !== undefined && t.partitions.length !== check.partitions) return false;
+      if (check.minPartitions !== undefined && t.partitions.length < check.minPartitions) return false;
       if (check.replication !== undefined && t.partitions.some((p) => p.replicas.length !== check.replication)) return false;
       return Object.entries(check.config ?? {}).every(([k, v]) => t.config[k] === v);
     }
@@ -130,6 +133,8 @@ function evaluateKafka(check: KafkaCheck, state: SimState): boolean {
       const offsets = c.groups[check.group]?.[check.topic];
       if (!t || !offsets) return false;
       const lag = t.partitions.reduce((sum, p, i) => sum + endOffset(p) - (offsets[i] ?? 0), 0);
+      if (check.members !== undefined && membersOf(state, c, check.group).filter((m) => m.topic === check.topic && m.partitions.length).length < check.members) return false;
+      if (check.maxSkipped !== undefined && skippedCount(c, check.group, check.topic) > check.maxSkipped) return false;
       if (check.lag !== undefined && lag !== check.lag) return false;
       if (check.minLag !== undefined && lag < check.minLag) return false;
       return check.maxLag === undefined || lag <= check.maxLag;
@@ -146,11 +151,17 @@ export function describePlatform(check: PlatformCheck): string {
     case 'kafkaHealthy':
       return 'every Kafka broker should be up with all partitions fully replicated';
     case 'kafkaTopic':
-      return `topic \`${check.topic}\` should exist${check.partitions ? ` with ${check.partitions} partitions` : ''}${check.replication ? `, replication factor ${check.replication}` : ''}`;
+      return `topic \`${check.topic}\` should exist${check.partitions ? ` with ${check.partitions} partitions` : check.minPartitions ? ` with at least ${check.minPartitions} partitions` : ''}${check.replication ? `, replication factor ${check.replication}` : ''}`;
     case 'kafkaMessages':
       return `topic \`${check.topic}\` should hold ${check.min ?? 1}+ records${check.contains ? ` (one containing "${check.contains}")` : ''}`;
-    case 'kafkaGroup':
-      return `consumer group \`${check.group}\` on \`${check.topic}\` should have lag ${check.lag ?? `${check.minLag ?? 0}..${check.maxLag ?? '∞'}`}`;
+    case 'kafkaGroup': {
+      const want = [
+        check.members !== undefined ? `at least ${check.members} working consumer${check.members === 1 ? '' : 's'}` : '',
+        check.lag !== undefined || check.minLag !== undefined || check.maxLag !== undefined ? `lag ${check.lag ?? `${check.minLag ?? 0}..${check.maxLag ?? '∞'}`}` : '',
+        check.maxSkipped !== undefined ? `no more than ${check.maxSkipped} record${check.maxSkipped === 1 ? '' : 's'} skipped` : '',
+      ].filter(Boolean);
+      return `consumer group \`${check.group}\` on \`${check.topic}\` should have ${want.join(', ') || 'committed offsets'}`;
+    }
     case 'vaultStatus':
       return `Vault at ${check.server} should be ${check.sealed === false ? 'unsealed' : check.sealed ? 'sealed' : check.initialized ? (check.shares ? `initialized with ${check.threshold ?? '?'} of ${check.shares} key shares` : 'initialized') : 'in the right state'}`;
     case 'vaultSecret':
