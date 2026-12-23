@@ -1365,9 +1365,22 @@ rest down. Sizes and **Ask first** as above.
   `git-basics` and one on `git-remotes` (a pushed branch reviewed as a pull request: the first lesson's loop by hand);
   Month 1's reading adds Pro Git and its track text names Git. `archipelago.test.ts` checks the Junior path is Base
   Camp plus the Git lessons and that none of them became a Base Camp lesson; `guide.test.ts` keeps the order.
-- [ ] **190 · "The slow database" capstone** (CONTENT_ROADMAP 1.3, still open): a DBRE project on one machine across
+- [x] **190 · "The slow database" capstone** (CONTENT_ROADMAP 1.3, still open): a DBRE project on one machine across
   stages: find the slow query with `pg_stat_activity` and `EXPLAIN ANALYZE`, an index built `CONCURRENTLY`, a lock queue
   behind a migration, a standby that fell behind, a postmortem. On DBRE, borrowed by SRE. M.
+  **Done:** project `slow-database` (`src/content/dbre/capstones/slow-database.yaml`), in the DBRE "Start here" after
+  `pgadmin-ui` and in SRE's after `incident-week`. One day on a primary `db1` and its standby `db2`: *09:00* the
+  statement six web connections share, its `EXPLAIN ANALYZE` saved as evidence; *09:40* an index on `customer_id` built
+  `CONCURRENTLY` (checked in db1's log) and the new plan; *14:00* a migration and the checkouts queued behind an export
+  left idle in transaction, then `idle_in_transaction_session_timeout` and a `lock_timeout` in the migration file;
+  *16:00* the standby "streaming" but paused since last night's export, so without the new orders or the index: resume,
+  and a `replica-lag` script for monitoring; *17:00* the postmortem. No dead ends: a plain index can be rebuilt, an
+  ended migration run by hand, a promoted standby rebuilt (tested). Engine: a capstone stage may carry `postgres` (as
+  `initialState.postgres`: SQL and client sessions that appear when the stage starts). Simulator: `log_statement`
+  (`ddl`/`mod`/`all`) writes statements to the server log, and `pg_wal_replay_pause()` logs "recovery has paused" with
+  its hint. All five stages played in a browser at phone and desktop width, both themes; e2e `pgadmin.e2e.ts` (the lock
+  queue, before and after a reload). The similarity check (17 of 17 sources) flags nothing; its report and the accuracy
+  report are left for the merge.
 - [ ] **191 · Redis** (CONTENT_ROADMAP 2.5): a small server in `sim/redis/` like `pg/` (`redis-server` with
   `redis.conf` at start, `redis-cli`: strings, TTLs, lists, hashes, `INFO`, `CONFIG`, RDB/AOF persistence, `maxmemory`
   and eviction policies, a replica); lesson `redis` (cache with TTLs, a full cache evicting the wrong keys, persistence

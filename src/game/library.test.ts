@@ -71,7 +71,8 @@ describe('lesson library', () => {
 
   it('roadmaps borrow capstones, exams and exam simulators that exist', () => {
     for (const r of ROADMAPS) expect(roadmapExtrasProblems(r, { capstones, exams: EXAMS, examSims }), r.id).toEqual([]);
-    expect(capstonesOf('sre').map((c) => c.id)).toEqual(['incident-week', 'build-a-server', 'kube-platform']);
+    expect(capstonesOf('sre').map((c) => c.id)).toEqual(['incident-week', 'build-a-server', 'kube-platform', 'slow-database']);
+    expect(capstonesOf('dbre').map((c) => c.id)).toEqual(['slow-database', 'build-a-server', 'three-tier']);
     expect(examsOf('sre').map((e) => e.id)).toEqual(['sre-practice', 'observability', 'lfcs', 'cka']);
     expect(examSimsOf('sre').map((e) => e.id)).toEqual(['cka-sim']);
     expect(capstonesOf('platform').map((c) => c.id)).toEqual(['kube-platform', 'ship-the-shop']);

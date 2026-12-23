@@ -16,7 +16,7 @@ import type { Session } from './engine';
 import { fmtInterval, sqlFunctions, sqlFunctionTypes, stamp } from './expr';
 import { connOpts } from './psql';
 import { systemRelations } from './select';
-import { AUTO_CONF, AUTO_HEADER, beforeConnect, clusterOf, connect, DATA, pgReloadHooks, pgStartHooks, running } from './server';
+import { AUTO_CONF, AUTO_HEADER, beforeConnect, clusterOf, connect, DATA, journal, pgReloadHooks, pgStartHooks, running } from './server';
 import { SqlError } from './sql';
 import { fmtLsn, LSN0, parseLsn, walHooks } from './txn';
 import type { PgCluster, StandbyState, Value } from './types';
@@ -29,12 +29,6 @@ export function parseConninfo(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const m of text.matchAll(/(\w+)\s*=\s*('((?:[^'\\]|\\.)*)'|\S+)/g)) out[m[1]] = m[3] !== undefined ? m[3].replace(/\\(.)/g, '$1') : m[2];
   return out;
-}
-
-function journal(m: SimState, lines: string[], priority = 6): void {
-  if (!m.systemd) return;
-  const pid = m.processes.find((p) => /postgres/.test(p.command) && p.ports?.length)?.pid ?? 1;
-  for (const message of lines) m.systemd.journal.push({ time: m.clock, ident: 'postgres', pid, unit: 'postgresql.service', message, priority });
 }
 
 const clone = <T>(x: T): T => structuredClone(x);
@@ -271,6 +265,7 @@ sqlFunctions.pg_wal_replay_pause = (s) => {
   if (!sb.paused) {
     sb.paused = true;
     sb.pausedAt = s.now;
+    if (s.machine) journal(s.machine, ['LOG:  recovery has paused', 'HINT:  Execute pg_wal_replay_resume() to continue.']);
   }
   return '';
 };

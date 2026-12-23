@@ -63,3 +63,46 @@ test('pgAdmin: a Query Tool with auto-commit off holds a lock until the Dashboar
   // Rolled back with the session: no column.
   expect(await capture(page, `ssh ubuntu@db1 "sudo -u postgres psql -d shop -c '\\\\d customers'"`)).not.toContain('vip');
 });
+
+test('The slow database: the lock queue is there when its stage starts, and after a reload @phone', async ({ page }) => {
+  const db1 = (sql: string) => `ssh ubuntu@db1 "sudo -u postgres psql -d shop -c \\"${sql}\\""`;
+  const query = "EXPLAIN ANALYZE SELECT id, status, total FROM orders WHERE customer_id = 1042 AND status = 'open' ORDER BY id DESC";
+  const next = async () => {
+    // On a phone the finished stage brings the Task tab back by itself.
+    await expect(page.getByRole('heading', { name: /Stage complete/ })).toBeVisible();
+    await page.getByRole('button', { name: /Next stage/ }).click();
+  };
+  await page.goto('/projects/slow-database');
+  await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
+  await sh(page, `${db1(query)} > ~/incident/before.txt`);
+  await next();
+  await sh(page, db1('CREATE INDEX CONCURRENTLY ON orders (customer_id)'));
+  await sh(page, `${db1(query)} > ~/incident/after.txt`);
+  await next();
+  await expect(page.getByRole('heading', { name: '14:00: the release that hangs' })).toBeAttached();
+  const waiting = `${db1("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")} | sed -n 3p`;
+  expect(await capture(page, waiting)).toBe('4');
+  // The machine is saved shortly after the last command: reload once the third stage is in the save.
+  const savedStage = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((resolve, reject) => {
+          const req = indexedDB.open('opsipelago');
+          req.onerror = () => reject(req.error);
+          req.onsuccess = () => {
+            const get = req.result.transaction('capstones').objectStore('capstones').get('slow-database');
+            get.onerror = () => reject(get.error);
+            get.onsuccess = () => {
+              req.result.close();
+              resolve((get.result as { stage: number } | undefined)?.stage ?? -1);
+            };
+          };
+        }),
+    );
+  await expect.poll(savedStage).toBe(2);
+  await page.reload();
+  await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
+  expect(await capture(page, waiting)).toBe('4');
+  await sh(page, db1("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'order-export'"));
+  expect(await capture(page, waiting)).toBe('0');
+});

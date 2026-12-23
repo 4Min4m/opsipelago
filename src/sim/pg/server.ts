@@ -216,6 +216,13 @@ export function clusterOf(m: SimState): PgCluster {
   return m.pg;
 }
 
+/** Lines in the server log (the journal, under postgresql.service). */
+export function journal(m: SimState, lines: string[], priority = 6): void {
+  if (!m.systemd) return;
+  const pid = m.processes.find((p) => /postgres/.test(p.command) && p.ports?.length)?.pid ?? 1;
+  for (const message of lines) m.systemd.journal.push({ time: m.clock, ident: 'postgres', pid, unit: 'postgresql.service', message, priority });
+}
+
 /** Whether the postgres server process is running on the machine. */
 export function running(m: SimState): boolean {
   return m.processes.some((p) => /postgres/.test(p.command) && p.ports?.length);

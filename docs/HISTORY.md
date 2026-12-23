@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **New project: The slow database**: one bad day on a PostgreSQL primary and its standby, in
+  five stages. Catch the query that keeps the server busy and prove it with its plan, build the index while orders keep
+  coming in, untangle a migration stuck in the lock queue, find out why the standby says "streaming" but shows last
+  night's data, and write the postmortem. On the Database Reliability and SRE paths.
+- **2026-12-23** · **PostgreSQL's log says more**: with `log_statement = ddl` (or `mod`, `all`) the simulated server logs
+  the statements it runs, and a standby logs when its replay is paused.
 - **2026-12-23** · [post] **Git on the Junior path**: the Junior / Career changer path now teaches Git in Month 1, right
   after the shell (basics, branching, remotes), and its Start here explains how a pushed branch becomes a pull request
   your team reviews. 25 lessons now.

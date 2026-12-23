@@ -1,9 +1,9 @@
 /** `psql`: connect (flags, PG* variables, URIs, ~/.pgpass), run -c / -f / stdin scripts, meta-commands. */
 import type { CommandContext, CommandDef } from '../shell/types';
 import { PG_VERSION } from './server';
-import { copyIn, execute, Result, Session } from './engine';
+import { copyIn, execute, Result, Session, showSetting } from './engine';
 import { Grid, render } from './format';
-import { connect, Connected, reloadCluster } from './server';
+import { connect, Connected, journal, reloadCluster } from './server';
 import { attach, detach, statementEnd, statementStart } from './locks';
 import { parse, splitStatements, SqlError, type Stmt } from './sql';
 import { endTransaction } from './txn';
@@ -95,12 +95,23 @@ export function closeSessions(): void {
   for (const s of openSessions.splice(0)) detach(s);
 }
 
+/** log_statement = ddl | mod | all: the statement goes to the server log (the journal here) before it runs. */
+function logStatement(s: Session, sql: string): void {
+  const level = showSetting(s, 'log_statement');
+  const word = /^\s*(\w+)/.exec(sql)?.[1].toLowerCase() ?? '';
+  const ddl = /^(create|alter|drop|grant|revoke|comment)$/.test(word);
+  const mod = ddl || /^(insert|update|delete|truncate|copy)$/.test(word);
+  if (!s.machine || !(level === 'all' || (level === 'mod' && mod) || (level === 'ddl' && ddl))) return;
+  journal(s.machine, [`${s.role.name}@${s.db.name} LOG:  statement: ${sql}`]);
+}
+
 /** One statement as a client runs it: pg_stat_activity shows it, its locks end with the transaction. */
 export function runStatement(s: Session, sql: string, stmt: Stmt): Result {
   if (s.aborted && !(stmt.kind === 'txn' && stmt.tag !== 'BEGIN' && stmt.tag !== 'START TRANSACTION')) {
     throw new SqlError('current transaction is aborted, commands ignored until end of transaction block');
   }
   statementStart(s, sql.trim());
+  logStatement(s, sql.trim());
   let failed = true;
   try {
     const r = execute(s, stmt);

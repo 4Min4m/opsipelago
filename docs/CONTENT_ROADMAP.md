@@ -8,12 +8,12 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 106 lessons in one library across 9 roadmaps (DevOps 76, SRE 33, Platform 41, Cloud 27, Linux 21, DevSecOps 34, Database Reliability 38, ML 15,
-Junior 25); 339 hands-on missions, 85 boss fights, 116 knowledge checks; 7 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
+Junior 25); 339 hands-on missions, 85 boss fights, 116 knowledge checks; 8 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
 style and Cloud operations, AWS-style); 11 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, Jenkins, MLflow, pgAdmin). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
 Known thin spots (from Checkpoints 7–12): the ML roadmap (4 of 15 lessons are theory only since step 176), placeholder theory in
-DevOps lessons 50–53 (needs the owner's notes), no SRE capstone, no exam simulator for the Linux, Cloud or Terraform
+DevOps lessons 50–53 (needs the owner's notes), ~~no SRE capstone~~ (✅ steps 181 and 190), no exam simulator for the Linux, Cloud or Terraform
 paths, AWS only (no Azure/GCP),
 Learn prose never reviewed.
 
@@ -23,7 +23,7 @@ Learn prose never reviewed.
 |---|---|---|---|---|
 | 1.1 | ✅ **DevSecOps / Security Engineer** (step 167, the roadmap `devsecops`) | workload security, runtime & supply chain (trivy, cosign, SBOM), Falco, Vault + `vault-ui`, gitleaks, ufw/sshd, IAM least privilege, network policies, RBAC | 2 own lessons: *policy as code* (✅ step 166, `policy-as-code`, Kyverno) and *security in CI* (✅ step 167, `security-in-ci`: secret scanning as a required check, signing in the pipeline, `verifyImages` at admission; the "breach week" boss) | M — best reuse of all |
 | 1.2 | ✅ **Linux System Administrator** (LFCS-style; step 163, the roadmap; its exam simulator step 174) | every Linux, networking, storage/LVM, systemd, cron, users, nginx, DNS, firewall lesson + the build-a-server capstone + LFCS practice exam | ✅ an LFCS-style **exam simulator** (3.2, step 174) | S |
-| 1.3 | ✅ **Database Reliability Engineer** (step 179, the roadmap `dbre`, island Database Isle; its capstone "the slow database" is still open) | PostgreSQL, Kafka, RDS, backups, storage, observability, on-call | 2 lessons: *Postgres replication & failover* (a replica on a second machine), *migrations without downtime*; a capstone "the slow database" | M |
+| 1.3 | ✅ **Database Reliability Engineer** (step 179, the roadmap `dbre`, island Database Isle; its capstone `slow-database` step 190, also on SRE) | PostgreSQL, Kafka, RDS, backups, storage, observability, on-call | 2 lessons: *Postgres replication & failover* (a replica on a second machine), *migrations without downtime*; a capstone "the slow database" | M |
 | 1.4 | ✅ **Junior / career changer** ("first 90 days"; step 187: roadmap `junior`, Base Camp's lessons in a gentler order + `first-job`, also on every infrastructure path; no island of its own, Base Camp is its island) | Base Camp lessons in a gentler order + theory lessons | 1 orientation lesson (how teams ship software, tickets, on-call etiquette), quiz-heavy | S |
 | 1.5 | **ML Engineer, part 2 (MLOps)** ✅ (step 176: notebook missions for NumPy, pandas, statistics, scikit-learn models, evaluation and feature engineering; step 177: the MLOps capstone `mlops`, with a real Prometheus scrape of the model server) | existing 4 hands-on ML lessons, MLflow, DVC, docker, kube, monitoring | notebook missions for the 10 theory lessons; an MLOps capstone (train → register → serve → drift alarm) | L |
 
@@ -199,7 +199,7 @@ that.
 
 ## Parked (2026-12-22)
 
-Since 2026-12-23, steps 188–197 in `prelaunch/PLAN.md` plan 1.3's capstone, 2.5, 2.6, 2.7, 4.4, 4.5, "Cloud part 3"
+Since 2026-12-23, steps 188–197 in `prelaunch/PLAN.md` plan 1.3's capstone (✅ step 190), 2.5, 2.6, 2.7, 4.4, 4.5, "Cloud part 3"
 and the §6 maintenance pass; the rest below stays parked.
 
 Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learners ask for it (GoatCounter page views,

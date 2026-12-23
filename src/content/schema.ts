@@ -464,6 +464,7 @@ export function assertCapstone(data: unknown, source: string, roadmap: RoadmapId
       if (!Array.isArray(st.hints) || !st.hints.every(isStr)) p.add(where, "'hints' must be a list of strings (use [] for none)");
       if (typeof st.xp !== 'number' || st.xp <= 0) p.add(where, "'xp' must be a positive number");
       if (st.setup !== undefined && (!Array.isArray(st.setup) || !st.setup.every(isStr))) p.add(where, "'setup' must be a list of command lines");
+      if (st.postgres !== undefined && (!Array.isArray(st.postgres) || !st.postgres.every((x) => isObj(x) && isStr(x.host) && typeof x.sql === 'string'))) p.add(where, "'postgres' must be a list of { host, db?, sql, sessions? }");
       if (!Array.isArray(st.solution) || !st.solution.length || !st.solution.every((l) => typeof l === 'string')) p.add(where, "missing 'solution' (reference command lines)");
       const v = st.validator;
       if (!isObj(v) || !Array.isArray(v.checks) || !v.checks.length) p.add(where, 'validator needs at least one check');
