@@ -9,7 +9,7 @@ Change history and step-by-step history: `docs/HISTORY.md` (the README's "Status
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
-## Checkpoint 19 — 2026-12-23, after step 206 (branch `claude/charming-franklin-qtu2jp`, steps 198–206)
+## Checkpoint 19 — 2026-12-23, after step 207 (branch `claude/charming-franklin-qtu2jp`, steps 198–207)
 
 The growth plan before launch, finished two weeks before the feature freeze (2027-01-07). Steps in `docs/prelaunch/PLAN.md`
 ("Growth plan"); what a learner sees in `docs/HISTORY.md`.
@@ -41,8 +41,9 @@ and the About text on GitHub, and Discussions switched on (`COMMUNITY_OPEN` foll
 
 ### 4. Direction
 
-1. **Next:** merge this branch; then, from the freeze to the launch (2027-01-12), only fixes, the media recapture, the
-   design document for optional profiles and the outline of the AI sprint.
+1. **Next:** merge this branch; then, from the freeze to the launch (2027-01-12), only fixes and the media recapture. The
+   two papers are written (207): `prelaunch/profiles-design.md`, waiting for the owner's review, and the outline of the AI
+   sprint in `CONTENT_ROADMAP.md` §10.
 2. **After launch:** the AI sprint, then the open rows of `docs/CONTENT_ROADMAP.md`, ordered by what learners ask for.
 
 ## Checkpoint 18 — 2026-12-23, after step 196 (branch `claude/charming-franklin-qtu2jp`, steps 195–196)

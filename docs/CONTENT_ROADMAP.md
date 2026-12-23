@@ -235,21 +235,21 @@ week" capstone, 3.4, 4.2, 2.4, 3.5, 3.3, 1.4. The list below is the order of 202
 
 ## 8. Backlog from the launch-planning list (2026-12-23)
 
-Steps 198–206 in [prelaunch/PLAN.md](prelaunch/PLAN.md) hold what is built before launch. The rest:
+Steps 198–207 in [prelaunch/PLAN.md](prelaunch/PLAN.md) hold what is built before launch. The rest:
 
 | Item | Phase | Size | Depends on |
 |---|---|---|---|
 | B.3 Missions by pull request: a documented mission format, a contributor guide, a validation command, a review checklist (accuracy, honesty wording, similarity) | After launch | M | — |
-| C.1 Optional profiles: the design document (principles, phases, hosting options with cost at 1k/10k/100k users, GDPR, migration by the export format) | Design before launch, 7–12 January | M | — |
+| ✅ C.1 Optional profiles: the design document, [prelaunch/profiles-design.md](prelaunch/profiles-design.md) | Written, step 207; waits for the owner's review | M | — |
 | C.2 Profiles, phase 1: sign-in and sync, export and delete | After launch, once the design is approved | L | C.1; changes the "no backend" promise |
 | C.3 Profiles, phases 2–4: public profile page ("recorded by Opsipelago", never a certification), community, aggregate owner metrics | After launch | L | C.2, B.3 |
 | ✅ D.1 Persian: assessment of strings, right-to-left layout and fonts (§9) | Done, step 201 | S | — |
 | D.2 Persian: i18n framework, RTL layout, UI, lesson text, honesty and legal texts; language switch stored locally | After launch | L | D.1 |
 | E.1 Every lesson shows the tool version it follows and when it was last reviewed | After launch, ongoing | M | — |
 | E.2 A review list per tool release, fed by "Report a mistake" issues; similarity check on every changed lesson | Ongoing | S | E.1 |
-| ML: concepts, neural networks, serving and LLM basics made hands-on | After launch (AI sprint) | M–L | — |
-| AI Engineer path: a scripted model API, retrieval on PostgreSQL, evaluations, tracing in Tempo, cost, prompt injection | After launch (AI sprint) | L | — |
-| Forward Deployed Engineer path: mostly borrowed lessons + the capstone "First week at the customer" | After launch (AI sprint) | M | AI Engineer path |
+| ML: concepts, neural networks, serving and LLM basics made hands-on | After launch (AI sprint, §10) | M–L | — |
+| AI Engineer path: a scripted model API, retrieval on PostgreSQL, evaluations, tracing in Tempo, cost, prompt injection | After launch (AI sprint, §10) | L | — |
+| Forward Deployed Engineer path: mostly borrowed lessons + the capstone "First week at the customer" | After launch (AI sprint, §10) | M | AI Engineer path |
 | Cloud exam tasks and an interview on domains, certificates and keys | After launch | S–M | step 203 |
 | A person's review of the Learn text | When content stops growing | M | — |
 
@@ -288,3 +288,83 @@ review (M), prerendered `/fa` pages (S–M), the remaining lessons (L).
 
 **For the owner to decide:** who reviews the Persian text; whether technical terms stay English (recommended: yes, with
 a Persian explanation at first use); whether the legal pages are translated, or stay English with a Persian summary.
+
+## 10. The AI sprint after launch (outline, step 207, 2026-12-23)
+
+**Goal:** the ML path fully hands-on, then two new careers: **AI Engineer** and **Forward Deployed Engineer** (FDE).
+Three blocks, each useful on its own, so the sprint can stop after any of them.
+
+**Honesty first.** No model runs in the browser and no AI service is called. Replies of the simulated model are
+written by us, and every screen says "scripted replies". What learners practise is the engineering around a model:
+requests, limits, cost, retrieval, evaluation, tracing, security. Retrieval, scores and metrics are really computed.
+
+### Block 1: the ML path without theory-only lessons (M)
+
+| Lesson (branch) | Missions | Built with |
+|---|---|---|
+| `ml-concepts` How machine learning works | a baseline to beat; a leak that makes the score too good; overfitting seen in two curves | notebooks, scikit-learn |
+| `neural-networks` | one neuron by hand in NumPy; a learning rate too high; a small network that stops early | NumPy, scikit-learn's `MLPClassifier`. PyTorch is not in the browser Python, and the lesson says so |
+| `model-serving` | a model in a container; a new version for 10 % of the traffic; a rollback on its metrics | the model server, Docker and Kubernetes simulators, plus a boss |
+| `llm-basics` | counting tokens; a prompt that returns valid JSON; low and high temperature | the scripted model (block 2, item 1), so it comes last |
+
+### Block 2: AI Engineer (L)
+
+**Three things to build first**
+
+1. **A scripted model server** (M). Proposal: simulate **vLLM**, an open-source server with the widely used
+   OpenAI-compatible API, and its Prometheus metrics. It fits this app better than imitating a paid service: it is started,
+   scraped, scaled and broken like any other server here. Token counts, limits, latency and errors follow rules; replies
+   come from the mission's script. A question outside the script says it is not scripted.
+2. **A bridge from the notebooks** to the simulated network (S–M), so real Python code can call that server and PostgreSQL.
+3. **`pgvector` in the PostgreSQL simulator** (M): the `vector` type, distance operators, an HNSW index in `EXPLAIN`.
+   Embeddings are real numbers from a small classical method, labelled as such.
+
+**Lessons** (each 3–5 missions, a knowledge check, a boss)
+
+| # | Lesson | Practises |
+|---|---|---|
+| 1 | Calling a model | messages, tokens, streaming, timeouts, retries on 429, cost per request |
+| 2 | Structured output and tools | JSON schemas, validation, a tool loop with a stop, a refused tool |
+| 3 | Search by meaning | chunks, embeddings, pgvector, wrong answers caused by wrong chunks |
+| 4 | Evaluation | a test set, scoring, a prompt change that lowers the score stopped in CI |
+| 5 | Tracing and cost | one answer followed through Tempo, cost per team in Grafana, an alert on it |
+| 6 | Serving an open model | vLLM on Kubernetes, GPU requests, queue metrics, scaling |
+| 7 | Security | prompt injection from a document, least-privilege tools, leaked keys, personal data in logs |
+
+**Borrowed:** `ml-python-basics`, shell, Git, Docker, the first Kubernetes lessons, `database-ops`, `ci-github-actions`,
+`observability`, `sre-tracing`, `security`, `secrets-vault`, and `llm-basics` and `model-serving` from block 1. **Extras:** the capstone *The support
+assistant* (from a prototype to a traced, evaluated service that survives an injection), three practice interviews,
+its "Start here".
+
+### Block 3: Forward Deployed Engineer (M)
+
+An FDE makes a product work at a customer's site: part engineer, part consultant. Mostly borrowed lessons (Linux,
+networking, Docker, Kubernetes, PostgreSQL, AWS, Terraform, tracing, AI Engineer 1–4) and two new ones:
+
+- **Working at the customer** (theory + knowledge checks, like `first-job`): finding the real problem, scoping,
+  saying no, access rules, handing over.
+- **Somebody else's systems:** a poorly documented API explored with `curl` and `jq`, a dirty export loaded into PostgreSQL, a proxy
+  and a private certificate in the way, plus a boss.
+
+**Capstone *First week at the customer*:** a locked-down server, their data, a small assistant on top, a demo that breaks,
+the handover note. Three practice interviews.
+
+### Order, size and limits
+
+| Order | Work | Size | Depends on |
+|---|---|---|---|
+| 1 | Block 1 without `llm-basics` | M | — |
+| 2 | Scripted model server; `llm-basics` hands-on | M | — |
+| 3 | Notebook bridge, `pgvector` | M | 2 |
+| 4 | AI Engineer lessons 1–4 | L | 3 |
+| 5 | AI Engineer lessons 5–7, capstone, interviews; the path opens | L | 4 |
+| 6 | FDE | M | 5 |
+
+- **Map:** the eight places around Base Camp are taken, so two more islands need a new layout and two colours.
+- **First load:** 279 of 300 kB; measured after each path, reported above 2 kB.
+- **Weight:** the notebooks' Python is about 30 MB on first use. AI lessons use it only where real Python is the point.
+- **Facts that age fast:** tool versions are pinned as in every lesson; no model names or prices of real services.
+
+**For the owner to decide before it starts:** (1) vLLM as the simulated server (recommended), or a neutral invented API;
+(2) both new paths, or AI Engineer first and FDE once people use it (recommended); (3) whether the sprint goes before
+Persian. Recommended: whichever the launch's visitors ask for, AI if there is no clear answer.

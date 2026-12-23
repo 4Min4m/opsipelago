@@ -1476,7 +1476,7 @@ rest down. Sizes and **Ask first** as above.
 Recommended order: as numbered. 188 first, because every later step adds to the first load; 189–190 finish the two
 newest paths; 191–195 are new simulators by job relevance; 196–197 whenever convenient (197 waits for the notes).
 
-## Growth plan, steps 198–206 (approved 2026-12-23)
+## Growth plan, steps 198–207 (approved 2026-12-23)
 
 From the owner's launch-planning list (items A–H) and the direction "smaller first download, bugs, then grow". Launch:
 Tuesday 2027-01-12; **feature freeze: end of 2027-01-07** (after it only bug fixes, wording and media). Launch-day work
@@ -1544,11 +1544,15 @@ stays parked until then. If time runs short, 206 moves after the launch first, t
   this working") already held; such requirements now count once the rest of the task is done, as in the exam simulators
   (`creditedChecks` in `examScore.ts`, shared by both; `MissionSession.heldAtStart`). `/exams/<id>` opens on any active path. Checkpoint 19. S–M.
 
-**2027-01-07 to 12 (paper and media only):** screenshots, GIFs and vertical recordings (H), the design document for
-optional profiles (C; nothing built before the owner reviews it), the outline of the AI sprint.
+- [x] **207 · Two papers before the launch** (2026-12-23; list C): the design for optional profiles (`profiles-design.md`:
+  phases, four hosting options with cost at 1k/10k/100k learners, GDPR, migration, seven decisions; nothing is built before the
+  owner has reviewed it) and the outline of the AI sprint (`docs/CONTENT_ROADMAP.md` §10). No change to the app. M.
+
+**2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
+`CATALOG.md` regenerated on 7 January.
 
 **After launch:** the AI sprint (the four theory-only ML lessons made hands-on; an AI Engineer path with a scripted,
-labelled model API; then a Forward Deployed Engineer path that borrows from it), and the backlog in
+labelled model API; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
 `docs/CONTENT_ROADMAP.md` §8.
 
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in
