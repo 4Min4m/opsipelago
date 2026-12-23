@@ -99,3 +99,25 @@ export function oldNameProblems(files: { path: string; text: string }[]): string
   }
   return out;
 }
+
+export interface ContentTotals {
+  lessons: number;
+  hands: number;
+  bosses: number;
+  checks: number;
+  /** Lessons per roadmap title, as CONTENT_ROADMAP.md writes them. */
+  perPath: Record<string, number>;
+}
+
+/** The totals written by hand in CLAUDE.md and CONTENT_ROADMAP.md (step 198): each one that no longer matches the content. */
+export function totalsProblems(claude: string, roadmap: string, t: ContentTotals): string[] {
+  const out: string[] = [];
+  const want = (file: string, text: string, phrase: string) => {
+    if (!text.replace(/\s+/g, ' ').includes(phrase)) out.push(`${file}: expected "${phrase}" (the content changed: update the totals).`);
+  };
+  want('CLAUDE.md', claude, `${t.hands} guided/free missions, ${t.bosses} boss fights, ${t.checks} knowledge checks`);
+  want('CONTENT_ROADMAP.md', roadmap, `${t.lessons} lessons in one library across ${Object.keys(t.perPath).length} roadmaps`);
+  want('CONTENT_ROADMAP.md', roadmap, `${t.hands} hands-on missions, ${t.bosses} boss fights, ${t.checks} knowledge checks`);
+  for (const [name, n] of Object.entries(t.perPath)) want('CONTENT_ROADMAP.md', roadmap, `${name} ${n}`);
+  return out;
+}

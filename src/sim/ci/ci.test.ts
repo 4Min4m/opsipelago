@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { resolveAction } from './actions';
 import { buildInitialState } from '../../game/initialState';
 import type { InitialStateSpec } from '../../game/types';
 import { createShell } from '../index';
@@ -43,7 +44,16 @@ function world(url: string, files: Record<string, string>, extra: InitialStateSp
 }
 
 const WF = (body: string) => `name: CI\non:\n  push:\n    branches: [main]\njobs:\n${body}`;
-const TEST_JOB = `  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm ci\n      - run: npm test\n`;
+const TEST_JOB = `  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - run: npm ci\n      - run: npm test\n`;
+
+describe('action versions', () => {
+  it('knows the current releases and is honest about newer ones', () => {
+    expect(resolveAction('actions/checkout@v6')).toHaveProperty('impl');
+    expect(resolveAction('actions/checkout@v4')).toHaveProperty('impl');
+    expect(resolveAction('actions/checkout@v99')).toEqual({ error: 'opsipelago: actions/checkout@v99 is newer than the versions simulated here; use actions/checkout@v6' });
+    expect(resolveAction('actions/checkout@v1')).toEqual({ error: 'Unable to resolve action `actions/checkout@v1`, unable to find version `v1`' });
+  });
+});
 
 describe('expressions', () => {
   const ctx = { contexts: { github: { ref: 'refs/heads/main', event_name: 'push' }, env: { N: '3' }, matrix: { os: 'linux' }, needs: { a: { result: 'success', outputs: { v: '1.2' } } } }, status: { success: true, failure: false, cancelled: false } };
@@ -150,8 +160,8 @@ jobs:
     const wf = WF(`  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
@@ -187,14 +197,14 @@ jobs:
     const wf = WF(`  publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: npm ci && npm run build
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: \${{ github.actor }}
           password: \${{ secrets.REGISTRY_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           push: true
           tags: ghcr.io/acme/shop:\${{ github.sha }}

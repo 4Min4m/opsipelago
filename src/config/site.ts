@@ -10,7 +10,7 @@
  */
 
 export const APP_NAME = 'Opsipelago';
-export const APP_TAGLINE = 'Learn DevOps, SRE, platform and ML engineering by doing, in a simulated terminal.';
+export const APP_TAGLINE = 'Learn DevOps and more by doing, in a simulated terminal.';
 
 /** Used when `VITE_SITE_URL` is not set (a local build): never a public address. */
 export const FALLBACK_SITE_URL = 'http://localhost:4173';

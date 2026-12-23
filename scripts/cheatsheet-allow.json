@@ -2,6 +2,7 @@
   "$comment": "Cheatsheet entries reviewed in step 111 (docs/prelaunch/accuracy-review.md). notes: shell commands the simulator answers with a opsipelago: note; unknown: entries starting with a word that is neither a simulated command nor a snippet (fragments of the entry above, or real commands not simulated). Add a new entry here only after reviewing it.",
   "notes": [
     "processes: top",
+    "troubleshooting: docker stats --no-stream",
     "performance: top (keys P and M sort by CPU and memory)",
     "images-dockerfile: docker history IMAGE",
     "git-basics: git add -p",

@@ -1,4 +1,5 @@
 import type { CommandContext, CommandDef } from '../../shell/types';
+import { notSimulated } from '../../shell/similar';
 import { dockerLogin, dockerLogout, dockerPush, dockerTag } from './registry';
 import { dockerExec, dockerKill, dockerLogs, dockerPort, dockerPs, dockerRestart, dockerRm, dockerStart, dockerStop } from './containers';
 import { dockerBuild } from './build';
@@ -70,10 +71,13 @@ const IMAGE: Record<string, Handler> = {
   inspect: (ctx, cmd) => dockerInspect(ctx, cmd, 'image'),
 };
 
-/** Real docker commands not simulated (yet). */
-const COMING_LATER: Record<string, string> = {
-  swarm: 'Swarm mode',
-  history: 'per-layer build records',
+/** Real docker commands that are not simulated, with the nearest thing that is. */
+const REAL: Record<string, string> = {
+  history: 'docker inspect IMAGE (the per-layer build records are not kept)',
+  stats: 'docker ps', top: 'docker exec NAME ps', attach: 'docker logs -f NAME', commit: 'docker build', buildx: 'docker build', builder: 'docker build',
+  search: 'docker pull NAME', rename: 'docker run --name NAME', update: 'docker run --memory SIZE', wait: 'docker ps -a', scout: 'trivy image IMAGE', sbom: 'syft IMAGE', debug: 'docker exec -it NAME sh',
+  swarm: 'docker compose', stack: 'docker compose', service: 'docker compose', node: '', secret: '', config: 'docker compose config',
+  cp: '', diff: '', export: '', import: '', pause: '', unpause: '', events: '', manifest: '', context: '', plugin: '', trust: 'cosign', init: '',
 };
 
 const USAGE = `
@@ -117,7 +121,7 @@ function dispatch(ctx: CommandContext, table: Record<string, Handler>, prefix: s
     ctx.out(prefix ? `\nUsage:  docker ${prefix} COMMAND\n\nCommands: ${Object.keys(table).join(', ')}\n` : USAGE);
     return 0;
   }
-  if (rest.includes('--help')) {
+  if (rest.includes('--help') && (table[sub] || (!prefix && ['container', 'image'].includes(sub)))) {
     ctx.out(`Usage:  docker ${prefix ? prefix + ' ' : ''}${sub} [OPTIONS]\n\n(opsipelago supports the most common options of this command)\n`);
     return 0;
   }
@@ -130,8 +134,8 @@ function dispatch(ctx: CommandContext, table: Record<string, Handler>, prefix: s
   }
   const h = table[sub];
   if (h) return h({ ...ctx, args: rest }, prefix ? `${prefix} ${sub}` : sub);
-  if (!prefix && COMING_LATER[sub]) {
-    ctx.err(`opsipelago: 'docker ${sub}' is a real command, but it needs ${COMING_LATER[sub]} and is not simulated\n`);
+  if ((!prefix || prefix === 'container' || prefix === 'image') && Object.hasOwn(REAL, sub)) {
+    ctx.err(notSimulated(`docker ${prefix ? `${prefix} ` : ''}${sub}`, REAL[sub]));
     return 1;
   }
   ctx.err(`docker: '${prefix ? prefix + ' ' : ''}${sub}' is not a docker command.\nSee 'docker --help'\n`);

@@ -231,3 +231,23 @@ week" capstone, 3.4, 4.2, 2.4, 3.5, 3.3, 1.4. The list below is the order of 202
 1. **3.1 + 1.2** (cheap, fills obvious gaps), 2. **interview scenarios** (§5), 3. **1.1 DevSecOps** with 2.3,
 4. **4.7 Jenkins** (it fills the biggest CI gap a job asks about), 5. **2.1 + 4.3 tracing** (done, step 171), 6. **4.1 MLflow UI + 1.5**, then the rest by learner demand (GoatCounter page views and
 "Lesson request" issues will tell).
+
+## 8. Backlog from the launch-planning list (2026-12-23)
+
+Steps 198–206 in [prelaunch/PLAN.md](prelaunch/PLAN.md) hold what is built before launch. The rest:
+
+| Item | Phase | Size | Depends on |
+|---|---|---|---|
+| B.3 Missions by pull request: a documented mission format, a contributor guide, a validation command, a review checklist (accuracy, honesty wording, similarity) | After launch | M | — |
+| C.1 Optional profiles: the design document (principles, phases, hosting options with cost at 1k/10k/100k users, GDPR, migration by the export format) | Design before launch, 7–12 January | M | — |
+| C.2 Profiles, phase 1: sign-in and sync, export and delete | After launch, once the design is approved | L | C.1; changes the "no backend" promise |
+| C.3 Profiles, phases 2–4: public profile page ("recorded by Opsipelago", never a certification), community, aggregate owner metrics | After launch | L | C.2, B.3 |
+| D.1 Persian: assessment of strings, right-to-left layout and fonts | Before launch (step 201) | S | — |
+| D.2 Persian: i18n framework, RTL layout, UI, lesson text, honesty and legal texts; language switch stored locally | After launch | L | D.1 |
+| E.1 Every lesson shows the tool version it follows and when it was last reviewed | After launch, ongoing | M | — |
+| E.2 A review list per tool release, fed by "Report a mistake" issues; similarity check on every changed lesson | Ongoing | S | E.1 |
+| ML: concepts, neural networks, serving and LLM basics made hands-on | After launch (AI sprint) | M–L | — |
+| AI Engineer path: a scripted model API, retrieval on PostgreSQL, evaluations, tracing in Tempo, cost, prompt injection | After launch (AI sprint) | L | — |
+| Forward Deployed Engineer path: mostly borrowed lessons + the capstone "First week at the customer" | After launch (AI sprint) | M | AI Engineer path |
+| Cloud exam tasks and an interview on domains, certificates and keys | After launch | S–M | step 203 |
+| A person's review of the Learn text | When content stops growing | M | — |

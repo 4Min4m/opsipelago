@@ -365,6 +365,21 @@ export const gh: CommandDef = {
         case 'api':
         case 'browse':
         case 'cache':
+        case 'alias':
+        case 'attestation':
+        case 'codespace':
+        case 'config':
+        case 'extension':
+        case 'gist':
+        case 'gpg-key':
+        case 'label':
+        case 'org':
+        case 'project':
+        case 'ruleset':
+        case 'search':
+        case 'ssh-key':
+        case 'status':
+        case 'completion':
           throw new GhError(`opsipelago: 'gh ${sub}' is real, but not simulated here (simulated: pr, run, workflow, secret, variable, auth)`);
       }
       throw new GhError(`unknown command "${sub}" for "gh"\n\nUsage:  gh <command> <subcommand> [flags]`);

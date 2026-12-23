@@ -15,7 +15,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: grep -q ok status.txt
       - run: echo "head=$GITHUB_HEAD_REF base=$GITHUB_BASE_REF ref=$GITHUB_REF"
   lint:

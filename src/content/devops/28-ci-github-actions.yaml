@@ -27,8 +27,8 @@ theory: |
     test:
       runs-on: ubuntu-latest
       steps:
-        - uses: actions/checkout@v4          # an action: get the repo onto the runner
-        - uses: actions/setup-node@v4
+        - uses: actions/checkout@v6          # an action: get the repo onto the runner
+        - uses: actions/setup-node@v6
           with: { node-version: 22, cache: npm }
         - run: npm ci                         # a shell command
         - run: npm test
@@ -56,8 +56,8 @@ learn:
       manual `workflow_dispatch`.
     - **`jobs:`** — units of work, each on a fresh **runner** (`runs-on: ubuntu-latest`). Jobs run in
       parallel unless one `needs:` another.
-    - **`steps:`** — inside a job, in order: either a reusable **action** (`uses: actions/checkout@v4`,
-      `actions/setup-node@v4`) or a shell command (`run: npm test`). The first failing step fails the job.
+    - **`steps:`** — inside a job, in order: either a reusable **action** (`uses: actions/checkout@v6`,
+      `actions/setup-node@v6`) or a shell command (`run: npm test`). The first failing step fails the job.
 
     Because every job starts clean, nothing carries over by itself: dependencies are reinstalled
     (speed that up with a **cache**), and files a later job needs are passed as **artifacts**. Secrets
@@ -80,8 +80,8 @@ learn:
             test:
               runs-on: ubuntu-latest
               steps:
-                - uses: actions/checkout@v4
-                - uses: actions/setup-node@v4
+                - uses: actions/checkout@v6
+                - uses: actions/setup-node@v6
                   with:
                     node-version: 22
                     cache: npm
@@ -108,7 +108,7 @@ learn:
       does: where workflows live and what starts them
     - cmd: 'runs-on: ubuntu-latest · needs: build'
       does: the runner, and ordering between jobs
-    - cmd: 'uses: actions/checkout@v4 · run: npm test'
+    - cmd: 'uses: actions/checkout@v6 · run: npm test'
       does: a reusable action · a shell command
     - cmd: 'with: {cache: npm}'
       does: cache dependencies between runs
@@ -175,8 +175,8 @@ missions:
             test:
               runs-on: ubuntu-latest
               steps:
-                - uses: actions/checkout@v4
-                - uses: actions/setup-node@v4
+                - uses: actions/checkout@v6
+                - uses: actions/setup-node@v6
                   with:
                     node-version: 22
                     cache: npm
@@ -255,8 +255,8 @@ missions:
                 test:
                   runs-on: ubuntu-latest
                   steps:
-                    - uses: actions/checkout@v4
-                    - uses: actions/setup-node@v4
+                    - uses: actions/checkout@v6
+                    - uses: actions/setup-node@v6
                       with:
                         node-version: 22
                         cache: npm
@@ -344,20 +344,20 @@ missions:
                 test:
                   runs-on: ubuntu-latest
                   steps:
-                    - uses: actions/checkout@v4
+                    - uses: actions/checkout@v6
                     - run: npm ci
                     - run: npm test
                 publish:
                   runs-on: ubuntu-latest
                   steps:
-                    - uses: actions/checkout@v4
+                    - uses: actions/checkout@v6
                     - run: npm ci && npm run build
-                    - uses: docker/login-action@v3
+                    - uses: docker/login-action@v4
                       with:
                         registry: ghcr.io
                         username: ${{ github.actor }}
                         password: ${{ secrets.REGISTRY_TOKEN }}
-                    - uses: docker/build-push-action@v6
+                    - uses: docker/build-push-action@v7
                       with:
                         context: .
                         push: true
@@ -486,21 +486,21 @@ missions:
                 test:
                   runs-on: ubuntu-latest
                   steps:
-                    - uses: actions/checkout@v4
+                    - uses: actions/checkout@v6
                     - run: npm ci
                     - run: npm test
                 publish:
                   needs: tests
                   runs-on: ubuntu-latest
                   steps:
-                    - uses: actions/checkout@v4
+                    - uses: actions/checkout@v6
                     - run: npm ci && npm run build
-                    - uses: docker/login-action@v3
+                    - uses: docker/login-action@v4
                       with:
                         registry: ghcr.io
                         username: ${{ github.actor }}
                         password: ${{ secrets.GHCR_TOKEN }}
-                    - uses: docker/build-push-action@v6
+                    - uses: docker/build-push-action@v7
                       with:
                         context: .
                         push: true

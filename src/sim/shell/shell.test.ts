@@ -1,6 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { makeShell } from '../testing';
 
+describe('commands that are not there', () => {
+  it('a typo gets the real error, then a hint of ours', () => {
+    const t = makeShell();
+    expect(t.run('kubctl get pods')).toMatchObject({ err: "bash: kubctl: command not found\nopsipelago: did you mean 'kubectl'?\n", code: 127 });
+    expect(t.run('gti status').err).toBe("bash: gti: command not found\n");
+    expect(t.run('kubctl 2>/dev/null').err).toBe('');
+    expect(t.run('echo a; kubctl').err).toBe('bash: kubctl: command not found\n');
+    expect(t.run("bash -c 'kubctl'").err).toBe('bash: kubctl: command not found\n');
+  });
+
+  it('a real command that is not simulated says so and never looks like a real error', () => {
+    const t = makeShell();
+    for (const c of ['wget x', 'docker scout x', 'docker container cp a b', 'docker update --help', 'kubectl proxy', 'terraform graph', 'aws ecs list-clusters', 'gh repo list', 'glab repo list', 'helm package .'])
+      expect(t.run(c).err, c).toMatch(/^opsipelago: '.*' is (a )?real/);
+    expect(t.run('wget x').err).toBe("opsipelago: 'wget' is a real command, but it is not simulated. Try: curl -O URL\n");
+  });
+
+  it('kubectl and terraform suggest the near command, as the real ones do', () => {
+    const t = makeShell();
+    expect(t.run('kubectl gte pods').err).toBe('error: unknown command "gte" for "kubectl"\n\nDid you mean this?\n\tget\n');
+    expect(t.run('kubectl frobnicate').err).toBe('error: unknown command "frobnicate" for "kubectl"\n');
+    expect(t.run('terraform aply').err).toContain('Terraform has no command named "aply". Did you mean "apply"?');
+  });
+});
+
 describe('shell execution', () => {
   it('runs a simple command', () => {
     const t = makeShell();
@@ -17,7 +42,7 @@ describe('shell execution', () => {
     const t = makeShell();
     const r = t.run('htop');
     expect(r.code).toBe(127);
-    expect(r.err).toMatch(/'htop' is a real command, but it is not available in this simulator/);
+    expect(r.err).toMatch(/^opsipelago: 'htop' is a real command, but it is not simulated. Try: top\n$/);
   });
 
   it('handles paths as commands', () => {

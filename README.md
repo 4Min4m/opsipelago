@@ -1,6 +1,6 @@
 # Opsipelago
 
-**Learn DevOps, SRE, platform, cloud and ML engineering by doing it, in a simulated terminal.**
+**Learn DevOps and more by doing, in a simulated terminal.**
 
 Opsipelago is a free practice ground in your browser. Every lesson ends in a terminal or a web console where you fix,
 build and ship things on simulated Linux machines, Kubernetes clusters and AWS accounts, and the game keeps score:

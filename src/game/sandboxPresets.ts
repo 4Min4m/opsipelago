@@ -371,7 +371,7 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
             'src/cart.test.js': "import { total } from './cart';\ntest('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));\n",
             'README.md': '# Acme Shop\n\nThe cart and checkout of the Acme shop.\n\nRun the tests with `npm test`.\n',
             '.github/workflows/ci.yml':
-              'name: CI\non:\n  pull_request:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 22\n      - run: npm ci\n      - run: npm test\n',
+              'name: CI\non:\n  pull_request:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - uses: actions/setup-node@v6\n        with:\n          node-version: 22\n      - run: npm ci\n      - run: npm test\n',
           },
           branches: [
             {

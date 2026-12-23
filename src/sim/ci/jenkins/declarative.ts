@@ -3,6 +3,7 @@
  * pipeline-model-definition plugin does it (its error texts, every error at once, positions with a caret).
  */
 import type { JenkinsParam } from './types';
+import { closest } from '../../shell/similar';
 import { Block, Expr, GroovyError, parseGroovy, Pos, Stmt } from './groovy';
 
 export type Agent =
@@ -335,25 +336,7 @@ function readTools(c: Call, err: Err, configured: Record<string, string>): { typ
   return out;
 }
 
-function closest(name: string, names: string[]): string | null {
-  let best: string | null = null;
-  let score = Infinity;
-  for (const n of names) {
-    const d = distance(name, n);
-    if (d < score) {
-      score = d;
-      best = n;
-    }
-  }
-  return best;
-}
 
-function distance(a: string, b: string): number {
-  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return dp[a.length][b.length];
-}
 
 function readPost(c: Call, err: Err): Post {
   const out: Post = {};

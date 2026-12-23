@@ -72,7 +72,7 @@ export function Landing() {
           <div className="dq-landing__hero-grid">
             <div className="dq-landing__stack">
               <p className="dq-landing__sub">
-                Learn DevOps by doing it. Every lesson is a hands-on mission in a simulated terminal and cloud. Explore {n.paths} career paths, face
+                Learn DevOps and more by doing. Every lesson is a hands-on mission in a simulated terminal and cloud. Explore {n.paths} career paths, face
                 incident bosses, and plant a flag on each summit.
               </p>
               <div className="dq-landing__ctas">

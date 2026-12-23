@@ -1476,6 +1476,39 @@ rest down. Sizes and **Ask first** as above.
 Recommended order: as numbered. 188 first, because every later step adds to the first load; 189–190 finish the two
 newest paths; 191–195 are new simulators by job relevance; 196–197 whenever convenient (197 waits for the notes).
 
+## Growth plan, steps 198–206 (approved 2026-12-23)
+
+From the owner's launch-planning list (items A–H) and the direction "smaller first download, bugs, then grow". Launch:
+Tuesday 2027-01-12; **feature freeze: end of 2027-01-07** (after it only bug fixes, wording and media). Launch-day work
+stays parked until then. If time runs short, 206 moves after the launch first, then 205.
+
+- [x] **198 · Bug fixes and honest edges** (2026-12-23; list A.2, F). Real commands and subcommands that are not simulated
+  say so and name what to use instead (`sim/shell/similar.ts`; docker, kubectl, git, terraform, gh, glab, aws services);
+  a typo keeps the real error and gets a hint below it; `kubectl` and `terraform` suggest the near command as the real
+  ones do. GitHub Actions: current major versions (checkout and setup-node v6, login v4, build-push v7…) simulated and
+  used by the lessons; a newer one than the simulator knows says so. Links with no style of their own use the primary
+  colour. "DevOps and more" in the tagline, landing, README, About, share images. A test guards the totals written by
+  hand in `CLAUDE.md` and `CONTENT_ROADMAP.md`. S.
+- [ ] **199 · Smaller first download**: the lesson index is 68 kB of the first load before compression, 16 kB of it
+  mission titles. Target ≤ 280 kB, from 294. S.
+- [ ] **200 · "What's simulated" page** (A.1): what is and isn't simulated, command lists from the catalog's source;
+  linked from About, the footer, `help` and the messages of step 198. "Ask the community" link (B.1; the owner enables
+  GitHub Discussions first), the campaign-tag check (G), when the boss walkthrough is offered (B.2). S–M.
+- [ ] **201 · "Try it on a real system"** (A.3): boxes on path pages and at the end of a stage, one data file, links checked.
+  Official documentation in every lesson's Further reading (A.4, a check). The assessment for Persian (D.1). S–M.
+- [ ] **202 · AWS Console: load balancers, Auto Scaling, RDS.** M.
+- [ ] **203 · AWS Console: Route 53, certificates, KMS.** M.
+- [ ] **204 · AWS Console: Lambda, EventBridge, SNS, CloudWatch Logs**, and one lesson played in the new pages. M–L.
+- [ ] **205 · DevSecOps capstone "Breach week"**: GitHub, gitleaks, cosign, Kyverno, Falco and Vault in one story. M.
+- [ ] **206 · Database practice exam**: PostgreSQL, Redis, Kafka. S–M.
+
+**2027-01-07 to 12 (paper and media only):** screenshots, GIFs and vertical recordings (H), the design document for
+optional profiles (C; nothing built before the owner reviews it), the outline of the AI sprint.
+
+**After launch:** the AI sprint (the four theory-only ML lessons made hands-on; an AI Engineer path with a scripted,
+labelled model API; then a Forward Deployed Engineer path that borrows from it), and the backlog in
+`docs/CONTENT_ROADMAP.md` §8.
+
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in
 `netlify.toml`, `package.json` 1.0.0, LAUNCH-READINESS "Launch day, in order"), then the owner publishes `v1.0.0`,
 runs the BCP drill with its zip (line 5) and the campaign.

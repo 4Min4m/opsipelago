@@ -55,7 +55,7 @@ describe('docker build', () => {
     expect(t.run('docker logs api').out).toBe('ready\n');
     expect(t.run('curl -s localhost:8000').code).toBe(0);
     expect(t.run('docker exec api ls /app').out).toBe('app.py\n');
-    expect(t.run('docker history myapp:1.0')).toMatchObject({ err: "opsipelago: 'docker history' is a real command, but it needs per-layer build records and is not simulated\n", code: 1 });
+    expect(t.run('docker history myapp:1.0')).toMatchObject({ err: "opsipelago: 'docker history' is a real command, but it is not simulated. Try: docker inspect IMAGE (the per-layer build records are not kept)\n", code: 1 });
   });
 
   it('shell-form CMD runs the app, and RUN executes at build time', () => {

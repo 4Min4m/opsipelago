@@ -71,8 +71,7 @@ Tick each one on GitHub (the repository → **Settings**):
 - [ ] **Topics** (the ⚙ next to "About"): `devops`, `learning`, `education`, `linux`, `docker`, `kubernetes`,
       `terraform`, `aws`, `sre`, `platform-engineering`, `gitops`, `ci-cd`, `observability`, `simulator`,
       `terminal`, `gamification`, `typescript`, `react`, `browser`, `hands-on-labs`.
-- [ ] **Description** (same place): "Learn DevOps, SRE, platform and ML engineering by doing, in a simulated
-      terminal. Free, no account, runs in your browser." (the tagline, `APP_TAGLINE`). **Website:**
+- [ ] **Description** (same place): "Learn DevOps and more by doing, in a simulated terminal. Free, no account, runs in your browser." (the tagline, `APP_TAGLINE`). **Website:**
       `https://opsipelago.pages.dev`.
       The weekly drift check (`docs/ops/monitoring.md` §3) opens an issue when the topics, description or website
       differ from these.

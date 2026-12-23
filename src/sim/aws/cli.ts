@@ -1149,6 +1149,10 @@ function configure(ctx: CommandContext, pos: string[], g: Globals): number {
 
 // ------------------------------------------------------------------ entry
 
+/** Real AWS CLI services that are not simulated: said honestly instead of "Invalid choice". */
+const REAL_SERVICES = new Set(
+  'amplify apigateway apigatewayv2 application-autoscaling apprunner athena backup batch bedrock bedrock-agent bedrock-runtime cloudcontrol cloudformation cloudfront cloudtrail codebuild codecommit codedeploy codepipeline cognito-identity cognito-idp comprehend compute-optimizer config configservice datasync deploy directconnect dms docdb dynamodb ecr ecr-public ecs efs eks elasticache elasticbeanstalk elb emr es firehose fsx glacier globalaccelerator glue guardduty health imagebuilder inspector2 iot kafka kinesis lakeformation lightsail macie2 mq neptune network-firewall opensearch organizations pipes polly pricing quicksight ram redshift rekognition route53resolver sagemaker savingsplans scheduler secretsmanager securityhub service-quotas servicecatalog servicediscovery ses sesv2 shield sqs ssm sso sso-admin stepfunctions storagegateway support synthetics textract timestream-query transcribe transfer translate wafv2 workspaces xray'.split(' '),
+);
 export const AWS_CLI_SERVICES = new Set(['s3', 's3api', 'ec2', 'elbv2', 'autoscaling', 'rds', 'cloudwatch', 'logs', 'sns', 'lambda', 'events', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'route53', 'route53domains', 'acm', 'kms', 'configure']);
 const NEEDS_REGION = new Set(['ec2', 'elbv2', 'autoscaling', 'rds', 'cloudwatch', 'logs', 'sns', 'lambda', 'events', 'route53domains', 'acm', 'kms']);
 
@@ -1274,6 +1278,10 @@ export const awsCommand: CommandDef = {
     }
     if (!svc) {
       ctx.err('\nusage: aws [options] <command> <subcommand> [<subcommand> ...] [parameters]\nTo see help text, you can run:\n\n  aws help\n  aws <command> help\n  aws <command> <subcommand> help\n\naws: error: the following arguments are required: command\n');
+      return 252;
+    }
+    if (REAL_SERVICES.has(svc)) {
+      ctx.err(`opsipelago: 'aws ${svc}' is a real AWS CLI service, but it is not simulated. Simulated: ${[...AWS_CLI_SERVICES].join(', ')}\n`);
       return 252;
     }
     if (!AWS_CLI_SERVICES.has(svc)) {

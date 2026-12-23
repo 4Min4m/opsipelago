@@ -1,7 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { docsProblems, newestStep, oldNameProblems, RECORD_BANNER, statusFirstLoad, type DocsInput } from './docs';
+import { lessonsOfRoadmap } from '../../src/game/library';
+import { ROADMAPS } from '../../src/game/roadmaps';
+import { catalog } from '../../src/content/catalog';
+import { docsProblems, newestStep, oldNameProblems, RECORD_BANNER, statusFirstLoad, totalsProblems, type DocsInput } from './docs';
 
 const root = resolve(__dirname, '../..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -18,6 +21,24 @@ describe('the status documents keep up with the work (step 156)', () => {
       e2eFiles: count('e2e', /\.e2e\.ts$/),
     });
     expect(problems, `Update the documents for the step you just finished:\n- ${problems.join('\n- ')}`).toEqual([]);
+  });
+});
+
+describe('the totals written by hand (step 198)', () => {
+  const NAMES: Record<string, string> = { devops: 'DevOps', sre: 'SRE', platform: 'Platform', cloud: 'Cloud', linux: 'Linux', devsecops: 'DevSecOps', dbre: 'Database Reliability', 'ml-engineer': 'ML', junior: 'Junior' };
+  const types = catalog.flatMap((l) => l.missions.map((m) => m.type));
+  const totals = {
+    lessons: catalog.length,
+    hands: types.filter((t) => t === 'guided' || t === 'free').length,
+    bosses: types.filter((t) => t === 'boss').length,
+    checks: types.filter((t) => t === 'quiz').length,
+    perPath: Object.fromEntries(ROADMAPS.map((r) => [NAMES[r.id] ?? r.id, lessonsOfRoadmap(r, catalog).length])),
+  };
+  it('CLAUDE.md and CONTENT_ROADMAP.md match the content', () => {
+    expect(totalsProblems(read('CLAUDE.md'), read('docs/CONTENT_ROADMAP.md'), totals)).toEqual([]);
+  });
+  it('names a total that fell behind', () => {
+    expect(totalsProblems(read('CLAUDE.md'), read('docs/CONTENT_ROADMAP.md'), { ...totals, lessons: totals.lessons + 1 })).toHaveLength(1);
   });
 });
 

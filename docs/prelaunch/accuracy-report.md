@@ -136,10 +136,11 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 600 entries are shell commands, 193 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
 
-### Answered with a `opsipelago:` note (8)
+### Answered with a `opsipelago:` note (9)
 
 - processes: `top` — opsipelago: top shows a single snapshot here (like top -bn1); press q is not needed
-- images-dockerfile: `docker history IMAGE` — opsipelago: 'docker history' is a real command, but it needs per-layer build records and is not simulated
+- images-dockerfile: `docker history IMAGE` — opsipelago: 'docker history' is a real command, but it is not simulated. Try: docker inspect IMAGE (the per-layer build records are not kept)
+- troubleshooting: `docker stats --no-stream` — opsipelago: 'docker stats' is a real command, but it is not simulated. Try: docker ps
 - performance: `top (keys P and M sort by CPU and memory)` — opsipelago: top shows a single snapshot here (like top -bn1); press q is not needed
 - git-basics: `git add -p` — opsipelago: interactive staging (git add -p) is not simulated; stage whole files with git add <file>
 - aws-fundamentals: `aws configure` — opsipelago: `aws configure` asks four questions; answer them with `aws configure set <name> <value>` (aws_access_key_id, aws_secret_access_key, region, output), or pipe the answers in.
