@@ -1288,8 +1288,21 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   `certbot install`), a renewal that never reached nginx (deploy hook), a quiz, and the boss "expired on a Sunday"
   (port 80 closed by ufw, a moved webroot, no reload). Tests: `certbot.test.ts`; the similarity check also compares
   with certbot's and Let's Encrypt's docs.
-- [ ] **185 · Cloud ops exam simulator** (CONTENT_ROADMAP 3.5; the Cloud path has no simulator): IAM, VPC and
+- [x] **185 · Cloud ops exam simulator** (2026-12-23; CONTENT_ROADMAP 3.5; the Cloud path had no simulator): IAM, VPC and
   routing, ALB + Auto Scaling, RDS, alarms and Lambda, cost, in the CLI and the console. M.
+  **Done:** `src/content/cloud/exams/cloud-ops-sim.yaml` ("Cloud operations — exam simulator", modelled on AWS SysOps
+  Administrator, 2 h, pass 70 %, 12 weighted tasks in one mock account from the workstation: a `DeployArtifacts` policy
+  for a CI user, a console login with a reset plus an `auditor` role, a NAT gateway for a private subnet, a database tier
+  by source security group, an ALB with two faults (health path, security group), target tracking on an Auto Scaling
+  group, a production RDS instance (private, Multi-AZ, backups, deletion protection), a snapshot restore, an SNS email
+  alarm, an EventBridge schedule for a Lambda, legacy volumes and Elastic IPs plus a budget, a public bucket closed with
+  Block Public Access). Every task names its resources, so solutions find IDs by name or tag. The sitting's banner says
+  the AWS Console is in the 🌐 Browser, and mentions `~/answers/` only when a task uses it. The Cloud roadmap
+  shows it first (its own folder), and the Cloud "Start here" puts it after the AWS practice exam. To keep the first-load
+  budget, capstone and exam-simulator summaries moved to `virtual:extras-summaries` (`src/content/summaries.ts`): first
+  load 300 → 297 kB. Tests: `examsims.test.ts` (solutions in order; a saved sitting of an AWS-only exam keeps the
+  account), `examWording.test.ts` (simulators may be modelled on AWS), e2e `examsim.e2e.ts` (the AWS Console signs in
+  during a sitting, desktop and phone).
 - [ ] **186 · Terraform exam simulator** (CONTENT_ROADMAP 3.3): state moves and imports, modules, workspaces,
   `-replace`, drift, a broken backend. On DevOps, Cloud, Platform. M.
 - [ ] **187 · Junior / career-changer roadmap** (CONTENT_ROADMAP 1.4): Base Camp lessons in a gentler order + one

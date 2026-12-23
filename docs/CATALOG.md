@@ -28,7 +28,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Knowledge checks (quizzes) | 111 |
 | Capstone projects | 7 (38 stages) |
 | Practice exams | 9 |
-| Exam simulators | 4 (69 tasks) |
+| Exam simulators | 5 (81 tasks) |
 | Practice interviews | 21 |
 | Terminal commands | 246 |
 | Kubernetes kinds | 61 |
@@ -299,7 +299,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 
 AWS accounts done right: IAM least privilege, VPC design, Terraform and golden images, cost control — on a solid Linux base.
 
-26 lessons (6 from its own folder, 20 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: `lfcs-sim`.
+26 lessons (6 from its own folder, 20 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: `cloud-ops-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind cloud architecture. Open any time.
 
@@ -619,6 +619,7 @@ Fixed task sets on kubeadm clusters, scored per task.
 
 | Simulator | Id | Modelled on | Tasks | Minutes | Pass |
 |---|---|---|---|---|---|
+| Cloud operations — exam simulator | `cloud-ops-sim` | AWS SysOps Administrator | 12 | 120 | 70% |
 | Kubernetes administrator — exam simulator | `cka-sim` | CKA | 19 | 120 | 66% |
 | Kubernetes application developer — exam simulator | `ckad-sim` | CKAD | 18 | 120 | 66% |
 | Kubernetes security specialist — exam simulator | `cks-sim` | CKS | 14 | 120 | 67% |

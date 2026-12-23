@@ -17,7 +17,6 @@ describe('exam simulator catalog', () => {
         file: expect.stringMatching(new RegExp(`^\\./${e.roadmap}/exams/.*\\.yaml$`)),
         title: e.title,
         modelledOn: e.modelledOn,
-        summary: e.summary,
         minutes: e.minutes,
         passPercent: e.passPercent,
         xp: e.xp,
@@ -26,7 +25,7 @@ describe('exam simulator catalog', () => {
     );
     expect(examSimsOf('devops').map((e) => e.id)).toEqual(['cka-sim', 'ckad-sim', 'cks-sim', 'lfcs-sim']);
     expect(examSimsOf('linux').map((e) => e.id)).toEqual(['lfcs-sim']);
-    expect(examSimsOf('cloud').map((e) => e.id)).toEqual(['lfcs-sim']);
+    expect(examSimsOf('cloud').map((e) => e.id)).toEqual(['cloud-ops-sim', 'lfcs-sim']);
   });
 
   it('loads one simulator on demand', async () => {
@@ -76,6 +75,16 @@ describe.each(examSims.map((e) => [e.id, e] as const))('exam simulator %s', (_id
     withOnlyPacks(packs, () => {
       const s = new ExamSimSession(exam, undefined, 1000);
       const stdout = (r: { output: { stream: string; text: string }[] }) => r.output.filter((c) => c.stream === 'stdout').map((c) => c.text).join('');
+      if (!exam.initialState.kubeClusters?.length && !exam.initialState.machines?.length) {
+        // A cloud exam: the account comes back with what was done in it.
+        s.run('aws s3 mb s3://kept-across-a-save');
+        s.flagged.add(exam.tasks[1].id);
+        const r = new ExamSimSession(exam, JSON.parse(JSON.stringify(s.snapshot(new Date(5000)))));
+        expect([...r.flagged]).toEqual([exam.tasks[1].id]);
+        expect(stdout(r.run("aws s3api list-buckets --query 'Buckets[].Name' --output text"))).toContain('kept-across-a-save');
+        expect(stdout(r.run("aws ec2 describe-instances --filters Name=tag:Name,Values=worker --query 'Reservations[0].Instances[0].State.Name' --output text"))).toBe('running\n');
+        return;
+      }
       if (!exam.initialState.kubeClusters?.length) {
         // A machine exam: the servers come back with what was done on them.
         const host = exam.initialState.machines![0].hostname;

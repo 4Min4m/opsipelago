@@ -289,9 +289,12 @@ function Sitting({ exam, session, resumed, onFinish }: SittingProps) {
       ? 'Continuing your saved sitting.\n'
       : contexts.length
         ? `One workstation, clusters ${contexts.join(', ')}: switch context for each task (kubectl config use-context NAME).\n`
-        : `One workstation${servers.length ? ` and the servers ${servers.join(', ')} (ssh NAME; sudo needs no password)` : ''}. Each task says where it runs.\n`) +
+        : servers.length || !exam.initialState.aws
+          ? `One workstation${servers.length ? ` and the servers ${servers.join(', ')} (ssh NAME; sudo needs no password)` : ''}. Each task says where it runs.\n`
+          : 'One workstation with the aws CLI; the AWS Console is in the Browser. Each task names its resources.\n') +
     (contexts.length ? `Nodes: ssh <node-name>, e.g. ssh ${contexts[0]}-node1. ` : '') +
-    'Answers go to ~/answers/.\n\n';
+    (exam.tasks.some((t) => t.prompt.includes('~/answers')) ? 'Answers go to ~/answers/.\n' : '') +
+    '\n';
 
   const list = <TaskList exam={exam} session={session} index={index} onPick={go} />;
   return (

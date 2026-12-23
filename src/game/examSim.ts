@@ -66,7 +66,6 @@ export interface ExamSimMeta {
   file?: string;
   title: string;
   modelledOn: string;
-  summary: string;
   minutes: number;
   passPercent: number;
   xp: number;

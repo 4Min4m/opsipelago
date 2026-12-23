@@ -1,0 +1,526 @@
+id: cloud-ops-sim
+title: Cloud operations — exam simulator
+modelledOn: AWS SysOps Administrator
+summary: >-
+  A two-hour sitting in one AWS account: 12 weighted tasks on least-privilege IAM, a console user with a role,
+  a private subnet's way out, security groups as tiers, an unhealthy load balancer, Auto Scaling on CPU, a
+  production-ready RDS instance and a snapshot restore, an alarm that pages, a scheduled Lambda, the month's
+  waste and a public bucket, in the CLI or the console, scored at the end with every reference solution.
+minutes: 120
+passPercent: 70
+xp: 450
+intro: |
+  This is an exam-style practice sitting modelled on the hands-on parts of **AWS** operations exams. No hints,
+  no checks while the clock runs, and the tasks are new (not lesson missions).
+
+  **Your environment**
+
+  - One terminal on a workstation with the `aws` CLI configured as the IAM user `student` (administrator) in
+    the account `123456789012`, Region `us-east-1`. Your workstation's public address is `203.0.113.10`.
+  - The **AWS Management Console** is in the 🌐 Browser at `https://console.aws.amazon.com`: sign in as `student`
+    with the lab password shown on the sign-in page. Every console action is the same API call as the CLI's, so
+    use whichever you prefer.
+  - Several teams share the account. **Every task names the resources it is about**: find their IDs yourself
+    (`describe-*` with `--filters Name=tag:Name,Values=...` or `--query`). Leave everything else as it is.
+  - Simulated time: each command takes a second; `sleep` and the `aws ... wait` commands move the clock.
+  - `man` is not available; `aws <service> <command> help` is not simulated either, but error messages name
+    what is missing.
+
+  **Scoring**
+
+  Each task shows its weight; every requirement you meet earns its share. You pass at **70%**. Your sitting is
+  saved in this browser. Resources are checked as they are when you finish, so wait for anything still
+  `pending` or `creating`.
+initialState:
+  aws:
+    demand: { api: 230, checkout-1: 92 }
+    buckets:
+      - name: kettle-exports
+        public: true
+        daysAgo: 40
+        objects:
+          exports/2026-11.csv: "order_id,total\n1001,19.99\n1002,42.50\n"
+          exports/2026-12.csv: "order_id,total\n1101,5.00\n"
+      - name: shop-artifacts
+        daysAgo: 90
+        objects:
+          builds/release-41.zip: "zip"
+      - name: billing-reports
+        daysAgo: 300
+        objects:
+          2026-11.csv: "service,usd\nec2,412.10\n"
+    volumes:
+      - { size: 100, type: gp2, daysAgo: 120, tags: { Name: old-build-cache, Team: legacy } }
+      - { size: 500, type: gp2, daysAgo: 200, tags: { Name: old-db-copy, Team: legacy } }
+      - { size: 20, type: gp3, daysAgo: 3, tags: { Name: scratch-ml, Team: data } }
+    addresses:
+      - { daysAgo: 150, tags: { Name: old-vpn, Team: legacy } }
+      - { daysAgo: 90, tags: { Name: old-ftp, Team: legacy } }
+  files:
+    /home/student/stop_dev.py: |
+      import boto3
+
+      ec2 = boto3.client("ec2")
+
+
+      def handler(event, context):
+          resp = ec2.describe_instances(
+              Filters=[
+                  {"Name": "tag:Env", "Values": ["dev"]},
+                  {"Name": "instance-state-name", "Values": ["running"]},
+              ]
+          )
+          ids = [i["InstanceId"] for r in resp["Reservations"] for i in r["Instances"]]
+          if ids:
+              ec2.stop_instances(InstanceIds=ids)
+          print(f"stopped {len(ids)} instance(s): {ids}")
+          return {"stopped": ids}
+    /home/student/db-password: "Ord3rs-db-pass-2026\n"
+    /home/student/web.sh: |
+      #!/bin/bash
+      apt-get update
+      apt-get install -y nginx
+      echo "<h1>store</h1> served by $(hostname)" > /var/www/html/index.html
+tasks:
+  - id: deploy-policy
+    title: A deploy user that can only ship builds
+    weight: 8
+    domain: Identity and access
+    prompt: |
+      The CI system signs in as the IAM user `deploy`, which has no permissions yet.
+
+      **Create a customer managed policy `DeployArtifacts` and attach it to `deploy`** so that it can upload and
+      download objects in the bucket `shop-artifacts` and list that bucket, and nothing else: no other bucket, no
+      deleting the bucket, no EC2.
+    setup:
+      - aws iam create-user --user-name deploy > /dev/null
+    validator:
+      checks:
+        - { type: awsCan, principal: user/deploy, action: 's3:PutObject', resource: 'arn:aws:s3:::shop-artifacts/builds/release-42.zip', allowed: true, message: "`deploy` should upload to shop-artifacts." }
+        - { type: awsCan, principal: user/deploy, action: 's3:GetObject', resource: 'arn:aws:s3:::shop-artifacts/builds/release-41.zip', allowed: true, message: "`deploy` should download from shop-artifacts." }
+        - { type: awsCan, principal: user/deploy, action: 's3:ListBucket', resource: 'arn:aws:s3:::shop-artifacts', allowed: true, message: "`deploy` should list shop-artifacts." }
+        - { type: awsCan, principal: user/deploy, action: 's3:PutObject', resource: 'arn:aws:s3:::billing-reports/x.csv', allowed: false, message: "`deploy` must not write to other buckets." }
+        - { type: awsCan, principal: user/deploy, action: 's3:DeleteBucket', resource: 'arn:aws:s3:::shop-artifacts', allowed: false, message: "`deploy` must not delete the bucket." }
+        - { type: awsCan, principal: user/deploy, action: 'ec2:RunInstances', allowed: false, message: "`deploy` only needs S3." }
+        - { type: commandResult, command: "aws iam list-attached-user-policies --user-name deploy --query 'AttachedPolicies[].PolicyName' --output text", stdout: 'DeployArtifacts', message: "The permissions should come from the managed policy `DeployArtifacts`, attached to `deploy`." }
+    solution:
+      - |
+        cat > deploy.json <<'EOF'
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            { "Effect": "Allow", "Action": ["s3:PutObject", "s3:GetObject"], "Resource": "arn:aws:s3:::shop-artifacts/*" },
+            { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::shop-artifacts" }
+          ]
+        }
+        EOF
+      - aws iam create-policy --policy-name DeployArtifacts --policy-document file://deploy.json --query Policy.Arn --output text
+      - aws iam attach-user-policy --user-name deploy --policy-arn arn:aws:iam::123456789012:policy/DeployArtifacts
+      - aws iam simulate-principal-policy --policy-source-arn arn:aws:iam::123456789012:user/deploy --action-names s3:PutObject s3:DeleteBucket --resource-arns 'arn:aws:s3:::shop-artifacts/x' --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+    explain: |
+      Objects and the bucket are different resources: `PutObject`/`GetObject` act on `arn:aws:s3:::shop-artifacts/*`,
+      `ListBucket` on the bucket's own ARN, without `/*`. A customer managed policy can be attached to the next
+      CI user too, and shows up in `list-attached-user-policies`, where an inline policy would hide.
+      `simulate-principal-policy` proves the result before CI finds out the hard way.
+
+  - id: auditor-access
+    title: A new auditor, in the console and read-only
+    weight: 8
+    domain: Identity and access
+    prompt: |
+      Dana from the audit team starts today. Her IAM user `dana` exists, with no permissions and no password.
+
+      **Give `dana` a console password that she must change at her first sign-in**, and **create a role
+      `auditor` that `dana` (and only `dana`) can assume, with the AWS managed policy `ReadOnlyAccess`**. Her user
+      itself gets no policies: she works through the role.
+    setup:
+      - aws iam create-user --user-name dana > /dev/null
+    validator:
+      checks:
+        - { type: awsResource, kind: user, where: { name: dana, console: true }, message: "`dana` should have a console password (a login profile)." }
+        - { type: commandResult, command: "aws iam get-login-profile --user-name dana --query LoginProfile.PasswordResetRequired --output text", stdout: '^True', message: "Dana must change the password at her first sign-in." }
+        - { type: awsCan, principal: role/auditor, action: 'ec2:DescribeInstances', allowed: true, message: "The role `auditor` should read everything (`ReadOnlyAccess`)." }
+        - { type: awsCan, principal: role/auditor, action: 's3:GetObject', resource: 'arn:aws:s3:::billing-reports/2026-11.csv', allowed: true, message: "The role `auditor` should read everything (`ReadOnlyAccess`)." }
+        - { type: awsCan, principal: role/auditor, action: 'ec2:TerminateInstances', allowed: false, message: "`auditor` must be read-only." }
+        - { type: commandResult, command: "aws iam get-role --role-name auditor --query 'Role.AssumeRolePolicyDocument.Statement[].Principal.AWS' --output text", stdout: '^arn:aws:iam::123456789012:user/dana\s*$', message: "Only `dana` should be trusted to assume `auditor`." }
+      guards:
+        - { type: awsCan, principal: user/dana, action: 'ec2:DescribeInstances', allowed: false, message: "Don't give `dana` permissions of her own: she works through the role." }
+    solution:
+      - aws iam create-login-profile --user-name dana --password 'Welcome-to-audit-2026!' --password-reset-required --query LoginProfile.UserName --output text
+      - |
+        cat > auditor-trust.json <<'EOF'
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            { "Effect": "Allow", "Principal": { "AWS": "arn:aws:iam::123456789012:user/dana" }, "Action": "sts:AssumeRole" }
+          ]
+        }
+        EOF
+      - aws iam create-role --role-name auditor --assume-role-policy-document file://auditor-trust.json --query Role.Arn --output text
+      - aws iam attach-role-policy --role-name auditor --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess
+    explain: |
+      Two separate things: the **login profile** is how a person signs in to the console (`--password-reset-required`
+      makes the first sign-in end on the change-password page), and the **role** is what she may do. The trust policy
+      names her user ARN, so no one else can switch to it, and `ReadOnlyAccess` lets her read every service without
+      changing anything. In the console she switches role with the account ID and `auditor`.
+
+  - id: private-egress
+    title: The worker that can't download updates
+    weight: 10
+    domain: Networking
+    prompt: |
+      The VPC `core` has a public subnet `core-public` (route table `core-public-rt`, with an internet gateway)
+      and a private subnet `core-private` (route table `core-private-rt`). The server `worker` in `core-private`
+      can't reach the internet, so `apt-get update` times out.
+
+      **Give `core-private` a way out to the internet through a NAT gateway**, so `worker` can reach any HTTPS
+      address. `worker` must stay unreachable from the internet.
+    setup:
+      - "VPC=$(aws ec2 create-vpc --cidr-block 10.40.0.0/16 --tag-specifications 'ResourceType=vpc,Tags=[{Key=Name,Value=core}]' --query Vpc.VpcId --output text)"
+      - "PUB=$(aws ec2 create-subnet --vpc-id $VPC --cidr-block 10.40.1.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=core-public}]' --query Subnet.SubnetId --output text)"
+      - "PRIV=$(aws ec2 create-subnet --vpc-id $VPC --cidr-block 10.40.2.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=core-private}]' --query Subnet.SubnetId --output text)"
+      - IGW=$(aws ec2 create-internet-gateway --query InternetGateway.InternetGatewayId --output text)
+      - aws ec2 attach-internet-gateway --internet-gateway-id $IGW --vpc-id $VPC
+      - "PUBRT=$(aws ec2 create-route-table --vpc-id $VPC --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=core-public-rt}]' --query RouteTable.RouteTableId --output text)"
+      - "PRIVRT=$(aws ec2 create-route-table --vpc-id $VPC --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=core-private-rt}]' --query RouteTable.RouteTableId --output text)"
+      - aws ec2 create-route --route-table-id $PUBRT --destination-cidr-block 0.0.0.0/0 --gateway-id $IGW > /dev/null
+      - aws ec2 associate-route-table --route-table-id $PUBRT --subnet-id $PUB > /dev/null
+      - aws ec2 associate-route-table --route-table-id $PRIVRT --subnet-id $PRIV > /dev/null
+      - SG=$(aws ec2 create-security-group --group-name core-worker --description 'batch workers' --vpc-id $VPC --query GroupId --output text)
+      - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id $PRIV --security-group-ids $SG --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=worker}]' > /dev/null"
+      - unset VPC PUB PRIV IGW PUBRT PRIVRT SG
+    validator:
+      checks:
+        - { type: awsReach, from: worker, to: internet, port: 443, allowed: true, message: "`worker` should reach the internet on HTTPS." }
+        - { type: awsResource, kind: natGateway, where: { state: available }, min: 1, message: "A NAT gateway should be available." }
+      guards:
+        - { type: awsReach, from: internet, to: worker, port: 22, allowed: false, message: "`worker` became reachable from the internet. Keep it private." }
+    solution:
+      - PUB=$(aws ec2 describe-subnets --filters Name=tag:Name,Values=core-public --query 'Subnets[0].SubnetId' --output text)
+      - EIP=$(aws ec2 allocate-address --domain vpc --query AllocationId --output text)
+      - NAT=$(aws ec2 create-nat-gateway --subnet-id $PUB --allocation-id $EIP --query NatGateway.NatGatewayId --output text)
+      - aws ec2 wait nat-gateway-available --nat-gateway-ids $NAT
+      - RT=$(aws ec2 describe-route-tables --filters Name=tag:Name,Values=core-private-rt --query 'RouteTables[0].RouteTableId' --output text)
+      - aws ec2 create-route --route-table-id $RT --destination-cidr-block 0.0.0.0/0 --nat-gateway-id $NAT --query Return --output text
+    explain: |
+      A NAT gateway lives in a **public** subnet (it needs the internet gateway itself) with an Elastic IP, and the
+      **private** route table sends `0.0.0.0/0` to it. Connections can go out and their answers come back, but
+      nothing from the internet can start a connection to `worker`. A NAT gateway in the private subnet would have
+      nowhere to send the traffic. Wait for `available` before adding the route, or the route is a blackhole.
+
+  - id: db-tier
+    title: Only the API talks to the database
+    weight: 7
+    domain: Networking
+    prompt: |
+      In the default VPC, `pg-1` (security group `pg-tier`) holds the orders database on port 5432. `api-1`
+      (security group `api-tier`) is the only server that should talk to it, but `pg-tier` lets the whole internet
+      in on 5432, so `reports-1` (security group `reports-tier`) can connect too.
+
+      **Change `pg-tier` so that only servers in `api-tier` reach `pg-1` on 5432.** Don't change the servers.
+    setup:
+      - API=$(aws ec2 create-security-group --group-name api-tier --description 'api servers' --query GroupId --output text)
+      - PG=$(aws ec2 create-security-group --group-name pg-tier --description 'postgres' --query GroupId --output text)
+      - REP=$(aws ec2 create-security-group --group-name reports-tier --description 'reporting' --query GroupId --output text)
+      - aws ec2 authorize-security-group-ingress --group-id $PG --protocol tcp --port 5432 --cidr 0.0.0.0/0 > /dev/null
+      - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids $API --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=api-1}]' > /dev/null"
+      - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids $PG --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=pg-1}]' > /dev/null"
+      - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0b2c3d4e5f6071829 --security-group-ids $REP --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=reports-1}]' > /dev/null"
+      - unset API PG REP
+    validator:
+      checks:
+        - { type: awsReach, from: api-1, to: pg-1, port: 5432, allowed: true, message: "`api-1` should reach `pg-1` on 5432." }
+        - { type: awsReach, from: reports-1, to: pg-1, port: 5432, allowed: false, message: "`reports-1` can still reach the database." }
+        - { type: awsResource, kind: securityGroup, where: { name: pg-tier, openPorts: 5432 }, exists: false, message: "`pg-tier` still lets the whole internet in on 5432." }
+      guards:
+        - { type: awsResource, kind: instance, where: { tags.Name: pg-1, state: running }, message: "Keep `pg-1` running." }
+    solution:
+      - PG=$(aws ec2 describe-security-groups --group-names pg-tier --query 'SecurityGroups[0].GroupId' --output text)
+      - API=$(aws ec2 describe-security-groups --group-names api-tier --query 'SecurityGroups[0].GroupId' --output text)
+      - aws ec2 authorize-security-group-ingress --group-id $PG --protocol tcp --port 5432 --source-group $API --query Return --output text
+      - aws ec2 revoke-security-group-ingress --group-id $PG --protocol tcp --port 5432 --cidr 0.0.0.0/0 --query Return --output text
+    explain: |
+      A rule can name another **security group** as its source instead of an address range: whatever instance is in
+      `api-tier` now or later gets in, and nothing else does, whatever its IP. Add the narrow rule before removing
+      the wide one, so the API never loses its database in between.
+
+  - id: store-unhealthy
+    title: The load balancer that answers 504
+    weight: 9
+    domain: Compute and scaling
+    prompt: |
+      The load balancer `store` answers `504 Gateway Time-out`. Its target group `store-web` holds the servers
+      `store-1` and `store-2` (security group `store-web`), and neither is healthy. The load balancer itself uses
+      the security group `store-alb`.
+
+      **Make both targets healthy and `store` serve the site again**, without opening the servers to the
+      internet. There may be more than one problem.
+    setup:
+      - ALB=$(aws ec2 create-security-group --group-name store-alb --description 'store load balancer' --query GroupId --output text)
+      - WEB=$(aws ec2 create-security-group --group-name store-web --description 'store web servers' --query GroupId --output text)
+      - aws ec2 authorize-security-group-ingress --group-id $ALB --protocol tcp --port 80 --cidr 0.0.0.0/0 > /dev/null
+      - aws ec2 authorize-security-group-ingress --group-id $WEB --protocol tcp --port 80 --cidr 203.0.113.10/32 > /dev/null
+      - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids $WEB --user-data file://web.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=store-1}]' > /dev/null"
+      - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0b2c3d4e5f6071829 --security-group-ids $WEB --user-data file://web.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=store-2}]' > /dev/null"
+      - TG=$(aws elbv2 create-target-group --name store-web --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --health-check-path /healthz --query 'TargetGroups[0].TargetGroupArn' --output text)
+      - aws elbv2 register-targets --target-group-arn $TG --targets $(aws ec2 describe-instances --filters Name=tag:Name,Values=store-1,store-2 --query 'Reservations[].Instances[].InstanceId' --output text | sed 's/\(i-[0-9a-f]*\)/Id=\1/g')
+      - LB=$(aws elbv2 create-load-balancer --name store --subnets subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --security-groups $ALB --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+      - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=$TG > /dev/null
+      - sleep 400
+      - unset ALB WEB TG LB
+    validator:
+      checks:
+        - { type: awsResource, kind: targetGroup, where: { name: store-web, healthy: 2 }, message: "Both targets of `store-web` should be healthy." }
+        - { type: awsLbHttp, name: store, contains: served by, message: "`store` should serve the site." }
+      guards:
+        - { type: awsResource, kind: securityGroup, where: { name: store-web, openPorts: 80 }, exists: false, message: "The web servers are open to the whole internet now. Allow port 80 only from `store-alb`." }
+    solution:
+      - TG=$(aws elbv2 describe-target-groups --names store-web --query 'TargetGroups[0].TargetGroupArn' --output text)
+      - aws elbv2 describe-target-health --target-group-arn $TG --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Reason]' --output text
+      - aws ec2 authorize-security-group-ingress --group-id $(aws ec2 describe-security-groups --group-names store-web --query 'SecurityGroups[0].GroupId' --output text) --protocol tcp --port 80 --source-group $(aws ec2 describe-security-groups --group-names store-alb --query 'SecurityGroups[0].GroupId' --output text) --query Return --output text
+      - aws elbv2 modify-target-group --target-group-arn $TG --health-check-path / --query 'TargetGroups[0].HealthCheckPath' --output text
+      - aws elbv2 wait target-in-service --target-group-arn $TG
+      - curl -s http://$(aws elbv2 describe-load-balancers --names store --query 'LoadBalancers[0].DNSName' --output text)
+    explain: |
+      `describe-target-health` gave two reasons. `Target.Timeout`: the servers' group let in only the office
+      address, not the load balancer, so the health checks never arrived; the fix names `store-alb` as the source,
+      which keeps the servers closed to everyone else. Then `Target.ResponseCodeMismatch [404]`: the health check
+      asked for `/healthz`, a page nginx doesn't have. With both fixed, the targets turned healthy and the 504s
+      stopped.
+
+  - id: api-scaling
+    title: Scale the API on CPU
+    weight: 8
+    domain: Compute and scaling
+    prompt: |
+      The Auto Scaling group `api` runs 2 servers (minimum 2, maximum 3), and both sit at 100% CPU: the traffic
+      needs about 230% of one server's CPU.
+
+      **Make `api` keep its average CPU near 50% with a target tracking policy named `cpu50`, and allow it up to
+      6 servers.** Wait until it has scaled out.
+    setup:
+      - SG=$(aws ec2 create-security-group --group-name api-asg --description 'api auto scaling' --query GroupId --output text)
+      - "aws ec2 create-launch-template --launch-template-name api --launch-template-data '{\"ImageId\":\"ami-04b70fa74e45c3917\",\"InstanceType\":\"t3.micro\",\"SecurityGroupIds\":[\"'$SG'\"]}' > /dev/null"
+      - aws autoscaling create-auto-scaling-group --auto-scaling-group-name api --launch-template LaunchTemplateName=api,Version='$Latest' --min-size 2 --max-size 3 --desired-capacity 2 --vpc-zone-identifier "subnet-0a1b2c3d4e5f60718,subnet-0b2c3d4e5f6071829"
+      - sleep 120
+      - unset SG
+    validator:
+      checks:
+        - { type: awsResource, kind: autoScalingGroup, where: { name: api, policies: cpu50 }, message: "`api` should have the policy `cpu50`." }
+        - { type: awsResource, kind: autoScalingGroup, where: { name: api, max: 6 }, message: "`api` should allow up to 6 servers." }
+        - { type: awsResource, kind: autoScalingGroup, where: { name: api, inService: 5 }, message: "At 50% each, 230% of CPU needs 5 servers in service." }
+      guards:
+        - { type: awsResource, kind: autoScalingGroup, where: { name: api, min: 2 }, message: "Keep the minimum at 2." }
+    solution:
+      - aws autoscaling update-auto-scaling-group --auto-scaling-group-name api --max-size 6
+      - "aws autoscaling put-scaling-policy --auto-scaling-group-name api --policy-name cpu50 --policy-type TargetTrackingScaling --target-tracking-configuration '{\"PredefinedMetricSpecification\":{\"PredefinedMetricType\":\"ASGAverageCPUUtilization\"},\"TargetValue\":50}' --query 'Alarms[].AlarmName' --output text"
+      - sleep 600
+      - aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names api --query 'AutoScalingGroups[0].[DesiredCapacity,length(Instances)]' --output text
+    explain: |
+      Target tracking creates its own CloudWatch alarms and adjusts the desired capacity so the group's average CPU
+      lands near the target: 230% of work over 50% per server is 4.6, so 5 servers. The old maximum of 3 would have
+      capped it at 77% each; the policy never goes above `max-size`, so raising it is part of the fix.
+
+  - id: orders-db
+    title: A database fit for production
+    weight: 10
+    domain: Databases
+    prompt: |
+      The orders service needs its own PostgreSQL database.
+
+      **Create the RDS instance `orders-db`** (engine `postgres`, `db.t3.micro`, 20 GiB, master user `orders`, the
+      password in `~/db-password`) that is **private** (not publicly accessible), in a DB subnet group `orders`
+      over the default VPC's two subnets, **Multi-AZ**, keeps automated backups for **7 days**, has **deletion
+      protection**, and accepts connections only from the security group `api-tier`, through a new security group
+      `orders-db`. Wait until it is available.
+    validator:
+      checks:
+        - { type: awsResource, kind: dbInstance, where: { id: orders-db, status: available }, message: "`orders-db` should be available." }
+        - { type: awsResource, kind: dbInstance, where: { id: orders-db, publicly: false }, message: "`orders-db` must not be publicly accessible." }
+        - { type: awsResource, kind: dbInstance, where: { id: orders-db, multiAz: true }, message: "`orders-db` should be Multi-AZ." }
+        - { type: awsResource, kind: dbInstance, where: { id: orders-db, backupRetention: 7 }, message: "Backups should be kept for 7 days." }
+        - { type: awsResource, kind: dbInstance, where: { id: orders-db, deletionProtection: true }, message: "Deletion protection should be on." }
+        - { type: awsResource, kind: dbInstance, where: { id: orders-db, subnetGroup: orders }, message: "`orders-db` should use the DB subnet group `orders`." }
+        - { type: awsResource, kind: dbSubnetGroup, where: { name: orders, azs: us-east-1b }, message: "The subnet group `orders` should span both Availability Zones." }
+        - { type: awsResource, kind: securityGroup, where: { name: orders-db, openPorts: 5432 }, exists: false, message: "`orders-db` lets the whole internet in on 5432." }
+        - { type: commandResult, command: "aws ec2 describe-security-groups --group-names orders-db --query 'SecurityGroups[0].IpPermissions[?ToPort==`5432`].UserIdGroupPairs[].GroupId' --output text", stdout: '^sg-', message: "The group `orders-db` should allow 5432 from `api-tier`." }
+    solution:
+      - aws rds create-db-subnet-group --db-subnet-group-name orders --db-subnet-group-description 'orders database' --subnet-ids subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --query DBSubnetGroup.DBSubnetGroupName --output text
+      - DBSG=$(aws ec2 create-security-group --group-name orders-db --description 'orders database' --query GroupId --output text)
+      - aws ec2 authorize-security-group-ingress --group-id $DBSG --protocol tcp --port 5432 --source-group $(aws ec2 describe-security-groups --group-names api-tier --query 'SecurityGroups[0].GroupId' --output text) --query Return --output text
+      - aws rds create-db-instance --db-instance-identifier orders-db --engine postgres --db-instance-class db.t3.micro --allocated-storage 20 --master-username orders --master-user-password "$(cat ~/db-password)" --db-subnet-group-name orders --vpc-security-group-ids $DBSG --no-publicly-accessible --multi-az --backup-retention-period 7 --deletion-protection --query DBInstance.DBInstanceStatus --output text
+      - aws rds wait db-instance-available --db-instance-identifier orders-db
+    explain: |
+      Each flag is one requirement, and each is cheaper to set at creation than later: `--no-publicly-accessible`
+      gives the endpoint only a private address, the subnet group over two AZs is what lets `--multi-az` put a
+      standby in the other one, `--backup-retention-period 7` keeps a week of point-in-time recovery, and
+      `--deletion-protection` makes `delete-db-instance` fail until someone turns it off on purpose. The security
+      group names `api-tier` as its source, the same pattern as the database tier earlier.
+
+  - id: reports-restore
+    title: Bring back yesterday's reports
+    weight: 7
+    domain: Databases
+    prompt: |
+      A cleanup job emptied the `reports` database's table `daily` this morning. A manual snapshot
+      `reports-before-cleanup` was taken before it ran. `reports` is public, behind the security group
+      `reports-db`, which allows your workstation; master user `app`, password in `~/db-password`, database
+      `reports`.
+
+      **Restore the snapshot to a new instance `reports-restored`** that you can reach the same way, and check
+      that `daily` has its 4 rows again. Keep `reports` and the snapshot.
+    setup:
+      - RSG=$(aws ec2 create-security-group --group-name reports-db --description 'reports database' --query GroupId --output text)
+      - aws ec2 authorize-security-group-ingress --group-id $RSG --protocol tcp --port 5432 --cidr 203.0.113.10/32 > /dev/null
+      - aws rds create-db-instance --db-instance-identifier reports --engine postgres --db-instance-class db.t3.micro --allocated-storage 20 --master-username app --master-user-password "$(cat db-password)" --db-name reports --vpc-security-group-ids $RSG --publicly-accessible > /dev/null
+      - aws rds wait db-instance-available --db-instance-identifier reports
+      - "PGPASSWORD=$(cat db-password) psql -q -h $(aws rds describe-db-instances --db-instance-identifier reports --query 'DBInstances[0].Endpoint.Address' --output text) -U app -d reports -c \"create table daily (day date, orders int); insert into daily values ('2026-12-18', 120), ('2026-12-19', 131), ('2026-12-20', 98), ('2026-12-21', 143);\""
+      - aws rds create-db-snapshot --db-instance-identifier reports --db-snapshot-identifier reports-before-cleanup > /dev/null
+      - aws rds wait db-snapshot-available --db-snapshot-identifier reports-before-cleanup
+      - "PGPASSWORD=$(cat db-password) psql -q -h $(aws rds describe-db-instances --db-instance-identifier reports --query 'DBInstances[0].Endpoint.Address' --output text) -U app -d reports -c 'delete from daily;'"
+      - unset RSG
+    validator:
+      checks:
+        - { type: awsResource, kind: dbInstance, where: { id: reports-restored, status: available }, message: "A DB instance `reports-restored`, available." }
+        - { type: commandResult, command: "PGPASSWORD=Ord3rs-db-pass-2026 psql -h $(aws rds describe-db-instances --db-instance-identifier reports-restored --query 'DBInstances[0].Endpoint.Address' --output text) -U app -d reports -tAc 'select count(*) from daily'", stdout: '^4\s*$', message: "`daily` on `reports-restored` should have its 4 rows, and you should reach it from your workstation." }
+      guards:
+        - { type: awsResource, kind: dbInstance, where: { id: reports }, message: "Keep `reports`." }
+        - { type: awsResource, kind: dbSnapshot, where: { id: reports-before-cleanup }, message: "Keep the snapshot `reports-before-cleanup`." }
+    solution:
+      - aws rds describe-db-snapshots --db-instance-identifier reports --query 'DBSnapshots[].[DBSnapshotIdentifier,Status]' --output text
+      - aws rds restore-db-instance-from-db-snapshot --db-instance-identifier reports-restored --db-snapshot-identifier reports-before-cleanup --vpc-security-group-ids $(aws ec2 describe-security-groups --group-names reports-db --query 'SecurityGroups[0].GroupId' --output text) --publicly-accessible --query DBInstance.DBInstanceStatus --output text
+      - aws rds wait db-instance-available --db-instance-identifier reports-restored
+      - PGPASSWORD=$(cat ~/db-password) psql -h $(aws rds describe-db-instances --db-instance-identifier reports-restored --query 'DBInstances[0].Endpoint.Address' --output text) -U app -d reports -c 'select count(*) from daily'
+    explain: |
+      A restore always makes a **new** instance from the snapshot: the original stays as it is, so you can compare
+      and copy back only what was lost. Without `--vpc-security-group-ids` the restored instance gets the VPC's
+      `default` group and you can't reach it; pass the same group as the original.
+
+  - id: checkout-alarm
+    title: Page someone when checkout runs hot
+    weight: 9
+    domain: Monitoring and automation
+    prompt: |
+      `checkout-1` has been running hot since this morning, and nobody was told.
+
+      **Create an SNS topic `ops-pages` with `oncall@kettlewood.dev` as a confirmed email subscriber** (the
+      confirmation mail arrives in `/var/mail/student`), and **an alarm `checkout-1-cpu`**: average
+      `CPUUtilization` of `checkout-1` above **80%** for **3 periods of 5 minutes**, notifying `ops-pages`. The
+      alarm's email must reach the inbox.
+    setup:
+      - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=checkout-1}]' > /dev/null"
+    validator:
+      checks:
+        - { type: awsResource, kind: snsSubscription, where: { topic: ops-pages, protocol: email, endpoint: oncall@kettlewood.dev, confirmed: true }, message: "`oncall@kettlewood.dev` should be a confirmed email subscriber of `ops-pages`." }
+        - { type: awsResource, kind: alarm, where: { name: checkout-1-cpu, metric: CPUUtilization, statistic: Average, period: 300, evaluationPeriods: 3, threshold: 80, comparison: GreaterThanThreshold, alarmActions: 'arn:aws:sns:us-east-1:123456789012:ops-pages' }, message: "An alarm `checkout-1-cpu`: Average CPUUtilization > 80 for 3 periods of 300 seconds, notifying `ops-pages`." }
+        - { type: fileContains, path: /var/mail/student, regex: 'Subject: ALARM: "checkout-1-cpu"', message: "The alarm's email should reach the inbox." }
+    solution:
+      - TOPIC=$(aws sns create-topic --name ops-pages --query TopicArn --output text)
+      - aws sns subscribe --topic-arn $TOPIC --protocol email --notification-endpoint oncall@kettlewood.dev --query SubscriptionArn --output text
+      - aws sns confirm-subscription --topic-arn $TOPIC --token $(grep -o 'Token=[0-9a-f]*' /var/mail/student | tail -n 1 | cut -d= -f2) --query SubscriptionArn --output text
+      - ID=$(aws ec2 describe-instances --filters Name=tag:Name,Values=checkout-1 --query 'Reservations[0].Instances[0].InstanceId' --output text)
+      - aws cloudwatch put-metric-alarm --alarm-name checkout-1-cpu --namespace AWS/EC2 --metric-name CPUUtilization --dimensions Name=InstanceId,Value=$ID --statistic Average --period 300 --evaluation-periods 3 --threshold 80 --comparison-operator GreaterThanThreshold --alarm-actions $TOPIC
+      - aws cloudwatch wait alarm-exists --alarm-names checkout-1-cpu --state-value ALARM
+      - "grep 'Subject: ALARM' /var/mail/student"
+    explain: |
+      The chain has three links and each can be silent: the subscription stays `PendingConfirmation` (and gets
+      nothing) until the link in the mail is used, the alarm must name the topic's ARN, and the email goes out on the
+      change to `ALARM` only. Confirm first, then create the alarm: three 5-minute periods above 80% later, the page
+      arrives.
+
+  - id: dev-schedule
+    title: Dev servers off every weekday evening
+    weight: 8
+    domain: Monitoring and automation
+    prompt: |
+      The Lambda function `stop-dev` stops every running instance tagged `Env=dev`. It works when invoked by hand,
+      which nobody remembers to do.
+
+      **Run `stop-dev` every weekday at 19:00 UTC with an EventBridge rule `stop-dev-nightly`.** The rule must be
+      allowed to invoke the function.
+    setup:
+      - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=dev-1},{Key=Env,Value=dev}]' > /dev/null"
+      - |
+        cat > /tmp/trust.json <<'EOF'
+        {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}
+        EOF
+      - |
+        cat > /tmp/stop-policy.json <<'EOF'
+        {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["ec2:DescribeInstances","ec2:StopInstances"],"Resource":"*"}]}
+        EOF
+      - aws iam create-role --role-name stop-dev --assume-role-policy-document file:///tmp/trust.json > /dev/null
+      - aws iam attach-role-policy --role-name stop-dev --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      - aws iam put-role-policy --role-name stop-dev --policy-name stop-dev --policy-document file:///tmp/stop-policy.json
+      - zip -q /tmp/stop-dev.zip stop_dev.py
+      - aws lambda create-function --function-name stop-dev --runtime python3.12 --role arn:aws:iam::123456789012:role/stop-dev --handler stop_dev.handler --zip-file fileb:///tmp/stop-dev.zip > /dev/null
+      - aws lambda wait function-active-v2 --function-name stop-dev
+      - rm /tmp/trust.json /tmp/stop-policy.json /tmp/stop-dev.zip
+    validator:
+      checks:
+        - { type: awsResource, kind: eventRule, where: { name: stop-dev-nightly, schedule: 'cron(0 19 ? * MON-FRI *)', state: ENABLED }, message: "An enabled rule `stop-dev-nightly` on `cron(0 19 ? * MON-FRI *)`." }
+        - { type: awsResource, kind: eventRule, where: { name: stop-dev-nightly, targetArns: 'arn:aws:lambda:us-east-1:123456789012:function:stop-dev' }, message: "`stop-dev-nightly` should target `stop-dev`." }
+        - { type: awsResource, kind: lambdaFunction, where: { name: stop-dev, principals: events.amazonaws.com }, message: "EventBridge should be allowed to invoke `stop-dev` (`lambda add-permission`)." }
+      guards:
+        - { type: awsResource, kind: lambdaFunction, where: { name: stop-dev }, message: "Keep the function `stop-dev`." }
+    solution:
+      - RULE=$(aws events put-rule --name stop-dev-nightly --schedule-expression "cron(0 19 ? * MON-FRI *)" --query RuleArn --output text)
+      - aws events put-targets --rule stop-dev-nightly --targets Id=stop-dev,Arn=arn:aws:lambda:us-east-1:123456789012:function:stop-dev --query FailedEntryCount
+      - aws lambda add-permission --function-name stop-dev --statement-id stop-dev-nightly --action lambda:InvokeFunction --principal events.amazonaws.com --source-arn $RULE --query Statement --output text
+    explain: |
+      A schedule is three pieces: the **rule** (when, in UTC, with EventBridge's six-field cron where `?` means "any
+      day of the month"), the **target** (what), and the function's **resource-based policy** (whether EventBridge
+      may call it). Forget the third and the rule fires every evening into a refusal nobody sees.
+
+  - id: month-waste
+    title: The month's waste
+    weight: 8
+    domain: Cost
+    prompt: |
+      Finance asks why the bill keeps growing. Two EBS volumes and two Elastic IPs tagged `Team=legacy` belong to
+      servers that were deleted months ago, and still cost money every hour.
+
+      **Delete the legacy volumes and release the legacy Elastic IPs** (leave other teams' resources alone), and
+      **create a monthly cost budget `monthly-total` of 500 USD** so the next surprise is an email, not an invoice.
+    validator:
+      checks:
+        - { type: awsResource, kind: volume, where: { tags.Team: legacy }, exists: false, message: "The legacy volumes should be gone." }
+        - { type: awsResource, kind: address, where: { tags.Team: legacy }, exists: false, message: "The legacy Elastic IPs should be released." }
+        - { type: awsBudget, name: monthly-total, limit: 500, message: "A budget `monthly-total` of 500 USD a month." }
+      guards:
+        - { type: awsResource, kind: volume, where: { tags.Team: data }, message: "`scratch-ml` belongs to the data team. Keep it." }
+    solution:
+      - aws ec2 describe-volumes --filters Name=tag:Team,Values=legacy --query 'Volumes[].[VolumeId,Size,State]' --output text
+      - for v in $(aws ec2 describe-volumes --filters Name=tag:Team,Values=legacy --query 'Volumes[].VolumeId' --output text); do aws ec2 delete-volume --volume-id $v; done
+      - for a in $(aws ec2 describe-addresses --filters Name=tag:Team,Values=legacy --query 'Addresses[].AllocationId' --output text); do aws ec2 release-address --allocation-id $a; done
+      - "aws budgets create-budget --account-id 123456789012 --budget '{\"BudgetName\":\"monthly-total\",\"BudgetLimit\":{\"Amount\":\"500\",\"Unit\":\"USD\"},\"TimeUnit\":\"MONTHLY\",\"BudgetType\":\"COST\"}'"
+    explain: |
+      Unattached volumes bill for their size every hour (600 GiB of gp2 is about 60 USD a month), and an Elastic IP
+      bills whether or not anything uses it. Filtering by the `Team` tag deletes exactly the orphans and nothing the
+      data team still needs. A budget doesn't stop spending, it tells you: add a notification and the next leak is
+      an email in the first week.
+
+  - id: public-exports
+    title: Customer data on the open internet
+    weight: 8
+    domain: Security
+    prompt: |
+      A security scan reports that the bucket `kettle-exports`, which holds order exports, can be read by anyone on
+      the internet.
+
+      **Make `kettle-exports` private again and make sure a public policy or ACL can't open it by accident**
+      (S3 Block Public Access on the bucket). Keep the exports. The console's S3 page shows the bucket's access
+      at a glance.
+    validator:
+      checks:
+        - { type: awsResource, kind: bucket, where: { name: kettle-exports, public: false }, message: "`kettle-exports` can still be read by anyone." }
+        - { type: commandResult, command: "aws s3api get-public-access-block --bucket kettle-exports --query 'PublicAccessBlockConfiguration.[BlockPublicAcls,IgnorePublicAcls,BlockPublicPolicy,RestrictPublicBuckets]' --output text", stdout: '^True\s+True\s+True\s+True\s*$', message: "Turn on all four Block Public Access settings for `kettle-exports`." }
+      guards:
+        - { type: awsResource, kind: bucket, where: { name: kettle-exports, objectCount: 2 }, message: "Keep the exports in the bucket." }
+    solution:
+      - aws s3api get-bucket-policy --bucket kettle-exports --query Policy --output text
+      - aws s3api put-public-access-block --bucket kettle-exports --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+      - aws s3api delete-bucket-policy --bucket kettle-exports
+    explain: |
+      Block Public Access overrides whatever policies and ACLs say, so it closes the bucket at once; deleting the
+      public bucket policy removes the cause, so turning the setting off later doesn't reopen it. In the console the
+      bucket's **Permissions** tab has both, and the bucket list marks public buckets in red.

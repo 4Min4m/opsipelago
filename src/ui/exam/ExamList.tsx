@@ -1,6 +1,7 @@
 import { EXAM_DISCLAIMER } from '../../config/site';
 import { examPool, examsOf, type ExamRecord } from '../../game/exams';
 import { catalogOf, examSimsOf } from '../../content/catalog';
+import { extraSummary } from '../../content/summaries';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { navigate } from '../router';
@@ -52,7 +53,7 @@ export function ExamList() {
                 <Card as="li" key={e.id} className="ex-card ex-card--sim">
                   <p className="xs-eyebrow">Simulator · modelled on {e.modelledOn}</p>
                   <h3 className="ex-card__title">{e.title}</h3>
-                  <p className="ex-card__text">{e.summary}</p>
+                  <p className="ex-card__text">{extraSummary(e.id)}</p>
                   <p className="ex-card__facts">{factsLine(e.tasks, e.minutes, e.passPercent)}</p>
                   <p className="ex-card__record">{recordLine(r)}</p>
                   <ExamHistory record={r} passPercent={e.passPercent} />

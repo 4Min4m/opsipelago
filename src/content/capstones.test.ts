@@ -34,7 +34,6 @@ describe('capstone catalog', () => {
         roadmap: c.roadmap,
         file: expect.stringMatching(new RegExp(`^\\./${c.roadmap}/capstones/.*\\.yaml$`)),
         title: c.title,
-        summary: c.summary,
         stages: c.stages.map((s) => ({ id: s.id, title: s.title, xp: s.xp })),
       })),
     );

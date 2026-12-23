@@ -13,6 +13,9 @@ import type { Plugin } from 'vite';
 const ID = 'virtual:lesson-index';
 const RESOLVED = '\0' + ID;
 /** Step 164: the interview scenarios' list, a module of its own so the first load does not carry it. */
+/** Step 185: the capstones' and exam simulators' summaries, only the list pages show them (off the first load). */
+const SUMMARIES = 'virtual:extras-summaries';
+const RESOLVED_SUMMARIES = '\0' + SUMMARIES;
 const INTERVIEWS = 'virtual:interview-index';
 const RESOLVED_INTERVIEWS = '\0' + INTERVIEWS;
 
@@ -38,7 +41,7 @@ export function lessonIndex(): Plugin {
       );
   return {
     name: 'opsipelago-lesson-index',
-    resolveId: (id) => (id === ID ? RESOLVED : id === INTERVIEWS ? RESOLVED_INTERVIEWS : undefined),
+    resolveId: (id) => (id === ID ? RESOLVED : id === INTERVIEWS ? RESOLVED_INTERVIEWS : id === SUMMARIES ? RESOLVED_SUMMARIES : undefined),
     load(id) {
       if (id === RESOLVED_INTERVIEWS) {
         const list = readdirSync(root)
@@ -56,6 +59,18 @@ export function lessonIndex(): Plugin {
               }),
           );
         return `export default ${JSON.stringify(list)};`;
+      }
+      if (id === RESOLVED_SUMMARIES) {
+        const summaries: Record<string, string> = {};
+        for (const dir of ['capstones', 'exams'])
+          for (const roadmap of readdirSync(root).filter((d) => statSync(join(root, d)).isDirectory() && existsSync(join(root, d, dir))).sort())
+            for (const f of readdirSync(join(root, roadmap, dir)).filter((f) => f.endsWith('.yaml')).sort()) {
+              const path = join(root, roadmap, dir, f);
+              this.addWatchFile(path);
+              const x = parse(readFileSync(path, 'utf8')) as { id: string; summary: string };
+              summaries[x.id] = x.summary;
+            }
+        return `export default ${JSON.stringify(summaries)};`;
       }
       if (id !== RESOLVED) return;
       const index = files().map(({ roadmap, path }) => {
@@ -81,8 +96,8 @@ export function lessonIndex(): Plugin {
             .map((f) => {
               const path = join(root, roadmap, 'capstones', f);
               this.addWatchFile(path);
-              const c = parse(readFileSync(path, 'utf8')) as { id: string; title: string; summary: string; stages?: { id: string; title: string; xp: number }[] };
-              return { id: c.id, roadmap, file: `./${roadmap}/capstones/${f}`, title: c.title, summary: c.summary, stages: (c.stages ?? []).map((s) => ({ id: s.id, title: s.title, xp: s.xp })) };
+              const c = parse(readFileSync(path, 'utf8')) as { id: string; title: string; stages?: { id: string; title: string; xp: number }[] };
+              return { id: c.id, roadmap, file: `./${roadmap}/capstones/${f}`, title: c.title, stages: (c.stages ?? []).map((s) => ({ id: s.id, title: s.title, xp: s.xp })) };
             }),
         );
       const examSims = readdirSync(root)
@@ -95,8 +110,8 @@ export function lessonIndex(): Plugin {
             .map((f) => {
               const path = join(root, roadmap, 'exams', f);
               this.addWatchFile(path);
-              const e = parse(readFileSync(path, 'utf8')) as { id: string; title: string; modelledOn: string; summary: string; minutes: number; passPercent: number; xp: number; tasks?: unknown[] };
-              return { id: e.id, roadmap, file: `./${roadmap}/exams/${f}`, title: e.title, modelledOn: e.modelledOn, summary: e.summary, minutes: e.minutes, passPercent: e.passPercent, xp: e.xp, tasks: (e.tasks ?? []).length };
+              const e = parse(readFileSync(path, 'utf8')) as { id: string; title: string; modelledOn: string; minutes: number; passPercent: number; xp: number; tasks?: unknown[] };
+              return { id: e.id, roadmap, file: `./${roadmap}/exams/${f}`, title: e.title, modelledOn: e.modelledOn, minutes: e.minutes, passPercent: e.passPercent, xp: e.xp, tasks: (e.tasks ?? []).length };
             }),
         );
       // Lessons and missions go out as arrays, not objects, and are rebuilt in the browser: the catalog is on the first
@@ -111,7 +126,7 @@ export function lessonIndex(): Plugin {
     },
     handleHotUpdate({ file, server }) {
       if (!file.startsWith(root) || !file.endsWith('.yaml')) return;
-      for (const r of [RESOLVED, RESOLVED_INTERVIEWS]) {
+      for (const r of [RESOLVED, RESOLVED_INTERVIEWS, RESOLVED_SUMMARIES]) {
         const mod = server.moduleGraph.getModuleById(r);
         if (mod) server.moduleGraph.invalidateModule(mod);
       }

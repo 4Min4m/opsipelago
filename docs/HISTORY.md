@@ -6,6 +6,13 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Cloud operations exam simulator**: the Cloud Engineer path gets its own two-hour
+  simulator, 12 AWS-style tasks in one shared account: least-privilege IAM, a console user with a read-only role, a
+  private subnet's way out, security groups as tiers, a load balancer answering 504, Auto Scaling on CPU, a
+  production-ready RDS database and a snapshot restore, an alarm that pages, a nightly Lambda schedule, the month's
+  waste and a public bucket. Work in the terminal or in the AWS Console in the 🌐 Browser; scored at the end with every
+  reference solution. *Exams → Simulators* on the Cloud path, and in its "Start here".
+
 - **2026-12-23** · [post] **Let's Encrypt with certbot**: a new lesson after "HTTPS & TLS (nginx)" on the DevOps and
   Linux System Administrator paths. `certbot` now runs against a simulated Let's Encrypt that checks your server
   the way the real one does, from the internet: public DNS, port 80 through your firewall, the file in the webroot.

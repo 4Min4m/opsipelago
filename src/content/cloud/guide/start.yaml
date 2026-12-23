@@ -69,6 +69,8 @@ paths:
       - lesson: storage-databases
       - lesson: system-design
       - exam: aws
+      - examSim: cloud-ops-sim
+        note: "Two hours, 12 tasks in one account, no hints: IAM, networks, load balancing, RDS, alarms and cost, in the CLI or the console."
       - lesson: terraform-basics
       - lesson: terraform-patterns
       - capstone: landing-zone
