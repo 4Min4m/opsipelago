@@ -1340,6 +1340,49 @@ Recommended order: as numbered. 172–174 finish the gaps a job interview asks a
 interview scenarios, the LFCS simulator); 175–177 lift the thinnest path (ML); 178–180 add a new role on the
 deepest new simulator; 181–187 fill exams and smaller lessons.
 
+### Content plan, steps 188–197 (planned 2026-12-23)
+
+Planned after step 187 (Checkpoint 16) from the open rows of `docs/CONTENT_ROADMAP.md`, in the same order of value ÷
+effort. **Friend-test fixes come first** whenever the results arrive: they take the next step number and push the
+rest down. Sizes and **Ask first** as above.
+
+- [ ] **188 · First-load headroom** (S): the first load is 298 of 300 kB, so the next path or group of lessons would
+  break the budget. Move what the first render doesn't need off it: track and roadmap descriptions (only the skill tree,
+  the path pages and Start here show them) into a chunk of their own, and mission titles out of the lesson index if
+  the shell doesn't draw them. Target: at least 8 kB of room, nothing a learner sees changes; `check:bundle`, the e2e
+  suite and `npm run bundle-report` before and after.
+- [ ] **189 · Git on the Junior path** (S): the three Git lessons (`git-basics`, `git-branching`, `git-remotes`) in
+  the Junior path's Month 1, after the shell, with a guide note on pull requests (the orientation lesson's loop).
+  Checks that Base Camp doesn't change (the Junior path doesn't count) and that the guide still unlocks in order.
+- [ ] **190 · "The slow database" capstone** (CONTENT_ROADMAP 1.3, still open): a DBRE project on one machine across
+  stages: find the slow query with `pg_stat_activity` and `EXPLAIN ANALYZE`, an index built `CONCURRENTLY`, a lock queue
+  behind a migration, a standby that fell behind, a postmortem. On DBRE, borrowed by SRE. M.
+- [ ] **191 · Redis** (CONTENT_ROADMAP 2.5): a small server in `sim/redis/` like `pg/` (`redis-server` with
+  `redis.conf` at start, `redis-cli`: strings, TTLs, lists, hashes, `INFO`, `CONFIG`, RDB/AOF persistence, `maxmemory`
+  and eviction policies, a replica); lesson `redis` (cache with TTLs, a full cache evicting the wrong keys, persistence
+  after a restart, quiz, the-cache-that-ate-the-RAM boss). On DevOps and DBRE. M.
+- [ ] **192 · NFS, RAID and LUKS** (CONTENT_ROADMAP 2.6): extend `sim/storage/` (`mdadm` RAID 1/5 with a failed disk
+  and a rebuild, `cryptsetup` LUKS with `/etc/crypttab`, an NFS server and client with `/etc/exports` and fstab); lesson
+  on the Linux path (`lx-storage`), one new task in the LFCS simulator. M.
+- [ ] **193 · Kafka UI** (CONTENT_ROADMAP 4.4): a web console on `sim/kafka/` (brokers, topics with partitions and ISR,
+  consumer groups and lag, messages), its console label, a web-UI lesson on DBRE (`dbre-streaming`) and DevOps: a
+  consumer group falling behind, an under-replicated partition after a broker stops, a topic with too few partitions.
+  M.
+- [ ] **194 · GitLab-like pipelines view** (CONTENT_ROADMAP 4.5): pipelines, jobs and their logs, merge requests with
+  their pipeline, retry and manual jobs, on `sim/ci/` GitLab CI, reusing the forge renderer's pieces; a web-UI lesson on
+  the CI/CD branch next to `pipeline-design-gitlab`. M.
+- [ ] **195 · AWS, part 3** (parked "Cloud part 3"): Route 53 hosted zones and records, ACM certificates on an HTTPS
+  ALB listener, KMS keys for S3 and RDS encryption, VPC endpoints for S3; the CLI, Terraform resources and checks; a
+  Cloud lesson (a domain for the shop, HTTPS on the load balancer, encryption at rest, quiz, boss). M–L: split into
+  simulator + lesson if it grows.
+- [ ] **196 · Maintenance pass** (CONTENT_ROADMAP §6): Node.js 20 → 22 in the CI lessons and the offline image
+  catalog (expected outputs regenerated), quoting in the Learn examples ShellCheck flags, `npm run accuracy` after. S.
+- [ ] **197 · Placeholder theory of lessons 50–53** (CONTENT_ROADMAP 2.7). **Ask first:** it rewrites lesson content,
+  from the owner's notes; the owner shares them (or says which vault chapters) before the step starts. S.
+
+Recommended order: as numbered. 188 first, because every later step adds to the first load; 189–190 finish the two
+newest paths; 191–195 are new simulators by job relevance; 196–197 whenever convenient (197 waits for the notes).
+
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in
 `netlify.toml`, `package.json` 1.0.0, LAUNCH-READINESS "Launch day, in order"), then the owner publishes `v1.0.0`,
 runs the BCP drill with its zip (line 5) and the campaign.

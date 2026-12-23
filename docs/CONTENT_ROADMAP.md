@@ -199,6 +199,9 @@ that.
 
 ## Parked (2026-12-22)
 
+Since 2026-12-23, steps 188–197 in `prelaunch/PLAN.md` plan 1.3's capstone, 2.5, 2.6, 2.7, 4.4, 4.5, "Cloud part 3"
+and the §6 maintenance pass; the rest below stays parked.
+
 Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learners ask for it (GoatCounter page views,
 "Lesson request" issues) or the owner picks it:
 
