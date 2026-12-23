@@ -8,7 +8,7 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 105 lessons in one library across 8 roadmaps (DevOps 75, SRE 32, Platform 40, Cloud 26, Linux 20, DevSecOps 33, Database Reliability 37, ML 15);
-339 hands-on missions, 85 boss fights, 111 knowledge checks; 7 capstones; 9 practice exams; 5 exam simulators (CKA/CKAD/CKS/LFCS
+339 hands-on missions, 85 boss fights, 111 knowledge checks; 7 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
 style and Cloud operations, AWS-style); 11 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, Jenkins, MLflow, pgAdmin). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
@@ -46,7 +46,7 @@ Learn prose never reviewed.
 |---|---|---|---|
 | 3.1 | ✅ **SRE practice exam** and **Platform practice exam** (step 162) | drawn from those roadmaps' branches, web-UI lessons left out (the exams test the command line) | S |
 | 3.2 | ✅ **Linux admin exam simulator** (LFCS-style, step 174: 18 tasks on a workstation and four servers; systemd timers added to the simulator) | engine exists (`examSim.ts`; tasks may name a `host`) | M |
-| 3.3 | **Terraform exam simulator** (hands-on tasks with state, modules, imports) | engine exists | M |
+| 3.3 | ✅ **Terraform exam simulator** (step 186, `terraform-sim`: 12 tasks on tfvars, validate/fmt, a broken backend and state migration, a stale lock, modules with `moved`, import, drift, `-replace`, workspaces, `for_each`, lifecycle, data sources; the simulator gained workspaces, `moved`/`import` blocks, `-refresh-only` and `-target`) | engine exists | M |
 | 3.4 | ~~**Observability practice exam** (PromQL, LogQL, alerting; Prometheus-Certified-Associate-style multiple choice + hands-on)~~ ✅ step 182 (`observability`: 5 hands-on tasks + 10 multiple-choice questions, on SRE and DevOps) | quiz engine + checks exist | S |
 | 3.5 | ✅ **Cloud ops simulator** (step 185, `cloud-ops-sim`: 12 AWS-style tasks on IAM, VPC, ALB/ASG, RDS, alarms and Lambda, cost and S3, in the CLI or the AWS Console) | engine exists | M |
 

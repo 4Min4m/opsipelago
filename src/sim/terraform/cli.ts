@@ -10,8 +10,10 @@ import { evaluate, Sensitive } from './eval';
 import { formatHcl } from './fmt';
 import { HclError, parseHcl } from './hcl';
 import { PROVIDERS, providerOf } from './providers';
-import { legend, renderChange, renderDrift, renderOutputValue, renderVal } from './render';
-import { Backend, BackendError, emptyState, localBackend, LockInfo, lockDetail, s3Backend, StateFile, TF_VERSION } from './state';
+import { legend, renderChange, renderDrift, renderMoved, renderOutputValue, renderVal } from './render';
+import { applyImports, applyMoves, MoveError, moveAddr, parseAddr } from './refactor';
+import { Backend, BackendError, emptyState, localBackend, LockInfo, lockDetail, StateFile, TF_VERSION } from './state';
+import { currentWorkspace, DEFAULT_WS, listWorkspaces, S3Settings, VALID_WS, workspaceBackend } from './workspace';
 
 interface Flags {
   pos: string[];
@@ -19,10 +21,11 @@ interface Flags {
   vars: string[];
   varFiles: string[];
   replace: string[];
+  targets: string[];
 }
 
 function parseFlags(args: string[]): Flags {
-  const r: Flags = { pos: [], f: {}, vars: [], varFiles: [], replace: [] };
+  const r: Flags = { pos: [], f: {}, vars: [], varFiles: [], replace: [], targets: [] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (!a.startsWith('-') || a === '-') {
@@ -40,6 +43,7 @@ function parseFlags(args: string[]): Flags {
     if (k === 'var') r.vars.push(val ?? '');
     else if (k === 'var-file') r.varFiles.push(val ?? '');
     else if (k === 'replace') r.replace.push(val ?? '');
+    else if (k === 'target') r.targets.push(val ?? '');
     else r.f[k] = val ?? true;
   }
   return r;
@@ -101,12 +105,16 @@ class Cli {
     return out;
   }
 
-  backend(cfg: ModuleCfg): Backend {
-    if (cfg.backend?.type === 's3') {
-      const a = Object.fromEntries(cfg.backend.block.body.attrs.map((x) => [x.name, evaluate(x.expr, { root: () => null })]));
-      return s3Backend(this.ctx.state, { bucket: String(a.bucket), key: String(a.key), region: a.region as string | undefined });
-    }
-    return localBackend(this.ctx.state, this.dir);
+  get workspace(): string {
+    return currentWorkspace(this.vfs, this.dir, this.ctx.env);
+  }
+  s3(cfg: ModuleCfg): S3Settings | undefined {
+    if (cfg.backend?.type !== 's3') return undefined;
+    const a = Object.fromEntries(cfg.backend.block.body.attrs.map((x) => [x.name, evaluate(x.expr, { root: () => null })]));
+    return { bucket: String(a.bucket), key: String(a.key), region: a.region as string | undefined, workspace_key_prefix: a.workspace_key_prefix as string | undefined };
+  }
+  backend(cfg: ModuleCfg, ws = this.workspace): Backend {
+    return workspaceBackend(this.ctx.state, this.dir, ws, this.s3(cfg));
   }
 
   /** Is the working directory initialized for this configuration? */
@@ -215,11 +223,57 @@ class Cli {
   }
 }
 
-function summary(changes: { action: string }[]): string {
+function summary(changes: { action: string }[], imports = 0): string {
   const add = changes.filter((c) => c.action === 'create' || c.action === 'replace').length;
   const change = changes.filter((c) => c.action === 'update').length;
   const destroy = changes.filter((c) => c.action === 'delete' || c.action === 'replace').length;
-  return `Plan: ${add} to add, ${change} to change, ${destroy} to destroy.`;
+  return `Plan: ${imports ? `${imports} to import, ` : ''}${add} to add, ${change} to change, ${destroy} to destroy.`;
+}
+
+const TARGET_WARNING = renderDiag({ severity: 'warning', summary: 'Resource targeting is in effect', detail: 'You are creating a plan with the -target option, which means that the result\nof this plan may not represent all of the changes requested by the current\nconfiguration.\n\nThe -target option is not for routine use, and is provided only for\nexceptional situations such as recovering from errors or mistakes, or when\nTerraform specifically suggests to use it as part of an error message.' });
+const TARGET_APPLIED = renderDiag({ severity: 'warning', summary: 'Applied changes may be incomplete', detail: 'The plan was created with the -target option in effect, so some changes\nrequested in the configuration may have been ignored and the output values may\nnot be fully updated. Run the following command to verify that no other\nchanges are pending:\n    terraform plan\n\t\nNote that the -target option is not suitable for routine use, and is provided\nonly for exceptional situations such as recovering from errors or mistakes, or\nwhen Terraform specifically suggests to use it as part of an error message.' });
+
+/** -target: keep the targeted changes and what they depend on; leave the rest as it is. */
+function restrictToTargets(e: Engine, targets: string[], destroy: boolean) {
+  const all = [...e.changes.values()];
+  const hit = (c: { addr: string; rcId: string }) => targets.some((t) => c.addr === t || c.rcId === t || c.addr.startsWith(t + '[') || c.addr.startsWith(t + '.'));
+  const keep = new Set<string>();
+  const queue = all.filter(hit).map((c) => c.rcId);
+  while (queue.length) {
+    const id = queue.pop()!;
+    if (keep.has(id)) continue;
+    keep.add(id);
+    if (destroy) continue;
+    const sample = all.find((c) => c.rcId === id);
+    if (sample) for (const d of e.depsFor(sample)) queue.push(d);
+  }
+  for (const c of all) {
+    if (c.mode !== 'managed' || keep.has(c.rcId)) continue;
+    if (c.action === 'create' || c.action === 'delete') e.changes.delete(c.addr);
+    else if (c.action !== 'noop') {
+      c.action = 'noop';
+      c.after = c.before;
+    }
+  }
+}
+
+/** A refresh-only apply: the prior state with every object as it is now (deleted ones dropped). */
+function refreshedState(e: Engine, prior: StateFile): StateFile {
+  const next = structuredClone(prior);
+  for (const r of next.resources) {
+    if (r.mode !== 'managed') continue;
+    r.instances = r.instances.filter((i) => {
+      const addr = instAddr(r.module ? r.module + '.' : '', r.mode, r.type, r.name, i.index_key);
+      if (!e.refreshed.has(addr)) return true;
+      const now = e.refreshed.get(addr);
+      if (!now) return false;
+      i.attributes = now;
+      return true;
+    });
+  }
+  next.resources = next.resources.filter((r) => r.instances.length);
+  next.serial++;
+  return next;
 }
 
 function outputsDiff(e: Engine, prior: StateFile): string {
@@ -247,7 +301,7 @@ function printOutputs(cli: Cli, outputs: StateFile['outputs']) {
 
 /** plan / apply / destroy share this. */
 function run(cli: Cli, fl: Flags, mode: 'plan' | 'apply' | 'destroy'): number {
-  let planFile: { serial: number; vars: string[]; varFiles: string[]; destroy: boolean; replace: string[] } | null = null;
+  let planFile: { serial: number; vars: string[]; varFiles: string[]; destroy: boolean; replace: string[]; targets?: string[]; refreshOnly?: boolean } | null = null;
   if (mode === 'apply' && fl.pos[0]) {
     const t = cli.read(fl.pos[0]);
     if (t === null || !t.startsWith('{"tfplan"')) {
@@ -257,63 +311,104 @@ function run(cli: Cli, fl: Flags, mode: 'plan' | 'apply' | 'destroy'): number {
     fl.vars = planFile!.vars;
     fl.varFiles = planFile!.varFiles;
     fl.replace = planFile!.replace;
+    fl.targets = planFile!.targets ?? [];
+    if (planFile!.refreshOnly) fl.f['refresh-only'] = true;
     if (planFile!.destroy) fl.f.destroy = true;
   }
   const cfg = cli.config();
   const initErr = cli.checkInit(cfg);
   if (initErr) throw new TfError([initErr]);
   const vars = cli.vars(cfg, fl);
-  const { backend, state: prior } = cli.readState(cfg);
-  if (planFile && planFile.serial !== prior.serial) {
+  const { backend, state: stored } = cli.readState(cfg);
+  if (planFile && planFile.serial !== stored.serial) {
     throw new TfError([{ summary: 'Saved plan is stale', detail: 'The given plan file can no longer be applied because the state was changed by another\noperation after the plan was created.' }]);
   }
   const destroy = mode === 'destroy' || !!fl.f.destroy;
+  const refreshOnly = !!fl.f['refresh-only'] && fl.f['refresh-only'] !== 'false';
+  if (refreshOnly && destroy) throw new TfError([{ summary: 'Incompatible plan mode options', detail: 'The -destroy and -refresh-only options are mutually-exclusive.' }]);
+  const targets = fl.targets;
   const noLock = isFalse(fl.f.lock);
   cli.lock(backend, mode === 'plan' ? 'OperationTypePlan' : 'OperationTypeApply', noLock);
   try {
-    const e = new Engine({ cmd: cli.ctx, state: cli.ctx.state, dir: cli.dir, vars, prior, destroy, refresh: !isFalse(fl.f.refresh), replace: fl.replace, out: cli.out }, cfg);
-    e.plan();
-    const changes = [...e.changes.values()].filter((c) => c.action !== 'noop').sort((a, b) => a.addr.localeCompare(b.addr));
-    const outDiff = outputsDiff(e, prior);
-    cli.out(renderDrift(e.drift));
-    if (!changes.length && !outDiff) {
-      cli.out(`\nNo changes. ${destroy ? 'No objects need to be destroyed.' : 'Your infrastructure matches the configuration.'}\n\n${destroy ? 'Either you have not created any objects yet or the existing objects were\nalready deleted outside of Terraform.' : 'Terraform has compared your real infrastructure against your configuration\nand found no differences, so no changes are needed.'}\n`);
-      if (mode === 'plan') return fl.f['detailed-exitcode'] ? 0 : 0;
-    } else if (!changes.length) {
-      cli.out(`\nChanges to Outputs:${outDiff.replace('\nChanges to Outputs:', '')}\nYou can apply this plan to save these new output values to the Terraform\nstate, without changing any real infrastructure.\n`);
+    // moved and import blocks act on a copy of the state: a plan persists nothing.
+    const prior = structuredClone(stored);
+    const moves = destroy || refreshOnly ? [] : applyMoves(prior, cfg);
+    const e = new Engine({ cmd: cli.ctx, state: cli.ctx.state, dir: cli.dir, workspace: cli.workspace, vars, prior, destroy, refresh: !isFalse(fl.f.refresh), replace: fl.replace, out: cli.out }, cfg);
+    const imports = destroy || refreshOnly ? new Map<string, string>() : applyImports(e, prior, cfg);
+    if (refreshOnly) e.refreshAll();
+    else e.plan();
+    if (targets.length) restrictToTargets(e, targets, destroy);
+    const movedTo = new Map(moves.map((m) => [m.to, m.from]));
+    const all = [...e.changes.values()].sort((a, b) => a.addr.localeCompare(b.addr));
+    const changes = all.filter((c) => c.action !== 'noop');
+    const shown = all.filter((c) => c.action !== 'noop' || (c.mode === 'managed' && (movedTo.has(c.addr) || imports.has(c.addr))));
+    // With -target the outputs stay as they were (Terraform: "the output values may not be fully updated").
+    const outDiff = refreshOnly || targets.length ? '' : outputsDiff(e, prior);
+    if (refreshOnly) {
+      if (!e.drift.length) {
+        cli.out('\nNo changes. Your infrastructure still matches the configuration.\n\nTerraform has checked that the real remote objects still match the result of\nyour most recent changes, and found no differences.\n');
+        if (mode === 'plan') return 0;
+      } else {
+        cli.out(renderDrift(e.drift, true));
+        cli.out('\nThis is a refresh-only plan, so Terraform will not take any actions to undo\nthese. If you were expecting these changes then you can apply this plan to\nrecord the updated values in the Terraform state without changing any remote\nobjects.\n');
+      }
     } else {
-      cli.out(legend(changes) + changes.map(renderChange).join('\n') + '\n' + summary(changes) + '\n' + outDiff);
+      cli.out(renderDrift(e.drift));
+      if (!shown.length && !outDiff) {
+        cli.out(`\nNo changes. ${destroy ? 'No objects need to be destroyed.' : 'Your infrastructure matches the configuration.'}\n\n${destroy ? 'Either you have not created any objects yet or the existing objects were\nalready deleted outside of Terraform.' : 'Terraform has compared your real infrastructure against your configuration\nand found no differences, so no changes are needed.'}\n`);
+        if (mode === 'plan') {
+          if (targets.length) cli.out('\n' + TARGET_WARNING);
+          return 0;
+        }
+      } else if (!shown.length) {
+        cli.out(`\nChanges to Outputs:${outDiff.replace('\nChanges to Outputs:', '')}\nYou can apply this plan to save these new output values to the Terraform\nstate, without changing any real infrastructure.\n`);
+      } else {
+        const head = changes.length ? legend(changes) : '\nTerraform will perform the following actions:\n\n';
+        cli.out(head + shown.map((c) => renderMoved(c, movedTo.get(c.addr), imports.get(c.addr)) ?? renderChange(c)).join('\n') + '\n' + summary(changes, imports.size) + '\n' + outDiff);
+      }
     }
+    if (targets.length && mode === 'plan') cli.out('\n' + TARGET_WARNING);
     if (mode === 'plan') {
       if (typeof fl.f.out === 'string') {
-        cli.write(fl.f.out, JSON.stringify({ tfplan: { serial: prior.serial, vars: fl.vars, varFiles: fl.varFiles, destroy, replace: fl.replace } }));
+        cli.write(fl.f.out, JSON.stringify({ tfplan: { serial: stored.serial, vars: fl.vars, varFiles: fl.varFiles, destroy, replace: fl.replace, targets, refreshOnly } }));
         cli.out(`\n${'─'.repeat(77)}\n\nSaved the plan to: ${fl.f.out}\n\nTo perform exactly these actions, run the following command to apply:\n    terraform apply "${fl.f.out}"\n`);
-      } else if (changes.length || outDiff) {
+      } else if (shown.length || outDiff || (refreshOnly && e.drift.length)) {
         cli.out(`\n${'─'.repeat(77)}\n\nNote: You didn't use the -out option to save this plan, so Terraform can't\nguarantee to take exactly these actions if you run "terraform apply" now.\n`);
       }
-      return fl.f['detailed-exitcode'] && changes.length ? 2 : 0;
+      return fl.f['detailed-exitcode'] && (changes.length || moves.length || imports.size || (refreshOnly && e.drift.length)) ? 2 : 0;
     }
-    if ((changes.length || outDiff) && !planFile && !fl.f['auto-approve']) {
-      const ok = destroy
-        ? cli.confirm('Do you really want to destroy all resources?', '  Terraform will destroy all your managed infrastructure, as shown above.\n  There is no undo. Only \'yes\' will be accepted to confirm.')
-        : cli.confirm('Do you want to perform these actions?', '  Terraform will perform the actions described above.\n  Only \'yes\' will be accepted to approve.');
+    const pending = shown.length || outDiff || (refreshOnly && e.drift.length);
+    if (pending && !planFile && !fl.f['auto-approve']) {
+      const ok = refreshOnly
+        ? cli.confirm('Would you like to update the Terraform state to reflect these detected changes?', '  Terraform will write these changes to the state without modifying any real infrastructure.\n  There is no undo. Only \'yes\' will be accepted to confirm.')
+        : destroy
+          ? cli.confirm('Do you really want to destroy all resources?', '  Terraform will destroy all your managed infrastructure, as shown above.\n  There is no undo. Only \'yes\' will be accepted to confirm.')
+          : cli.confirm('Do you want to perform these actions?', '  Terraform will perform the actions described above.\n  Only \'yes\' will be accepted to approve.');
       if (!ok) {
         cli.out(`\n${destroy ? 'Destroy' : 'Apply'} cancelled.\n`);
         return 1;
       }
     }
-    if (changes.length || outDiff || e.drift.length) cli.out('\n');
-    const r = applyPlan(e, prior, cli.out);
+    if (refreshOnly) {
+      if (e.drift.length) backend.write(refreshedState(e, prior));
+      cli.out('\n\nApply complete! Resources: 0 added, 0 changed, 0 destroyed.\n');
+      printOutputs(cli, prior.outputs);
+      return 0;
+    }
+    if (pending || e.drift.length) cli.out('\n');
+    for (const [addr, id] of imports) cli.out(`${addr}: Importing... [id=${id}]\n${addr}: Import complete [id=${id}]\n`);
+    const r = applyPlan(e, prior, cli.out, { keepOutputs: targets.length > 0 });
     // Instances boot once the apply has created everything else (their route tables, NAT gateways...).
     bootPending(cli.ctx.state);
-    if (changes.length || outDiff || e.drift.length || r.error) backend.write(r.state);
+    if (pending || e.drift.length || r.error) backend.write(r.state);
     if (r.error) {
       cli.err(r.error.diags);
       return 1;
     }
     if (destroy) cli.out(`\nDestroy complete! Resources: ${r.destroyed} destroyed.\n`);
     else {
-      cli.out(`\nApply complete! Resources: ${r.added} added, ${r.changed} changed, ${r.destroyed} destroyed.\n`);
+      cli.out(`\nApply complete! Resources: ${imports.size ? `${imports.size} imported, ` : ''}${r.added} added, ${r.changed} changed, ${r.destroyed} destroyed.\n`);
+      if (targets.length) cli.out('\n' + TARGET_APPLIED);
       printOutputs(cli, r.state.outputs);
     }
     return 0;
@@ -522,24 +617,28 @@ function stateCmd(cli: Cli, fl: Flags): number {
       return 0;
     }
     case 'mv': {
-      const x = addrs().find((y) => y.addr === a);
-      if (!x) throw new TfError([{ summary: 'Invalid source address', detail: `Cannot move ${a}: does not match anything in the current state.` }]);
-      if (addrs().some((y) => y.addr === b)) throw new TfError([{ summary: 'Invalid target address', detail: `Cannot move to ${b}: there is already a resource instance at that address in the current state.` }]);
-      const m = /^((?:module\.[\w-]+\.)*)(?:(data)\.)?([\w-]+)\.([\w-]+)(?:\[(.+)\])?$/.exec(b ?? '');
-      if (!m) throw new TfError([{ summary: 'Error parsing address', detail: `Invalid address "${b}".` }]);
-      const [, mod, , type, name, key] = m;
-      if (type !== x.r.type) throw new TfError([{ summary: 'Invalid state move request', detail: `Cannot move ${a} to ${b}: resource types don't match.` }]);
-      x.r.instances = x.r.instances.filter((i) => i !== x.i);
-      const modName = mod ? mod.replace(/\.$/, '') : undefined;
-      let dest = state.resources.find((r) => r.module === modName && r.type === type && r.name === name && r.mode === x.r.mode);
-      if (!dest) {
-        dest = { ...(modName ? { module: modName } : {}), mode: x.r.mode, type, name, provider: x.r.provider, instances: [] };
-        state.resources.push(dest);
+      if (!a || !b) {
+        cli.ctx.err('Exactly two arguments expected.\n\nUsage: terraform [global options] state mv [options] SOURCE DESTINATION\n');
+        return 1;
       }
-      const k = key === undefined ? undefined : /^\d+$/.test(key) ? Number(key) : key.replace(/^"|"$/g, '');
-      dest.instances.push({ ...x.i, ...(k !== undefined ? { index_key: k } : {}) });
-      if (k === undefined) delete dest.instances[dest.instances.length - 1].index_key;
-      state.resources = state.resources.filter((r) => r.instances.length);
+      if (!parseAddr(b)) throw new TfError([{ summary: 'Error parsing address', detail: `Invalid address "${b}".` }]);
+      const exact = addrs().find((y) => y.addr === a);
+      if (exact && addrs().some((y) => y.addr === b)) throw new TfError([{ summary: 'Invalid target address', detail: `Cannot move to ${b}: there is already a resource instance at that address in the current state.` }]);
+      let moved: { from: string; to: string }[];
+      try {
+        moved = moveAddr(state, a, b);
+      } catch (e) {
+        if (e instanceof MoveError) throw new TfError([{ summary: 'Invalid state move request', detail: `Cannot move ${a} to ${b}: resource types don't match.` }]);
+        throw e;
+      }
+      if (!moved.length) {
+        if (addrs().some((y) => y.addr === b || y.addr.startsWith(b + '.') || y.addr.startsWith(b + '['))) throw new TfError([{ summary: 'Invalid target address', detail: `Cannot move to ${b}: there is already a resource instance at that address in the current state.` }]);
+        throw new TfError([{ summary: 'Invalid source address', detail: `Cannot move ${a}: does not match anything in the current state.` }]);
+      }
+      if (fl.f['dry-run']) {
+        cli.out(`Would move "${a}" to "${b}"\n`);
+        return 0;
+      }
       state.serial++;
       backend.write(state);
       cli.out(`Move "${a}" to "${b}"\nSuccessfully moved 1 object(s).\n`);
@@ -581,7 +680,7 @@ function importCmd(cli: Cli, fl: Flags): number {
   const rt = PROVIDERS[providerOf(rc.type)]?.resources[rc.type];
   if (!rt?.importer) throw new TfError([{ summary: 'resource ' + rc.type + ' doesn\'t support import', detail: '' }]);
   const vars = cli.vars(cfg, fl);
-  const e = new Engine({ cmd: cli.ctx, state: cli.ctx.state, dir: cli.dir, vars, prior: state, out: cli.out }, cfg);
+  const e = new Engine({ cmd: cli.ctx, state: cli.ctx.state, dir: cli.dir, workspace: cli.workspace, vars, prior: state, out: cli.out }, cfg);
   cli.out(`${addr}: Importing from ID "${id}"...\n`);
   const p = e.provider(providerOf(rc.type));
   const attrs = rt.importer(p, id);
@@ -601,6 +700,142 @@ function importCmd(cli: Cli, fl: Flags): number {
   backend.write(state);
   cli.out('\nImport successful!\n\nThe resources that were imported are shown above. These resources are now in\nyour Terraform state and will henceforth be managed by Terraform.\n\n');
   return 0;
+}
+
+const WS_USAGE = `Usage: terraform [global options] workspace
+
+  new, list, show, select and delete Terraform workspaces.
+
+Subcommands:
+    delete    Delete a workspace
+    list      List Workspaces
+    new       Create a new workspace
+    select    Select a workspace
+    show      Show the name of the current workspace
+`;
+
+function workspaceCmd(cli: Cli, fl: Flags): number {
+  const [sub, name] = fl.pos;
+  const cfg = cli.config();
+  const s3 = cli.s3(cfg);
+  const current = cli.workspace;
+  const all = () => {
+    try {
+      return listWorkspaces(cli.ctx.state, cli.vfs, cli.dir, s3);
+    } catch (e) {
+      if (e instanceof BackendError) throw new TfError([{ summary: e.summary, detail: e.detail }]);
+      throw e;
+    }
+  };
+  const select = (ws: string) => {
+    cli.vfs.mkdir(`${cli.dir}/.terraform`, { parents: true });
+    cli.write('.terraform/environment', ws);
+  };
+  const create = (ws: string) => {
+    const be = cli.backend(cfg, ws);
+    try {
+      be.write(emptyState());
+    } catch (e) {
+      if (e instanceof BackendError) throw new TfError([{ summary: e.summary, detail: e.detail }]);
+      throw e;
+    }
+  };
+  const envSet = !!cli.ctx.env.TF_WORKSPACE;
+  const envErr = () => {
+    cli.ctx.err(`\nThe selected workspace is currently overridden using the TF_WORKSPACE\nenvironment variable.\n\nTo select a new workspace, either update this environment variable or unset\nit and then run this command again.\n`);
+    return 1;
+  };
+  switch (sub) {
+    case 'show':
+      cli.out(current + '\n');
+      return 0;
+    case 'list':
+      for (const w of all()) cli.out(`${w === current ? '*' : ' '} ${w}\n`);
+      cli.out('\n');
+      return 0;
+    case 'new': {
+      if (!name) {
+        cli.ctx.err('Expected a single argument: NAME.\n\n' + WS_USAGE);
+        return 1;
+      }
+      if (!VALID_WS.test(name)) {
+        cli.ctx.err(`\nThe workspace name "${name}" is not allowed. The name must contain only URL safe\ncharacters, contain no path separators, and not be an empty string.\n`);
+        return 1;
+      }
+      if (envSet) return envErr();
+      if (all().includes(name)) {
+        cli.ctx.err(`\nWorkspace "${name}" already exists\n`);
+        return 1;
+      }
+      create(name);
+      select(name);
+      cli.out(`Created and switched to workspace "${name}"!\n\nYou're now on a new, empty workspace. Workspaces isolate their state,\nso if you run "terraform plan" Terraform will not see any existing state\nfor this configuration.\n`);
+      return 0;
+    }
+    case 'select': {
+      if (!name) {
+        cli.ctx.err('Expected a single argument: NAME.\n\n' + WS_USAGE);
+        return 1;
+      }
+      if (envSet) return envErr();
+      if (name === current) {
+        cli.out(`Switched to workspace "${name}".\n`);
+        return 0;
+      }
+      if (!all().includes(name)) {
+        if (fl.f['or-create'] && fl.f['or-create'] !== 'false') {
+          create(name);
+          select(name);
+          cli.out(`Created and switched to workspace "${name}"!\n\nYou're now on a new, empty workspace. Workspaces isolate their state,\nso if you run "terraform plan" Terraform will not see any existing state\nfor this configuration.\n`);
+          return 0;
+        }
+        cli.ctx.err(`\nWorkspace "${name}" doesn't exist.\n\nYou can create this workspace with the "new" subcommand\nor include the "-or-create" flag with the "select" subcommand.\n`);
+        return 1;
+      }
+      select(name);
+      cli.out(`Switched to workspace "${name}".\n`);
+      return 0;
+    }
+    case 'delete': {
+      if (!name) {
+        cli.ctx.err('Expected a single argument: NAME.\n\n' + WS_USAGE);
+        return 1;
+      }
+      if (name === DEFAULT_WS) {
+        cli.ctx.err(`\nCan't delete default state\n`);
+        return 1;
+      }
+      if (!all().includes(name)) {
+        cli.ctx.err(`\nWorkspace "${name}" doesn't exist.\n`);
+        return 1;
+      }
+      if (name === current) {
+        cli.ctx.err(`\nWorkspace "${name}" is your active workspace.\n\nYou cannot delete the currently active workspace. Please switch\nto another workspace and try again.\n`);
+        return 1;
+      }
+      const be = cli.backend(cfg, name);
+      const st = be.read();
+      const left = st?.resources.filter((r) => r.mode === 'managed').reduce((n, r) => n + r.instances.length, 0) ?? 0;
+      if (left && !fl.f.force) {
+        cli.ctx.err(`\nWorkspace "${name}" is currently tracking the following resource instances:\n${st!.resources.filter((r) => r.mode === 'managed').flatMap((r) => r.instances.map((i) => '  - ' + instAddr(r.module ? r.module + '.' : '', r.mode, r.type, r.name, i.index_key))).join('\n')}\n\nDeleting this workspace would cause Terraform to lose track of any associated\nremote objects, which would then require you to delete them manually outside\nof Terraform. You should destroy these objects with Terraform before deleting\nthe workspace.\n\nIf you want to delete this workspace anyway, and have Terraform forget about\nthese managed objects, use the -force option to disable this safety check.\n`);
+        return 1;
+      }
+      if (s3) {
+        const objects = cli.ctx.state.aws?.buckets[s3.bucket]?.objects ?? {};
+        delete objects[`${s3.workspace_key_prefix ?? 'env:'}/${name}/${s3.key}`];
+      } else {
+        try {
+          cli.vfs.remove(`${cli.dir}/terraform.tfstate.d/${name}`, { recursive: true });
+        } catch {
+          /* gone */
+        }
+      }
+      cli.out(`Deleted workspace "${name}"!\n`);
+      return 0;
+    }
+  }
+  cli.ctx.err(WS_USAGE);
+  return 1;
 }
 
 function outputCmd(cli: Cli, fl: Flags): number {
@@ -719,6 +954,7 @@ All other commands:
   taint         Mark a resource instance as not fully functional
   untaint       Remove the 'tainted' state from a resource instance
   version       Show the current Terraform version
+  workspace     Workspace management
 
 Global options (use these before the subcommand, if any):
   -chdir=DIR    Switch to a different working directory before executing the
@@ -782,13 +1018,7 @@ export const terraform: CommandDef = {
         case 'untaint':
           return taint(cli, fl, false);
         case 'workspace':
-          if (fl.pos[0] === 'list') ctx.out('* default\n\n');
-          else if (fl.pos[0] === 'show') ctx.out('default\n');
-          else {
-            ctx.err('opsipelago: only the default workspace is simulated (terraform workspace list / show)\n');
-            return 1;
-          }
-          return 0;
+          return workspaceCmd(cli, fl);
         case 'console':
         case 'graph':
         case 'providers':

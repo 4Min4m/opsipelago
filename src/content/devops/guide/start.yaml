@@ -229,6 +229,8 @@ paths:
       - lesson: packer
       - lesson: ansible
       - exam: terraform
+      - examSim: terraform-sim
+        note: "Two hours, 12 tasks in 12 working directories, no hints: tfvars, a broken backend, a stale lock, modules, import, drift, workspaces and lifecycle rules."
       - exam: aws
 reading:
   - track: theory

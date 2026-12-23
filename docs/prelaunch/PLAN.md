@@ -1303,8 +1303,22 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   load 300 → 297 kB. Tests: `examsims.test.ts` (solutions in order; a saved sitting of an AWS-only exam keeps the
   account), `examWording.test.ts` (simulators may be modelled on AWS), e2e `examsim.e2e.ts` (the AWS Console signs in
   during a sitting, desktop and phone).
-- [ ] **186 · Terraform exam simulator** (CONTENT_ROADMAP 3.3): state moves and imports, modules, workspaces,
+- [x] **186 · Terraform exam simulator** (CONTENT_ROADMAP 3.3): state moves and imports, modules, workspaces,
   `-replace`, drift, a broken backend. On DevOps, Cloud, Platform. M.
+  **Done:** the Terraform simulator gained workspaces (`terraform workspace show/list/new/select/delete`, `TF_WORKSPACE`,
+  `terraform.workspace`; local states in `terraform.tfstate.d/<ws>/`, S3 under `env:/<ws>/`, `sim/terraform/workspace.ts`),
+  `moved` and `import` blocks (applied to a copy of the prior state before planning, "has moved to" / "will be imported"
+  in the plan, "N imported" after an apply, `sim/terraform/refactor.ts`), `-refresh-only`, `-target` (with its
+  dependencies; outputs kept, Terraform's warnings), `state mv` of whole modules and resources, and `lifecycle`
+  arguments no longer read as references; checks `tfState`/`tfNoChanges` take `workspace`. `terraform-sim`
+  (`src/content/devops/exams/terraform-sim.yaml`, modelled on Terraform Associate, HashiCorp trademark line): 12 tasks,
+  2 h, pass 70 %, each in its own directory under `~/exam/`: tfvars + validation + a splat output, a configuration that
+  fails `fmt -check`/`validate`, a backend with a wrong bucket and a local → S3 migration, a stale S3 lock
+  (`force-unlock`), two buckets moved into a module with `moved` blocks, an import of a hand-made bucket and security
+  group, drift (keep a console tag, recreate a deleted bucket), `-replace`, a `staging` workspace, `for_each` + a `for`
+  output, `prevent_destroy` + `ignore_changes`, data sources. Home DevOps, borrowed by Cloud and Platform, in all three
+  "Start here" guides; the sitting's terminal greeting names the `~/exam/` directories; e2e in `examsim.e2e.ts`;
+  `refactor.test.ts` (simulator) and `examsims.test.ts` (the solutions in order, no task undoing another).
 - [ ] **187 · Junior / career-changer roadmap** (CONTENT_ROADMAP 1.4): Base Camp lessons in a gentler order + one
   orientation lesson (how a team ships software, tickets, on-call etiquette, asking for help), quiz-heavy.
   **Ask first:** island colour (a design token). S.

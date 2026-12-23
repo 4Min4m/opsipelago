@@ -242,7 +242,7 @@ const PLATFORM: Roadmap = {
   ],
   capstones: ['kube-platform', 'ship-the-shop'],
   exams: ['cka', 'terraform'],
-  examSims: ['cka-sim'],
+  examSims: ['cka-sim', 'terraform-sim'],
 };
 
 /**
@@ -279,7 +279,7 @@ const CLOUD: Roadmap = {
   ],
   capstones: ['build-a-server'],
   exams: ['aws', 'terraform', 'lfcs'],
-  examSims: ['lfcs-sim'],
+  examSims: ['terraform-sim', 'lfcs-sim'],
 };
 
 /**

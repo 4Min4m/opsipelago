@@ -245,6 +245,8 @@ The **Start here** tab has these paths step by step, with your progress and a bu
 the Kubernetes track, the practice exams, then the **exam simulators** (*Exams → Simulators*), which run in exam
 conditions. AWS operations → the Cloud Engineer path's AWS lessons, the AWS practice exam, then the **Cloud operations
 simulator** (IAM, VPC, load balancing and Auto Scaling, RDS, alarms and Lambda, cost and S3 in one account).
+Terraform → the Terraform and AWS lessons, the Terraform practice exam, then the **Terraform simulator** (backends and
+locks, modules, import, drift, `-replace`, workspaces) on the DevOps, Cloud and Platform paths.
 On the SRE and Platform Engineer paths, *Exams* also has a practice exam drawn from that path's own lessons. The
 SRE and DevOps paths also have an **Observability** practice exam: PromQL, LogQL and TraceQL tasks, alerting and
 recording rules, plus multiple-choice questions.
@@ -357,7 +359,9 @@ pass mark) with the change since the previous attempt.
 At the top of **Exams**, the **exam simulators** come closest to the real thing: CKA (19 tasks, three
 clusters, including a cluster upgrade), CKAD (18 tasks, clusters `dev` and `prod`) and CKS (14 tasks,
 clusters `cks1` and `cks2`), and on the Linux, DevOps and Cloud paths LFCS (18 tasks on a workstation and the
-servers `web1`, `app1`, `ns1` and `mon1`: a task that says *on `web1`* starts with `ssh web1`, or press *copy ssh*).
+servers `web1`, `app1`, `ns1` and `mon1`: a task that says *on `web1`* starts with `ssh web1`, or press *copy ssh*),
+and on the DevOps, Cloud and Platform paths Terraform (12 tasks, each in its own working directory under `~/exam/`,
+checked by running `terraform plan` there: finish with a clean plan).
 Each Kubernetes simulator is one two-hour sitting on a single workstation with several
 **clusters** in your kubeconfig (`kubectl config get-contexts`) and new tasks that are not lesson missions. Each task shows its **weight** and the
 **context** it is about: switch to it first (`kubectl config use-context cluster2`, or press *copy

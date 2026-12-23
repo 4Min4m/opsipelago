@@ -179,7 +179,26 @@ export function renderChange(c: Change): string {
   return lines.join('\n') + '\n';
 }
 
-export function renderDrift(d: Drift[]): string {
+/** A change that only moved or was imported (no action), or the note above a change that also moved or was imported; null when neither. */
+export function renderMoved(c: Change, from?: string, importId?: string): string | null {
+  if (from === undefined && importId === undefined) return null;
+  if (c.action !== 'noop') {
+    const text = renderChange(c);
+    const note = from !== undefined ? `  # (moved from ${from})` : `  # (imported from "${importId}")`;
+    return text.replace(/\n/, `\n${note}\n`);
+  }
+  const schema = schemaOf(c.type, c.mode);
+  const attrs = (c.after ?? c.before)!;
+  if (importId !== undefined) {
+    return [`  # ${headerAddr(c)} will be imported`, `    resource "${c.type}" "${c.name}" {`, ...allLines(attrs, schema, 6, '+').map((l) => l.replace(/^(\s*)\+ /, '$1  ')), '    }'].join('\n') + '\n';
+  }
+  const shown = ['id', 'name', 'bucket'].filter((k) => attrs[k] !== undefined && attrs[k] !== null && (k === 'id' || !('id' in attrs)));
+  const hidden = Object.keys(attrs).filter((k) => !shown.includes(k) && !isEmpty(attrs[k])).length;
+  const w = Math.max(0, ...shown.map((k) => k.length));
+  return [`  # ${from} has moved to ${headerAddr(c)}`, `    resource "${c.type}" "${c.name}" {`, ...shown.map((k) => `        ${k.padEnd(w)} = ${scalar(attrs[k])}`), ...(hidden ? [`        # (${hidden} unchanged attribute${hidden === 1 ? '' : 's'} hidden)`] : []), '    }'].join('\n') + '\n';
+}
+
+export function renderDrift(d: Drift[], refreshOnly = false): string {
   if (!d.length) return '';
   const blocks = d.map((x) => {
     const schema = schemaOf(x.type, 'managed');
@@ -187,7 +206,7 @@ export function renderDrift(d: Drift[]): string {
     if (!x.after) return [`  # ${x.addr} has been deleted`, `  - resource "${type}" "${name}" {`, ...allLines(x.before, schema, 6, '-').filter((l) => /\b(id|bucket|name|arn)\s+=/.test(l)), '    }'].join('\n');
     return [`  # ${x.addr} has changed`, `  ~ resource "${type}" "${name}" {`, ...changeLines(x.before, x.after, schema, new Set(), 6), '    }'].join('\n');
   });
-  return `\nNote: Objects have changed outside of Terraform\n\nTerraform detected the following changes made outside of Terraform since the\nlast "terraform apply" which may have affected this plan:\n\n${blocks.join('\n\n')}\n\n\nUnless you have made equivalent changes to your configuration, or ignored the\nrelevant attributes using ignore_changes, the following plan may include\nactions to undo or respond to these changes.\n\n${'─'.repeat(77)}\n`;
+  return `\nNote: Objects have changed outside of Terraform\n\nTerraform detected the following changes made outside of Terraform since the\nlast "terraform apply"${refreshOnly ? ':' : ' which may have affected this plan:'}\n\n${blocks.join('\n\n')}\n${refreshOnly ? '' : `\n\nUnless you have made equivalent changes to your configuration, or ignored the\nrelevant attributes using ignore_changes, the following plan may include\nactions to undo or respond to these changes.\n\n${'─'.repeat(77)}\n`}`;
 }
 
 export function legend(changes: Change[]): string {

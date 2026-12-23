@@ -52,7 +52,7 @@ Counted from the content when the README is generated (`npm run readme`), never 
 | Knowledge checks | 111 |
 | Capstone projects | 7 |
 | Practice exams | 9 |
-| Exam simulators | 5 |
+| Exam simulators | 6 |
 | Simulated commands | 246 |
 | Simulated web consoles | 11 |
 <!-- /generated:numbers -->

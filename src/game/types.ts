@@ -209,10 +209,10 @@ export type Check = CheckBase &
      * `port`, default 80) answers with a status below 400 (or exactly `status`) and a body containing `contains`.
      */
     | { type: 'awsLbHttp'; name: string; port?: number; path?: string; contains?: string; status?: number }
-    /** Terraform state in `dir`: a resource address (and attribute), an output value, or a resource count. */
-    | { type: 'tfState'; dir: string; address?: string; attr?: string; equals?: unknown; output?: string; count?: number; exists?: boolean }
-    /** `terraform plan` in `dir` reports no changes (config and real infrastructure agree). */
-    | { type: 'tfNoChanges'; dir: string }
+    /** Terraform state in `dir`: a resource address (and attribute), an output value, or a resource count; in `workspace` if given (step 186). */
+    | { type: 'tfState'; dir: string; address?: string; attr?: string; equals?: unknown; output?: string; count?: number; exists?: boolean; workspace?: string }
+    /** `terraform plan` in `dir` reports no changes (config and real infrastructure agree); in `workspace` if given (step 186). */
+    | { type: 'tfNoChanges'; dir: string; workspace?: string }
     /** The PromQL query in `file` returns the same series (labels) and values as `reference`. */
     | { type: 'promqlMatches'; file: string; reference: string; tolerance?: number }
     /**

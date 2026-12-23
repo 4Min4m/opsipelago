@@ -63,6 +63,8 @@ export interface EngineOpts {
   cmd: CommandContext;
   state: SimState;
   dir: string;
+  /** The selected workspace (terraform.workspace); default when unset. */
+  workspace?: string;
   vars: Record<string, { value: unknown; raw: boolean }>;
   prior: StateFile;
   destroy?: boolean;
@@ -281,7 +283,7 @@ export class Engine {
           case 'path':
             return { module: m.cfg.dir === self.o.dir ? '.' : m.cfg.dir.slice(self.o.dir.length + 1), root: '.', cwd: self.o.dir };
           case 'terraform':
-            return { workspace: 'default' };
+            return { workspace: self.o.workspace ?? 'default' };
         }
         return lazy((n) => self.resourceValue(m, m.cfg.resources.find((r) => r.mode === 'managed' && r.type === name && r.name === n)!), (n) => m.cfg.resources.some((r) => r.mode === 'managed' && r.type === name && r.name === n));
       },
@@ -578,7 +580,8 @@ export class Engine {
         ]);
       }
       for (const a of rc.body.attrs) this.checkRefs(m, a.expr, rc.file, this.ctxOf(rc), { count: !!rc.count, each: !!rc.forEach });
-      const walk = (b: Body, iterators: string[]) => b.blocks.forEach((x) => {
+      // lifecycle arguments name attributes (ignore_changes = [tags]), not references.
+      const walk = (b: Body, iterators: string[]) => b.blocks.filter((x) => x.type !== 'lifecycle').forEach((x) => {
         const its = x.type === 'dynamic' ? [...iterators, (() => {
           const it = x.body.attrs.find((a) => a.name === 'iterator');
           return it && it.expr.t === 'var' ? it.expr.name : x.labels[0];

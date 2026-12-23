@@ -6,6 +6,13 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Terraform exam simulator**: a two-hour sitting of 12 hands-on Terraform tasks against
+  the simulated AWS account, each in its own working directory: production values in a tfvars file, a configuration
+  that fails CI, a broken S3 backend and a state migration, a stale lock left by a crashed pipeline, buckets moved into
+  modules without being recreated, importing what someone made by hand, drift from the console, a forced replacement,
+  a staging workspace, one bucket per team with `for_each`, lifecycle guardrails and data sources. On the DevOps, Cloud
+  and Platform paths. The simulated Terraform also learned workspaces, `moved` and `import` blocks, `-refresh-only` and
+  `-target`.
 - **2026-12-23** · [post] **Cloud operations exam simulator**: the Cloud Engineer path gets its own two-hour
   simulator, 12 AWS-style tasks in one shared account: least-privilege IAM, a console user with a read-only role, a
   private subnet's way out, security groups as tiers, a load balancer answering 504, Auto Scaling on CPU, a

@@ -291,7 +291,9 @@ function Sitting({ exam, session, resumed, onFinish }: SittingProps) {
         ? `One workstation, clusters ${contexts.join(', ')}: switch context for each task (kubectl config use-context NAME).\n`
         : servers.length || !exam.initialState.aws
           ? `One workstation${servers.length ? ` and the servers ${servers.join(', ')} (ssh NAME; sudo needs no password)` : ''}. Each task says where it runs.\n`
-          : 'One workstation with the aws CLI; the AWS Console is in the Browser. Each task names its resources.\n') +
+          : exam.tasks.every((t) => t.prompt.includes('~/exam/'))
+            ? 'One workstation with Terraform and the aws CLI. Each task has its own directory under ~/exam/.\n'
+            : 'One workstation with the aws CLI; the AWS Console is in the Browser. Each task names its resources.\n') +
     (contexts.length ? `Nodes: ssh <node-name>, e.g. ssh ${contexts[0]}-node1. ` : '') +
     (exam.tasks.some((t) => t.prompt.includes('~/answers')) ? 'Answers go to ~/answers/.\n' : '') +
     '\n';
