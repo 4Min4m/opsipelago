@@ -302,6 +302,15 @@ export type Check = CheckBase &
     /** `{sha}` in `ref` = the head commit of `repo` (`branch`, default main), as a pipeline tags its images. */
     | { type: 'imageSigned'; ref: string; publicKey: string; attestation?: string; repo?: string; branch?: string }
     | { type: 'certFile'; path: string; minDays?: number; san?: string }
+    /**
+     * certbot holds lineage `name` (renewal/<name>.conf) whose current certificate covers exactly `domains`, is valid for
+     * at least `minDays` more days, comes from production (or, with `staging: true`, the staging CA), and, with
+     * `reloadsNginx`, has a renewal that reaches nginx: the nginx installer, a deploy hook (`renew_hook`) or an executable
+     * script in renewal-hooks/deploy/ that reloads or restarts nginx.
+     */
+    | { type: 'certbotCert'; name: string; domains?: string[]; minDays?: number; staging?: boolean; reloadsNginx?: boolean }
+    /** The certificate the running web server presents for `host` (SNI) on `port` (443) is the one in file `matchesFile`. */
+    | { type: 'tlsServed'; host: string; port?: number; matchesFile: string }
     // ---- ML (MLflow, DVC, model serving)
     /**
      * At least `minRuns` (default 1) active runs in tracking store `store` ("host:port" of a server, or an mlruns path) match:
@@ -579,6 +588,11 @@ export interface InitialStateSpec {
   binaries?: Record<string, BinarySpec>;
   /** Extra DNS records (added to the default zone data). */
   dns?: DnsRecord[];
+  /**
+   * The workstation's public address: what the internet (Let's Encrypt's validation servers) reaches it at.
+   * A public DNS A record pointing here makes `certbot` challenges reach this machine's port 80.
+   */
+  publicIp?: string;
   /** Extra remote hosts reachable over the network. */
   remotes?: RemoteHost[];
   /** Load / memory / CPU figures. */

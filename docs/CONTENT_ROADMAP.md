@@ -34,7 +34,7 @@ Learn prose never reviewed.
 | 2.1 | ✅ **Distributed tracing** (OpenTelemetry spans, a trace view, latency by span; step 171, lesson `sre-tracing`: Tempo, TraceQL, the OpenTelemetry Collector) | SRE, DevOps observability | new `obs/traces.ts` model next to metrics/logs + a Tempo/Jaeger-like page in the browser | M |
 | 2.2 | ✅ **`kubectl debug` / `explain` / ephemeral containers** (step 172, lesson `k8s-debugging`; also `kubectl diff` and `kubectl cp`, a task in the CKA and CKAD simulators) | DevOps, SRE, CKA/CKAD | small: kube core already has pods/exec | S |
 | 2.3 | ✅ **Policy as code** (Kyverno; step 166, lesson `policy-as-code`) | Platform, DevSecOps | `sim/kyverno/` on the VAP admission hook; Gatekeeper not simulated | M |
-| 2.4 | **certbot for nginx** (HTTP-01 against the simulated Let's Encrypt) | DevOps Linux/web | reuse cert-manager's ACME + nginx TLS | S |
+| 2.4 | ✅ **certbot for nginx** (step 184: webroot, nginx installer, renewals with the timer and deploy hooks, rate limits; lesson `letsencrypt`) | DevOps Linux/web | reuse cert-manager's ACME + nginx TLS | S |
 | 2.5 | **Redis** (cache, persistence, eviction) | DevOps, DBRE | new small server like `pg/` | M |
 | 2.6 | **NFS, RAID (mdadm), LUKS** | Linux SysAdmin | extend `storage/` | M |
 | 2.7 | **Rewrite placeholder theory** of lessons 50–53 from the owner's notes | DevOps | none | S |

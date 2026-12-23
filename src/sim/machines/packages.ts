@@ -2,6 +2,7 @@
 import type { BinarySpec } from '../systemd/types';
 import { GRAFANA_FILES, GRAFANA_POSTINST, GRAFANA_UNIT } from '../grafana/package';
 import { PGADMIN_FILES, SETUP_WEB } from '../pgadmin/package';
+import { CERTBOT_CRON, CERTBOT_SERVICE, CERTBOT_TIMER } from '../certbot/package';
 import { FALCO_LOCAL, FALCO_RULES, FALCO_VERSION, FALCO_YAML } from '../falco/defaults';
 
 export interface PackageSpec {
@@ -48,6 +49,17 @@ WantedBy=multi-user.target
 `;
 
 export const PACKAGES: Record<string, PackageSpec> = {
+  certbot: {
+    version: '2.9.0-1',
+    size: 62,
+    deps: ['python3-certbot'],
+    summary: "automatically configure HTTPS using Let's Encrypt",
+    files: { '/etc/cron.d/certbot': CERTBOT_CRON, '/etc/letsencrypt/.keep': '' },
+    units: { 'certbot.service': CERTBOT_SERVICE, 'certbot.timer': CERTBOT_TIMER },
+    start: ['certbot.timer'],
+  },
+  'python3-certbot': { version: '2.9.0-1', size: 1_484, summary: "main library for certbot" },
+  'python3-certbot-nginx': { version: '2.9.0-1', size: 262, deps: ['certbot'], summary: 'Nginx plugin for Certbot' },
   nginx: {
     version: '1.24.0-2ubuntu7.1',
     size: 552,

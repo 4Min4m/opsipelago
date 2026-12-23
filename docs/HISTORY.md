@@ -6,6 +6,14 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Let's Encrypt with certbot**: a new lesson after "HTTPS & TLS (nginx)" on the DevOps and
+  Linux System Administrator paths. `certbot` now runs against a simulated Let's Encrypt that checks your server
+  the way the real one does, from the internet: public DNS, port 80 through your firewall, the file in the webroot.
+  Get a certificate with the webroot plugin (after a dry run), let `certbot --nginx` set up HTTPS and the redirect,
+  find out why a renewed certificate still expired, and in the boss bring back a shop whose certificate expired on a
+  Sunday. Renewals run from `certbot.timer`, failures land in the journal, and the rate limits are there if you
+  debug against production. `openssl s_client` now shows the certificate a server sends for the name you ask for.
+
 - **2026-12-22** · [post] **Alertmanager, for real, with its web UI** (the Alert Routing Console, simulated, in the
   🌐 Browser): routing trees, grouping, inhibition, silences and notifications to email and webhooks now behave like
   Alertmanager's, `amtool` checks configs and tests routes, and the web UI lists alerts by receiver, makes silences

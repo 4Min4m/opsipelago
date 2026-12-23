@@ -327,8 +327,11 @@ export const openssl: CommandDef = {
           const target = typeof opts.connect === 'string' ? opts.connect : '';
           const [host, portS] = target.split(':');
           const port = Number(portS ?? 443);
-          const local = ['localhost', '127.0.0.1', ctx.state.hostname].includes(host) || (host && /\.local$/.test(host) && resolveLocal(ctx, host));
-          const certPem = local ? servedCert(ctx.state, port) : undefined;
+          const local = ['localhost', '127.0.0.1', ctx.state.hostname].includes(host) || (!!host && resolveLocal(ctx, host));
+          const sni = typeof opts.servername === 'string' ? opts.servername : host;
+          // nginx picks the certificate by the name sent in the handshake (SNI), else the port's default server's.
+          const byName = ctx.state.processes.find((p) => p.tlsPorts?.[String(port)])?.tlsPorts?.[String(port)];
+          const certPem = !local ? undefined : byName ? (byName[sni] ?? byName['']) : servedCert(ctx.state, port);
           if (!certPem) {
             ctx.err(`4057A7F7A27F0000:error:8000006F:system library:BIO_connect:Connection refused:../crypto/bio/bio_sock2.c:114:calling connect()\nconnect:errno=111\n`);
             return 1;
@@ -340,7 +343,7 @@ export const openssl: CommandDef = {
           const reason = !e || e.reason === '__host__' ? 'ok' : e.reason;
           ctx.out(`CONNECTED(00000003)\n`);
           ctx.note(`depth=0 ${fmtName(c.subject)}\n${code ? `verify error:num=${code}:${reason}\n${code === 10 ? `notAfter=${osslDate(c.notAfter)}\n` : ''}` : 'verify return:1\n'}`);
-          ctx.out(`---\nCertificate chain\n 0 s:${fmtName(c.subject)}\n   i:${fmtName(c.issuer)}\n   a:PKEY: rsaEncryption, 2048 (bit); sigalg: RSA-SHA256\n   v:NotBefore: ${osslDate(c.notBefore)}; NotAfter: ${osslDate(c.notAfter)}\n---\nServer certificate\n${opts.showcerts ? certPem : ''}subject=${fmtName(c.subject)}\nissuer=${fmtName(c.issuer)}\n---\nNo client certificate CA names sent\nPeer signing digest: SHA256\nPeer signature type: RSA-PSS\nServer Temp Key: X25519, 253 bits\n---\nSSL handshake has read 1462 bytes and written 393 bytes\nVerification${code ? ' error' : ''}: ${reason === 'ok' ? 'OK' : reason}\n---\nNew, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384\nServer public key is 2048 bit\nVerify return code: ${code} (${reason})\n---\nDONE\n`);
+          ctx.out(`---\nCertificate chain\n 0 s:${fmtName(c.subject)}\n   i:${fmtName(c.issuer)}\n   a:PKEY: rsaEncryption, 2048 (bit); sigalg: RSA-SHA256\n   v:NotBefore: ${osslDate(c.notBefore)}; NotAfter: ${osslDate(c.notAfter)}\n---\nServer certificate\n${pem('cert', c)}subject=${fmtName(c.subject)}\nissuer=${fmtName(c.issuer)}\n---\nNo client certificate CA names sent\nPeer signing digest: SHA256\nPeer signature type: RSA-PSS\nServer Temp Key: X25519, 253 bits\n---\nSSL handshake has read 1462 bytes and written 393 bytes\nVerification${code ? ' error' : ''}: ${reason === 'ok' ? 'OK' : reason}\n---\nNew, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384\nServer public key is 2048 bit\nVerify return code: ${code} (${reason})\n---\nDONE\n`);
           return 0;
         }
       }

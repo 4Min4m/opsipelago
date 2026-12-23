@@ -107,6 +107,8 @@ paths:
       - lesson: cron-logs
       - lesson: web-servers
       - lesson: https-nginx
+      - lesson: letsencrypt
+        note: The same HTTPS from a public CA, renewed by itself.
       - lesson: firewalls
       - lesson: dns-servers
       - lesson: database-ops

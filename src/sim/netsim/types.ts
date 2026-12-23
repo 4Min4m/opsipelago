@@ -52,4 +52,6 @@ export interface NetState {
   nameservers: string[];
   records: DnsRecord[];
   remotes: RemoteHost[];
+  /** The address the internet reaches this machine at (port forwarding or its own public address). */
+  publicIp?: string;
 }

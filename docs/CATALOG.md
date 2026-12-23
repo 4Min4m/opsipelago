@@ -21,19 +21,19 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 8 |
-| Lessons in the shared library | 104 |
-| Guided missions | 279 |
-| Free missions | 57 |
-| Boss fights | 84 |
-| Knowledge checks (quizzes) | 110 |
+| Lessons in the shared library | 105 |
+| Guided missions | 281 |
+| Free missions | 58 |
+| Boss fights | 85 |
+| Knowledge checks (quizzes) | 111 |
 | Capstone projects | 7 (38 stages) |
 | Practice exams | 9 |
 | Exam simulators | 4 (69 tasks) |
 | Practice interviews | 21 |
-| Terminal commands | 245 |
+| Terminal commands | 246 |
 | Kubernetes kinds | 61 |
 | Terraform resource types | 52 |
-| Installable packages (apt) | 21 |
+| Installable packages (apt) | 24 |
 
 ## 2. Roadmaps and lessons
 
@@ -44,7 +44,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-74 lessons (74 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `lfcs-sim`.
+75 lessons (75 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -74,6 +74,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | ⏰ Scheduled jobs and log rotation | `cron-logs` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🔀 Reverse proxies and load balancing | `web-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🔒 HTTPS with nginx | `https-nginx` | 3 guided, 1 boss, 1 quiz |
+| 📜 Let's Encrypt with certbot | `letsencrypt` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🧱 Firewalls with iptables | `firewalls` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 📇 Running a DNS server | `dns-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🐘 Running PostgreSQL | `database-ops` | 2 guided, 1 free, 1 boss, 1 quiz |
@@ -350,7 +351,7 @@ AWS accounts done right: IAM least privilege, VPC design, Terraform and golden i
 
 One Linux server end to end: the shell, services, users and scheduled jobs, disks and LVM, web servers, networks, firewalls and DNS, then automation with Ansible.
 
-19 lessons (0 from its own folder, 19 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: `lfcs-sim`.
+20 lessons (0 from its own folder, 20 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind running systems. Open any time.
 
@@ -386,6 +387,7 @@ One Linux server end to end: the shell, services, users and scheduled jobs, disk
 |---|---|---|
 | 🌍 Reverse proxies and load balancing | `web-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🌍 HTTPS with nginx | `https-nginx` | 3 guided, 1 boss, 1 quiz |
+| 🌍 Let's Encrypt with certbot | `letsencrypt` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🧱 Linux networking | `linux-networking` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🧱 Firewalls with iptables | `firewalls` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🧱 Running a DNS server | `dns-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
@@ -857,6 +859,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | Command | What it does |
 |---|---|
 | `amtool` | Alertmanager CLI: alerts, silences, check-config, config routes show/test |
+| `certbot` | certbot: get and renew Let's Encrypt certificates (certonly --webroot / --nginx / --standalone, renew, certificates, delete) |
 | `cosign` | sign and verify container images and attestations (key pairs: generate-key-pair, sign, verify, attest) |
 | `crossplane` | the Crossplane CLI (beta trace) |
 | `gitleaks` | detect secrets in git history (gitleaks git / detect) or files (gitleaks dir) |
@@ -1081,6 +1084,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `apache2` | 2.4.58-1ubuntu8.5 | Apache HTTP Server |
 | `bind9` | 1:9.18.28-0ubuntu0.24.04.1 | Internet Domain Name Server |
 | `bind9-utils` | 1:9.18.28-0ubuntu0.24.04.1 | Utilities for BIND 9 |
+| `certbot` | 2.9.0-1 | automatically configure HTTPS using Let's Encrypt |
 | `curl` | 8.5.0-2ubuntu10.4 | command line tool for transferring data with URL syntax |
 | `fail2ban` | 1.0.2-3ubuntu0.1 | ban hosts that cause multiple authentication errors |
 | `falco` | 0.39.2 | Falco - Cloud Native Runtime Security |
@@ -1094,6 +1098,8 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `postgresql` | 16+257build1.1 | object-relational SQL database (supported version) |
 | `postgresql-client` | 16+257build1.1 | front-end programs for PostgreSQL (supported version) |
 | `prometheus-node-exporter` | 1.7.0-1ubuntu0.2 | Prometheus exporter for machine metrics |
+| `python3-certbot` | 2.9.0-1 | main library for certbot |
+| `python3-certbot-nginx` | 2.9.0-1 | Nginx plugin for Certbot |
 | `python3-pip` | 24.0+dfsg-1ubuntu1 | Python package installer |
 | `redis-server` | 5:7.0.15-1build2 | Persistent key-value database with network interface |
 | `tree` | 2.1.1-2ubuntu3 | displays an indented directory tree, in color |
@@ -1141,7 +1147,7 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
 | kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
-| ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
+| ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `certbotCert`, `tlsServed`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |
 | platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `pgadminServer`, `pgadminPref`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages` | `vault`, `postgres`, `kafka`, `pgadmin` |
 | storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo` | `storage` |

@@ -117,7 +117,7 @@ export function orderController(host: SimState, ks: KubeState, now: number, issu
     if (challenges.every((c) => c.status?.state === 'valid')) {
       const csr = unpem<{ keyId: string }>('csr', unb64(order.spec.request))[0] ?? { keyId: '' };
       st.state = 'valid';
-      st.certificate = b64(signAcme(server, { dnsNames: domains, keyId: csr.keyId, isCA: false, durationMs: 0, commonName: order.spec.commonName }, now));
+      st.certificate = b64(signAcme(server, { dnsNames: domains, keyId: csr.keyId, commonName: order.spec.commonName }, now));
       for (const c of challenges) removeChallenge(ks, c);
       emit(ks, now, order, 'Normal', 'Complete', 'Order completed successfully', 'cert-manager-orders');
     }

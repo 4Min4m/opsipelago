@@ -136,6 +136,7 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
 
   if (spec.binaries && state.systemd) Object.assign(state.systemd.binaries, spec.binaries);
   if (spec.dns && state.net) state.net.records.push(...spec.dns);
+  if (spec.publicIp && state.net) state.net.publicIp = spec.publicIp;
   if (spec.routing) configureRouted(state, spec.routing.links, spec.routing.routes ?? [], { netplan: spec.routing.netplan });
   if (spec.machines?.length) {
     const hosts: string[] = [];

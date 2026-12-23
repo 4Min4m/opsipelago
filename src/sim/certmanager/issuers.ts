@@ -3,31 +3,10 @@ import { emit, getObj, listObjs, putObj } from '../kube/cluster';
 import { admit } from '../kube/manifest';
 import type { KObj, KubeState } from '../kube/types';
 import { keyPem, makeCert, pem, unpem, type Cert, type Name } from '../security/tls';
+import { acmeCa } from '../security/acmeca';
 import { b64, CM_NS, hexId, issuerRefOf, isTrue, setCondition, unb64 } from './common';
 
-export const LE_PROD = 'https://acme-v02.api.letsencrypt.org/directory';
-export const LE_STAGING = 'https://acme-staging-v02.api.letsencrypt.org/directory';
-
-interface AcmeCa {
-  root: Name;
-  rootKey: string;
-  /** The intermediate that signs leaf certificates (shown as their issuer). */
-  intermediate: Name;
-  acct: string;
-}
-
-const ACME_CAS: Record<string, AcmeCa> = {
-  [LE_PROD]: { root: { C: 'US', O: 'Internet Security Research Group', CN: 'ISRG Root X1' }, rootKey: hexId('isrg-root-x1'), intermediate: { C: 'US', O: "Let's Encrypt", CN: 'R11' }, acct: 'https://acme-v02.api.letsencrypt.org/acme/acct/' },
-  [LE_STAGING]: { root: { C: 'US', O: '(STAGING) Internet Security Research Group', CN: '(STAGING) Pretend Pear X1' }, rootKey: hexId('staging-pretend-pear'), intermediate: { C: 'US', O: '(STAGING) Let\'s Encrypt', CN: '(STAGING) Riddling Rhubarb R12' }, acct: 'https://acme-staging-v02.api.letsencrypt.org/acme/acct/' },
-};
-
-export const acmeCa = (server: string): AcmeCa | undefined => ACME_CAS[server];
-
-/** The ISRG Root X1 certificate as every distribution's trust store carries it. */
-export function isrgRootPem(now: number): string {
-  const ca = ACME_CAS[LE_PROD];
-  return pem('cert', makeCert({ subject: ca.root, days: 7300, from: now - 3000 * 86_400_000, keyId: ca.rootKey, isCA: true, serial: hexId('isrg-serial') }));
-}
+export { acmeCa, isrgRootPem, LE_PROD, LE_STAGING } from '../security/acmeca';
 
 /** The namespace an issuer reads Secrets from: its own, or cert-manager's for ClusterIssuers. */
 export const secretNs = (issuer: KObj) => (issuer.kind === 'ClusterIssuer' ? CM_NS : issuer.metadata.namespace!);
@@ -106,8 +85,4 @@ export function signDirect(ks: KubeState, issuer: KObj, req: Request, now: numbe
   return { cert: pem('cert', makeCert({ subject, issuer: p.cert.subject, sans: req.dnsNames, days, from: now, keyId: req.keyId, issuerKeyId: p.cert.keyId, isCA: req.isCA, serial })), ca: p.certPem };
 }
 
-/** What the ACME CA hands out once the order is valid (always 90 days, whatever was asked). */
-export function signAcme(server: string, req: Request, now: number): string {
-  const ca = ACME_CAS[server];
-  return pem('cert', makeCert({ subject: { CN: req.dnsNames[0] ?? req.commonName }, issuer: ca.intermediate, sans: req.dnsNames, days: 90, from: now - 3_600_000, keyId: req.keyId, issuerKeyId: ca.rootKey, serial: hexId(`${server}/${req.keyId}/${now}`, 36) }));
-}
+export { signAcme } from '../security/acmeca';

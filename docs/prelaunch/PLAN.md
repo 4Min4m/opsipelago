@@ -1265,9 +1265,29 @@ here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
   `alertmanager.test.ts`, e2e `lessons.e2e.ts` (the two browser missions); the similarity check now also compares with
   Alertmanager's own docs. Also: the "How a lesson works" toggle of the "Start here" pages is 44 px tall on phones
   (it was 28 px; the a11y e2e test caught it).
-- [ ] **184 · certbot for nginx** (CONTENT_ROADMAP 2.4): `certbot --nginx`, `certonly --webroot`, `renew
+- [x] **184 · certbot for nginx** (2026-12-23; CONTENT_ROADMAP 2.4): `certbot --nginx`, `certonly --webroot`, `renew
   --dry-run`, the systemd timer, rate limits on the simulated Let's Encrypt; missions added to `https-nginx` or a
   short lesson after it. S.
+  **Done:** a short lesson after `https-nginx`, so that lesson's mission numbers stay as they are. The simulated
+  Let's Encrypt moved to `sim/security/acmeca.ts` (production and staging CAs, ISRG Root X1, an intermediate), shared
+  by cert-manager and certbot. `sim/certbot/` (ops pack; apt packages `certbot`, `python3-certbot`,
+  `python3-certbot-nginx`, certbot 2.9.0): `challenge.ts` validates HTTP-01 the way the CA does, from the internet
+  (public DNS only, the server's public address from the new `initialState.publicIp` or a machine's, ufw and iptables
+  for port 80 from `198.51.100.7`, redirects followed to HTTPS, Boulder's `Type: dns/connection/unauthorized`
+  details) and keeps the rate limits (5 failed validations per name per hour, 5 duplicate certificates per week; far
+  higher on staging); `lineage.ts` = accounts, `archive/` versions with `live/` symlinks, `renewal/<name>.conf`
+  re-read on each renewal; `nginx.ts` = the nginx authenticator (answers the token through a hook in nginx's handler)
+  and installer (finds the block by `server_name`, adds the `# managed by Certbot` lines and the redirect block with
+  `if ($host = …)`, which nginx's parser now accepts, tests and reloads, restores the files on failure); `cli.ts` =
+  `run`/`certonly`/`renew`/`certificates`/`delete`/`install`, webroot/nginx/standalone, `--dry-run`/`--staging`,
+  deploy/pre/post hooks and `renewal-hooks/deploy/`, the log in `/var/log/letsencrypt/`. `certbot.timer` (twice a
+  day) runs `certbot -q renew` into the journal. `openssl s_client` now picks the certificate by SNI and prints it.
+  Checks `certbotCert` (names, days left, staging, renewals that reload nginx) and `tlsServed` (the certificate nginx
+  presents matches a file). Lesson 75 `letsencrypt` (DevOps branch `letsencrypt`, Linux roadmap `lx-web`, both
+  "Start here" guides): a webroot certificate after a dry run, `certbot --nginx` after fixing `server_name` (then
+  `certbot install`), a renewal that never reached nginx (deploy hook), a quiz, and the boss "expired on a Sunday"
+  (port 80 closed by ufw, a moved webroot, no reload). Tests: `certbot.test.ts`; the similarity check also compares
+  with certbot's and Let's Encrypt's docs.
 - [ ] **185 · Cloud ops exam simulator** (CONTENT_ROADMAP 3.5; the Cloud path has no simulator): IAM, VPC and
   routing, ALB + Auto Scaling, RDS, alarms and Lambda, cost, in the CLI and the console. M.
 - [ ] **186 · Terraform exam simulator** (CONTENT_ROADMAP 3.3): state moves and imports, modules, workspaces,

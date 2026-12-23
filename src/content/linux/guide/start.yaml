@@ -52,6 +52,8 @@ paths:
         note: The command-line half of the role, timed and without hints.
       - lesson: web-servers
       - lesson: https-nginx
+      - lesson: letsencrypt
+        note: Certificates from Let's Encrypt with certbot, and renewals that reach nginx.
       - lesson: linux-networking
       - lesson: firewalls
       - lesson: dns-servers

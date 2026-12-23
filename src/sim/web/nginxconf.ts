@@ -54,6 +54,8 @@ export interface Server {
   sslAt?: string;
   sslCertificate?: string;
   sslCertificateKey?: string;
+  /** `if ($host = name) { return ...; }` blocks (what certbot's redirect writes), checked before locations. */
+  hostIfs?: { host: string; ret: { code: number; text?: string } }[];
 }
 
 export interface NginxConfig {
@@ -175,7 +177,19 @@ const KNOWN = new Set([
   'root', 'index', 'location', 'try_files', 'proxy_pass', 'proxy_set_header', 'proxy_connect_timeout', 'proxy_read_timeout',
   'proxy_next_upstream', 'proxy_http_version', 'return', 'add_header', 'keepalive', 'least_conn', 'ip_hash', 'client_max_body_size',
   'ssl_certificate', 'ssl_certificate_key', 'ssl_protocols', 'include_subdomains', 'server_tokens', 'charset', 'expires',
+  'if', 'ssl_session_cache', 'ssl_session_timeout', 'ssl_session_tickets', 'ssl_prefer_server_ciphers', 'ssl_ciphers', 'ssl_dhparam',
+  'ssl_stapling', 'ssl_stapling_verify', 'ssl_trusted_certificate',
 ]);
+
+/** `if ($host = name) { return ...; }`: the only form of `if` simulated. */
+function parseHostIf(d: Directive): { host: string; ret: { code: number; text?: string } } {
+  const cond = d.args.join(' ');
+  if (!cond.startsWith('(') || !cond.endsWith(')')) throw emerg('invalid condition "' + cond + '"', d.file, d.line);
+  const m = /^\(\s*\$host\s*=\s*([^\s)]+)\s*\)$/.exec(cond);
+  const ret = (d.block ?? []).find((c) => c.name === 'return');
+  if (!m || !ret || (d.block ?? []).length !== 1) throw new NginxConfError(`[emerg] opsipelago: only "if ($host = name) { return ...; }" is simulated in ${d.file}:${d.line}`);
+  return { host: m[1], ret: parseReturn(ret) };
+}
 
 const parsePort = (text: string): number | null => {
   const m = /^(?:\[[^\]]*\]:|[\w.-]+:)?(\d+)$/.exec(text);
@@ -252,6 +266,7 @@ export function loadNginxConfig(vfs: Vfs, main = MAIN_CONF): NginxConfig {
         srv.root = c.args[0];
       } else if (c.name === 'index') srv.index = c.args;
       else if (c.name === 'return') srv.ret = parseReturn(c);
+      else if (c.name === 'if') (srv.hostIfs ??= []).push(parseHostIf(c));
       else if (c.name === 'location') srv.locations.push(walkLocation(c, srv));
       else if (c.name === 'add_header') srv.headers[c.args[0]] = c.args[1];
       else if (c.name === 'ssl_certificate') {

@@ -12,6 +12,7 @@ import { reach } from '../sim/machines';
 import { sshdEffective } from '../sim/security/hardening';
 import { secretFindings } from '../sim/security/gitleaks';
 import { Cert, unpem } from '../sim/security/tls';
+import { lineages } from '../sim/certbot';
 import { configFindings, scanImage } from '../sim/security/trivy';
 import { readPublic, resolve as resolveImage } from '../sim/security/cosign';
 import { commitTree, findRepo, revList } from '../sim/git/repo';
@@ -26,7 +27,7 @@ import { getObj, resourceFor } from '../sim/kube/cluster';
 import { reconcile } from '../sim/kube/controllers';
 import { syncKinds } from '../sim/kube/extensions';
 
-export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'logqlMatches' | 'traceqlMatches' | 'tracesIngested' | 'alertState' | 'amRoute' | 'amAlert' | 'amSilence' | 'amNotified' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'imageSigned' | 'crossplaneReady' }>;
+export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'logqlMatches' | 'traceqlMatches' | 'tracesIngested' | 'alertState' | 'amRoute' | 'amAlert' | 'amSilence' | 'amNotified' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'certbotCert' | 'tlsServed' | 'imageSigned' | 'crossplaneReady' }>;
 
 
 const rootVfs = (s: SimState) => new Vfs(s.fs, { name: 'root', groups: ['root'] });
@@ -234,6 +235,35 @@ export function evaluateOps(check: OpsCheck, state: SimState): boolean {
       if (check.san && !c.sans.includes(check.san)) return false;
       return true;
     }
+    case 'certbotCert': {
+      const lin = lineages(state).find((l) => l.name === check.name);
+      if (!lin) return false;
+      if (check.domains && [...lin.cert.sans].sort().join(',') !== [...check.domains].sort().join(',')) return false;
+      if (lin.cert.notAfter < state.clock + (check.minDays ?? 1) * 86400000) return false;
+      if (lin.staging !== (check.staging ?? false)) return false;
+      if (check.reloadsNginx) {
+        const p = lin.conf.params;
+        const mentions = (t: string | undefined) => !!t && /nginx/.test(t) && /(reload|restart|-s\s+reload)/.test(t);
+        if (p.installer === 'nginx' || mentions(p.renew_hook)) return true;
+        const v = new Vfs(state.fs, { name: 'root', groups: ['root'] });
+        const dir = '/etc/letsencrypt/renewal-hooks/deploy';
+        if (!v.exists(dir)) return false;
+        return v.readdir(dir).some((f) => {
+          const node = v.lookup(`${dir}/${f}`);
+          return node.type === 'file' && (node.mode & 0o111) !== 0 && mentions(v.readFile(`${dir}/${f}`));
+        });
+      }
+      return true;
+    }
+    case 'tlsServed': {
+      const port = String(check.port ?? 443);
+      const proc = state.processes.find((p) => p.tlsPorts?.[port] || (p.tls && p.ports?.includes(Number(port))));
+      const served = proc?.tlsPorts?.[port] ? (proc.tlsPorts[port][check.host] ?? proc.tlsPorts[port]['']) : proc?.tls;
+      const file = read(state, check.matchesFile);
+      const a = served ? unpem<Cert>('cert', served)[0] : undefined;
+      const b = file ? unpem<Cert>('cert', file)[0] : undefined;
+      return !!a && !!b && a.serial === b.serial;
+    }
   }
 }
 
@@ -275,6 +305,10 @@ export function describeOps(check: OpsCheck): string {
       return `the running sshd should use \`${check.key} ${check.value}\``;
     case 'imageSigned':
       return `\`${check.ref.replace('{sha}', '<commit>')}\` should be ${check.attestation ? `attested (${check.attestation})` : 'signed'} with the key in \`${check.publicKey}\``;
+    case 'certbotCert':
+      return `certbot should hold the certificate \`${check.name}\`${check.domains ? ` for ${check.domains.join(', ')}` : ''}, ${check.staging ? 'from the staging CA' : "from Let's Encrypt production"}, valid for at least ${check.minDays ?? 1} more days${check.reloadsNginx ? ', with renewals that reload nginx' : ''}`;
+    case 'tlsServed':
+      return `the web server should present the certificate in \`${check.matchesFile}\` for ${check.host}`;
     case 'certFile':
       return `\`${check.path}\` should hold a certificate valid for at least ${check.minDays ?? 1} more days${check.san ? ` covering ${check.san}` : ''}`;
   }
