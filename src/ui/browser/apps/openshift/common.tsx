@@ -57,7 +57,7 @@ function CellView({ ctx, c }: { ctx: Ctx; c: Cell }) {
   return c.tone ? <Status tone={c.tone}>{inner}</Status> : inner;
 }
 
-const BADGE: Record<string, string> = { Project: 'PR', Pod: 'P', Deployment: 'D', StatefulSet: 'SS', DaemonSet: 'DS', ReplicaSet: 'RS', Service: 'S', Route: 'RT', Secret: 'S', ConfigMap: 'CM', Node: 'N', User: 'U', Group: 'G', RoleBinding: 'RB', ClusterRoleBinding: 'CRB', Role: 'R', ClusterRole: 'CR', ServiceAccount: 'SA', Namespace: 'NS', Job: 'J', CronJob: 'CJ', ImageStream: 'IS', ClusterOperator: 'CO', PersistentVolumeClaim: 'PVC', PersistentVolume: 'PV', StorageClass: 'SC', Ingress: 'I', NetworkPolicy: 'NP' };
+const BADGE: Record<string, string> = { Project: 'PR', Pod: 'P', Deployment: 'D', StatefulSet: 'SS', DaemonSet: 'DS', ReplicaSet: 'RS', Service: 'S', Route: 'RT', Secret: 'S', ConfigMap: 'CM', Node: 'N', User: 'U', Group: 'G', RoleBinding: 'RB', ClusterRoleBinding: 'CRB', Role: 'R', ClusterRole: 'CR', ServiceAccount: 'SA', Namespace: 'NS', Job: 'J', CronJob: 'CJ', ImageStream: 'IS', ClusterOperator: 'CO', PersistentVolumeClaim: 'PVC', PersistentVolume: 'PV', StorageClass: 'SC', Ingress: 'I', NetworkPolicy: 'NP', BuildConfig: 'BC', Build: 'B', Pipeline: 'PL', PipelineRun: 'PLR', Task: 'T', TaskRun: 'TR' };
 
 /** The short round label in front of a resource's name. */
 export function Kind({ kind }: { kind: string }) {

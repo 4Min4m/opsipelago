@@ -3,14 +3,16 @@ import { authorize, KubectlError, type Flags, type KCtx } from '../../kube/cli/c
 import { infoOf, putObj, qualified } from '../../kube/cluster';
 import { admit, AdmissionError } from '../../kube/manifest';
 import { kyaml } from '../../kube/printers';
-import type { J } from '../../kube/types';
+import type { J, KObj } from '../../kube/types';
 import { routeController } from '../router';
 
-export function createObject(k: KCtx, manifest: J, ns: string | undefined): void {
+export function createObject(k: KCtx, manifest: J, ns: string | undefined): KObj {
   const info = infoOf(manifest.kind);
   authorize(k, 'create', info, ns);
   try {
-    putObj(k.ks, admit(k.ks, manifest, k.now, { source: 'STDIN', mode: 'create', namespace: info.namespaced ? ns : undefined }).obj);
+    const { obj } = admit(k.ks, manifest, k.now, { source: 'STDIN', mode: 'create', namespace: info.namespaced ? ns : undefined });
+    putObj(k.ks, obj);
+    return obj;
   } catch (e) {
     if (e instanceof AdmissionError) throw new KubectlError(e.message.replace(/error when creating "STDIN": /, ''));
     throw e;

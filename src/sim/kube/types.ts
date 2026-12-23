@@ -59,11 +59,13 @@ export interface AppSpec {
   /** Seconds after start before the HTTP endpoints answer (slow starters). */
   warmupSec?: number;
   /** HTTP routes; bodies expand ${VAR} and {pod}. Missing route → 404. */
-  http?: Record<string, { status?: number; body: string }>;
+  http?: Record<string, { status?: number; body: string; /** A file served as it is: nothing in it is expanded. */ raw?: boolean }>;
   /** Serve files from this directory (nginx / httpd style). */
   staticRoot?: string;
   /** Image defaults. */
   env?: Record<string, string>;
+  /** What the app's own code uses for an environment variable that is not set (`process.env.NAME || 'x'`). */
+  defaults?: Record<string, string>;
   /** The app needs root (it writes to root-owned paths): what it logs, before exiting 1, when it runs as another user. Read on OpenShift, where containers get a random UID. */
   needsRoot?: string[];
   /** The app speaks TLS on this port, with the certificate mounted at `cert` (a `tls.crt` of a Secret). */

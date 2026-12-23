@@ -585,6 +585,15 @@ export type Check = CheckBase &
     | { type: 'podScc'; selector: string; namespace?: string; scc: string }
     /** OpenShift: this name and password can (or, `exists: false`, can't) log in. */
     | { type: 'openshiftUser'; user: string; password: string; exists?: boolean }
+    /** OpenShift: the newest build of a BuildConfig ended in `status` (default Complete); `commit` = text in the message of the commit it built. */
+    | { type: 'openshiftBuild'; config: string; namespace?: string; status?: string; commit?: string }
+    /** OpenShift: the image stream tag (`name:tag`) holds an image; `sameAs` (`project/name:tag`) = the very same image. */
+    | { type: 'imageTag'; tag: string; namespace?: string; sameAs?: string }
+    /**
+     * Tekton: a finished run of `pipeline` with these parameters ended in `status` (default Succeeded) and its tasks
+     * as given (Succeeded, Failed, Skipped; `none` = the pipeline has no such task).
+     */
+    | { type: 'pipelineRun'; pipeline: string; namespace?: string; status?: 'Succeeded' | 'Failed'; params?: Record<string, string>; tasks?: Record<string, 'Succeeded' | 'Failed' | 'Skipped' | 'none'> }
     | { type: 'kubeSecretEncrypted'; name: string; namespace?: string; provider?: string; encrypted?: boolean }
     /** A Helm release: its latest revision's status (default deployed), revision, chart version, or a computed value. */
     /** A token issued by `kubectl create token` for this ServiceAccount is still valid (not expired, account not deleted). */

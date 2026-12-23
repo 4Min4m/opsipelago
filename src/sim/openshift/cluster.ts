@@ -12,6 +12,10 @@ import { annotateProject, projectsOf, syncProjects } from './projects';
 import { DEFAULT_SCCS, defaultScc } from './sccdefs';
 import { apiServer, appsDomain, OCP_K8S, OCP_VERSION, type OpenShiftState } from './types';
 import { CRDS } from './kinds';
+import { BUILD_CRDS, syncTags } from './build/kinds';
+import { TEKTON_CRDS } from './tekton/kinds';
+import { installPipelines, PIPELINE_IMAGES } from './tekton/platform';
+import { BUILDER_IMAGES, installSamples } from './build/samples';
 import { hashPassword } from './htpasswd';
 import { issueToken, loadProviders, signIn, userOfToken } from './auth';
 import { contextName, writeFile } from './kubeconfig';
@@ -57,7 +61,7 @@ const PLATFORM: Platform[] = [
   { ns: 'nfs-client-provisioner', name: 'nfs-client-provisioner', image: 'nfs-provisioner', on: 'workers' },
 ];
 
-const NAMESPACES = ['openshift', 'openshift-config', 'openshift-config-managed', 'openshift-etcd', 'openshift-infra', 'openshift-kube-apiserver', 'openshift-node', 'openshift-operators', ...new Set(PLATFORM.map((p) => p.ns))];
+const NAMESPACES = ['openshift', 'openshift-config', 'openshift-config-managed', 'openshift-etcd', 'openshift-infra', 'openshift-kube-apiserver', 'openshift-node', 'openshift-operators', 'openshift-pipelines', ...new Set(PLATFORM.map((p) => p.ns))];
 
 const OPERATORS = ['authentication', 'baremetal', 'cloud-controller-manager', 'cloud-credential', 'cluster-autoscaler', 'config-operator', 'console', 'control-plane-machine-set', 'csi-snapshot-controller', 'dns', 'etcd', 'image-registry', 'ingress', 'insights', 'kube-apiserver', 'kube-controller-manager', 'kube-scheduler', 'kube-storage-version-migrator', 'machine-api', 'machine-approver', 'machine-config', 'marketplace', 'monitoring', 'network', 'node-tuning', 'olm', 'openshift-apiserver', 'openshift-controller-manager', 'openshift-samples', 'operator-lifecycle-manager', 'operator-lifecycle-manager-catalog', 'operator-lifecycle-manager-packageserver', 'service-ca', 'storage'];
 
@@ -115,6 +119,9 @@ const R = (apiGroups: string[], resources: string[], verbs: string[]) => ({ apiG
 const READ = ['get', 'list', 'watch'];
 const WRITE = ['create', 'delete', 'deletecollection', 'get', 'list', 'patch', 'update', 'watch'];
 const ROUTES = ['route.openshift.io'];
+const BUILDS = ['build.openshift.io'];
+const IMAGES = ['image.openshift.io'];
+const PIPELINES = R(['tekton.dev'], ['tasks', 'taskruns', 'pipelines', 'pipelineruns'], []);
 
 function roles(ks: KubeState, t0: number): void {
   const add = (name: string, rules: J[]) => {
@@ -122,9 +129,27 @@ function roles(ks: KubeState, t0: number): void {
     if (o) o.rules = [...(o.rules as unknown as J[]), ...rules];
     else putObj(ks, { apiVersion: 'rbac.authorization.k8s.io/v1', kind: 'ClusterRole', metadata: newMeta(ks, t0, name, undefined, {}), rules: rules as unknown as J[] });
   };
-  add('admin', [R(ROUTES, ['routes', 'routes/custom-host'], WRITE), R(['image.openshift.io'], ['imagestreams', 'imagestreamimports'], WRITE), R(['project.openshift.io'], ['projects'], ['delete', 'get', 'patch', 'update']), R([''], ['serviceaccounts/token'], ['create'])]);
-  add('edit', [R(ROUTES, ['routes', 'routes/custom-host'], WRITE), R(['image.openshift.io'], ['imagestreams', 'imagestreamimports'], WRITE), R(['project.openshift.io'], ['projects'], ['get']), R([''], ['serviceaccounts/token'], ['create'])]);
-  add('view', [R(ROUTES, ['routes'], READ), R(['image.openshift.io'], ['imagestreams'], READ), R(['project.openshift.io'], ['projects'], ['get'])]);
+  const builder = [
+    { ...PIPELINES, verbs: WRITE },
+    R(IMAGES, ['imagestreams', 'imagestreamtags', 'imagestreamimages', 'imagestreamimports', 'imagetags', 'imagestreammappings', 'imagestreams/secrets'], WRITE),
+    R(IMAGES, ['imagestreams/layers'], ['get', 'update']),
+    R(BUILDS, ['buildconfigs', 'buildconfigs/webhooks', 'builds'], WRITE),
+    R(BUILDS, ['builds/log'], READ),
+    R(BUILDS, ['buildconfigs/instantiate', 'buildconfigs/instantiatebinary', 'builds/clone'], ['create']),
+  ];
+  add('system:image-puller', [R(IMAGES, ['imagestreams/layers'], ['get'])]);
+  add('system:image-pusher', [R(IMAGES, ['imagestreams/layers'], ['get', 'update'])]);
+  add('system:image-builder', [R(IMAGES, ['imagestreams/layers'], ['get', 'update']), R(IMAGES, ['imagestreams'], ['create']), R(BUILDS, ['builds/details'], ['update']), R(BUILDS, ['builds'], ['get'])]);
+  add('system:deployer', [R([''], ['replicationcontrollers', 'pods'], READ)]);
+  add('system:webhook', [R(BUILDS, ['buildconfigs/webhooks'], ['create', 'get'])]);
+  add('shared-resource-viewer', [R(IMAGES, ['imagestreams', 'imagestreamtags', 'imagestreamimages'], READ), R(IMAGES, ['imagestreams/layers'], ['get'])]);
+  putObj(ks, { apiVersion: 'rbac.authorization.k8s.io/v1', kind: 'RoleBinding', metadata: newMeta(ks, t0, 'shared-resource-viewers', 'openshift', {}), roleRef: { apiGroup: 'rbac.authorization.k8s.io', kind: 'ClusterRole', name: 'shared-resource-viewer' }, subjects: [{ apiGroup: 'rbac.authorization.k8s.io', kind: 'Group', name: 'system:authenticated' }] } as KObj);
+  // Everybody may use the tasks OpenShift Pipelines brings (through the cluster resolver) and look at them.
+  add('openshift-pipelines-read', [{ ...PIPELINES, resources: ['tasks', 'pipelines'], verbs: READ }]);
+  putObj(ks, { apiVersion: 'rbac.authorization.k8s.io/v1', kind: 'RoleBinding', metadata: newMeta(ks, t0, 'openshift-pipelines-read', 'openshift-pipelines', {}), roleRef: { apiGroup: 'rbac.authorization.k8s.io', kind: 'ClusterRole', name: 'openshift-pipelines-read' }, subjects: [{ apiGroup: 'rbac.authorization.k8s.io', kind: 'Group', name: 'system:authenticated' }] } as KObj);
+  add('admin', [R(ROUTES, ['routes', 'routes/custom-host'], WRITE), ...builder, R(['project.openshift.io'], ['projects'], ['delete', 'get', 'patch', 'update']), R([''], ['serviceaccounts/token'], ['create'])]);
+  add('edit', [R(ROUTES, ['routes', 'routes/custom-host'], WRITE), ...builder, R(['project.openshift.io'], ['projects'], ['get']), R([''], ['serviceaccounts/token'], ['create'])]);
+  add('view', [{ ...PIPELINES, verbs: READ }, R(ROUTES, ['routes'], READ), R(IMAGES, ['imagestreams', 'imagestreamtags', 'imagestreamimages'], READ), R(BUILDS, ['buildconfigs', 'buildconfigs/webhooks', 'builds', 'builds/log'], READ), R(['project.openshift.io'], ['projects'], ['get'])]);
   add('basic-user', [R(['user.openshift.io'], ['users'], ['get']), R(['project.openshift.io'], ['projects'], ['list', 'watch']), R(['storage.k8s.io'], ['storageclasses'], ['get', 'list'])]);
   add('self-provisioner', [R(['project.openshift.io'], ['projectrequests'], ['create'])]);
   add('cluster-status', [{ nonResourceURLs: ['/healthz', '/healthz/', '/readyz', '/version', '/version/*'], verbs: ['get'] }]);
@@ -162,9 +187,9 @@ export function createOpenShift(now: number): KubeState {
     const o = getObj(ks, 'ClusterRoleBinding', undefined, n);
     if (o) removeObj(ks, o);
   }
-  ks.crds = [...CRDS];
+  ks.crds = [...CRDS, ...BUILD_CRDS, ...TEKTON_CRDS];
   ks.openshift = { name: 'ocp4', base: 'example.com', kubeconfig: { contexts: {}, tokens: {} }, tokens: {}, uidBlock: 0, oauth: { providers: [], hash: '' } };
-  Object.assign(ks.images, structuredClone(PUBLIC_IMAGES));
+  Object.assign(ks.images, structuredClone({ ...PUBLIC_IMAGES, ...BUILDER_IMAGES, ...PIPELINE_IMAGES }));
   for (const n of listObjs(ks, 'Node')) {
     const spec = OCP_NODES.nodes.find((x) => x.name === n.metadata.name)!;
     const labels = n.metadata.labels!;
@@ -185,7 +210,7 @@ export function createOpenShift(now: number): KubeState {
   for (const n of listObjs(ks, 'Namespace')) annotateProject(ks, n);
   for (const m of OCP_NODES.nodes.filter((x) => x.controlPlane)) for (const c of ['etcd', 'kube-apiserver']) putObj(ks, staticPod(ks, t0, c, m.name));
   for (const p of PLATFORM) putObj(ks, workload(ks, t0, p));
-  for (const n of Object.keys(ks.nodeImages)) ks.nodeImages[n] = [...new Set([...PLATFORM.map((p) => release(p.image)), release('etcd'), release('kube-apiserver'), release('tools')])];
+  for (const n of Object.keys(ks.nodeImages)) ks.nodeImages[n] = [...new Set([...PLATFORM.map((p) => release(p.image)), release('etcd'), release('kube-apiserver'), release('tools'), release('docker-builder')])];
   putObj(ks, service(ks, t0, 'default', 'kubernetes', '172.30.0.1', 443, 6443));
   putObj(ks, { ...service(ks, t0, 'default', 'openshift', '', 80, 80), spec: { externalName: 'kubernetes.default.svc.cluster.local', sessionAffinity: 'None', type: 'ExternalName' } });
   putObj(ks, service(ks, t0, 'openshift-console', 'console', '172.30.118.21', 443, 8443, { app: 'console' }));
@@ -241,6 +266,9 @@ export function createOpenShift(now: number): KubeState {
   oauth.spec.host = `oauth-openshift.${appsDomain(ks.openshift)}`;
   putObj(ks, oauth);
   putObj(ks, { apiVersion: 'v1', kind: 'ConfigMap', metadata: newMeta(ks, t0, 'console-public', 'openshift-config-managed', {}), data: { consoleURL: `https://console-openshift-console.${appsDomain(ks.openshift)}` } } as KObj);
+  installSamples(ks, t0);
+  installPipelines(ks, t0);
+  syncTags(ks, t0);
   syncProjects(ks);
   return ks;
 }

@@ -30,15 +30,17 @@ const rbac = 'rbac.authorization.k8s.io';
 function defaults(ks: KubeState, n: KObj): void {
   const ns = n.metadata.name;
   const at = parseIso(n.metadata.creationTimestamp);
-  for (const sa of ['builder', 'deployer']) if (!getObj(ks, 'ServiceAccount', ns, sa)) putObj(ks, { apiVersion: 'v1', kind: 'ServiceAccount', metadata: newMeta(ks, at, sa, ns) });
+  for (const sa of ['builder', 'deployer', 'pipeline']) if (!getObj(ks, 'ServiceAccount', ns, sa)) putObj(ks, { apiVersion: 'v1', kind: 'ServiceAccount', metadata: newMeta(ks, at, sa, ns) });
   if (!getObj(ks, 'ConfigMap', ns, 'openshift-service-ca.crt')) putObj(ks, { apiVersion: 'v1', kind: 'ConfigMap', metadata: newMeta(ks, at, 'openshift-service-ca.crt', ns, { annotations: { 'service.beta.openshift.io/inject-cabundle': 'true' } }), data: { 'service-ca.crt': '' } } as KObj);
-  const bind = (name: string, subject: J, description: string) => {
+  const bind = (name: string, subject: J, description?: string, role = name.replace(/s$/, '')) => {
     if (getObj(ks, 'RoleBinding', ns, name)) return;
-    putObj(ks, { apiVersion: `${rbac}/v1`, kind: 'RoleBinding', metadata: newMeta(ks, at, name, ns, { annotations: { 'openshift.io/description': description } }), roleRef: { apiGroup: rbac, kind: 'ClusterRole', name: name.replace(/s$/, '') }, subjects: [subject] } as KObj);
+    putObj(ks, { apiVersion: `${rbac}/v1`, kind: 'RoleBinding', metadata: newMeta(ks, at, name, ns, description ? { annotations: { 'openshift.io/description': description } } : {}), roleRef: { apiGroup: rbac, kind: 'ClusterRole', name: role }, subjects: [subject] } as KObj);
   };
   bind('system:deployers', { kind: 'ServiceAccount', name: 'deployer', namespace: ns }, 'Allows deploymentconfigs in this namespace to rollout pods in this namespace.');
   bind('system:image-builders', { kind: 'ServiceAccount', name: 'builder', namespace: ns }, 'Allows builds in this namespace to push images to this namespace.');
   bind('system:image-pullers', { apiGroup: rbac, kind: 'Group', name: `system:serviceaccounts:${ns}` }, 'Allows all pods in this namespace to pull images from this namespace.');
+  // OpenShift Pipelines' operator: the account pipelines run as.
+  bind('openshift-pipelines-edit', { kind: 'ServiceAccount', name: 'pipeline', namespace: ns }, undefined, 'edit');
 }
 
 const platform = (ns: string) => /^(default|openshift|kube-.*|openshift-.*)$/.test(ns);

@@ -29,6 +29,8 @@ const COMPONENTS: Record<string, AppSpec> = {
   'metrics-server': { listen: [10250], logs: ['I1103 08:59:58.000000       1 secure_serving.go:213] Serving securely on [::]:10250'], memMi: 60, cpuM: 6 },
   prometheus: { listen: [9090], logs: ['ts=2026-11-03T08:59:58.000Z caller=main.go:1256 level=info msg="Server is ready to receive web requests."'], memMi: 1200, cpuM: 160 },
   'ovn-kubernetes': { logs: ['I1103 08:59:58.000000    2911 ovnkube.go:137] Parsed config file /run/ovnkube-config/ovnkube.conf'], memMi: 210, cpuM: 14 },
+  'docker-builder': { memMi: 180, cpuM: 220 },
+  cli: { shellImage: true, entrypoint: [], cmd: ['/bin/bash'], memMi: 6, cpuM: 0 },
   operator: { logs: ['I1103 08:59:58.000000       1 leaderelection.go:271] successfully acquired lease'], memMi: 55, cpuM: 5 },
   'nfs-provisioner': { logs: ['I1103 08:59:58.000000       1 controller.go:857] Started provisioner controller k8s-sigs.io/nfs-subdir-external-provisioner_nfs-client-provisioner!'], memMi: 14, cpuM: 1 },
   tools: { shellImage: true, entrypoint: [], cmd: ['/bin/sh'], memMi: 4, cpuM: 0 },

@@ -102,7 +102,7 @@ export function kubectlLogs(k: KCtx, argv: string[]): number {
           continue;
         }
       }
-      let lines = run.logs;
+      let lines = run.logs.filter((l) => l.time <= k.now);
       if (f.flags.tail !== undefined && Number(f.flags.tail) >= 0) lines = lines.slice(-Number(f.flags.tail) || lines.length + 1).slice(Number(f.flags.tail) === 0 ? lines.length : 0);
       const prefix = f.flags.prefix || pods.length > 1 ? `[pod/${pod.metadata.name}/${cname}] ` : '';
       k.out(lines.map((l) => `${prefix}${f.flags.timestamps ? new Date(l.time).toISOString().replace('Z', '000000Z') + ' ' : ''}${l.text}\n`).join(''));

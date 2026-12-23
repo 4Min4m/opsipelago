@@ -151,7 +151,32 @@
 .ocp-panel { width: 310px; flex: none; background: var(--ocp-card); border: 1px solid var(--ocp-border); border-radius: var(--dq-radius-sm); padding: 14px; box-sizing: border-box; overflow-wrap: anywhere; }
 .ocp-panel .ocp-head { flex-wrap: nowrap; }
 
+.ocp-open.build { top: auto; bottom: 44px; font-size: 12px; }
+.ocp h1 small { font-size: 14px; font-weight: 500; }
+
+.ocp-dag-wrap { overflow-x: auto; background: var(--ocp-card); border: 1px solid var(--ocp-border); border-radius: var(--dq-radius-sm); padding: 8px; margin-bottom: 14px; }
+.ocp-dag-wrap:focus-visible { outline: 2px solid var(--ocp-link); }
+.ocp-dag { position: relative; }
+.ocp-dag svg { position: absolute; inset: 0; }
+.ocp-dag path { fill: none; stroke: var(--ocp-input); stroke-width: 1.5; }
+.ocp-dag rect { fill: none; stroke: var(--ocp-input); stroke-dasharray: 5 4; }
+.ocp-dag-node { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 2px; text-align: left; padding: 4px 10px; background: var(--ocp-bg); border: 1px solid var(--ocp-input); border-left: 4px solid var(--ocp-input); border-radius: var(--dq-radius-xs); }
+button.ocp-dag-node { cursor: pointer; }
+button.ocp-dag-node:hover { background: var(--ocp-hover); }
+.ocp-dag-node.ok { border-left-color: var(--ocp-ok); }
+.ocp-dag-node.warn { border-left-color: var(--ocp-warn); }
+.ocp-dag-node.error { border-left-color: var(--ocp-bad); }
+.ocp-dag-node b, .ocp-dag-node small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ocp-dag-node b { font-size: 13.5px; font-weight: 600; }
+.ocp-dag-node i.ok { color: var(--ocp-ok); }
+.ocp-dag-node i.warn { color: var(--ocp-warn); }
+.ocp-dag-node i.error { color: var(--ocp-bad); }
+.ocp-dag-node small { color: var(--ocp-muted); }
+.ocp-runlog { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; align-items: start; }
+.ocp-runlog [aria-current] { font-weight: 600; text-decoration: underline; }
+
 @container (max-width: 760px) {
+  .ocp-runlog { grid-template-columns: minmax(0, 1fr); }
   .ocp-nav-btn { display: block; }
   .ocp-top { gap: 0; padding: 4px 6px; }
   .ocp-top .ocp-icon, .ocp-user { min-width: 40px; height: 44px; }

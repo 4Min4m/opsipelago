@@ -569,14 +569,62 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
     id: 'openshift',
     title: 'OpenShift',
     icon: '🧩',
-    summary: 'A simulated OpenShift cluster (3 control plane nodes, 2 workers) with projects, routes and security context constraints. You are logged in as developer.',
+    summary: 'A simulated OpenShift cluster (3 control plane nodes, 2 workers) with projects, routes, security context constraints, builds and pipelines. You are logged in as developer.',
     tips: [
       'Start an app: \x1b[1moc new-project demo\x1b[0m, \x1b[1moc new-app --name=hello --image=quay.io/redhattraining/hello-world-nginx:v1.0\x1b[0m, \x1b[1moc expose service/hello\x1b[0m, then \x1b[1mcurl http://hello-demo.apps.ocp4.example.com\x1b[0m.',
       'Use the web console: \x1b[1m🌐 Browser\x1b[0m → 🧩 OpenShift, log in with \x1b[1mhtpasswd_provider\x1b[0m as developer / developer (or admin / redhatocp).',
+      'Build from source: \x1b[1moc new-app nodejs~https://github.com/acme/web-app.git\x1b[0m, then \x1b[1moc logs -f bc/web-app\x1b[0m. In the console it is ＋ → Import from Git.',
+      'Run a pipeline (in a project): \x1b[1moc apply -f pipeline.yaml\x1b[0m, \x1b[1mtkn pipeline start build-test-tell --showlog\x1b[0m. Break the test in the file and watch what still runs.',
       'Meet the security rules: \x1b[1moc new-app --name=web --image=nginx\x1b[0m, then \x1b[1moc status --suggest\x1b[0m and \x1b[1moc logs deployment/web\x1b[0m.',
       'Be the cluster admin: \x1b[1moc login -u admin -p redhatocp\x1b[0m (and back: \x1b[1moc login -u developer -p developer\x1b[0m). Then \x1b[1moc get clusteroperators\x1b[0m, \x1b[1moc get scc\x1b[0m, \x1b[1moc debug node/worker-0\x1b[0m.',
     ],
-    spec: { openshift: { login: 'developer' } },
+    spec: {
+      openshift: { login: 'developer' },
+      gitHosted: [
+        {
+          url: 'https://github.com/acme/web-app.git',
+          message: 'A small web app',
+          files: {
+            'package.json': '{\n  "name": "web-app",\n  "version": "1.0.0",\n  "main": "server.js",\n  "scripts": { "start": "node server.js" },\n  "dependencies": { "express": "^4.19.0" }\n}\n',
+            'server.js': "const express = require('express');\nconst app = express();\n\napp.get('/', (req, res) => res.send('Hello from source code\\n'));\napp.listen(8080, () => console.log('web-app listening on :8080'));\n",
+          },
+        },
+      ],
+      files: {
+        '/home/student/pipeline.yaml': {
+          content: `apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: build-test-tell
+spec:
+  tasks:
+    - name: build
+      taskSpec:
+        steps:
+          - name: build
+            image: registry.access.redhat.com/ubi9/ubi-minimal
+            script: echo "building"
+    - name: test
+      runAfter: [build]
+      taskSpec:
+        steps:
+          - name: test
+            image: registry.access.redhat.com/ubi9/ubi-minimal
+            script: |
+              test 2 -eq 2
+              echo "tests passed"
+  finally:
+    - name: tell
+      taskSpec:
+        steps:
+          - name: tell
+            image: registry.access.redhat.com/ubi9/ubi-minimal
+            script: echo "the tests ended as $(tasks.test.status)"
+`,
+          owner: 'student',
+        },
+      },
+    },
   },
   {
     id: 'kafka',

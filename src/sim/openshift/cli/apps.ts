@@ -1,6 +1,6 @@
 /** `oc new-app` (from an image or an image stream), `oc status`. */
-import { authorize, KubectlError, namespaceOf, parseFlags, selectorMatches, type KCtx } from '../../kube/cli/common';
-import { getObj, infoOf, listObjs, parseIso, putObj, uid } from '../../kube/cluster';
+import { authorize, KubectlError, namespaceOf, parseFlags, selectorMatches, type Flags, type KCtx } from '../../kube/cli/common';
+import { getObj, infoOf, listObjs, parseIso } from '../../kube/cluster';
 import { isPodReady } from '../../kube/controllers';
 import { fullRef, resolveImage } from '../../kube/images';
 import { kyaml } from '../../kube/printers';
@@ -9,6 +9,9 @@ import { humanAge } from '../kinds';
 import { backendsOf } from '../router';
 import { DISPLAY } from '../projects';
 import { apiServer } from '../types';
+import { buildsOf, finished, fromOf, numberOf, strategyOf } from '../build/controller';
+import { digestOf, latestImage, pullSpec, REGISTRY, streamController, TRIGGERS, triggersOf } from '../build/streams';
+import { createAll, isSource, sourceApp } from './builds';
 import { createObject } from './store';
 
 // ------------------------------------------------------------------ new-app
@@ -18,12 +21,12 @@ const LABELS: Record<string, { name: string; description?: string; tags?: string
   'registry.access.redhat.com/ubi9/httpd-24': { name: 'Apache httpd 2.4', description: 'Apache httpd 2.4 available as container, is a powerful, efficient, and extensible web server.', tags: 'builder, httpd, httpd-24' },
   'registry.access.redhat.com/ubi9/ubi': { name: 'Red Hat Universal Base Image 9', description: 'The Universal Base Image is designed and engineered to be the base layer for all of your containerized applications, middleware and utilities.', tags: 'base rhel9' },
 };
-const REGISTRY: Record<string, string> = { 'docker.io': 'Docker Hub' };
+const HOSTS: Record<string, string> = { 'docker.io': 'Docker Hub' };
 
 /** Images that declare a volume (`VOLUME` in their Dockerfile). */
 const VOLUMES: Record<string, string[]> = { postgres: ['/var/lib/postgresql/data'], mysql: ['/var/lib/mysql'], mariadb: ['/var/lib/mysql'], redis: ['/data'], mongo: ['/data/configdb', '/data/db'] };
 
-const digest = (ref: string) => uid(`image-${ref}`).replace(/-/g, '') + uid(`image2-${ref}`).replace(/-/g, '');
+const digest = digestOf;
 
 export function newApp(k: KCtx, argv: string[]): number {
   const f = parseFlags('new-app', argv, {
@@ -31,11 +34,10 @@ export function newApp(k: KCtx, argv: string[]): number {
     value: ['image', 'docker-image', 'i', 'image-stream', 'name', 'e', 'env', 'l', 'labels', 'o', 'output', 'template', 'code', 'strategy', 'context-dir', 'f', 'file', 'p', 'param', 'env-file', 'import-mode'],
     alias: { i: 'image-stream', e: 'env', l: 'labels', o: 'output', f: 'file', p: 'param', L: 'list', S: 'search' },
   });
-  for (const x of ['list', 'search', 'template', 'file', 'as-deployment-config', 'strategy', 'env-file']) if (f.flags[x] !== undefined) throw new KubectlError(`opsipelago: 'oc new-app --${x}' is real, but not simulated; use --image=IMAGE or --image-stream=NAME`);
+  for (const x of ['list', 'search', 'template', 'file', 'as-deployment-config', 'env-file']) if (f.flags[x] !== undefined) throw new KubectlError(`opsipelago: 'oc new-app --${x}' is real, but not simulated; use --image=IMAGE or --image-stream=NAME`);
   const env = [...(f.multi.env ?? []), ...f.args.filter((a) => /^[A-Za-z_]\w*=/.test(a))];
   const components = f.args.filter((a) => !/^[A-Za-z_]\w*=/.test(a));
-  const source = [f.flags.code as string | undefined, ...components].find((c) => c && (/^(https?|git|ssh):\/\/|\.git(#|$)|^git@|^\.{0,2}\/|^\.$|~/.test(c)));
-  if (source) throw new KubectlError(`opsipelago: building from source ('${source}') is not simulated yet; give an image: oc new-app --image=quay.io/redhattraining/hello-world-nginx:v1.0`);
+  if (f.flags.code || f.flags.strategy || components.some((c) => isSource(c))) return fromSource(k, f, components, env);
   const stream = f.flags['image-stream'] as string | undefined;
   const given = (f.flags.image ?? f.flags['docker-image'] ?? components[0]) as string | undefined;
   if (!given && !stream) throw new KubectlError("error: You must specify one or more images, image streams, templates, or source code locations to create an application.\n\nTo list all local templates and image streams, use:\n\n  oc new-app -L\n\nTo search templates, image streams, and container images that match the arguments provided, use:\n\n  oc new-app -S php\n  oc new-app -S --template=rails");
@@ -49,26 +51,28 @@ export function newApp(k: KCtx, argv: string[]): number {
   let isName = '';
   const isWord = stream ?? (/^[a-z0-9.-]+(:[\w.-]+)?$/.test(ref) && !f.flags.image && !f.flags['docker-image'] ? ref : '');
   const [streamName, streamTag = 'latest'] = isWord.split(':');
-  const is = isWord ? getObj(k.ks, 'ImageStream', ns, streamName) : undefined;
+  const at = [ns, 'openshift'].find((x) => isWord && getObj(k.ks, 'ImageStream', x, streamName)) ?? ns;
+  const is = isWord ? getObj(k.ks, 'ImageStream', at, streamName) : undefined;
   if (stream && !is) throw new KubectlError(`error: unable to locate any images in image streams with name "${streamName}"\n\nThe 'oc new-app' command will match arguments to the following types:\n\n  1. Images tagged into image streams in the current project or the 'openshift' project\n     - if you don't specify a tag, we'll add ':latest'\n  2. Images in the container storage, on remote registries, or on the local container engine\n  3. Templates in the current project or the 'openshift' project\n  4. Git repository URLs or local paths that point to Git repositories\n\n--allow-missing-images can be used to point to an image that does not exist yet.\n\nSee 'oc new-app -h' for examples.`);
   if (is) {
-    const t = ((is.spec?.tags ?? []) as J[]).find((x) => x.name === streamTag);
-    if (!t) throw new KubectlError(`error: multiple images or templates matched "${isWord}": 0\n\nThe argument "${isWord}" could apply to the following container images, OpenShift image streams, or templates:\n\n* Image stream "${streamName}" (tag "${streamTag}" not found)`);
-    ref = t.from.name;
+    const item = latestImage(k.ks, at, `${streamName}:${streamTag}`);
+    if (!item) throw new KubectlError(`error: multiple images or templates matched "${isWord}": 0\n\nThe argument "${isWord}" could apply to the following container images, OpenShift image streams, or templates:\n\n* Image stream "${streamName}" (tag "${streamTag}" not found)`);
+    ref = pullSpec(k.ks, item);
     tag = streamTag;
     isName = streamName;
-    found = `Found image ${digest(ref).slice(0, 7)} (4 months old) in image stream "${ns}/${streamName}" under tag "${tag}" for "${isWord}"`;
+    const built = item.dockerImageReference.startsWith(REGISTRY);
+    found = `Found image ${item.image.slice(7, 14)} (${built ? humanAge(k.now - parseIso(item.created)).toLowerCase() : '4 months'} old) in image stream "${at === ns ? '' : `${at}/`}${streamName}" under tag "${tag}" for "${isWord}"`;
   } else {
     const full = fullRef(ref);
     const m = /^(.*?):([^:/@]+)$/.exec(full.replace(/@sha256.*$/, ''));
     tag = m?.[2] ?? 'latest';
     const host = full.split('/')[0];
-    found = `Found container image ${digest(full).slice(0, 7)} (4 months old) from ${REGISTRY[host] ?? host} for "${ref}"`;
+    found = `Found container image ${digest(full).slice(0, 7)} (4 months old) from ${HOSTS[host] ?? host} for "${ref}"`;
   }
   const image = resolveImage(k.ks, ref);
   if (!image.ok) throw new KubectlError(`error: unable to locate any local docker images with name "${ref}"\n\nThe 'oc new-app' command will match arguments to the following types:\n\n  1. Images tagged into image streams in the current project or the 'openshift' project\n     - if you don't specify a tag, we'll add ':latest'\n  2. Images in the container storage, on remote registries, or on the local container engine\n  3. Templates in the current project or the 'openshift' project\n  4. Git repository URLs or local paths that point to Git repositories\n\n--allow-missing-images can be used to point to an image that does not exist yet.\n\nSee 'oc new-app -h' for examples.`);
   const repo = fullRef(ref).replace(/@sha256.*$/, '').replace(/:[^:/]+$/, '');
-  const name = (f.flags.name as string | undefined) ?? repo.split('/').pop()!;
+  const name = (f.flags.name as string | undefined) ?? (is ? streamName : repo.split('/').pop()!);
   if (!/^[a-z]([-a-z0-9]*[a-z0-9])?$/.test(name) || name.length > 63) throw new KubectlError(`error: invalid name: ${name}. Must be an a lower case alphanumeric (a-z, and 0-9) string with a maximum length of 58 characters, where the first character is a letter (a-z), and the '-' character is allowed anywhere except the first or last character.`);
   isName ||= name;
 
@@ -82,7 +86,7 @@ export function newApp(k: KCtx, argv: string[]): number {
   objs.push({
     apiVersion: 'apps/v1',
     kind: 'Deployment',
-    metadata: { name, labels, annotations: { ...by, 'image.openshift.io/triggers': JSON.stringify([{ from: { kind: 'ImageStreamTag', name: `${isName}:${tag}` }, fieldPath: `spec.template.spec.containers[?(@.name=="${name}")].image` }]) } },
+    metadata: { name, labels, annotations: { ...by, 'image.openshift.io/triggers': JSON.stringify([{ from: { kind: 'ImageStreamTag', name: `${isName}:${tag}`, ...(at === ns ? {} : { namespace: at }) }, fieldPath: `spec.template.spec.containers[?(@.name=="${name}")].image` }]) } },
     spec: { replicas: 1, selector: { matchLabels: { deployment: name } }, template: { metadata: { labels: { deployment: name }, annotations: by }, spec: { containers: [{ name, image: ref, ...(envList.length ? { env: envList } : {}), ...(ports.length ? { ports: ports.map((p) => ({ containerPort: p, protocol: 'TCP' })) } : {}), resources: {}, ...(volumes.length ? { volumeMounts: volumes.map((v, i) => ({ mountPath: v, name: `${name}-volume-${i + 1}` })) } : {}) }], ...(volumes.length ? { volumes: volumes.map((_, i) => ({ name: `${name}-volume-${i + 1}`, emptyDir: {} })) } : {}) } } },
   });
   if (ports.length) objs.push({ apiVersion: 'v1', kind: 'Service', metadata: { name, labels, annotations: by }, spec: { ports: ports.map((p) => ({ name: `${p}-tcp`, port: p, protocol: 'TCP', targetPort: p })), selector: { deployment: name } } });
@@ -111,11 +115,7 @@ export function newApp(k: KCtx, argv: string[]): number {
     try {
       createObject(k, o, ns);
       made.push(o.kind);
-      if (o.kind === 'ImageStream') {
-        const s = getObj(k.ks, 'ImageStream', ns, isName)!;
-        s.status = { dockerImageRepository: `default-route-openshift-image-registry.apps.${apiServer(k.ks.openshift!).split('.').slice(1).join('.').replace(/:6443$/, '')}/${ns}/${isName}`, tags: [{ tag, items: [{ created: s.metadata.creationTimestamp, dockerImageReference: `${repo}@sha256:${digest(ref)}`, generation: 2, image: `sha256:${digest(ref)}` }] }] };
-        putObj(k.ks, s);
-      }
+      if (o.kind === 'ImageStream') streamController(k.ks, k.now);
       k.out(`    ${what} "${o.metadata.name}" created\n`);
     } catch (e) {
       if (!(e instanceof KubectlError)) throw e;
@@ -128,6 +128,37 @@ export function newApp(k: KCtx, argv: string[]): number {
     return 1;
   }
   k.out(`--> Success${f.flags['dry-run'] ? ' (dry run)' : ''}\n`);
+  if (ports.length) k.out(`    Application is not exposed. You can expose services to the outside world by executing one or more of the commands below:\n     'oc expose service/${name}' \n`);
+  k.out("    Run 'oc status' to view your app.\n");
+  return 0;
+}
+
+/** `oc new-app` with source code: a build, and a deployment that follows the image it makes. */
+function fromSource(k: KCtx, f: Flags, components: string[], env: string[]): number {
+  const ns = namespaceOf(k, f);
+  if (!getObj(k.ks, 'Namespace', undefined, ns)) throw new KubectlError(`Error from server (NotFound): namespaces "${ns}" not found`);
+  const r = sourceApp(k, f, components, env, 'new-app');
+  const { name, ports } = r;
+  const labels = r.objs[r.objs.length - 1].metadata.labels;
+  const by = { 'openshift.io/generated-by': 'OpenShiftNewApp' };
+  const envList = env.map((e) => ({ name: e.slice(0, e.indexOf('=')), value: e.slice(e.indexOf('=') + 1) }));
+  r.objs.push({
+    apiVersion: 'apps/v1',
+    kind: 'Deployment',
+    metadata: { name, labels, annotations: { ...by, [TRIGGERS]: JSON.stringify([{ from: { kind: 'ImageStreamTag', name: r.output }, fieldPath: `spec.template.spec.containers[?(@.name=="${name}")].image` }]) } },
+    spec: { replicas: 1, selector: { matchLabels: { deployment: name } }, template: { metadata: { labels: { deployment: name }, annotations: by }, spec: { containers: [{ name, image: ' ', ...(envList.length ? { env: envList } : {}), ...(ports.length ? { ports: ports.map((p) => ({ containerPort: p, protocol: 'TCP' })) } : {}), resources: {} }] } } },
+  });
+  if (ports.length) r.objs.push({ apiVersion: 'v1', kind: 'Service', metadata: { name, labels, annotations: by }, spec: { ports: ports.map((p) => ({ name: `${p}-tcp`, port: p, protocol: 'TCP', targetPort: p })), selector: { deployment: name } } });
+  if (f.flags.output) {
+    const doc = { apiVersion: 'v1', items: r.objs, kind: 'List', metadata: {} };
+    k.out(f.flags.output === 'yaml' ? kyaml(doc) : JSON.stringify(doc, null, 4) + '\n');
+    return 0;
+  }
+  k.out(r.text + '\n');
+  const dry = !!f.flags['dry-run'];
+  if (!createAll(k, r.objs, ns, dry)) return 1;
+  if (dry) return 0;
+  k.out(`    Build scheduled, use 'oc logs -f buildconfig/${name}' to track its progress.\n`);
   if (ports.length) k.out(`    Application is not exposed. You can expose services to the outside world by executing one or more of the commands below:\n     'oc expose service/${name}' \n`);
   k.out("    Run 'oc status' to view your app.\n");
   return 0;
@@ -180,13 +211,45 @@ export function status(k: KCtx, argv: string[]): number {
   const images = (spec: J) => ((spec?.containers ?? []) as J[]).map((c) => c.image).join(',');
   const restarts = (ps: KObj[]) => Math.max(0, ...ps.flatMap((p) => ((p.status?.containerStatuses ?? []) as J[]).map((c) => c.restartCount ?? 0)));
   const owned = (o: KObj) => pods.filter((p) => (p.metadata.ownerReferences ?? []).some((r: J) => r.uid === o.metadata.uid));
+  const builders = listObjs(ks, 'BuildConfig', ns);
+  const shown = new Set<KObj>();
+  const pipeline = (bc: KObj): string => {
+    const src = bc.spec.source as J;
+    const from = fromOf(bc.spec.strategy);
+    const what = src.git ? `${src.git.uri}${src.git.ref ? `#${src.git.ref}` : ''}` : src.dockerfile !== undefined ? 'Dockerfile' : 'uploaded code';
+    return `bc/${bc.metadata.name} ${strategyOf(bc.spec.strategy).toLowerCase()} builds ${what}${from ? ` on ${from.kind === 'ImageStreamTag' ? (from.namespace && from.namespace !== ns ? `${from.namespace}/${from.name}` : `istag/${from.name}`) : from.name}` : ''}`;
+  };
+  const wrap = (l: string) => (l.length > 120 && l.includes(' <- ') ? [l.split(' <- ')[0] + ' <-', l.slice(l.indexOf(' <- ') + 4)] : [l]);
+  const phase = (b: KObj): string => {
+    const p = b.status?.phase as string;
+    const t = b.status?.completionTimestamp ?? b.status?.startTimestamp ?? b.metadata.creationTimestamp;
+    const time = humanAge(now - parseIso(t)).toLowerCase();
+    const r = b.spec.revision?.git;
+    const rev = r ? ` - ${String(r.commit).slice(0, 7)}${r.message ? `: ${r.message}${r.author ? ` (${r.author.name} <${r.author.email}>)` : ''}` : ''}` : '';
+    return `build #${numberOf(b)} ${p === 'Complete' ? `succeeded ${time} ago` : p === 'Error' ? `stopped with an error ${time} ago` : p === 'Failed' ? `failed ${time} ago` : `${p.toLowerCase()} for ${time}`}${rev}`;
+  };
+  const buildLines = (bc: KObj): string[] => {
+    const all = buildsOf(ks, bc);
+    const good = all.find((b) => b.status?.phase === 'Complete');
+    const bad = all.find((b) => ['Failed', 'Error', 'Cancelled'].includes(b.status?.phase));
+    const active = all.filter((b) => !finished(b));
+    const later = bad && (!good || numberOf(bad) > numberOf(good));
+    const past = active.length ? (later ? [bad, good] : [good, bad]) : later ? [bad] : [];
+    const out = [...active, ...past].filter((b): b is KObj => !!b).map(phase);
+    return out.length || good ? out : ['not built yet'];
+  };
   const describeDeployment = (d: KObj): string[] => {
     const rss = listObjs(ks, 'ReplicaSet', ns)
       .filter((r) => (r.metadata.ownerReferences ?? []).some((x: J) => x.uid === d.metadata.uid))
       .map((r) => ({ r, n: Number(r.metadata.annotations?.['deployment.kubernetes.io/revision'] ?? 1) }))
       .sort((a, b) => b.n - a.n);
+    const from = triggersOf(d)[0]?.from;
+    const bc = from && builders.find((b) => b.spec.output?.to?.name === from.name && (b.spec.output.to.namespace ?? ns) === (from.namespace ?? ns));
+    if (bc) shown.add(bc);
+    const istag = from ? (from.namespace && from.namespace !== ns ? `${from.namespace}/${from.name}` : `istag/${from.name}`) : '';
     return [
-      `deployment/${d.metadata.name} deploys ${images(d.spec.template.spec)}`,
+      ...(from ? wrap(`deployment/${d.metadata.name} deploys ${istag}${bc ? ` <- ${pipeline(bc)}` : ''} `) : [`deployment/${d.metadata.name} deploys ${images(d.spec.template.spec)}`]),
+      ...(bc ? buildLines(bc).map((l) => `  ${l}`) : []),
       ...rss.slice(0, 2).map(({ r, n }, i) => {
         const mine = owned(r);
         const want = r.spec.replicas ?? 0;
@@ -226,6 +289,11 @@ export function status(k: KCtx, argv: string[]): number {
   for (const d of deployments) if (!covered.has(d)) alone(describeDeployment(d));
   for (const o of sets) if (!covered.has(o)) alone(describeSet(o, 'statefulset'));
   for (const o of daemons) if (!covered.has(o)) alone(describeSet(o, 'daemonset'));
+  for (const bc of builders)
+    if (!shown.has(bc)) {
+      const to = bc.spec.output?.to;
+      alone([pipeline(bc), ...(to ? [`-> ${to.kind === 'ImageStreamTag' ? `istag/${to.name}` : to.name}`] : []), ...buildLines(bc).map((l) => `  ${l}`)]);
+    }
   for (const j of jobs) alone([`job/${j.metadata.name} manages ${images(j.spec.template.spec)}`, `  created ${ago(now, j)} ago ${j.status?.succeeded ?? 0}/${j.spec.completions ?? 1} completed ${j.status?.active ?? 0} running`]);
   for (const p of pods) if (!(p.metadata.ownerReferences ?? []).length && !covered.has(p)) alone([`pod/${p.metadata.name} runs ${images(p.spec)}`]);
 

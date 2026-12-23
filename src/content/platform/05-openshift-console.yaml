@@ -404,6 +404,7 @@ missions:
         - oc expose service/cart
         - oc scale deployment/sale --replicas=3
         - sleep 60
+        - oc set triggers deployment/sale --remove-all
         - oc rollout pause deployment/sale
         - oc set image deployment/sale sale=quay.io/acme/sale:3.1
         - sleep 3600

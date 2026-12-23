@@ -13,6 +13,7 @@ import type { J, KObj, KubeState } from '../../kube/types';
 import { DISPLAY, projectsOf, REQUESTER } from '../projects';
 import { backendsOf } from '../router';
 import { OCP_VERSION } from '../types';
+import { buildColumns, buildDetail, buildFields, buildsFor, byNewest, importPage, NEWEST_FIRST, working } from './buildPages';
 
 export type Tone = 'ok' | 'warn' | 'error' | 'info';
 /** A table cell: plain text, or text with a link inside the console (`link`), outside it (`href`) or a status tone. */
@@ -40,7 +41,8 @@ const KINDS: Record<string, [string, string]> = {
   services: ['Service', 'Services'], routes: ['Route', 'Routes'], ingresses: ['Ingress', 'Ingresses'], networkpolicies: ['NetworkPolicy', 'NetworkPolicies'],
   persistentvolumes: ['PersistentVolume', 'PersistentVolumes'], persistentvolumeclaims: ['PersistentVolumeClaim', 'PersistentVolumeClaims'], storageclasses: ['StorageClass', 'StorageClasses'], imagestreams: ['ImageStream', 'ImageStreams'],
   nodes: ['Node', 'Nodes'], users: ['User', 'Users'], groups: ['Group', 'Groups'], serviceaccounts: ['ServiceAccount', 'ServiceAccounts'], roles: ['Role', 'Roles'], clusterroles: ['ClusterRole', 'Roles'], rolebindings: ['RoleBinding', 'RoleBindings'], clusterrolebindings: ['ClusterRoleBinding', 'RoleBindings'],
-  namespaces: ['Namespace', 'Namespaces'], resourcequotas: ['ResourceQuota', 'ResourceQuotas'], limitranges: ['LimitRange', 'LimitRanges'], clusteroperators: ['ClusterOperator', 'ClusterOperators'], securitycontextconstraints: ['SecurityContextConstraints', 'SecurityContextConstraints'],
+  namespaces: ['Namespace', 'Namespaces'], resourcequotas: ['ResourceQuota', 'ResourceQuotas'], limitranges: ['LimitRange', 'LimitRanges'], buildconfigs: ['BuildConfig', 'BuildConfigs'], builds: ['Build', 'Builds'], pipelines: ['Pipeline', 'Pipelines'], pipelineruns: ['PipelineRun', 'PipelineRuns'], tasks: ['Task', 'Tasks'], taskruns: ['TaskRun', 'TaskRuns'],
+  clusteroperators: ['ClusterOperator', 'ClusterOperators'], securitycontextconstraints: ['SecurityContextConstraints', 'SecurityContextConstraints'],
 };
 export const resourceOf = (plural: string): ResourceInfo | undefined => (KINDS[plural] ? RESOURCES.find((r) => r.kind === KINDS[plural][0]) : undefined);
 const pluralOf = (kind: string) => Object.keys(KINDS).find((p) => KINDS[p][0] === kind);
@@ -69,7 +71,8 @@ export function navOf(ks: KubeState, id: Identity, ns: string | undefined): { se
     { section: 'Workloads', items: [{ label: 'Topology', to: topo }, ...n('pods', 'deployments', 'statefulsets', 'secrets', 'configmaps', 'cronjobs', 'jobs', 'daemonsets', 'replicasets', 'horizontalpodautoscalers', 'poddisruptionbudgets')] },
     { section: 'Networking', items: n('services', 'routes', 'ingresses', 'networkpolicies') },
     { section: 'Storage', items: [...c('persistentvolumes'), ...n('persistentvolumeclaims'), ...c('storageclasses')] },
-    { section: 'Builds', items: [{ label: 'BuildConfigs', to: '/buildconfigs' }, { label: 'Builds', to: '/builds' }, ...n('imagestreams')] },
+    { section: 'Builds', items: n('buildconfigs', 'builds', 'imagestreams') },
+    { section: 'Pipelines', items: n('pipelines', 'pipelineruns', 'tasks', 'taskruns') },
     { section: 'Observe', items: [{ label: 'Metrics', to: '/monitoring/query-browser' }] },
     ...(can(ks, id, 'list', infoOf('Node')) ? [{ section: 'Compute', items: c('nodes') }] : []),
     { section: 'User Management', items: [...c('users', 'groups'), ...n('serviceaccounts', 'roles', 'rolebindings')] },
@@ -80,11 +83,8 @@ export function navOf(ks: KubeState, id: Identity, ns: string | undefined): { se
 /** Menu entries that exist in the console, but whose product isn't simulated: say so instead of drawing an empty page. */
 export const NOT_HERE: Record<string, string> = {
   '/search': 'Search across resource types is not simulated. Use the lists in the menu, or `oc get TYPE -l app=NAME`.',
-  '/catalog': 'The Software Catalog is not simulated yet. Deploy a container image from the + menu instead.',
+  '/catalog': 'The Software Catalog is not simulated yet. Import from Git or deploy a container image from the + menu instead.',
   '/installed-operators': 'Operators are not simulated yet.',
-  '/buildconfigs': 'Builds are not simulated yet. Deploy a ready-made container image from the + menu instead.',
-  '/builds': 'Builds are not simulated yet. Deploy a ready-made container image from the + menu instead.',
-  '/import': 'Import from Git needs builds, which are not simulated yet. Deploy a ready-made container image instead.',
   '/monitoring/query-browser': 'The console’s metrics are not simulated. The Prometheus and Grafana lessons cover queries; `oc adm top pods` shows usage here.',
   '/user-preferences': 'User preferences are not simulated.',
 };
@@ -156,7 +156,7 @@ function operatorState(o: KObj): { text: string; tone: Tone } {
 }
 
 function rowsOf(ks: KubeState, res: ResourceInfo, objs: KObj[], now: number): { head: string[]; rows: Row[] } {
-  const own = COLUMNS[res.kind];
+  const own = COLUMNS[res.kind] ?? buildColumns(res.kind);
   const nsHead = res.namespaced ? ['Namespace'] : [];
   if (own) return { head: ['Name', ...nsHead, ...own.head], rows: objs.map((o) => ({ name: o.metadata.name, namespace: o.metadata.namespace, link: linkTo(o.kind, o.metadata.namespace, o.metadata.name), tone: own.tone?.(o), cells: own.row(o, now, ks) })) };
   const t = tableOf(ks, res, objs, now);
@@ -177,13 +177,14 @@ export function listPage(ks: KubeState, id: Identity, plural: string, ns: string
     let objs = res.kind === 'Project' ? projectsOf(ks, id) : listAs(ks, id, res, ns);
     // Role bindings of every project come with the cluster-wide ones; one project shows its own.
     if (res.kind === 'RoleBinding' && !ns) objs = [...listAs(ks, id, infoOf('ClusterRoleBinding')), ...objs];
+    if (NEWEST_FIRST.includes(res.kind)) objs = [...objs].sort(byNewest);
     const platform = res.kind === 'Project' || res.kind === 'Namespace' ? objs.filter((o) => isPlatform(o.metadata.name)) : [];
     if (!showAll) objs = objs.filter((o) => !platform.includes(o));
     const t = rowsOf(ks, res, objs, now);
     return {
       page: 'list', title, plural, kind: res.kind, namespaced: !!res.namespaced, ...t,
       hidden: platform.length, showAll,
-      create: res.kind === 'Project' ? can(ks, id, 'create', { ...res, plural: 'projectrequests' }) : can(ks, id, 'create', res, ns) && !['ClusterOperator', 'Node', 'User'].includes(res.kind),
+      create: res.kind === 'Project' ? can(ks, id, 'create', { ...res, plural: 'projectrequests' }) : can(ks, id, 'create', res, ns) && !['ClusterOperator', 'Node', 'User', 'Build'].includes(res.kind),
       form: FORMS[res.kind],
       progressing: WATCHED.includes(res.kind) && t.rows.some((r) => r.tone === 'warn'),
     };
@@ -256,6 +257,7 @@ const podRow = (p: KObj, now: number) => ({ name: p.metadata.name, status: podSt
 export function moving(ks: KubeState, ns: string): boolean {
   const pods = listObjs(ks, 'Pod', ns);
   return (
+    working(ks, ns) ||
     pods.some((p) => isTerminating(p) || podTone(p) === 'warn') ||
     listObjs(ks, 'Deployment', ns).some((d) => !d.spec.paused && (d.status?.updatedReplicas ?? 0) !== (d.spec.replicas ?? 1) && !pods.some((p) => podTone(p) === 'error' && p.metadata.name.startsWith(`${d.metadata.name}-`)))
   );
@@ -287,6 +289,7 @@ export function topologyPage(ks: KubeState, id: Identity, ns: string | undefined
         routes: rts.map((r) => ({ name: r.metadata.name, link: linkTo('Route', ns, r.metadata.name), location: locationOf(r), ok: routeStatus(r).tone === 'ok' })),
         labels: o.metadata.labels ?? {},
         connects: connectsTo(o),
+        builds: buildsFor(ks, id, o, now),
         can: { scale: scalable && can(ks, id, 'patch', res, ns, o.metadata.name, 'scale'), edit: can(ks, id, 'update', res, ns, o.metadata.name), delete: can(ks, id, 'delete', res, ns, o.metadata.name) },
       };
     });
@@ -321,9 +324,15 @@ export const TABS: Record<string, string[]> = {
   Node: ['details', 'yaml', 'pods', 'events'],
   Project: ['details', 'yaml', 'rolebindings', 'events'],
   PersistentVolumeClaim: ['details', 'yaml', 'events'],
+  BuildConfig: ['details', 'yaml', 'builds', 'environment', 'events'],
+  Build: ['details', 'yaml', 'environment', 'logs', 'events'],
+  ImageStream: ['details', 'yaml', 'history'],
+  Pipeline: ['details', 'yaml', 'pipelineruns'],
+  PipelineRun: ['details', 'yaml', 'taskruns', 'logs', 'events'],
+  TaskRun: ['details', 'yaml', 'logs', 'events'],
 };
 
-export function detailPage(ks: KubeState, id: Identity, plural: string, ns: string | undefined, name: string, tab: string, now: number): J {
+export function detailPage(ks: KubeState, id: Identity, plural: string, ns: string | undefined, name: string, tab: string, now: number, task: string | null = null): J {
   const res = resourceOf(plural);
   if (!res) return notFound;
   const project = res.kind === 'Project';
@@ -354,9 +363,13 @@ export function detailPage(ks: KubeState, id: Identity, plural: string, ns: stri
       logs: o.kind === 'Pod' && can(ks, id, 'get', res, ns, name, 'log'),
     },
   };
+  Object.assign(page, buildDetail(ks, id, o, page.tab, task, now));
   if (page.tab === 'yaml') page.yaml = kyaml(clean(o));
   if (template?.containers) page.envs = template.containers.map((c: J, index: number) => ({ index, container: c.name, env: c.env ?? [], envFrom: c.envFrom ?? [] }));
-  if (template?.containers && page.tab === 'environment') page.sources = ['ConfigMap', 'Secret'].flatMap((kind) => (can(ks, id, 'list', infoOf(kind), ns) ? listObjs(ks, kind, ns).filter((s) => s.type !== 'kubernetes.io/dockercfg' && !isTerminating(s)).map((s) => ({ kind, name: s.metadata.name, keys: Object.keys(s.data ?? {}) })) : []));
+  // A build's environment sits in its strategy; the form edits it like a container's.
+  const strategy = o.spec?.strategy?.sourceStrategy ? 'sourceStrategy' : o.spec?.strategy?.dockerStrategy ? 'dockerStrategy' : undefined;
+  if (['BuildConfig', 'Build'].includes(o.kind) && strategy) page.envs = [{ index: 0, container: 'build', env: o.spec.strategy[strategy].env ?? [], envFrom: [], path: `/spec/strategy/${strategy}/env` }];
+  if ((template?.containers || o.kind === 'BuildConfig') && page.tab === 'environment') page.sources = ['ConfigMap', 'Secret'].flatMap((kind) => (can(ks, id, 'list', infoOf(kind), ns) ? listObjs(ks, kind, ns).filter((s) => s.type !== 'kubernetes.io/dockercfg' && !isTerminating(s)).map((s) => ({ kind, name: s.metadata.name, keys: Object.keys(s.data ?? {}) })) : []));
   if (o.kind === 'Pod') page.containers = containersOf(o);
   if (o.kind === 'ConfigMap') page.data = o.data ?? {};
   if (o.kind === 'Secret') {
@@ -373,13 +386,16 @@ export function detailPage(ks: KubeState, id: Identity, plural: string, ns: stri
   const selector = o.kind === 'Service' ? o.spec.selector && { matchLabels: o.spec.selector } : o.spec?.selector;
   const related = (kind: string, keep: (x: KObj) => boolean) => {
     try {
-      return rowsOf(ks, infoOf(kind), listAs(ks, id, infoOf(kind), kind === 'Pod' && o.kind === 'Node' ? undefined : inNs).filter(keep), now);
+      return rowsOf(ks, infoOf(kind), listAs(ks, id, infoOf(kind), kind === 'Pod' && o.kind === 'Node' ? undefined : inNs).filter(keep).sort(NEWEST_FIRST.includes(kind) ? byNewest : () => 0), now);
     } catch (e) {
       return { head: [], rows: [], error: errorOf(e) };
     }
   };
   if (tabs.includes('pods')) page.pods = related('Pod', (p) => (o.kind === 'Node' ? p.spec.nodeName === name : !!selector && matches(p.metadata.labels, selector)));
   if (page.tab === 'replicasets') page.table = related('ReplicaSet', (r) => r.metadata.ownerReferences?.[0]?.uid === o.metadata.uid);
+  if (page.tab === 'builds') page.table = related('Build', (b) => b.status?.config?.name === name);
+  if (page.tab === 'pipelineruns') page.table = related('PipelineRun', (x) => x.spec.pipelineRef?.name === name);
+  if (page.tab === 'taskruns') page.table = related('TaskRun', (x) => x.metadata.ownerReferences?.[0]?.uid === o.metadata.uid);
   if (page.tab === 'rolebindings') page.table = related('RoleBinding', () => true);
   if (page.tab === 'events') {
     if (project) page.events = eventsPage(ks, id, name, now).events ?? [];
@@ -400,10 +416,8 @@ function fieldsFor(ks: KubeState, o: KObj, now: number): [string, string][] {
       return [...fieldsOf(o, now), ['Security context constraint', o.metadata.annotations?.['openshift.io/scc'] ?? '-']];
     case 'PersistentVolumeClaim':
       return [['Status', o.status?.phase ?? ''], ['Requested capacity', o.spec.resources?.requests?.storage ?? ''], ['Capacity', o.status?.capacity?.storage ?? '-'], ['Access modes', (o.spec.accessModes ?? []).join(', ')], ['StorageClass', o.spec.storageClassName ?? '-']];
-    case 'ImageStream':
-      return [['Image repository', o.status?.dockerImageRepository ?? ''], ['Tags', (o.spec?.tags ?? []).map((t: J) => `${t.name} → ${t.from?.name ?? ''}`).join(', ')]];
   }
-  return fieldsOf(o, now);
+  return buildFields(o, now) ?? fieldsOf(o, now);
 }
 
 // ------------------------------------------------------------------ forms
@@ -432,8 +446,14 @@ export function bindingFormPage(ks: KubeState, id: Identity, ns: string | undefi
 }
 
 /** Deploy Image, +Add and Import YAML: pages about one project. */
-export function addPage(ks: KubeState, id: Identity, ns: string | undefined, page: 'add' | 'deploy-image' | 'import-yaml'): J {
-  const title = { add: '+Add', 'deploy-image': 'Deploy Image', 'import-yaml': 'Import YAML' }[page];
+export function addPage(ks: KubeState, id: Identity, ns: string | undefined, page: 'add' | 'deploy-image' | 'import-yaml' | 'import-git'): J {
+  const title = { add: '+Add', 'import-git': 'Import from Git', 'deploy-image': 'Deploy Image', 'import-yaml': 'Import YAML' }[page];
   const applications = ns ? [...new Set(LOADS.flatMap((k) => (can(ks, id, 'list', infoOf(k), ns) ? listObjs(ks, k, ns).map((o) => o.metadata.labels?.[PART_OF]) : [])).filter(Boolean))] : [];
+  if (page === 'import-git')
+    try {
+      return importPage(ks, id, ns, applications as string[]);
+    } catch (e) {
+      return denied(title, errorOf(e));
+    }
   return { page, title, applications, kinds: page === 'import-yaml' ? RESOURCES.map((r) => ({ kind: r.kind, group: groupOf(r), apiVersion: r.apiVersion, plural: r.plural, namespaced: !!r.namespaced })) : undefined };
 }

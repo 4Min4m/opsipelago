@@ -7,7 +7,7 @@ import { backendsOf } from './router';
 import { DESCRIPTION, DISPLAY, NODE_SELECTOR } from './projects';
 import { tabbed } from './tabwriter';
 
-const kind = (k: string, plural: string, group: string, namespaced: boolean, short: string[] = [], singular = k.toLowerCase()) => ({ kind: k, plural, singular, short, apiVersion: `${group}/v1`, namespaced, crd: `${plural}.${group}` });
+export const kind = (k: string, plural: string, group: string, namespaced: boolean, short: string[] = [], singular = k.toLowerCase()) => ({ kind: k, plural, singular, short, apiVersion: `${group}/v1`, namespaced, crd: `${plural}.${group}` });
 
 const INFOS = [
   kind('Project', 'projects', 'project.openshift.io', false),
@@ -16,7 +16,6 @@ const INFOS = [
   kind('User', 'users', 'user.openshift.io', false),
   kind('Identity', 'identities', 'user.openshift.io', false),
   kind('Group', 'groups', 'user.openshift.io', false),
-  kind('ImageStream', 'imagestreams', 'image.openshift.io', true, ['is']),
   kind('OAuth', 'oauths', 'config.openshift.io', false),
   kind('ClusterVersion', 'clusterversions', 'config.openshift.io', false),
   kind('ClusterOperator', 'clusteroperators', 'config.openshift.io', false, ['co']),
@@ -43,15 +42,15 @@ export function humanAge(ms: number): string {
   return `${Math.floor(h / 24 / 30)} months`;
 }
 
-const line = (label: string, v: string) => `${label}:\t${v.split('\n').join('\n\t')}\n`;
+export const line = (label: string, v: string) => `${label}:\t${v.split('\n').join('\n\t')}\n`;
 
-function mapLines(label: string, m: Record<string, string> | undefined): string {
+export function mapLines(label: string, m: Record<string, string> | undefined): string {
   const keys = Object.keys(m ?? {}).sort();
   if (!keys.length) return line(label, '<none>');
   return keys.map((k, i) => (i ? `\t${k}=${m![k]}\n` : `${label}:\t${k}=${m![k]}\n`)).join('');
 }
 
-function meta(o: KObj, now: number): string {
+export function meta(o: KObj, now: number): string {
   const m = o.metadata;
   const ann = { ...(m.annotations ?? {}) };
   const description = ann.description;
@@ -60,7 +59,7 @@ function meta(o: KObj, now: number): string {
   return line('Name', m.name) + (m.namespace ? line('Namespace', m.namespace) : '') + line('Created', at[0].toLowerCase() + at.slice(1)) + mapLines('Labels', m.labels) + (description ? line('Description', description) : '') + mapLines('Annotations', ann);
 }
 
-const none = (s: string | undefined | null) => s || '<none>';
+export const none = (s: string | undefined | null) => s || '<none>';
 const list = (xs: string[] | undefined | null) => none((xs ?? []).join(','));
 
 // ------------------------------------------------------------------ routes
@@ -261,10 +260,6 @@ export function registerOpenShiftKinds(): void {
     columns: (objs) => ({ head: ['NAME', 'USERS'], rows: objs.map((o) => ({ obj: o, cells: [o.metadata.name, ((o.users ?? []) as unknown as string[]).join(', ')] })) }),
     describe: (g, _ks, now) => tabbed(meta(g, now) + listed('Users', (g.users ?? []) as unknown as string[])),
   });
-  registerKind({
-    info: info('ImageStream'),
-    columns: (objs) => ({ head: ['NAME', 'IMAGE REPOSITORY', 'TAGS', 'UPDATED'], rows: objs.map((o) => ({ obj: o, cells: [o.metadata.name, o.status?.dockerImageRepository ?? '', (o.spec?.tags ?? []).map((t: J) => t.name).join(','), `${humanAge(clock - parseIso(o.metadata.creationTimestamp))} ago`] })) }),
-  });
   registerKind({ info: info('OAuth'), columns: (objs, age) => ({ head: ['NAME', 'AGE'], rows: objs.map((o) => ({ obj: o, cells: [o.metadata.name, age(o)] })) }), validate: validateOAuth });
   registerKind({
     info: info('ClusterVersion'),
@@ -306,9 +301,6 @@ function validateOAuth(o: J): string[] {
 export const NOT_SIMULATED: Record<string, string> = Object.fromEntries(
   [
     ['DeploymentConfig', 'dc', 'deploymentconfig', 'deploymentconfigs'],
-    ['BuildConfig', 'bc', 'buildconfig', 'buildconfigs'],
-    ['Build', 'build', 'builds'],
-    ['ImageStreamTag', 'istag', 'imagestreamtag', 'imagestreamtags'],
     ['Template', 'template', 'templates'],
     ['Machine', 'machine', 'machines'],
     ['MachineSet', 'machineset', 'machinesets'],

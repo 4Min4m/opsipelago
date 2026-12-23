@@ -115,3 +115,106 @@ export function roleBindingObject(f: { name: string; namespace?: string; role: s
     subjects: [f.subjectKind === 'ServiceAccount' ? { kind: 'ServiceAccount', name: f.subject, namespace: f.subjectNamespace } : { apiGroup: rbac, kind: f.subjectKind, name: f.subject }],
   };
 }
+
+export interface GitForm {
+  namespace: string;
+  url: string;
+  ref: string;
+  dir: string;
+  /** `docker` = the repository's own Dockerfile; else a builder image stream of the `openshift` project. */
+  strategy: 'source' | 'docker';
+  builder: string;
+  builderTag: string;
+  application: string;
+  name: string;
+  targetPort: string;
+  createRoute: boolean;
+  tls: RouteTls;
+  env: { name: string; value: string }[];
+  /** Two random strings for the webhooks' secrets. */
+  secrets: [string, string];
+}
+
+/** The repository's name, as the form suggests it. */
+export const repoName = (url: string) => (url.trim().replace(/\/+$/, '').replace(/\.git$/, '').split('/').pop() ?? '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^[^a-z]+|-+$/g, '');
+
+/** "Import from Git" with the BuildConfig build option: the objects in the order the console sends them. */
+export function importGitObjects(f: GitForm): J[] {
+  const { name, namespace } = f;
+  const source = f.strategy === 'source';
+  const labels = {
+    app: name,
+    'app.kubernetes.io/instance': name,
+    'app.kubernetes.io/component': name,
+    'app.kubernetes.io/name': source ? f.builder : name,
+    ...(source ? { 'app.openshift.io/runtime': f.builder, 'app.openshift.io/runtime-version': f.builderTag } : {}),
+    ...(f.application ? { 'app.kubernetes.io/part-of': f.application } : {}),
+  };
+  const annotations = { ...GENERATED, 'app.openshift.io/vcs-uri': f.url, 'app.openshift.io/vcs-ref': f.ref };
+  const port = Number(f.targetPort) || 8080;
+  const env = f.env.filter((e) => e.name);
+  const host = /github\.com/.test(f.url) ? 'github' : /gitlab\.com/.test(f.url) ? 'gitlab' : '';
+  const hook = (type: string, i: 0 | 1): J => ({ apiVersion: 'v1', kind: 'Secret', metadata: { name: `${name}-${type}-webhook-secret`, namespace, labels, annotations }, stringData: { WebHookSecretKey: f.secrets[i] }, type: 'Opaque' });
+  const out: J[] = [
+    { apiVersion: 'image.openshift.io/v1', kind: 'ImageStream', metadata: { name, namespace, labels, annotations } },
+    {
+      apiVersion: 'build.openshift.io/v1',
+      kind: 'BuildConfig',
+      metadata: { name, namespace, labels, annotations },
+      spec: {
+        output: { to: { kind: 'ImageStreamTag', name: `${name}:latest` } },
+        source: { ...(f.dir && f.dir !== '/' ? { contextDir: f.dir } : {}), git: { uri: f.url, ...(f.ref ? { ref: f.ref } : {}) }, type: 'Git' },
+        strategy: source ? { type: 'Source', sourceStrategy: { env: [], from: { kind: 'ImageStreamTag', name: `${f.builder}:${f.builderTag}`, namespace: 'openshift' } } } : { type: 'Docker', dockerStrategy: { env: [], dockerfilePath: 'Dockerfile' } },
+        triggers: [{ type: 'Generic', generic: { secretReference: { name: `${name}-generic-webhook-secret` } } }, ...(host ? [{ type: host === 'github' ? 'GitHub' : 'GitLab', [host]: { secretReference: { name: `${name}-${host}-webhook-secret` } } }] : []), { type: 'ImageChange', imageChange: {} }, { type: 'ConfigChange' }],
+      },
+    },
+    hook('generic', 0),
+    ...(host ? [hook(host, 1)] : []),
+    {
+      apiVersion: 'apps/v1',
+      kind: 'Deployment',
+      metadata: { name, namespace, labels, annotations: { ...annotations, 'app.openshift.io/route-disabled': 'false', 'alpha.image.policy.openshift.io/resolve-names': '*', 'image.openshift.io/triggers': JSON.stringify([{ from: { kind: 'ImageStreamTag', name: `${name}:latest`, namespace }, fieldPath: `spec.template.spec.containers[?(@.name=="${name}")].image`, paused: false }]) } },
+      spec: {
+        replicas: 1,
+        selector: { matchLabels: { app: name } },
+        template: { metadata: { labels: { app: name, deployment: name } }, spec: { containers: [{ name, image: `${name}:latest`, ports: [{ containerPort: port, protocol: 'TCP' }], env, resources: {} }] } },
+      },
+    },
+    { apiVersion: 'v1', kind: 'Service', metadata: { name, namespace, labels, annotations }, spec: { selector: { app: name, deployment: name }, ports: [{ port, targetPort: port, protocol: 'TCP', name: `${port}-tcp` }] } },
+  ];
+  if (f.createRoute) out.push(routeObject({ namespace, name, hostname: '', path: '', tls: f.tls, targetPort: `${port}-tcp`, services: [{ name, weight: 100 }], labels, annotations }));
+  return out;
+}
+
+export interface WorkspaceChoice {
+  name: string;
+  type: 'EmptyDirectory' | 'PersistentVolumeClaim' | 'VolumeClaimTemplate' | 'ConfigMap' | 'Secret';
+  source: string;
+}
+
+/** "Start Pipeline". */
+export function pipelineRunObject(f: { name: string; namespace: string; pipeline: string; params: { name: string; value: string; array?: boolean }[]; workspaces: WorkspaceChoice[] }): J {
+  const space = (w: WorkspaceChoice): J => {
+    switch (w.type) {
+      case 'PersistentVolumeClaim':
+        return { persistentVolumeClaim: { claimName: w.source } };
+      case 'VolumeClaimTemplate':
+        return { volumeClaimTemplate: { spec: { accessModes: ['ReadWriteOnce'], resources: { requests: { storage: '1Gi' } } } } };
+      case 'ConfigMap':
+        return { configMap: { name: w.source } };
+      case 'Secret':
+        return { secret: { secretName: w.source } };
+    }
+    return { emptyDir: {} };
+  };
+  return {
+    apiVersion: 'tekton.dev/v1',
+    kind: 'PipelineRun',
+    metadata: { name: f.name, namespace: f.namespace, labels: { 'tekton.dev/pipeline': f.pipeline } },
+    spec: {
+      pipelineRef: { name: f.pipeline },
+      ...(f.params.length ? { params: f.params.map((p) => ({ name: p.name, value: p.array ? p.value.split(',').map((x) => x.trim()) : p.value })) } : {}),
+      ...(f.workspaces.length ? { workspaces: f.workspaces.map((w) => ({ name: w.name, ...space(w) })) } : {}),
+    },
+  };
+}

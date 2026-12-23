@@ -13,6 +13,8 @@ export interface KindExt {
   columns?: (objs: KObj[], age: (o: KObj) => string, wide: boolean) => { head: string[]; rows: { obj: KObj; cells: string[] }[] };
   /** Admission errors ("spec.x: Required value"), checked with access to the cluster. */
   validate?: (o: J, ks: KubeState) => string[];
+  /** The errors come from this admission webhook, in its words, not from the API server's own schema check. */
+  webhook?: { name: string; prefix: string };
   /** Fields the kind's schema doesn't know (strict decoding); also a place to apply schema defaults. */
   unknown?: (o: J, ks: KubeState) => string[];
   /** Older API versions also served. */
@@ -71,6 +73,80 @@ export function runStartChecks(host: SimState, ks: KubeState, pod: KObj, contain
     if (r) return r;
   }
   return undefined;
+}
+
+/**
+ * What a container's process does when a simulator plays it itself (an image build, a pipeline step): `logs` appear
+ * at their offset (`at`, in ms after the start), the process exits at `exitAt` or runs on until the simulator ends it.
+ */
+export interface ProgramOutcome {
+  logs: { at: number; text: string }[];
+  exitAt?: number;
+  exitCode?: number;
+}
+export type ContainerProgram = (host: SimState, ks: KubeState, pod: KObj, container: J, now: number) => ProgramOutcome | undefined;
+const programs: ContainerProgram[] = [];
+
+export function registerContainerProgram(fn: ContainerProgram): void {
+  if (!programs.includes(fn)) programs.push(fn);
+}
+
+export function containerProgram(host: SimState, ks: KubeState, pod: KObj, container: J, now: number): ProgramOutcome | undefined {
+  for (const p of programs) {
+    const r = p(host, ks, pod, container, now);
+    if (r) return r;
+  }
+  return undefined;
+}
+
+/** May this pod pull this image? Return the registry's error to refuse. */
+export type PullCheck = (ks: KubeState, pod: KObj, image: string) => string | undefined;
+const pullChecks: PullCheck[] = [];
+
+export function registerPullCheck(fn: PullCheck): void {
+  if (!pullChecks.includes(fn)) pullChecks.push(fn);
+}
+
+export function pullRefused(ks: KubeState, pod: KObj, image: string): string | null {
+  for (const c of pullChecks) {
+    const r = c(ks, pod, image);
+    if (r) return r;
+  }
+  return null;
+}
+
+/**
+ * Waiting commands (`rollout status`, `start-build --wait`) inside a pipeline step: the step runs in the middle of a
+ * controller tick, so time can't pass there. The command says what it waits for and the step stays open until it is so.
+ */
+export interface StepWait {
+  kind: string;
+  namespace: string;
+  name: string;
+  /** `kubectl wait`: the object's kind, the `--for` text and the moment it gives up. */
+  resource?: string;
+  for?: string;
+  until?: number;
+}
+let waits: StepWait[] | undefined;
+
+/** Run `fn` with waiting commands deferred, and return what they wait for. */
+export function collectWaits(fn: () => void): StepWait[] {
+  const before = waits;
+  waits = [];
+  try {
+    fn();
+    return waits;
+  } finally {
+    waits = before;
+  }
+}
+
+/** True when the wait was taken over by the step (the command prints its first line and returns). */
+export function deferWait(w: StepWait): boolean {
+  if (!waits) return false;
+  waits.push(w);
+  return true;
 }
 
 /** A container about to be created: return a waiting reason and message to hold it (CreateContainerConfigError...). */

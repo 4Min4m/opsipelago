@@ -19,6 +19,11 @@ import { Vfs } from '../sim/vfs/vfs';
 import { parse as parseYaml } from 'yaml';
 import { routeRequest } from '../sim/openshift/router';
 import { groupsOf, mayLogin } from '../sim/openshift/auth';
+import { buildsOf } from '../sim/openshift/build/controller';
+import { latestImage } from '../sim/openshift/build/streams';
+import { taskNameOf, taskRunsOf } from '../sim/openshift/tekton/engine';
+import { runsOf } from '../sim/openshift/tekton/logs';
+import { ended, succeeded } from '../sim/openshift/tekton/model';
 import { runAdmission } from '../sim/kube/extensions';
 import { bindHost } from '../sim/kyverno/verify';
 import type { Check } from './types';
@@ -26,7 +31,7 @@ import { KUBE_CHECK_TYPES } from './checkTypes';
 
 export { KUBE_CHECK_TYPES };
 
-export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' | 'kubeToken' | 'kyvernoResult' | 'routeHttp' | 'podScc' | 'openshiftUser' }>;
+export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' | 'kubeToken' | 'kyvernoResult' | 'routeHttp' | 'podScc' | 'openshiftUser' | 'openshiftBuild' | 'imageTag' | 'pipelineRun' }>;
 
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
@@ -246,6 +251,31 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
     }
     case 'openshiftUser':
       return !!ks.openshift && mayLogin(ks, check.user, check.password) === (check.exists ?? true);
+    case 'openshiftBuild': {
+      const bc = getObj(ks, 'BuildConfig', ns(check), check.config);
+      const b = bc && buildsOf(ks, bc)[0];
+      return !!b && b.status?.phase === (check.status ?? 'Complete') && (!check.commit || String(b.spec.revision?.git?.message ?? '').includes(check.commit));
+    }
+    case 'imageTag': {
+      if (!ks.openshift) return false;
+      const item = latestImage(ks, ns(check), check.tag);
+      if (!item || !check.sameAs) return !!item;
+      const [at, ref] = check.sameAs.split('/');
+      return latestImage(ks, at, ref)?.image === item.image;
+    }
+    case 'pipelineRun':
+      return runsOf(ks, ns(check), 'PipelineRun', check.pipeline).some((r) => {
+        if (!ended(r) || succeeded(r) !== ((check.status ?? 'Succeeded') === 'Succeeded')) return false;
+        const given = (r.spec.params ?? []) as J[];
+        const declared = (r.status?.pipelineSpec?.params ?? []) as J[];
+        if (!Object.entries(check.params ?? {}).every(([k, v]) => String((given.find((p) => p.name === k)?.value ?? declared.find((p) => p.name === k)?.default) ?? '') === v)) return false;
+        const runs = taskRunsOf(ks, r);
+        const skipped = ((r.status?.skippedTasks ?? []) as J[]).map((t) => t.name);
+        return Object.entries(check.tasks ?? {}).every(([t, want]) => {
+          const tr = runs.find((x) => taskNameOf(x) === t);
+          return want === (tr ? (succeeded(tr) ? 'Succeeded' : 'Failed') : skipped.includes(t) ? 'Skipped' : 'none');
+        });
+      });
     case 'kubeCanI': {
       const [type, sub] = check.resource.split('/');
       const info = resourceFor(type);
@@ -321,6 +351,15 @@ export function describeKube(check: KubeCheck): string {
       return `the pods with \`${check.selector}\`${check.namespace ? ` in \`${check.namespace}\`` : ''} should run under the **${check.scc}** security context constraint`;
     case 'openshiftUser':
       return `\`${check.user}\` should ${check.exists === false ? 'NOT ' : ''}be able to log in`;
+    case 'openshiftBuild':
+      return `the newest build of \`${check.config}\`${check.namespace ? ` in \`${check.namespace}\`` : ''} should be **${check.status ?? 'Complete'}**${check.commit ? ` and hold the commit "${check.commit}"` : ''}`;
+    case 'imageTag':
+      return `the image stream tag \`${check.tag}\`${check.namespace ? ` in \`${check.namespace}\`` : ''} should ${check.sameAs ? `hold the same image as \`${check.sameAs}\`` : 'hold an image'}`;
+    case 'pipelineRun': {
+      const params = Object.entries(check.params ?? {}).map(([k, v]) => `${k}=${v}`).join(', ');
+      const tasks = Object.entries(check.tasks ?? {}).map(([k, v]) => `${k}: ${v}`).join(', ');
+      return `a run of the pipeline \`${check.pipeline}\`${params ? ` with ${params}` : ''} should end as **${check.status ?? 'Succeeded'}**${tasks ? ` (${tasks})` : ''}`;
+    }
     case 'kubeToken':
       return `a valid token for ServiceAccount \`${check.serviceAccount}\` (kubectl create token)`;
     case 'kubeCanI':

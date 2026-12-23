@@ -6,7 +6,7 @@
 import { nodePullError } from './nodefs';
 import { apiUp, componentUp, kubeletUp } from './nodes/health';
 import { podSecurity } from './podsecurity';
-import { runAdmission, runContainerGates, runStartChecks } from './extensions';
+import { runAdmission, runContainerGates, runStartChecks, containerProgram, pullRefused } from './extensions';
 import { runInitContainers } from './initcontainers';
 import type { SimState } from '../state';
 import { argoController } from './argocd';
@@ -95,6 +95,16 @@ const psaWarned = new Map<string, number>();
 
 /** Pod Security enforcement for pods a controller creates: a FailedCreate event instead of the pod. */
 function podAllowed(ks: KubeState, now: number, owner: KObj, pod: KObj, source: string): boolean {
+  // OpenShift's image triggers create workloads with the image `" "` until the first image exists.
+  const blank = (pod.spec.containers ?? []).findIndex((c: J) => c.image !== undefined && String(c.image).trim() !== String(c.image));
+  if (blank >= 0) {
+    const last = psaWarned.get(owner.metadata.uid);
+    if (last === undefined || now - last >= 30 * SEC || now < last) {
+      psaWarned.set(owner.metadata.uid, now);
+      emit(ks, now, owner, 'Warning', 'FailedCreate', `Error creating: Pod "${pod.metadata.name}" is invalid: spec.containers[${blank}].image: Invalid value: ${JSON.stringify(pod.spec.containers[blank].image)}: must not have leading or trailing whitespace`, source);
+    }
+    return false;
+  }
   const ps = podSecurity(ks, pod.metadata.namespace!, pod.spec);
   const verdict = ps.enforce ? undefined : runAdmission(ks, { operation: 'CREATE', obj: pod, user: 'system:serviceaccount:kube-system:replicaset-controller' }).deny;
   const denied = ps.enforce ? `violates PodSecurity ${ps.enforce}` : verdict?.message;
@@ -559,7 +569,7 @@ function emptyContainer(): ContainerRuntime {
   return { state: 'waiting', reason: 'ContainerCreating', restartCount: 0, runs: [], imagePulled: false, pullFailures: 0, nextAttemptAt: 0, ready: false, started: false, liveFails: 0, readyFails: 0, startupOk: false, startupFails: 0, nextProbeAt: {}, listen: [], answersFrom: 0, env: {} };
 }
 
-const b64decode = (s: string) => {
+export const b64decode = (s: string) => {
   try {
     return decodeURIComponent(escape(atob(s)));
   } catch {
@@ -709,6 +719,9 @@ function expand(line: string, env: Record<string, string>, extra: Record<string,
   return line.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_m, k: string) => env[k] ?? '').replace(/\{(\w+)\}/g, (m, k: string) => extra[k] ?? m);
 }
 
+/** The app's own fallbacks (`process.env.X || 'y'`) for variables nobody set. */
+const withDefaults = (app: AppSpec, env: Record<string, string>) => ({ ...(app.defaults ?? {}), ...Object.fromEntries(Object.entries(env).filter(([k, v]) => v !== '' || !(k in (app.defaults ?? {})))) });
+
 function nginxTime(ms: number): string {
   const d = new Date(ms);
   const p = (n: number) => String(n).padStart(2, '0');
@@ -722,6 +735,8 @@ interface StartOutcome {
   listen: number[];
   logs: string[];
   staticRoot?: string;
+  /** When each line of `logs` appears, in ms after the start (default: at once). */
+  at?: number[];
 }
 
 const SHELLS = new Set(['sh', '/bin/sh', 'bash', '/bin/bash', 'ash', 'python3', 'python', 'node', '/bin/ash']);
@@ -730,6 +745,8 @@ const SHELLS = new Set(['sh', '/bin/sh', 'bash', '/bin/bash', 'ash', 'python3', 
 function startProcess(host: SimState, ks: KubeState, pod: KObj, c: J, image: ResolvedImage, env: Record<string, string>, fs: DirNode, now: number): StartOutcome {
   const blocked = runStartChecks(host, ks, pod, c, now);
   if (blocked) return { running: false, exitCode: blocked.exitCode, listen: [], logs: blocked.logs };
+  const program = containerProgram(host, ks, pod, c, now);
+  if (program) return { running: program.exitAt === undefined || program.exitAt > now, exitAt: program.exitAt, exitCode: program.exitCode, listen: [], logs: program.logs.map((l) => l.text), at: program.logs.map((l) => l.at) };
   const app = image.spec;
   const extra = { time: nginxTime(now), ip: pod.status?.podIP ?? '', pod: pod.metadata.name, tag: imageTag(String(c.image)) };
   if (app.shellImage) {
@@ -788,7 +805,7 @@ function startProcess(host: SimState, ks: KubeState, pod: KObj, c: J, image: Res
     if (!vfs.exists(normalize(f))) return { running: false, exitCode: 1, listen: [], logs: [`Error: open ${f}: no such file or directory`] };
   }
   const port = app.portEnv && env[app.portEnv] ? [Number(env[app.portEnv])] : app.listen ?? [];
-  const logs = (app.logs ?? []).flatMap((l) => expand(l, env, { ...extra, port: String(port[0] ?? '') }).split('\n'));
+  const logs = (app.logs ?? []).flatMap((l) => expand(l, withDefaults(app, env), { ...extra, port: String(port[0] ?? '') }).split('\n'));
   if (app.exitCode !== undefined && !app.exitAfter) return { running: false, exitCode: app.exitCode, listen: [], logs };
   return { running: true, listen: port, logs, exitAt: app.exitCode !== undefined ? now + (app.exitAfter ?? 0) * SEC : undefined, exitCode: app.exitCode, staticRoot: app.staticRoot };
 }
@@ -846,7 +863,7 @@ export function podHttp(ks: KubeState, pod: KObj, port: number, path: string, no
       const route = app.http[path] ?? app.http[path.replace(/\/$/, '')];
       if (route) {
         status = route.status ?? 200;
-        body = expand(route.body, cs.env, { pod: pod.metadata.name, ip, port: String(port), tag: imageTag(String(c.image)) });
+        body = route.raw ? route.body : expand(route.body, app.defaults ? withDefaults(app, cs.env) : cs.env, { pod: pod.metadata.name, ip, port: String(port), tag: imageTag(String(c.image)) });
       } else body = '404 page not found\n';
     } else {
       return { ok: false, error: `Get "http://${ip}:${port}${path}": EOF`, errorCode: 52 };
@@ -986,7 +1003,7 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
   for (const [i, c] of (pod.spec.containers ?? []).entries()) {
     const cs = (rt.containers[c.name] ??= emptyContainer());
     const resolved = resolveImage(ks, c.image);
-    const nodeErr = resolved.ok && !cs.imagePulled ? nodePullError(host, ks, pod.spec.nodeName, c.image, now) : null;
+    const nodeErr = resolved.ok && !cs.imagePulled ? nodePullError(host, ks, pod.spec.nodeName, c.image, now) ?? pullRefused(ks, pod, c.image) : null;
     const pulled: ReturnType<typeof resolveImage> = nodeErr ? { ok: false, message: nodeErr } : resolved;
     const policy = c.imagePullPolicy ?? (fullRef(c.image).endsWith(':latest') ? 'Always' : 'IfNotPresent');
     // ---- image
@@ -1018,7 +1035,7 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
         cs.pullStartedAt = undefined;
         cs.state = 'waiting';
         cs.reason = 'ErrImagePull';
-        cs.message = `rpc error: code = NotFound desc = ${pulled.message}`;
+        cs.message = `rpc error: code = ${/authentication required|manifest unknown/.test(pulled.message) ? 'Unknown' : 'NotFound'} desc = ${pulled.message}`;
         emit(ks, now, pod, 'Warning', 'Failed', `Failed to pull image "${c.image}": ${pulled.message}`, 'kubelet');
         emit(ks, now, pod, 'Warning', 'Failed', 'Error: ErrImagePull', 'kubelet');
         cs.nextAttemptAt = now + Math.min(10 * 2 ** (cs.pullFailures - 1), 300) * SEC;
@@ -1132,7 +1149,7 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
     emit(ks, now, pod, 'Normal', 'Created', `Created container ${c.name}`, 'kubelet');
     emit(ks, now, pod, 'Normal', 'Started', `Started container ${c.name}`, 'kubelet');
     const out = startProcess(host, ks, pod, c, pulled.image, envOrErr.env, rt.fs!, now);
-    const run: ContainerRun = { startedAt: now, logs: out.logs.map((text) => ({ time: now, text })) };
+    const run: ContainerRun = { startedAt: now, logs: out.logs.map((text, n) => ({ time: now + (out.at?.[n] ?? 0), text })) };
     cs.runs.push(run);
     if (cs.runs.length > 6) cs.runs.splice(0, cs.runs.length - 6);
     cs.env = envOrErr.env;

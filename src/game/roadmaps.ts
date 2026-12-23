@@ -257,6 +257,7 @@ const PLATFORM: Roadmap = {
     b('ocp-routes', 'Projects, Apps & Routes', '🚪', 'pe-openshift', ['ocp-routes']),
     b('ocp-scc', 'Security Context Constraints', '🧱', 'pe-openshift', ['ocp-scc']),
     b('ocp-console', 'The Web Console', '🧩', 'pe-openshift', ['ocp-console']),
+    b('ocp-builds', 'Builds & Pipelines', '🔨', 'pe-openshift', ['ocp-builds']),
   ],
   capstones: ['kube-platform', 'ship-the-shop'],
   exams: ['cka', 'terraform'],

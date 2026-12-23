@@ -1,5 +1,5 @@
-/** Go's text/tabwriter as `oc describe` uses it (tab stops of 8), drawn with spaces. */
-export function tabbed(text: string): string {
+/** Go's text/tabwriter as `oc describe` uses it (tab stops of 8), drawn with spaces; `pad` = columns padded by so many spaces instead (tkn). */
+export function tabbed(text: string, pad = 0): string {
   const lines = text.split('\n').map((l) => l.split('\t'));
   const out = lines.map(() => '');
   const done = lines.map(() => 0);
@@ -17,7 +17,7 @@ export function tabbed(text: string): string {
         j++;
       }
       // A column of empty cells takes no room, except the leading indent.
-      const w = width === 0 ? 8 : Math.ceil((width + 1) / 8) * 8;
+      const w = pad ? (width === 0 ? 0 : width + pad) : width === 0 ? 8 : Math.ceil((width + 1) / 8) * 8;
       for (let l = i; l < j; l++) {
         out[l] += lines[l][col].padEnd(w);
         done[l] = col + 1;

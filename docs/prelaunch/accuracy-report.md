@@ -5,13 +5,13 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## ShellCheck
 
-688 scripts (3846 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
+695 scripts (3899 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
 
 | Level | Findings |
 |---|---|
 | error | 0 |
 | warning | 66 |
-| info | 236 |
+| info | 237 |
 | style | 0 |
 
 ### warning
@@ -113,12 +113,12 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - dbre-replication / dbre-standby: `sudo rm -rf /var/lib/postgresql/16/main`
 - … and 56 more
 
-**SC2016** (8×): Expressions don't expand in single quotes, use double quotes for that.
+**SC2016** (9×): Expressions don't expand in single quotes, use double quotes for that.
 
 - cl-elb / asg-create: `aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-siz`
 - pipeline-design-gitlab / gl-rules: `sed -i 's/^  environment: staging/  environment: staging\n  rules:\n    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH/' .gitlab-ci.yml`
 - pipeline-design-gitlab / boss-release-day: `sed -i 's/web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA /web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA /' .gitlab-ci.yml`
-- … and 5 more
+- … and 6 more
 
 **SC2013** (2×): To read lines rather than words, pipe/redirect to a 'while read' loop.
 
@@ -136,7 +136,7 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## Cheatsheets
 
-633 entries are shell commands, 193 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
+643 entries are shell commands, 193 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
 
 ### Answered with a `opsipelago:` note (9)
 

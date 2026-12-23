@@ -9,7 +9,7 @@ import { clean, kyaml } from '../printers';
 import type { J, KObj } from '../types';
 import { createExtra, CREATE_EXTRA_FLAGS, setCreator } from './admin';
 import { kubectlSetSelector } from './patch';
-import { requester, runAdmission } from '../extensions';
+import { deferWait, requester, runAdmission } from '../extensions';
 import { violations } from '../podsecurity';
 import { createToken, DEFAULT_TOKEN_SECONDS, parseGoDuration, TokenError } from '../tokens';
 import { KustomizeError, kustomizeBuild, kustomizeYaml } from '../kustomize';
@@ -877,7 +877,7 @@ function stsRolloutStatus(k: KCtx, ns: string, name: string): number {
   return 1;
 }
 
-function rolloutState(d: KObj): { done: boolean; msg: string; failed?: boolean } {
+export function rolloutState(d: KObj): { done: boolean; msg: string; failed?: boolean } {
   const s = d.status ?? {};
   const desired = d.spec.replicas ?? 1;
   const name = d.metadata.name;
@@ -917,6 +917,8 @@ export function kubectlRollout(k: KCtx, argv: string[]): number {
         return 0;
       }
       if (d.kind === 'StatefulSet') return stsRolloutStatus(k, ns, d.metadata.name);
+      // In a pipeline step the step itself waits, and prints the result.
+      if (deferWait({ kind: 'rollout', namespace: ns, name: d.metadata.name })) return 0;
       let last = '';
       const limit = timeoutSecs(f.flags.timeout);
       for (let i = 0; i <= (limit ?? 120); i++) {

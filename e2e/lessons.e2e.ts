@@ -569,8 +569,8 @@ test('dbre-streaming boss: the order that stopped the warehouse', async ({ page 
 });
 
 /** Log in to the OpenShift console as the developer, on the page of the project's topology. */
-async function topology(page: Page, project: string) {
-  const web = await browser(page);
+async function topology(page: Page, project: string, app?: RegExp) {
+  const web = await browser(page, app);
   await web.getByRole('button', { name: 'htpasswd_provider' }).click();
   await web.getByLabel('Username').fill('developer');
   await web.getByLabel('Password').fill('developer');
@@ -585,6 +585,19 @@ async function topology(page: Page, project: string) {
   await web.getByLabel('Project', { exact: true }).selectOption(project);
   return { web, nav };
 }
+
+test('ocp-builds 1: from a Git address to a page, in the import form', async ({ page }) => {
+  await openMission(page, 'ocp-builds', 1);
+  await sh(page, 'oc new-project canteen');
+  const { web } = await topology(page, 'canteen', /OpenShift/);
+  await web.getByRole('button', { name: 'Add to Project' }).click();
+  await web.getByRole('button', { name: /Import from Git/ }).click();
+  await web.getByLabel('Git Repo URL').fill('https://github.com/acme/menu-board.git');
+  await web.getByRole('button', { name: 'Validate' }).click();
+  await expect(web.getByText('Builder Image(s) detected: Node.js')).toBeVisible();
+  await web.getByRole('button', { name: 'Create', exact: true }).click();
+  await solved(page);
+});
 
 test('ocp-console 2: the red ring gets its Secret', async ({ page }) => {
   await openMission(page, 'ocp-console', 2);

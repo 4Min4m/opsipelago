@@ -5,7 +5,7 @@ import { Alert, Card, Check, Kind, Link, Pick, Text, type Ctx } from './common';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-function NeedProject({ ctx, onCreateProject }: { ctx: Ctx; onCreateProject: () => void }) {
+export function NeedProject({ ctx, onCreateProject }: { ctx: Ctx; onCreateProject: () => void }) {
   return (
     <>
       <h1>{ctx.p.title}</h1>
@@ -33,7 +33,7 @@ export function Add({ ctx, onCreateProject }: { ctx: Ctx; onCreateProject: () =>
         </Card>
         <Card title="Git Repository">
           <p>Build an application from its source code.</p>
-          <Link ctx={ctx} to="/import">Import from Git</Link>
+          <Link ctx={ctx} to={`/import/ns/${ns}`}>Import from Git</Link>
         </Card>
       </div>
     </>
@@ -41,7 +41,7 @@ export function Add({ ctx, onCreateProject }: { ctx: Ctx; onCreateProject: () =>
 }
 
 /** Termination and insecure traffic, as both forms with a route ask for them. */
-function TlsFields({ tls, set }: { tls: RouteTls; set: (t: RouteTls) => void }) {
+export function TlsFields({ tls, set }: { tls: RouteTls; set: (t: RouteTls) => void }) {
   return (
     <>
       <Check label="Secure Route" value={tls.secure} set={(secure) => set(secure ? { secure, termination: tls.termination, insecure: tls.insecure } : { secure, termination: '', insecure: '' })} help="Routes can be secured using several TLS termination types for serving certificates." />
@@ -55,7 +55,7 @@ function TlsFields({ tls, set }: { tls: RouteTls; set: (t: RouteTls) => void }) 
   );
 }
 
-const NAME = /^[a-z]([-a-z0-9]*[a-z0-9])?$/;
+export const NAME = /^[a-z]([-a-z0-9]*[a-z0-9])?$/;
 
 export function DeployImage({ ctx, onCreateProject }: { ctx: Ctx; onCreateProject: () => void }) {
   const p = ctx.p;
@@ -165,7 +165,7 @@ export function DeployImage({ ctx, onCreateProject }: { ctx: Ctx; onCreateProjec
   );
 }
 
-const collection = (apiVersion: string, plural: string, ns?: string) => `/api/kubernetes/${apiVersion.includes('/') ? 'apis' : 'api'}/${apiVersion}${ns ? `/namespaces/${ns}` : ''}/${plural}`;
+export const collection = (apiVersion: string, plural: string, ns?: string) => `/api/kubernetes/${apiVersion.includes('/') ? 'apis' : 'api'}/${apiVersion}${ns ? `/namespaces/${ns}` : ''}/${plural}`;
 
 export function RouteFormPage({ ctx }: { ctx: Ctx }) {
   const p = ctx.p;

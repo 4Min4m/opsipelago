@@ -1,20 +1,28 @@
 import { useState } from 'react';
 import { parse as parseYaml } from 'yaml';
+import { Graph, rebuild, runAgain, RunLogs, startBuild, StartPipeline, StreamTags, Webhooks } from './Builds';
 import { Alert, Card, Dialog, Events, Kind, Link, Menu, PairList, patchJson, Pick, send, Status, Table, Text, type Ctx } from './common';
 import { Conditions, Grid } from './Pages';
 import { scaleTo } from './Topology';
 
-const TAB: Record<string, string> = { details: 'Details', yaml: 'YAML', environment: 'Environment', logs: 'Logs', events: 'Events', terminal: 'Terminal', pods: 'Pods', replicasets: 'ReplicaSets', rolebindings: 'RoleBindings' };
+const TAB: Record<string, string> = { details: 'Details', yaml: 'YAML', environment: 'Environment', logs: 'Logs', events: 'Events', terminal: 'Terminal', pods: 'Pods', replicasets: 'ReplicaSets', rolebindings: 'RoleBindings', builds: 'Builds', history: 'History', pipelineruns: 'PipelineRuns', taskruns: 'TaskRuns' };
 const RESTARTABLE = ['Deployment', 'StatefulSet', 'DaemonSet'];
 
 /** One object: its actions, and a tab for each view the console has of it. */
 export function Detail({ ctx }: { ctx: Ctx }) {
   const p = ctx.p;
-  const [dialog, setDialog] = useState<'scale' | 'delete' | 'workload' | 'users'>();
+  const [dialog, setDialog] = useState<'scale' | 'delete' | 'workload' | 'users' | 'start'>();
   const base = p.namespace ? `/k8s/ns/${p.namespace}/${p.plural}/${p.name}` : `/k8s/cluster/${p.plural}/${p.name}`;
   const go = (tab: string) => ctx.navigate(tab === 'details' ? base : `${base}/${tab}`);
   const close = () => setDialog(undefined);
+  const stop = (status: string) => void send(ctx, 'PATCH', `${p.apiPath}?patchType=merge`, { spec: { status } });
   const items = [
+    ...(p.kind === 'BuildConfig' && p.start && !p.binary ? [{ text: 'Start build', run: () => startBuild(ctx, p.namespace, p.name) }] : []),
+    ...(p.kind === 'Build' && p.mayRebuild ? [{ text: 'Rebuild', run: () => rebuild(ctx) }] : []),
+    ...(p.kind === 'Build' && p.mayCancel ? [{ text: 'Cancel build', run: () => void send(ctx, 'PATCH', patchJson(p.apiPath), [{ op: 'add', path: '/status/cancelled', value: true }]) }] : []),
+    ...(p.startForm ? [{ text: 'Start', run: () => setDialog('start') }, ...(p.startForm.last ? [{ text: 'Start last run', run: () => runAgain(ctx, p.startForm.last) }] : [])] : []),
+    ...(p.mayRerun ? [{ text: 'Rerun', run: () => runAgain(ctx, p.again) }] : []),
+    ...(p.kind === 'PipelineRun' && p.mayCancel ? [{ text: 'Cancel', run: () => stop('CancelledRunFinally') }, { text: 'Stop', run: () => stop('StoppedRunFinally') }] : []),
     ...(p.can.scale ? [{ text: 'Edit Pod count', run: () => setDialog('scale') }] : []),
     ...(p.can.edit && RESTARTABLE.includes(p.kind)
       ? [{ text: 'Restart rollout', run: () => void send(ctx, 'PATCH', `${p.apiPath}?patchType=merge`, { spec: { template: { metadata: { annotations: { 'openshift.openshift.io/restartedAt': p.now } } } } }) }]
@@ -31,7 +39,7 @@ export function Detail({ ctx }: { ctx: Ctx }) {
       </nav>
       <div className="ocp-head">
         <h1>
-          <Kind kind={p.kind} /> {p.name}
+          <Kind kind={p.kind} /> {p.name} {p.badge && <small><Status tone={p.badge.tone}>{p.badge.text}</Status></small>}
         </h1>
         <div className="ocp-row">
           {p.kind === 'Secret' && p.workloads.length > 0 && (
@@ -54,6 +62,7 @@ export function Detail({ ctx }: { ctx: Ctx }) {
       {dialog === 'scale' && <ScaleDialog ctx={ctx} onClose={close} />}
       {dialog === 'delete' && <DeleteDialog ctx={ctx} kind={p.kind} name={p.name} apiPath={p.apiPath} onClose={close} onDone={() => ctx.navigate(p.listPath)} />}
       {dialog === 'workload' && <WorkloadDialog ctx={ctx} onClose={close} />}
+      {dialog === 'start' && <StartPipeline ctx={ctx} onClose={close} />}
       {dialog === 'users' && <UsersDialog ctx={ctx} onClose={close} />}
     </>
   );
@@ -67,7 +76,9 @@ function Tab({ ctx }: { ctx: Ctx }) {
     case 'environment':
       return <Environment ctx={ctx} />;
     case 'logs':
-      return <Logs ctx={ctx} />;
+      return p.log ? <RunLogs ctx={ctx} /> : <Logs ctx={ctx} />;
+    case 'history':
+      return p.history.length ? <Grid head={['Tag', 'Image', 'Created']} rows={p.history} /> : <p className="ocp-empty">No images yet</p>;
     case 'events':
       return <Events ctx={ctx} events={p.events} />;
     case 'terminal':
@@ -79,6 +90,9 @@ function Tab({ ctx }: { ctx: Ctx }) {
     case 'pods':
       return p.pods.error ? <Alert tone="error" title={p.pods.error} /> : <Table ctx={ctx} head={p.pods.head} rows={p.pods.rows} kind="Pod" empty="No Pods found" />;
     case 'replicasets':
+    case 'builds':
+    case 'pipelineruns':
+    case 'taskruns':
     case 'rolebindings':
       return (
         <>
@@ -89,7 +103,7 @@ function Tab({ ctx }: { ctx: Ctx }) {
               </button>
             </p>
           )}
-          {p.table.error ? <Alert tone="error" title={p.table.error} /> : <Table ctx={ctx} head={p.table.head} rows={p.table.rows} kind={p.tab === 'replicasets' ? 'ReplicaSet' : 'RoleBinding'} empty={`No ${TAB[p.tab]} found`} />}
+          {p.table.error ? <Alert tone="error" title={p.table.error} /> : <Table ctx={ctx} head={p.table.head} rows={p.table.rows} kind={TAB[p.tab].replace(/s$/, '')} empty={`No ${TAB[p.tab]} found`} />}
         </>
       );
   }
@@ -113,6 +127,8 @@ function Details({ ctx }: { ctx: Ctx }) {
   const [annotations, setAnnotations] = useState(false);
   return (
     <>
+      {p.failed && <Alert tone="error" title={p.failed} />}
+      {p.graph && <Graph ctx={ctx} />}
       <Card title={`${p.kind} details`}>
         <PairList pairs={[['Name', p.name], ...(p.namespace ? ([['Namespace', p.namespace]] as [string, string][]) : []), ...p.fields, ['Created', `${String(p.created).replace('T', ' ').replace(/(\.\d+)?Z$/, '')} (${p.age} ago)`]]}>
           <div>
@@ -151,6 +167,8 @@ function Details({ ctx }: { ctx: Ctx }) {
           </div>
         )}
       </Card>
+      {p.tags && <StreamTags ctx={ctx} />}
+      {p.webhooks?.length > 0 && <Webhooks ctx={ctx} />}
       {p.route && <RouteCards ctx={ctx} />}
       {p.containers && (
         <Card title="Containers">
@@ -356,10 +374,9 @@ function Environment({ ctx }: { ctx: Ctx }) {
   const refOf = (e: EnvVar) => e.valueFrom?.secretKeyRef ?? e.valueFrom?.configMapKeyRef;
   const save = () => {
     const at = `/spec/template/spec/containers/${index}`;
-    const r = ctx.api('PATCH', patchJson(p.apiPath), [
-      { op: 'add', path: `${at}/env`, value: env.filter((e) => e.name) },
-      { op: 'add', path: `${at}/envFrom`, value: envFrom },
-    ]);
+    const value = env.filter((e) => e.name);
+    const own = p.envs[index].path as string | undefined;
+    const r = ctx.api('PATCH', patchJson(p.apiPath), own ? [{ op: 'add', path: own, value }] : [{ op: 'add', path: `${at}/env`, value }, { op: 'add', path: `${at}/envFrom`, value: envFrom }]);
     setError(r.ok ? '' : r.error);
     if (r.ok) {
       setDraft(undefined);
@@ -426,7 +443,7 @@ function Environment({ ctx }: { ctx: Ctx }) {
           </div>
         )}
       </Card>
-      <Card title="All values from existing ConfigMaps or Secrets (envFrom)">
+      {!p.envs[index].path && <Card title="All values from existing ConfigMaps or Secrets (envFrom)">
         {envFrom.map((e, i) => (
           <div key={i} className="ocp-env">
             <span>
@@ -451,7 +468,7 @@ function Environment({ ctx }: { ctx: Ctx }) {
             options={[['', 'Select a resource'], ...sources.map((s): [string, string] => [`${s.kind}/${s.name}`, `${s.kind} ${s.name}`])]}
           />
         )}
-      </Card>
+      </Card>}
       {error && <Alert tone="error" title="An error occurred">{error}</Alert>}
       {editable && (
         <div className="ocp-actions">

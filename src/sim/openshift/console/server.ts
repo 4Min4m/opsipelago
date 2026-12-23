@@ -10,15 +10,18 @@ import { authorize } from '../../kube/cli/common';
 import { isPodReady, reconcile } from '../../kube/controllers';
 import { registerPodWeb, setRequester } from '../../kube/extensions';
 import { resolveImage } from '../../kube/images';
+import { clean } from '../../kube/printers';
 import type { Identity } from '../../kube/rbac';
 import type { J, KubeState } from '../../kube/types';
 import type { HttpResult, Request } from '../../net';
 import type { SimState } from '../../state';
 import { identityOf, issueToken, KUBEADMIN, signIn, userOfToken } from '../auth';
 import { newProject } from '../cli/session';
+import { cancelBuild, startBuild } from '../cli/builds';
 import { projectsOf } from '../projects';
 import { apiServer, appsDomain, consoleUrl, OCP_VERSION } from '../types';
 import { can } from '../../headlamp/api';
+import { readRepository } from './buildPages';
 import { infoOf } from '../../kube/cluster';
 import { addPage, bindingFormPage, clusterSettings, detailPage, eventsPage, isPlatform, listPage, moving, navOf, NOT_HERE, overviewPage, routeFormPage, topologyPage } from './pages';
 
@@ -126,6 +129,19 @@ function api(host: SimState, ks: KubeState, id: Identity, req: Request, url: URL
       if (!r.ok) return json(status(404, 'NotFound', `Internal error occurred: ${ref}: ${/unauthorized|denied/i.test(r.message ?? '') ? 'unauthorized: access to the requested resource is not authorized' : 'manifest unknown'}`), 404);
       return json({ kind: 'ImageStreamImport', status: { images: [{ status: { status: 'Success' }, ports: r.image.spec.listen ?? [], root: !r.image.spec.user }] } }, 201);
     }
+    const act = /^\/apis\/build\.openshift\.io\/v1\/namespaces\/([^/]+)\/(buildconfigs|builds)\/([^/]+)(?:\/(instantiate|clone))?$/.exec(path);
+    // Start build and Rebuild are POSTs to a subresource; Cancel build sets status.cancelled.
+    if (act && (act[4] ? req.method === 'POST' : req.method === 'PATCH' && act[2] === 'builds' && /cancelled/.test(req.body ?? ''))) {
+      const [, ns, , name, sub] = act;
+      let made = name;
+      asUser(host, id, (k) => {
+        const run = !sub ? cancelBuild : startBuild;
+        const args = !sub ? [name, '-n', ns] : sub === 'clone' ? ['--from-build', name, '-n', ns, '-o', 'name'] : [name, '-n', ns, '-o', 'name'];
+        const code = run({ ...k, out: (t: string) => (made = /build\.build\.openshift\.io\/(\S+)/.exec(t)?.[1] ?? made) } as typeof k, args);
+        return code;
+      });
+      return json(clean(getObj(ks, 'Build', ns, made)!), sub ? 201 : 200);
+    }
     const [code, body] = kubeApi(host, id, req.method, path, url.searchParams, req.body ?? '', patch ? `application/${patch}-patch+json` : type);
     return json(body, code);
   } catch (e) {
@@ -176,6 +192,8 @@ function consolePage(host: SimState, ks: KubeState, id: Identity, url: URL): Htt
       return show(addPage(ks, id, here ?? undefined, 'add'));
     case 'deploy-image':
       return show(addPage(ks, id, here ?? undefined, 'deploy-image'));
+    case 'import':
+      return show(addPage(ks, id, here ?? undefined, 'import-git'));
     case 'command-line-tools':
       return show({ page: 'tools', title: 'Command Line Tools' });
     case 'k8s': {
@@ -189,7 +207,7 @@ function consolePage(host: SimState, ks: KubeState, id: Identity, url: URL): Htt
       if (plural === 'routes' && scope && (name === '~new' || tab === 'form')) return show(routeFormPage(ks, id, scope, name === '~new' ? undefined : name));
       if (plural === 'rolebindings' && name === '~new') return show(bindingFormPage(ks, id, scope));
       if (!name) return show(listPage(ks, id, plural, scope, url.searchParams.get('platform') === '1', now));
-      return show(detailPage(ks, id, plural, scope, name, tab, now));
+      return show(detailPage(ks, id, plural, scope, name, tab, now, url.searchParams.get('task')));
     }
   }
   return show({ page: 'not-found', title: 'Page Not Found (404)' });
@@ -220,6 +238,8 @@ export function consoleServer(host: SimState, ks: KubeState, req: Request): Http
       return json({ next: `${oauthUrl(ks)}/logout?then=${encodeURIComponent(consoleUrl(ks.openshift!) + '/')}` }, 200, { 'Set-Cookie': `${SESSION}=; Path=/; Max-Age=0` });
     }
     if (path === '/api/console/version') return json({ version: OCP_VERSION });
+    // The form asks what is behind a Git URL (the real console asks the Git host's API).
+    if (path === '/api/console/git') return json(readRepository(host, url.searchParams.get('url') ?? '', url.searchParams.get('ref') ?? '', url.searchParams.get('dir') ?? ''));
     if (path.startsWith('/api/kubernetes/')) return api(host, ks, id, req, url);
     return json('not found', 404);
   }

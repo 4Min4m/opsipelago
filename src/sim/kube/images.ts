@@ -76,12 +76,24 @@ function catalogSpec(repository: string): AppSpec {
   }
 }
 
+/** Registries whose images other objects describe (OpenShift's integrated registry and its image streams). */
+export type ImageSource = (ks: KubeState, ref: string) => PullResult | undefined;
+const sources: ImageSource[] = [];
+
+export function registerImageSource(fn: ImageSource): void {
+  if (!sources.includes(fn)) sources.push(fn);
+}
+
 export type PullResult = { ok: true; image: ResolvedImage } | { ok: false; message: string };
 
 /** Look an image up the way containerd would, with containerd's error text on failure. */
 export function resolveImage(ks: KubeState, raw: string): PullResult {
   // A tag pinned to its digest (`repo:tag@sha256:…`, as admission controllers write it) pulls that tag here.
   const ref = raw.replace(/(:[^:/@]+)@sha256:[0-9a-f]+$/, '$1');
+  for (const s of sources) {
+    const r = s(ks, ref);
+    if (r) return r;
+  }
   const full = fullRef(ref);
   const custom = ks.images[ref] ?? Object.entries(ks.images).find(([k]) => fullRef(k) === full)?.[1] ?? SYSTEM_IMAGES[ref];
   if (custom) return { ok: true, image: { spec: custom, size: 48_211_334 } };

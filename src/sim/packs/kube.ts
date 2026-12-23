@@ -15,12 +15,13 @@ import { wireKyverno } from '../kyverno';
 import { kyverno } from '../kyverno/cli';
 import { wireOpenShift } from '../openshift';
 import { chroot } from '../openshift/cli/shells';
+import { tkn } from '../openshift/tekton/tkn';
 import { htpasswd } from '../openshift/htpasswd';
 import './docker';
 import { kubeView } from '../kube/view';
 import { registerView } from '../views';
 
-registerPack('kube', [...kubeCommands, htpasswd, chroot, ...helmCommands, ...ciCommands, ...argoCommands, cmctl, kyverno]);
+registerPack('kube', [...kubeCommands, htpasswd, tkn, chroot, ...helmCommands, ...ciCommands, ...argoCommands, cmctl, kyverno]);
 wireCertManager();
 wireKyverno();
 wireGatewayApi();

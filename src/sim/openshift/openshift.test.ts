@@ -146,7 +146,7 @@ describe('apps and routes', () => {
     expect(run('curl -s http://other.apps.ocp4.example.com').out).toContain('Application is not available');
     expect(holds({ type: 'routeHttp', url: 'http://hello-demo.apps.ocp4.example.com/', contains: 'Hello, world' })).toBe(true);
     expect(holds({ type: 'routeHttp', url: 'http://other.apps.ocp4.example.com/', status: 503 })).toBe(true);
-    expect(run('oc status').out).toContain('http://hello-demo.apps.ocp4.example.com to pod port 8080-tcp (svc/hello)\n  deployment/hello deploys ' + HELLO);
+    expect(run('oc status').out).toContain('http://hello-demo.apps.ocp4.example.com to pod port 8080-tcp (svc/hello)\n  deployment/hello deploys istag/hello:v1.0');
     expect(run('oc delete all -l app=hello').out).toContain('route.route.openshift.io "hello" deleted');
     run('sleep 40');
     expect(run('oc get all').err).toContain('No resources found');
@@ -213,9 +213,9 @@ describe('apps and routes', () => {
 
   it('explains itself when an image or a feature is missing', () => {
     expect(run('oc new-app --image=quay.io/none/such').err).toContain('unable to locate any local docker images with name "quay.io/none/such"');
-    expect(run('oc new-app https://github.com/example/app.git').err).toContain('opsipelago: building from source');
+    expect(run('oc new-app https://github.com/example/app.git').err).toContain('error: unable to load source repository "https://github.com/example/app.git"');
     expect(run('oc new-app').err).toContain('You must specify one or more images');
-    expect(run('oc start-build x').err).toContain('not simulated');
+    expect(run('oc start-build x').err).toContain('buildconfigs.build.openshift.io "x" not found');
     expect(run('oc adm upgrade').err).toContain('not simulated');
     expect(run('oc get dc').err).toBe('opsipelago: DeploymentConfig is a real OpenShift resource, but it is not simulated yet\n');
     expect(run('oc bogus').err).toContain('error: unknown command "bogus" for "oc"');

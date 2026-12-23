@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Builds and pipelines on OpenShift**: give the simulated cluster a Git address and it builds the
+  image, deploys it and publishes it. Promote images between projects by tag, and run Tekton pipelines with `tkn`: your own
+  scripts really run, and a red test really stops the release. All of it also in the web console, with the pipeline as a graph.
+- **2026-12-23** · [post] **New lesson: OpenShift builds, image streams and pipelines** (Platform Engineer path). A build that
+  stopped, a test that failed and changed nothing, and a boss: every build is green, and visitors still see last month's page.
+- **2026-12-23** · **The shell understands `$'…'`** (with `\n`, `\t` and friends), and `sed` can append several lines at once.
 - **2026-12-23** · [post] **The OpenShift web console, in the Browser**: log in, see your applications as rings that turn green
   or red, deploy an image with a form, split traffic between two versions, change variables, read logs, give a colleague
   access, and copy a login for the terminal. Cluster administrators also get nodes, operators and settings.

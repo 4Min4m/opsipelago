@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { patchJson, send, Kind, Link, Status, type Ctx, type Tone } from './common';
+import { PanelBuilds } from './Builds';
 import { DeleteDialog } from './Detail';
 
 interface Node {
@@ -15,6 +16,7 @@ interface Node {
   routes: { name: string; link: string; location: string; ok: boolean }[];
   labels: Record<string, string>;
   connects: string[];
+  builds: { name: string; link: string; git?: string; start: boolean; last?: { name: string; link: string; phase: string; tone: Tone; age: string } }[];
   can: { scale: boolean; edit: boolean; delete: boolean };
 }
 
@@ -105,6 +107,11 @@ export function Topology({ ctx, onCreateProject }: { ctx: Ctx; onCreateProject: 
                         ↗
                       </button>
                     )}
+                    {n.builds[0]?.last && (
+                      <button type="button" className="ocp-open build" aria-label={`Build ${n.builds[0].last.name}: ${n.builds[0].last.phase}`} title={`Build ${n.builds[0].last.phase}`} onClick={() => ctx.navigate(`${n.builds[0].last!.link}/logs`)}>
+                        <Status tone={n.builds[0].last.tone}>{''}</Status>
+                      </button>
+                    )}
                   </div>
                 ))}
               {app && <h2>{app}</h2>}
@@ -190,6 +197,7 @@ function Panel({ ctx, node, onClose }: { ctx: Ctx; node: Node; onClose: () => vo
             </div>
           ))}
           {!node.pods.length && <p className="ocp-muted">No Pods found for this resource.</p>}
+          <PanelBuilds ctx={ctx} builds={node.builds} />
           <h3>Services</h3>
           {node.services.map((s) => (
             <div key={s.name} className="ocp-item">

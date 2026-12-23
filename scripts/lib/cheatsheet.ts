@@ -72,4 +72,4 @@ export function cheatsheetEntries(cmd: string): CheatsheetEntry[] {
 }
 
 /** A fresh machine to try an entry on: `oc` lines get an OpenShift cluster, everything else the plain workstation. */
-export const cheatsheetShell = (runnable: string) => createShell(/^oc\b/.test(runnable) ? buildInitialState({ openshift: { login: 'admin' } }) : undefined);
+export const cheatsheetShell = (runnable: string) => createShell(/^(oc|tkn)\b/.test(runnable) ? buildInitialState({ openshift: { login: 'admin' } }) : undefined);

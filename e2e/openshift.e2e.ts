@@ -92,3 +92,55 @@ test('the login command, a pod\'s pages, the environment editor and the cluster 
   await expect(web.getByText('authentication', { exact: true })).toBeVisible();
   await shot(page, 'operators');
 });
+
+test('from a Git URL to a running app, then a second build and its log @phone', async ({ page }) => {
+  await sandbox(page, 'openshift');
+  await sh(page, 'oc new-project shop');
+  const web = await login(page, 'developer', 'developer');
+  await expect(web.getByRole('heading', { name: 'Topology' }).or(web.getByRole('heading', { name: 'Projects' }))).toBeVisible();
+  await web.getByLabel('Address').fill('https://console-openshift-console.apps.ocp4.example.com/import/ns/shop');
+  await web.getByRole('button', { name: 'Go', exact: true }).click();
+  await web.getByLabel('Git Repo URL').fill('https://github.com/acme/web-app.git');
+  await web.getByRole('button', { name: 'Validate' }).click();
+  await expect(web.getByText('Builder Image(s) detected: Node.js')).toBeVisible();
+  await web.getByLabel('Secure Route').check();
+  await web.getByLabel('TLS termination').selectOption('edge');
+  await shot(page, 'import');
+  await web.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(web.getByRole('button', { name: /^Build web-app-1/ })).toBeVisible();
+  await shot(page, 'topology-building');
+  const node = web.getByRole('button', { name: /^Deployment web-app/ });
+  await expect(node).toHaveAccessibleName('Deployment web-app, 1 of 1 Pod', { timeout: 60_000 });
+  await node.click();
+  await shot(page, 'topology-built');
+  await web.getByRole('complementary').getByRole('button', { name: 'web-app', exact: true }).nth(1).click();
+  await expect(web.getByText('BuildConfig details').first()).toBeVisible();
+  await shot(page, 'buildconfig');
+  await web.getByRole('button', { name: 'Actions' }).click();
+  await web.getByRole('menuitem', { name: 'Start build' }).click();
+  await expect(web.getByRole('heading', { name: /web-app-2/ })).toBeVisible();
+  await web.getByRole('tab', { name: 'Logs' }).click();
+  await expect(web.getByLabel('Log', { exact: true })).toContainText('Push successful', { timeout: 60_000 });
+  await shot(page, 'build-log');
+});
+
+test('a pipeline started from its form, with the graph and the log of each task @phone', async ({ page }) => {
+  await sandbox(page, 'openshift');
+  await sh(page, 'oc new-project shop && sed -i "s/test 2 -eq 2/test 2 -eq 3/" pipeline.yaml && oc apply -f pipeline.yaml');
+  const web = await login(page, 'developer', 'developer');
+  await expect(web.getByRole('button', { name: 'User menu' })).toBeVisible();
+  await web.getByLabel('Address').fill('https://console-openshift-console.apps.ocp4.example.com/k8s/ns/shop/pipelines/build-test-tell');
+  await web.getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(web.getByRole('img', { name: 'Task build' })).toBeVisible();
+  await web.getByRole('button', { name: 'Actions' }).click();
+  await web.getByRole('menuitem', { name: 'Start', exact: true }).click();
+  await shot(page, 'start-pipeline');
+  await web.getByRole('dialog', { name: 'Start Pipeline' }).getByRole('button', { name: 'Start' }).click();
+  await expect(web.getByRole('button', { name: 'Finally task tell, Succeeded' })).toBeVisible({ timeout: 60_000 });
+  await shot(page, 'pipelinerun');
+  await web.getByRole('button', { name: 'Task test, Failed' }).click();
+  await expect(web.getByLabel('Log of test')).toContainText('STEP-TEST');
+  await web.getByRole('button', { name: /tell/ }).click();
+  await expect(web.getByLabel('Log of tell')).toContainText('the tests ended as Failed');
+  await shot(page, 'pipelinerun-logs');
+});

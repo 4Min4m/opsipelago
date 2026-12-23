@@ -5,7 +5,7 @@ import { buildInitialState } from '../../../game/initialState';
 import { apiCall, bookmarks, browse, type WebPage } from '../../browser';
 import { createShell, type Shell } from '../../core';
 import type { InitialStateSpec } from '../../../game/types';
-import { deployImageObjects, roleBindingObject, routeObject, type DeployForm } from './forms';
+import { deployImageObjects, importGitObjects, pipelineRunObject, repoName, roleBindingObject, routeObject, type DeployForm, type GitForm } from './forms';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const CONSOLE = 'https://console-openshift-console.apps.ocp4.example.com';
@@ -194,5 +194,85 @@ describe('a cluster administrator', () => {
       expect(d.page, path).toBe('detail');
       for (const t of d.tabs) expect(open(`${path}/${t}`)).toMatchObject({ page: 'detail', tab: t });
     }
+  });
+});
+
+describe('builds and pipelines', () => {
+  const APP = 'https://github.com/acme/web.git';
+  const repo = (files: Record<string, string>) => ({ gitHosted: [{ url: APP, message: 'First version', files }] });
+  const node = { 'package.json': '{"name":"web","version":"1.0.0","main":"server.js","scripts":{"start":"node server.js"},"dependencies":{"express":"^4.19.0"}}', 'server.js': "const app = require('express')();\napp.get('/', (req, res) => res.send('hello from git\\n'));\napp.listen(8080);\n" };
+  const git = (over: Partial<GitForm> = {}): GitForm => ({ namespace: 'shop', url: APP, ref: '', dir: '/', strategy: 'source', builder: 'nodejs', builderTag: '22-ubi9', application: 'web-app', name: 'web', targetPort: '', createRoute: true, tls: { secure: false, termination: '', insecure: '' }, env: [], secrets: ['aaaa', 'bbbb'], ...over });
+  const startWith = (spec: InitialStateSpec) => {
+    sh = createShell(buildInitialState({ openshift: {}, ...spec }));
+    login('developer', 'developer');
+    project('shop');
+  };
+
+  it('imports from Git: detects the builder, builds, deploys, and shows it all', () => {
+    startWith(repo(node));
+    expect(open('/import/ns/shop')).toMatchObject({ page: 'import-git', title: 'Import from Git' });
+    expect(repoName(APP)).toBe('web');
+    const ask = (q: string) => call('GET', `/api/console/git?${q}`) as any;
+    expect(ask(`url=${APP}`).data).toMatchObject({ ok: true, docker: false, builder: 'nodejs' });
+    expect(ask(`url=${APP}&ref=nope`).data.error).toContain('"nope" was not found');
+    expect(ask('url=https://github.com/acme/none.git').data.error).toContain('cannot be reached');
+    expect(post(importGitObjects(git())).map((r) => r.ok)).toEqual([true, true, true, true, true, true, true]);
+    expect(open('/k8s/ns/shop/buildconfigs').rows[0].cells[1]).toMatchObject({ tone: 'warn' });
+    expect(open('/topology/ns/shop')).toMatchObject({ progressing: true });
+    run('sleep 150');
+    expect(open('/topology/ns/shop').nodes[0].builds).toMatchObject([{ name: 'web', start: true, last: { name: 'web-1', phase: 'Complete', tone: 'ok' } }]);
+    expect(run('curl -s http://web-shop.apps.ocp4.example.com/')).toBe('hello from git\n');
+    const bc = open('/k8s/ns/shop/buildconfigs/web');
+    expect(bc.webhooks.map((w: any) => w.type)).toEqual(['Generic', 'GitHub']);
+    expect(bc.webhooks[0].full).toContain('/webhooks/aaaa/generic');
+    expect(open('/k8s/ns/shop/imagestreams/web').tags[0].slice(0, 2)).toEqual(['latest', 'pushed image']);
+    expect(open('/k8s/ns/shop/builds/web-1/logs').log.text).toContain('Push successful');
+    // Start build, cancel it, rebuild.
+    const made = call('POST', '/api/kubernetes/apis/build.openshift.io/v1/namespaces/shop/buildconfigs/web/instantiate', {}) as any;
+    expect(made.data.metadata.name).toBe('web-2');
+    run('sleep 5');
+    expect(open('/k8s/ns/shop/builds/web-2')).toMatchObject({ progressing: true, mayCancel: true });
+    expect(call('PATCH', '/api/kubernetes/apis/build.openshift.io/v1/namespaces/shop/builds/web-2?patchType=json', [{ op: 'add', path: '/status/cancelled', value: true }])).toMatchObject({ ok: true });
+    expect(open('/k8s/ns/shop/builds/web-2').badge).toEqual({ text: 'Cancelled', tone: 'error' });
+    expect((call('POST', '/api/kubernetes/apis/build.openshift.io/v1/namespaces/shop/builds/web-1/clone', {}) as any).data.metadata.name).toBe('web-3');
+    expect(open('/k8s/ns/shop/builds').rows.map((r: any) => r.name)).toEqual(['web-3', 'web-2', 'web-1']);
+  });
+
+  it('builds of a project without rights stay out of reach', () => {
+    startWith(repo(node));
+    post(importGitObjects(git()));
+    expect(open('/k8s/ns/shop/buildconfigs/web').start).toBe(true);
+    expect(open('/k8s/ns/openshift/buildconfigs')).toMatchObject({ page: 'restricted' });
+    expect(call('POST', '/api/kubernetes/apis/build.openshift.io/v1/namespaces/openshift/buildconfigs/x/instantiate', {})).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it('starts a pipeline from its form and draws how each task went', () => {
+    const say = (name: string, script: string, more: object = {}) => ({ name, taskSpec: { steps: [{ name: 'say', image: 'registry.access.redhat.com/ubi9/ubi-minimal', script }] }, ...more });
+    startWith({});
+    const pipeline = {
+      apiVersion: 'tekton.dev/v1', kind: 'Pipeline', metadata: { name: 'ship', namespace: 'shop' },
+      spec: { params: [{ name: 'who', default: 'you' }], workspaces: [{ name: 'src' }], tasks: [say('build', 'echo built for $(params.who)'), say('test', 'echo wrong; exit 1', { runAfter: ['build'] }), say('deploy', 'echo out', { runAfter: ['test'] })], finally: [say('tell', 'echo done')] },
+    };
+    expect(call('POST', '/api/kubernetes/apis/tekton.dev/v1/namespaces/shop/pipelines', pipeline)).toMatchObject({ ok: true });
+    const p = open('/k8s/ns/shop/pipelines/ship');
+    expect(p.graph.map((n: any) => [n.name, n.level, n.final])).toEqual([['build', 0, false], ['test', 1, false], ['deploy', 2, false], ['tell', 3, true]]);
+    expect(p.startForm).toMatchObject({ params: [{ name: 'who', value: 'you', optional: true }], workspaces: [{ name: 'src' }] });
+    const o = pipelineRunObject({ name: p.startForm.name, namespace: 'shop', pipeline: 'ship', params: [{ name: 'who', value: 'the shop' }], workspaces: [{ name: 'src', type: 'EmptyDirectory', source: '' }] });
+    expect(call('POST', '/api/kubernetes/apis/tekton.dev/v1/namespaces/shop/pipelineruns', o)).toMatchObject({ ok: true });
+    const at = `/k8s/ns/shop/pipelineruns/${p.startForm.name}`;
+    expect(open(at)).toMatchObject({ progressing: true, mayCancel: true });
+    run('sleep 90');
+    const r = open(at);
+    expect(r).toMatchObject({ badge: { text: 'Failed', tone: 'error' }, mayCancel: false, mayRerun: true });
+    expect(r.graph.map((n: any) => n.status)).toEqual(['Succeeded', 'Failed', 'Skipped', 'Succeeded']);
+    expect(open(`${at}/logs`)).toMatchObject({ logTask: 'test' });
+    expect(open(`${at}/logs?task=build`).log.text).toBe('STEP-SAY\n\nbuilt for the shop\n');
+    expect(open('/k8s/ns/shop/pipelines').rows[0].cells[1]).toBe('2 succeeded, 1 failed, 1 skipped of 4');
+    // Rerun sends the same parameters under a new name; Cancel stops it.
+    expect(call('POST', '/api/kubernetes/apis/tekton.dev/v1/namespaces/shop/pipelineruns', r.again)).toMatchObject({ ok: true });
+    run('sleep 3');
+    expect(call('PATCH', `/api/kubernetes/apis/tekton.dev/v1/namespaces/shop/pipelineruns/${r.again.metadata.name}?patchType=merge`, { spec: { status: 'CancelledRunFinally' } })).toMatchObject({ ok: true });
+    run('sleep 60');
+    expect(open(`/k8s/ns/shop/pipelineruns/${r.again.metadata.name}`).badge.text).toBe('Cancelled');
   });
 });

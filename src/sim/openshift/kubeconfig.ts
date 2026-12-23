@@ -2,6 +2,8 @@
 import { KubectlError } from '../kube/cli/common';
 import { kyaml, table } from '../kube/printers';
 import type { KCtx } from '../kube/cli/common';
+import { getObj } from '../kube/cluster';
+import { saIdentity } from './scc';
 import type { Identity } from '../kube/rbac';
 import type { KubeState } from '../kube/types';
 import type { CommandContext } from '../shell/types';
@@ -43,6 +45,12 @@ To view or setup config directly use the 'config' command.`;
 
 /** Who the kubeconfig's current user is to the API server; the current project becomes the default namespace. */
 export function session(ctx: CommandContext, ks: KubeState, args: string[] = []): Identity {
+  const pod = ctx.state.context?.kubePod;
+  if (pod) {
+    // Inside a pod: its service account, in its own project.
+    ks.namespace = pod.namespace;
+    return saIdentity(pod.namespace, getObj(ks, 'Pod', pod.namespace, pod.name)?.spec.serviceAccountName ?? 'default');
+  }
   const c = configOf(ctx, ks, args);
   const cur = c.contexts[c.current ?? ''];
   if (!cur) throw new KubectlError(NO_CONFIG);

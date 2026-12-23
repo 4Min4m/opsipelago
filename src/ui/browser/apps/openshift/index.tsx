@@ -3,6 +3,7 @@ import type { AppPageProps } from '../../Browser';
 import { Alert, Dialog, Menu, Text, type Ctx, type OcpPage } from './common';
 import { Detail } from './Detail';
 import { Add, BindingForm, DeployImage, ImportYaml, RouteFormPage } from './Forms';
+import { ImportGit } from './ImportGit';
 import './openshift.css';
 import { EventsPage, List, Overview, Settings, Simple } from './Pages';
 import { SignIn } from './SignIn';
@@ -78,7 +79,7 @@ export default function OpenShiftConsole({ page, url, navigate, api }: AppPagePr
           className="ocp-icon"
           items={[
             { text: 'Import YAML', run: () => go(`/k8s${scope}/import`) },
-            { text: 'Import from Git', run: () => go('/import') },
+            { text: 'Import from Git', run: () => go(`/import${scope}`) },
             { text: 'Container images', run: () => go(`/deploy-image${scope}`) },
           ]}
         />
@@ -108,7 +109,7 @@ export default function OpenShiftConsole({ page, url, navigate, api }: AppPagePr
       <div className="ocp-shell">
         <nav className={`ocp-side${menu ? ' open' : ''}`} aria-label="Container Platform">
           {(p.nav as { section: string; items: { label: string; to: string }[] }[]).map((s) => (
-            <details key={s.section} open={/Home|Workloads|Networking/.test(s.section) || s.items.some((i) => active(i.to)) || undefined}>
+            <details key={s.section} open={/Home|Workloads|Networking|Builds|Pipelines/.test(s.section) || s.items.some((i) => active(i.to)) || undefined}>
               <summary>{s.section}</summary>
               {s.items.map((i) => (
                 <button key={i.label} type="button" className={active(i.to) ? 'active' : ''} aria-current={active(i.to) ? 'page' : undefined} onClick={() => go(i.to)}>
@@ -165,6 +166,8 @@ function Body({ ctx, onCreateProject }: { ctx: Ctx; onCreateProject: () => void 
       return <Add ctx={ctx} onCreateProject={onCreateProject} />;
     case 'deploy-image':
       return <DeployImage key={p.path} ctx={ctx} onCreateProject={onCreateProject} />;
+    case 'import-git':
+      return <ImportGit key={p.path} ctx={ctx} onCreateProject={onCreateProject} />;
     case 'import-yaml':
       return <ImportYaml key={p.path} ctx={ctx} />;
     case 'route-form':
@@ -225,7 +228,7 @@ function CreateProject({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
         const r = ctx.api('POST', '/api/kubernetes/apis/project.openshift.io/v1/projectrequests', { apiVersion: 'project.openshift.io/v1', kind: 'ProjectRequest', metadata: { name }, displayName, description });
         if (!r.ok) return setError(r.error);
         onClose();
-        const page = /^\/(topology|add|deploy-image)\//.exec(ctx.p.path)?.[1];
+        const page = /^\/(topology|add|deploy-image|import)\//.exec(ctx.p.path)?.[1];
         ctx.navigate(page ? `/${page}/ns/${name}` : `/k8s/cluster/projects/${name}`);
       }}
     >

@@ -23,13 +23,21 @@ import { isOpenShift } from './cluster';
 import { config, session } from './kubeconfig';
 import { NOT_SIMULATED, registerOpenShiftKinds, setKindsClock } from './kinds';
 import { mayRead, projectsOf, syncProjects } from './projects';
+import { buildController, wireBuilds } from './build/controller';
+import { tektonController, wireTekton } from './tekton/engine';
+import { registerTektonKinds, setTektonClock } from './tekton/kinds';
+import { wireWebhooks } from './build/webhooks';
+import { registerBuildKinds, setBuildClock, syncTags } from './build/kinds';
+import { imageTriggerController, streamController, wireStreams } from './build/streams';
+import { cancelBuild, logs, newBuild, setBuildHook, setTriggers, startBuild } from './cli/builds';
+import { createImageStream, importImage, tag } from './cli/images';
 import { wireOpenShiftConsole } from './console/server';
 import { routeController, wireRouter } from './router';
 import { wireScc } from './scc';
 import { apiServer } from './types';
 
 const NOT_YET: Record<string, string> = {
-  'start-build': 'builds', 'new-build': 'builds', 'cancel-build': 'builds', 'import-image': 'image imports', tag: 'image stream tags', image: 'image mirroring', registry: 'the integrated registry', rollback: 'DeploymentConfigs (use oc rollout undo)', idle: 'idling', process: 'templates', secrets: 'linking secrets', rsync: 'rsync (use oc cp)', observe: 'observe', 'get-token': 'external logins', plugin: 'plugins', proxy: 'the API proxy', attach: 'attach', completion: 'completion', events: 'oc events (use oc get events)', certificate: 'certificate requests',
+  image: 'image mirroring', registry: 'the integrated registry', rollback: 'DeploymentConfigs (use oc rollout undo)', idle: 'idling', process: 'templates', secrets: 'linking secrets', rsync: 'rsync (use oc cp)', observe: 'observe', 'get-token': 'external logins', plugin: 'plugins', proxy: 'the API proxy', attach: 'attach', completion: 'completion', events: 'oc events (use oc get events)', certificate: 'certificate requests',
 };
 
 function adm(k: KCtx, args: string[]): number {
@@ -70,7 +78,7 @@ function apiResources(k: KCtx): number {
   return 0;
 }
 
-const ALL_KINDS = ['Pod', 'Service', 'DaemonSet', 'Deployment', 'ReplicaSet', 'StatefulSet', 'HorizontalPodAutoscaler', 'CronJob', 'Job', 'ImageStream', 'Route'];
+const ALL_KINDS = ['Pod', 'Service', 'DaemonSet', 'Deployment', 'ReplicaSet', 'StatefulSet', 'HorizontalPodAutoscaler', 'CronJob', 'Job', 'BuildConfig', 'Build', 'ImageStream', 'Route'];
 
 /** `oc delete all --all` / `-l app=x`: every kind of the `all` category that has something to delete. */
 function deleteAll(k: KCtx, args: string[]): number {
@@ -110,6 +118,9 @@ const openshift: Distribution = {
   command(k, sub, args, tool) {
     const { ks, ctx } = k;
     setKindsClock(k.now);
+    setBuildClock(k.now);
+    setTektonClock(k.now);
+    syncTags(ks, k.now);
     const words = args.filter((a) => !a.startsWith('-'));
     switch (sub) {
       case 'config':
@@ -149,6 +160,18 @@ const openshift: Distribution = {
         return newProject(k, args);
       case 'new-app':
         return newApp(k, args);
+      case 'new-build':
+        return newBuild(k, args);
+      case 'start-build':
+        return startBuild(k, args);
+      case 'cancel-build':
+        return cancelBuild(k, args);
+      case 'logs':
+        return logs(k, args);
+      case 'tag':
+        return tag(k, args);
+      case 'import-image':
+        return importImage(k, args);
       case 'status':
         return status(k, args);
       case 'expose':
@@ -166,7 +189,8 @@ const openshift: Distribution = {
       case 'create': {
         if (args[0] === 'route') return createRouteCommand(k, args.slice(1));
         if (args[0] === 'user' || args[0] === 'identity') return createUser(k, args);
-        if (args[0] === 'imagestream' || args[0] === 'is' || args[0] === 'deploymentconfig') throw new KubectlError(`opsipelago: 'oc create ${args[0]}' is not simulated yet`);
+        if (args[0] === 'imagestream' || args[0] === 'is') return createImageStream(k, args.slice(1));
+        if (args[0] === 'deploymentconfig' || args[0] === 'build' || args[0] === 'imagestreamtag' || args[0] === 'istag') throw new KubectlError(`opsipelago: 'oc create ${args[0]}' is not simulated yet`);
         return undefined;
       }
       case 'set': {
@@ -175,12 +199,14 @@ const openshift: Distribution = {
         if (args[0] === 'serviceaccount' || args[0] === 'sa') return setServiceAccount(k, args.slice(1));
         if (args[0] === 'data') return setData(k, args.slice(1));
         if (args[0] === 'route-backends') return routeBackends(k, args.slice(1));
-        if (['triggers', 'build-hook', 'build-secret', 'deployment-hook', 'image-lookup', 'subject'].includes(args[0])) throw new KubectlError(`opsipelago: 'oc set ${args[0]}' is real, but not simulated yet`);
+        if (args[0] === 'triggers') return setTriggers(k, args.slice(1));
+        if (args[0] === 'build-hook') return setBuildHook(k, args.slice(1));
+        if (['build-secret', 'deployment-hook', 'image-lookup', 'subject'].includes(args[0])) throw new KubectlError(`opsipelago: 'oc set ${args[0]}' is real, but not simulated yet`);
         return undefined;
       }
       case 'delete':
       case 'describe':
-        if (words[0] && ['dc', 'deploymentconfig', 'bc', 'buildconfig', 'build'].includes(words[0].split('/')[0]) && !resourceFor(words[0])) throw new KubectlError(`opsipelago: ${words[0]} is not simulated yet (Deployments are)`);
+        if (words[0] && ['dc', 'deploymentconfig'].includes(words[0].split('/')[0]) && !resourceFor(words[0])) throw new KubectlError(`opsipelago: ${words[0]} is not simulated yet (Deployments are)`);
         return undefined;
     }
     if (NOT_YET[sub]) throw new KubectlError(`opsipelago: 'oc ${sub}' is real, but ${NOT_YET[sub]} ${/s$/.test(NOT_YET[sub]) ? 'are' : 'is'} not simulated yet`);
@@ -208,15 +234,28 @@ export function wireOpenShift(): void {
   if (wired) return;
   wired = true;
   registerOpenShiftKinds();
+  registerBuildKinds();
+  wireStreams();
+  wireBuilds();
+  wireWebhooks();
+  registerTektonKinds();
+  wireTekton();
   registerUnsimulatedKinds('routes.route.openshift.io', NOT_SIMULATED);
   wireScc();
   wireRouter();
   wireOpenShiftConsole();
   registerDistribution(openshift);
-  registerController((_host, ks, now) => {
+  registerController((host, ks, now) => {
     if (!isOpenShift(ks)) return;
     setKindsClock(now);
+    setBuildClock(now);
+    setTektonClock(now);
     syncProjects(ks);
+    streamController(ks, now);
+    buildController(ks, now);
+    tektonController(host, ks, now);
+    imageTriggerController(ks);
+    syncTags(ks, now);
     oauthController(ks, now);
     routeController(ks, now);
   });

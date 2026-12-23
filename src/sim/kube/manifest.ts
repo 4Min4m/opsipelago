@@ -3,7 +3,7 @@ import { validateChaos } from './chaos';
 import { extKind, requester, syncKinds } from './extensions';
 import { injectSidecar, MESH_KINDS, MESH_VERSIONS, validateMesh } from './mesh';
 import { allocateClusterIP, allocateNodePort, qosClass, templateHash } from './controllers';
-import { getObj, infoOf, iso, listObjs, newMeta, nextSeq, uid } from './cluster';
+import { getObj, infoOf, iso, listObjs, newMeta, nextSeq, suffix, uid } from './cluster';
 import { parseCron } from './cron';
 import { validQuantity, memBytes, cpuMilli } from './quantity';
 import type { J, KObj, KubeState } from './types';
@@ -722,6 +722,10 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
   if (typeErr) throw new AdmissionError(`Error from server (BadRequest): error when creating "${opts.source}": ${kind} in version "${doc.apiVersion.split('/').pop()}" cannot be handled as a ${kind}: ${typeErr}`);
   const o = JSON.parse(JSON.stringify(doc));
   o.metadata ??= {};
+  if (!o.metadata.name && o.metadata.generateName) {
+    if (opts.mode === 'apply') throw new AdmissionError(`error: from ${o.metadata.generateName}: cannot use generate name with apply`);
+    o.metadata.name = o.metadata.generateName + suffix(`${o.metadata.generateName}/${nextSeq(ks)}`, 5);
+  }
   const nsWanted = opts.namespace;
   if (infoOf(kind).namespaced) {
     if (o.metadata.namespace && nsWanted && o.metadata.namespace !== nsWanted) {
@@ -737,6 +741,11 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
     if (bad.length) throw new AdmissionError(`Error from server: error when creating "${opts.source}": admission webhook "validation.istio.io" denied the request: configuration is invalid: ${bad.join(', ')}`);
   }
   const errs = [...validate(o), ...(extKind(kind)?.validate?.(o, ks) ?? [])];
+  const hook = errs.length ? extKind(kind)?.webhook : undefined;
+  if (hook) {
+    const own = errs.find((e) => e.startsWith('opsipelago:'));
+    throw new AdmissionError(own ?? `Error from server (BadRequest): error when ${opts.mode === 'create' || !getObj(ks, kind, o.metadata.namespace, o.metadata.name) ? 'creating' : 'applying patch to'} "${opts.source}": admission webhook "${hook.name}" denied the request: ${hook.prefix}${errs.join('\n')}`);
+  }
   if (errs.length) {
     const head = `The ${kind} "${o.metadata.name ?? ''}" is invalid: `;
     throw new AdmissionError(errs.length === 1 ? head + errs[0] : head + '\n' + errs.map((e) => `* ${e}`).join('\n'));

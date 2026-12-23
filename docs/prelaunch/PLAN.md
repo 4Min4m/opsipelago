@@ -1579,7 +1579,14 @@ exists, the finished lessons show under Platform Engineer.
   quiz, "The sale that wouldn't start"). Fixed on the way: `replace` and saved YAML now remove fields of custom kinds; a new
   template restarts a rollout's progress deadline; `oc version` and the cluster's version need rights; `set env` takes
   `--prefix` and `--keys`. Not simulated, and says so: search, catalogs, builds, monitoring pages, the console's terminal. L.
-- [ ] **212 · Builds, image streams and Tekton pipelines**, with a lesson. L.
+- [x] **212 · Builds, image streams and Tekton pipelines, and a lesson** (2026-12-23): `src/sim/openshift/build/` (BuildConfigs
+  with source-to-image, Dockerfile and custom sources that read the real files of the simulated repository, triggers, webhooks,
+  post-commit hooks, image stream tags with history) and `src/sim/openshift/tekton/` (Pipelines, tasks with workspaces,
+  results, `when`, `finally`, retries; the steps run in the simulated shell; `tkn`). In the web console: Import from Git,
+  Builds, ImageStreams, the pipeline graph with logs, Start and Rerun. Lesson `ocp-builds` (from Git to a page, the build that
+  stopped, same bytes in production, red test still online, only main goes live, quiz, "The release that shipped last month's
+  code"). New checks `openshiftBuild`, `imageTag`, `pipelineRun`. Fixed on the way: the shell reads `$'…'`, `sed`'s `a`
+  text knows `\n`. L.
 - [ ] **213 · Users and groups; operators, nodes and cluster upgrades**, with a lesson. L.
 - [ ] **214 · The path**: its own island (the eight places around Base Camp are taken: the map needs a new layout), Start
   here, a project, a practice exam, three interviews. L.
