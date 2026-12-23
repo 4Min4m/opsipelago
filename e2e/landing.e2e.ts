@@ -93,7 +93,7 @@ test('on a phone: the menu opens, the theme switches, nothing scrolls sideways @
 test('the footer links the content pages, the author and a report link', async ({ page }) => {
   await page.goto('/');
   const footer = page.locator('footer');
-  for (const name of ['About & disclaimers', 'Privacy', 'Terms of use', 'Sources', 'License', 'Export my progress']) await expect(footer.getByRole('link', { name })).toBeVisible();
+  for (const name of ['About & disclaimers', "What's simulated", 'Privacy', 'Terms of use', 'Sources', 'License', 'Export my progress']) await expect(footer.getByRole('link', { name })).toBeVisible();
   await expect(footer.getByRole('link', { name: /LinkedIn/ })).toHaveAttribute('target', '_blank');
   await expect(footer.getByRole('link', { name: 'Report a mistake' })).toBeVisible();
   await expect(footer.getByRole('link', { name: 'Suggest a lesson' })).toHaveAttribute('href', /template=lesson-request\.yml/);

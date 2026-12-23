@@ -22,6 +22,7 @@ export interface PageMeta {
 const PAGE_TEXT: Record<PageId, string> = {
   about: `What ${APP_NAME} is, what it simulates, what it is not, and who makes it.`,
   privacy: `What ${APP_NAME} keeps (your progress, in your own browser), the anonymous visitor counter and how to turn it off.`,
+  simulated: `What ${APP_NAME} simulates and what it doesn't: the commands, web consoles, Kubernetes kinds and AWS services you can use.`,
   terms: `The terms for using ${APP_NAME}: free, no account, simulated tools, practice that is not an official certification.`,
   sources: `Where ${APP_NAME}'s lessons come from and the official documentation they point to.`,
   license: `${APP_NAME}'s licences: the code is source-available (FSL-1.1-MIT), the lessons are CC BY-NC-SA 4.0.`,

@@ -4,7 +4,7 @@ The brief's checklist (BRIEF §Phase 6, item 3), each line with its evidence. **
 repository and checked by tests or a report. **Owner** means only the owner can do it, because it needs the live
 site, a GitHub or host setting, a decision, or real people. Launch when every line is ticked.
 
-**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-23, after step 199 (steps up to
+**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-23, after step 200 (steps up to
 194 merged by 2026-12-23). Since step 141: the product is renamed Opsipelago
 (step 143), the address is decided (`opsipelago.pages.dev`, mirror `opsipelago.netlify.app`, step 144), the repository
 is public and reports open GitHub issues (step 145). The current facts are in [STATUS.md](STATUS.md).
@@ -47,7 +47,7 @@ owner's own devices tested in place of the friend test (10). **Not launch-ready 
    see step 0 of the setup) ([ops/cloudflare-pages-setup.md](ops/cloudflare-pages-setup.md)) and run the checks after a
    deploy. Once the primary answers, uncomment the 301 in `netlify.toml` (lines 22–25).
 5. **GitHub settings**: the checklist in [ops/repository-settings.md](ops/repository-settings.md) §2 (security
-   features, Actions permissions, a ruleset for `main`, labels, topics, social preview, one live report).
+   features, Actions permissions, a ruleset for `main`, labels, topics, social preview, Discussions, one live report).
    **Again after step 198 is merged** (the wording changed): upload the new `.github/social-preview.png`, paste the new
    description, and refresh the home page in LinkedIn Post Inspector.
 6. **Monitoring**: the uptime monitor and `MIRROR_URL`, ✅ the deliberate failure (issue #35), one drill (line 5). Optional:

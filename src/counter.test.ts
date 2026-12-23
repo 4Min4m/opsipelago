@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { campaignQuery, countingAllowed, countPath, eventPath, hitUrl, referrerOrigin } from './counter';
+import { campaignQuery, withoutCampaign, countingAllowed, countPath, eventPath, hitUrl, referrerOrigin } from './counter';
 import { EVENTS } from './counterEvents';
 
 function sourceFiles(dir: string): string[] {
@@ -65,6 +65,12 @@ describe('events (step 134)', () => {
     expect(eventPath('path-selected', 'x'.repeat(80))).toBe('path-selected');
     // GoatCounter: an event name cannot start with "/".
     for (const name of Object.keys(EVENTS)) expect(name.startsWith('/')).toBe(false);
+  });
+
+  it('drops the campaign tags from an address and keeps the rest', () => {
+    expect(withoutCampaign('?utm_campaign=launch&ref=linkedin&utm_medium=social')).toBe('');
+    expect(withoutCampaign('?x=1&utm_source=reddit')).toBe('?x=1');
+    expect(withoutCampaign('')).toBe('');
   });
 
   it('keeps only the campaign tags of an address', () => {

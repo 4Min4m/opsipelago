@@ -1,5 +1,6 @@
 import { useState, type ComponentType } from 'react';
 import type { ReportContext } from '../game/report';
+import { COMMUNITY_OPEN, REPO_URL } from '../config/site';
 import { plainReportHref, REPORTS_ON_GITHUB, suggestLessonHref } from '../game/reportLinks';
 
 type Dialog = ComponentType<{ context: ReportContext; onClose: () => void }>;
@@ -44,4 +45,13 @@ export function SuggestLessonLink({ className }: { className?: string }) {
       Suggest a lesson
     </a>
   );
+}
+
+/** "Ask the community": the repository's Discussions (Q&A, ideas, show and tell); nothing while they are off. */
+export function CommunityLink() {
+  return COMMUNITY_OPEN ? (
+    <a href={`${REPO_URL}/discussions`} target="_blank" rel="noopener noreferrer">
+      Ask the community
+    </a>
+  ) : null;
 }

@@ -20,7 +20,8 @@ The tools are **simulations written in TypeScript**, not the real programs. Outp
 codes follow the real tools closely, but each one is a subset: a command or flag that is not simulated says so.
 Each simulated web console is labelled "simulated" and does not look like the real product on purpose. Check
 the official documentation (each lesson links it under **Further reading**) before relying on a detail at work.
-The versions the simulators follow are on the [Sources](/sources) page.
+[What's simulated](/simulated) lists every command and console, and what is missing. The versions the simulators
+follow are on the [Sources](/sources) page.
 
 ## How the content was made
 

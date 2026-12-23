@@ -68,6 +68,9 @@ Use lower-case, short names: `launch`, `newsletter-2027-01`; sources: `linkedin`
 `hackernews`, `github`. Share links made by the app (achievement cards) are not tagged: a learner's share is not
 our campaign.
 
+Once the first page is counted, the tags leave the address bar (step 200), so a bookmark or a copied address does not
+carry them on. The page itself is counted without them, so tagged and untagged visits are one line in the dashboard.
+
 ## Adding an event
 
 1. Add it to `EVENTS` in `src/counterEvents.ts` (name, fixed title, and `param` if it has a `:part`).

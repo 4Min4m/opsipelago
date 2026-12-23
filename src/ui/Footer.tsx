@@ -1,7 +1,7 @@
 import { APP_NAME, AUTHOR, REPO_PUBLIC, REPO_URL } from '../config/site';
 import { PAGE_TITLES } from './pages/titles';
 import { PAGE_IDS, routePath, Route } from './router';
-import { ReportLink, SuggestLessonLink } from './ReportLink';
+import { CommunityLink, ReportLink, SuggestLessonLink } from './ReportLink';
 
 /** The site's own links: every lesson, the content pages, the author's links, Report a mistake, Suggest a lesson. */
 export function FooterLinks({ route, onNavigate }: { route: Route; onNavigate?: () => void }) {
@@ -33,6 +33,7 @@ export function FooterLinks({ route, onNavigate }: { route: Route; onNavigate?: 
         </a>
       ))}
       <ReportLink context={() => ({ where: route.view === 'page' ? `the ${PAGE_TITLES[route.page]} page` : `the page ${window.location.pathname}` })} />
+      <CommunityLink />
       <SuggestLessonLink />
     </nav>
   );

@@ -1493,9 +1493,12 @@ stays parked until then. If time runs short, 206 moves after the launch first, t
   first-load catalog: `content/titles.ts` (`virtual:mission-titles`, one list in the catalog's order) loads with the pages
   that show them; the landing gets only the titles it names (`landing/picks.ts` → `virtual:landing-titles`). Headline
   "Your ops expedition starts here." with a chip for every career path below it, linking to its page (owner's request). S.
-- [ ] **200 · "What's simulated" page** (A.1): what is and isn't simulated, command lists from the catalog's source;
-  linked from About, the footer, `help` and the messages of step 198. "Ask the community" link (B.1; the owner enables
-  GitHub Discussions first), the campaign-tag check (G), when the boss walkthrough is offered (B.2). S–M.
+- [x] **200 · "What's simulated" page** (2026-12-23; list A.1, B.1, B.2, G): `/simulated` says what is simulated, what behaves
+  differently and what is missing; its lists are written by `npm run catalog` (`content/pages/simulated-lists.md`). Linked
+  from the footer, About, `help` and, once per terminal, the first "not simulated" message. "Ask the community" is built
+  and hidden until Discussions are on (`COMMUNITY_OPEN`). Campaign tags: counted once, on the right page; they now leave
+  the address bar. The walkthrough is offered on every lost boss fight (all hearts gone); finishing with it used to
+  look like a win, now it completes the mission with base XP and no win: no flag, share card, `boss-won` or Boss slayer. S–M.
 - [ ] **201 · "Try it on a real system"** (A.3): boxes on path pages and at the end of a stage, one data file, links checked.
   Official documentation in every lesson's Further reading (A.4, a check). The assessment for Persian (D.1). S–M.
 - [ ] **202 · AWS Console: load balancers, Auto Scaling, RDS.** M.

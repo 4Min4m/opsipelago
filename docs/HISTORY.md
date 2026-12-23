@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **What's simulated**: a new page lists every command, web console and service the app simulates,
+  what behaves differently from the real thing, and what is missing. The footer, About, `help` and the terminal's "not
+  simulated" messages lead to it.
+- **2026-12-23** · **A boss win is yours alone**: finishing a boss with the walkthrough completes the mission, but no longer
+  counts as beating it. Fight it again without the walkthrough for the flag and the share card.
+- **2026-12-23** · **Clean addresses**: the campaign tags of a link leave the address bar once the page is open.
 - **2026-12-23** · [post] **All nine career paths on the home page**: the headline is now "Your ops expedition starts
   here.", and DevOps, ML Engineer, SRE, Platform, Cloud, Linux, DevSecOps, Databases and Junior sit right below it.
 - **2026-12-23** · **A smaller first download**: 277 kB of JavaScript instead of 294.

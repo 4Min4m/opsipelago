@@ -110,7 +110,8 @@ server once and remembers it in this browser), Telegram or WhatsApp with the tex
 device's own share menu when it has one. Every card and post says it is a practice achievement, not a
 certification. The shared link opens a public page for that kind of achievement (`/achievements/boss`, a badge's own
 page...) that says how it is earned; it shows nothing about you. Run out of hearts, and the card lists what cost each one, with **Try again** (hearts refilled) and
-**Read the walkthrough**.
+**Read the walkthrough**. Finishing with the walkthrough completes the mission for its base XP, but it is not a win: no
+flag and no share card until you beat the boss without it.
 
 **Guards.** Some missions also list things you must *not* break ("keep the receipts bucket", "don't
 lock yourself out of SSH"). Breaking a guard is a destructive mistake: it costs a heart and blocks

@@ -1,5 +1,5 @@
 /**
- * The content pages (About & disclaimers, Privacy, Terms, Sources, License): their text lives in
+ * The content pages (About & disclaimers, What's simulated, Privacy, Terms, Sources, License): their text lives in
  * `src/content/pages/*.md`; placeholders are filled from the config and the code here, so the pages say what the
  * app actually does (storage names, counted events, versions) and never a hard-coded copy of it.
  */
@@ -7,6 +7,8 @@ import about from '../../content/pages/about.md?raw';
 import author from '../../content/pages/author.md?raw';
 import license from '../../content/pages/license.md?raw';
 import privacy from '../../content/pages/privacy.md?raw';
+import simulated from '../../content/pages/simulated.md?raw';
+import simulatedLists from '../../content/pages/simulated-lists.md?raw';
 import sources from '../../content/pages/sources.md?raw';
 import terms from '../../content/pages/terms.md?raw';
 import versions from '../../content/pages/versions.md?raw';
@@ -17,7 +19,7 @@ import type { PageId } from '../router';
 
 export { PAGE_TITLES } from './titles';
 
-const TEXT: Record<PageId, string> = { about, privacy, terms, sources, license };
+const TEXT: Record<PageId, string> = { about, simulated, privacy, terms, sources, license };
 
 /** Where the page splits to show the visitor-counter switch (Privacy only). */
 export const OPT_OUT_MARK = '{OPT_OUT}';
@@ -52,6 +54,7 @@ export function pageValues(): Record<string, string> {
       .map(([name, e]) => `  - \`${name}\`${'param' in e ? ` (followed by \`:\` and ${e.param})` : ''}: ${e.title.charAt(0).toLowerCase()}${e.title.slice(1)}.`)
       .join('\n'),
     HOSTING_PROVIDER,
+    SIMULATED_LISTS: simulatedLists.replace(/<!--[\s\S]*?-->\s*/g, '').trim(),
     VERSIONS: versions.replace(/<!--[\s\S]*?-->\s*/g, '').trim(),
   };
 }

@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, sandbox, sh, test } from './fixtures';
 
 // The footer links every content page; each opens with its title, and the Privacy page has the counter switch.
 // On a phone the footer is not shown under app pages (step 136): the same links are in the Menu.
@@ -7,6 +7,7 @@ test('footer links the content pages @phone', async ({ page }, info) => {
   await page.goto('/map');
   for (const [link, heading] of [
     ['About & disclaimers', 'About & disclaimers'],
+    ["What's simulated", "What's simulated"],
     ['Privacy', 'Privacy'],
     ['Terms of use', 'Terms of use'],
     ['Sources', 'Sources'],
@@ -30,6 +31,17 @@ test('footer links the content pages @phone', async ({ page }, info) => {
   await page.goto('/#/author');
   await expect(page).toHaveURL(/\/about$/);
   await expect(page.getByRole('heading', { name: 'Who made it' })).toBeVisible();
+});
+
+test("a command that is not simulated says so once with the way to the list, and the list has it", async ({ page }) => {
+  await sandbox(page, 'linux');
+  await sh(page, 'wget example.org');
+  const log = page.getByRole('log').first();
+  await expect(log).toContainText("opsipelago: 'wget' is a real command, but it is not simulated. Try: curl -O URL");
+  await expect(page.locator('.xterm-rows').first()).toContainText('/simulated');
+  await page.goto('/simulated');
+  await expect(page.getByRole('row', { name: 'wget curl -O URL' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Dashboards Console (simulated Grafana)' })).toBeVisible();
 });
 
 test('the third-party notices ship with the site', async ({ request }) => {

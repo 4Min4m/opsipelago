@@ -9,7 +9,7 @@ import { Button } from '../components/Button';
 import { FlagMarker } from '../components/Flag';
 import { TerminalFrame, TerminalLine, TerminalLog } from '../components/Terminal';
 import { PAGE_TITLES } from '../pages/titles';
-import { ReportLink, SuggestLessonLink } from '../ReportLink';
+import { CommunityLink, ReportLink, SuggestLessonLink } from '../ReportLink';
 import { PAGE_IDS, routePath } from '../router';
 import { progressStore, useProgress } from '../state';
 import { nextTheme, THEME_LABEL } from '../theme';
@@ -376,6 +376,7 @@ function LandingFooter() {
           Help
         </p>
         <ReportLink className="dq-landing__report" context={() => ({ where: 'the landing page' })} />
+        <CommunityLink />
         <SuggestLessonLink />
         <a href={`${routePath({ view: 'profile' })}#backup`}>Export my progress</a>
       </nav>

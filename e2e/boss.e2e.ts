@@ -28,10 +28,25 @@ test('a boss fight: intro, HUD with a stopwatch, losing with what cost a heart, 
   await lose.getByRole('button', { name: 'Read the walkthrough' }).click();
   await expect(page.getByLabel('Walkthrough')).toBeVisible();
 
-  if (await terminalTab.isVisible()) await terminalTab.click();
-  await sh(page, 'docker rm -f db');
-  await sh(page, 'docker run -d --name db --restart always -e POSTGRES_PASSWORD=s3cret -v pgdata:/var/lib/postgresql/data postgres');
+  // With the walkthrough the mission counts, but it is not a win: no flag, nothing to share (step 200).
+  const fix = async () => {
+    if (await terminalTab.isVisible()) await terminalTab.click();
+    await sh(page, 'docker rm -f db');
+    await sh(page, 'docker run -d --name db --restart always -e POSTGRES_PASSWORD=s3cret -v pgdata:/var/lib/postgresql/data postgres');
+  };
   const win = page.locator('.boss-win');
+  await fix();
+  await expect(page.getByText('Beat this boss without the walkthrough to claim the win.')).toBeVisible();
+  await expect(win).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Share this win' })).toHaveCount(0);
+  await skipMoments(page);
+
+  // Again, alone.
+  await page.reload();
+  await intro.getByLabel(/Play with a timer/).check();
+  await intro.getByRole('button', { name: 'Face the boss' }).click();
+  await page.locator('.xterm').first().waitFor({ state: 'attached' });
+  await fix();
   await expect(win).toContainText('Summit reached');
   await expect(win).toContainText('♥ 3 / 3');
   await skipMoments(page); // the win queues level-up and badge moments

@@ -83,10 +83,10 @@ export function HintPanel({ hints, total, next, onNext }: { hints: Hint[]; total
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** The success card's one line: how the mission went. */
-export function missionSummary(s: SessionStats): string {
+export function missionSummary(s: SessionStats, boss = false): string {
   const parts = [`${count(s.commands, 'command')} (par ${s.par})`, count(s.hintsUsed, 'hint'), count(s.failedChecks + s.mistakes, 'mistake')];
   if (s.walkthrough) parts.push('walkthrough');
-  return parts.join(' · ');
+  return parts.join(' · ') + (s.walkthrough && boss ? '. Beat this boss without the walkthrough to claim the win.' : '');
 }
 
 export const COUNT_UP_MS = 600;

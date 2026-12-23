@@ -10,6 +10,9 @@
  */
 
 export const APP_NAME = 'Opsipelago';
+/** GitHub Discussions are on (step 200): the "Ask the community" links show. Off until the owner enables the feature. */
+export const COMMUNITY_OPEN: boolean = false;
+
 export const APP_TAGLINE = 'Learn DevOps and more by doing, in a simulated terminal.';
 
 /** Used when `VITE_SITE_URL` is not set (a local build): never a public address. */

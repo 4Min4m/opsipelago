@@ -41,7 +41,7 @@ export type Route =
   | { view: 'notfound'; path: string };
 
 /** The content pages, linked from the footer. */
-export const PAGE_IDS = ['about', 'privacy', 'terms', 'sources', 'license'] as const;
+export const PAGE_IDS = ['about', 'simulated', 'privacy', 'terms', 'sources', 'license'] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 
 const isPage = (s: string | undefined): s is PageId => (PAGE_IDS as readonly string[]).includes(s ?? '');
