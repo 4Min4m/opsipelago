@@ -258,6 +258,7 @@ const PLATFORM: Roadmap = {
     b('ocp-scc', 'Security Context Constraints', '🧱', 'pe-openshift', ['ocp-scc']),
     b('ocp-console', 'The Web Console', '🧩', 'pe-openshift', ['ocp-console']),
     b('ocp-builds', 'Builds & Pipelines', '🔨', 'pe-openshift', ['ocp-builds']),
+    b('ocp-admin', 'Users, Operators & Upgrades', '🧭', 'pe-openshift', ['ocp-admin']),
   ],
   capstones: ['kube-platform', 'ship-the-shop'],
   exams: ['cka', 'terraform'],

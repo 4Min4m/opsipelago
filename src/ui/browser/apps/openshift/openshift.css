@@ -175,6 +175,18 @@ button.ocp-dag-node:hover { background: var(--ocp-hover); }
 .ocp-runlog { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; align-items: start; }
 .ocp-runlog [aria-current] { font-weight: 600; text-decoration: underline; }
 
+.ocp-cols.two { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.ocp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+.ocp-tile { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 14px; background: var(--ocp-card); border: 1px solid var(--ocp-border); border-radius: var(--dq-radius-sm); cursor: pointer; }
+.ocp-tile:hover { background: var(--ocp-hover); }
+.ocp-tile small { color: var(--ocp-muted); }
+.ocp-pre { white-space: pre-line; overflow-wrap: anywhere; }
+.ocp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0; }
+.ocp-bar > span:first-child { min-width: 170px; }
+.ocp-bar progress { width: 180px; accent-color: var(--ocp-link); }
+.ocp-api + .ocp-api { border-top: 1px solid var(--ocp-border); margin-top: 12px; padding-top: 12px; }
+.ocp-editor.small { min-height: 120px; }
+
 @container (max-width: 760px) {
   .ocp-runlog { grid-template-columns: minmax(0, 1fr); }
   .ocp-nav-btn { display: block; }

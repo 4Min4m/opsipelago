@@ -184,7 +184,8 @@ describe('a cluster administrator', () => {
 
   it('opens every page of the menu, and says what is not simulated', () => {
     for (const { to } of open('/').nav.flatMap((s: any) => s.items)) expect(['not-found', 'restricted'], to).not.toContain(open(to).page);
-    expect(open('/catalog').page).toBe('not-here');
+    expect(open('/search').page).toBe('not-here');
+    expect(open('/catalog').page).toBe('catalog');
     expect(open('/nonsense').page).toBe('not-found');
   });
 

@@ -28,6 +28,8 @@ export function Detail({ ctx }: { ctx: Ctx }) {
       ? [{ text: 'Restart rollout', run: () => void send(ctx, 'PATCH', `${p.apiPath}?patchType=merge`, { spec: { template: { metadata: { annotations: { 'openshift.openshift.io/restartedAt': p.now } } } } }) }]
       : []),
     ...(p.can.edit && p.kind === 'Deployment' ? [{ text: p.paused ? 'Resume rollouts' : 'Pause rollouts', run: () => void send(ctx, 'PATCH', `${p.apiPath}?patchType=merge`, { spec: { paused: p.paused ? null : true } }) }] : []),
+    ...(p.can.edit && p.kind === 'Node' ? [{ text: p.unschedulable ? 'Mark as schedulable' : 'Mark as unschedulable', run: () => void send(ctx, 'PATCH', `${p.apiPath}?patchType=merge`, { spec: { unschedulable: p.unschedulable ? null : true } }) }] : []),
+    ...(p.can.edit && p.kind === 'MachineConfigPool' ? [{ text: p.poolPaused ? 'Resume updates' : 'Pause updates', run: () => void send(ctx, 'PATCH', `${p.apiPath}?patchType=merge`, { spec: { paused: !p.poolPaused } }) }] : []),
     ...(p.can.edit && p.kind === 'Group' ? [{ text: 'Add Users', run: () => setDialog('users') }] : []),
     ...(p.can.edit ? [{ text: `Edit ${p.kind}`, run: () => go(p.kind === 'Route' ? 'form' : 'yaml') }] : []),
     ...(p.can.delete ? [{ text: `Delete ${p.kind}`, run: () => setDialog('delete'), danger: true }] : []),

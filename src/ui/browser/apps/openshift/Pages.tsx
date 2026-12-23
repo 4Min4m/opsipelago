@@ -97,39 +97,6 @@ export function EventsPage({ ctx }: { ctx: Ctx }) {
   );
 }
 
-export function Settings({ ctx }: { ctx: Ctx }) {
-  const p = ctx.p;
-  const tab = (id: string, text: string) => (
-    <button type="button" role="tab" aria-selected={p.tab === id} onClick={() => ctx.navigate(id === 'details' ? '/settings/cluster' : `/settings/cluster/${id}`)}>
-      {text}
-    </button>
-  );
-  return (
-    <>
-      <h1>Cluster Settings</h1>
-      <div className="ocp-tabs" role="tablist">
-        {tab('details', 'Details')}
-        {tab('clusteroperators', 'ClusterOperators')}
-      </div>
-      {p.tab === 'clusteroperators' ? (
-        <Table ctx={ctx} head={p.head} rows={p.rows} kind="ClusterOperator" empty="No ClusterOperators found" />
-      ) : (
-        <>
-          <Card title={`Current version ${p.version}`}>
-            <PairList pairs={[['Channel', p.channel], ['Cluster ID', p.clusterID]]} />
-          </Card>
-          <Card title="Conditions">
-            <Conditions rows={p.conditions} />
-          </Card>
-          <Card title="Update history">
-            <Grid head={['Version', 'State', 'Started', 'Completed']} rows={p.history} />
-          </Card>
-        </>
-      )}
-    </>
-  );
-}
-
 export function Grid({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
     <div className="ocp-table-wrap">

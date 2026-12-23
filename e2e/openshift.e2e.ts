@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { browser, expect, sandbox, sh, test } from './fixtures';
 
 /** The OpenShift web console in the 🌐 Browser: sign in, deploy, look around, change things. */
@@ -143,4 +143,93 @@ test('a pipeline started from its form, with the graph and the log of each task 
   await web.getByRole('button', { name: /tell/ }).click();
   await expect(web.getByLabel('Log of tell')).toContainText('the tests ended as Failed');
   await shot(page, 'pipelinerun-logs');
+});
+
+const go = async (web: Locator, section: string, item: string) => {
+  const nav = web.getByRole('navigation', { name: 'Container Platform' });
+  if (!(await nav.getByRole('button', { name: item, exact: true }).isVisible())) await nav.locator('summary', { hasText: section }).click();
+  await nav.getByRole('button', { name: item, exact: true }).click();
+};
+
+test('the administrator installs an operator, approves its update and lets it watch the nodes', async ({ page }) => {
+  await sandbox(page, 'openshift');
+  const web = await login(page, 'admin', 'redhatocp');
+  await go(web, 'Ecosystem', 'Software Catalog');
+  await shot(page, 'catalog');
+  await web.getByLabel('Filter by keyword').fill('integrity');
+  await web.getByRole('button', { name: /^File Integrity Operator/ }).click();
+  await web.getByRole('button', { name: 'Install', exact: true }).click();
+  await web.getByLabel('Version').selectOption('1.3.6');
+  await web.getByLabel('Update approval').selectOption('Manual');
+  await expect(web.getByLabel('Installed Namespace')).toHaveValue('openshift-file-integrity');
+  await shot(page, 'subscribe');
+  await web.getByRole('button', { name: 'Install', exact: true }).click();
+  await expect(web.getByText('Requires approval')).toBeVisible({ timeout: 20_000 });
+  await web.getByRole('button', { name: 'File Integrity Operator', exact: true }).click();
+  await web.getByRole('button', { name: 'Approve' }).click();
+  await expect(web.getByText('Succeeded').first()).toBeVisible({ timeout: 40_000 });
+  await expect(web.getByText(/file-integrity-operator\.v1\.4\.0 is ready/)).toBeVisible({ timeout: 20_000 });
+  await shot(page, 'operator');
+  await web.getByRole('button', { name: 'Approve' }).click();
+  await expect(web.getByText('Up to date')).toBeVisible({ timeout: 60_000 });
+  await web.getByRole('button', { name: 'Create instance' }).first().click();
+  const dialog = web.getByRole('dialog', { name: 'Create FileIntegrity' });
+  await dialog.getByLabel('Grace period').fill('60');
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await sh(page, 'sleep 300');
+  await web.getByRole('button', { name: 'Reload' }).click();
+  await expect(web.getByText(/worker-1: Succeeded/)).toBeVisible();
+  await shot(page, 'integrity');
+});
+
+test('the administrator updates the cluster and watches it to the end', async ({ page }) => {
+  await sandbox(page, 'openshift');
+  const web = await login(page, 'admin', 'redhatocp');
+  await go(web, 'Administration', 'Cluster Settings');
+  await expect(web.getByText('Available updates')).toBeVisible();
+  await web.getByRole('button', { name: 'Edit channel' }).click();
+  await web.getByRole('dialog', { name: 'Select channel' }).getByLabel('Channel').selectOption('fast-4.22');
+  await web.getByRole('button', { name: 'Save' }).click();
+  await web.getByRole('button', { name: 'Select a version' }).click();
+  const dialog = web.getByRole('dialog', { name: 'Update cluster' });
+  await dialog.getByLabel('Include versions with known issues').check();
+  await dialog.getByLabel('Select new version').selectOption('4.22.5');
+  await expect(dialog.getByText('Known issue: SlowRouterReload')).toBeVisible();
+  await dialog.getByLabel('Select new version').selectOption('4.22.4');
+  await shot(page, 'update-dialog');
+  await dialog.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(web.getByText('Update to 4.22.4 in progress')).toBeVisible();
+  await expect(web.getByRole('progressbar', { name: 'Cluster Operators' })).toHaveAttribute('value', /[1-9]/, { timeout: 40_000 });
+  await shot(page, 'updating');
+  await sh(page, 'sleep 3600');
+  await web.getByRole('button', { name: 'Reload' }).click();
+  await expect(web.getByRole('heading', { name: 'Current version 4.22.4' })).toBeVisible({ timeout: 20_000 });
+  await expect(web.getByText('Update progress')).toBeHidden();
+  await go(web, 'Compute', 'MachineConfigPools');
+  await expect(web.getByText('Up to date')).toHaveCount(2);
+  await expect(web.getByRole('heading', { name: 'MachineConfigPools' })).toBeInViewport();
+  await shot(page, 'pools');
+  await go(web, 'Compute', 'Nodes');
+  await shot(page, 'nodes');
+});
+
+test('the administrator adds an identity provider and closes a node', async ({ page }) => {
+  await sandbox(page, 'openshift');
+  const web = await login(page, 'admin', 'redhatocp');
+  await go(web, 'Administration', 'Cluster Settings');
+  await web.getByRole('tab', { name: 'Configuration' }).click();
+  await web.getByRole('button', { name: 'OAuth', exact: true }).click();
+  await web.getByRole('button', { name: 'Add identity provider' }).click();
+  await web.getByRole('menuitem', { name: 'HTPasswd' }).click();
+  await web.getByLabel('Name', { exact: true }).fill('staff');
+  await web.getByLabel('HTPasswd file').fill('nadia:$2y$05$abcdefghijklmnopqrstuuJf0dU5h2c1w0b8m3nR4xkqkq0e7T9yS');
+  await shot(page, 'idp-form');
+  await web.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(web.getByRole('cell', { name: 'staff', exact: true })).toBeVisible();
+  await go(web, 'Compute', 'Nodes');
+  await web.getByRole('button', { name: 'worker-1', exact: true }).click();
+  await web.getByRole('button', { name: 'Actions' }).click();
+  await web.getByRole('menuitem', { name: 'Mark as unschedulable' }).click();
+  await go(web, 'Compute', 'Nodes');
+  await expect(web.getByText('Ready, Scheduling disabled')).toBeVisible();
 });

@@ -216,7 +216,7 @@ describe('apps and routes', () => {
     expect(run('oc new-app https://github.com/example/app.git').err).toContain('error: unable to load source repository "https://github.com/example/app.git"');
     expect(run('oc new-app').err).toContain('You must specify one or more images');
     expect(run('oc start-build x').err).toContain('buildconfigs.build.openshift.io "x" not found');
-    expect(run('oc adm upgrade').err).toContain('not simulated');
+    expect(run('oc adm must-gather').err).toContain('not simulated');
     expect(run('oc get dc').err).toBe('opsipelago: DeploymentConfig is a real OpenShift resource, but it is not simulated yet\n');
     expect(run('oc bogus').err).toContain('error: unknown command "bogus" for "oc"');
     expect(run('kubectl new-project x').err).toContain('unknown command "new-project" for "kubectl"');
@@ -370,7 +370,7 @@ describe('volumes, probes and nodes', () => {
     expect(run('oc debug node/worker-0 -- chroot /host cat /etc/os-release').err).toContain('cannot get resource "nodes"');
     asAdmin();
     const r = run('oc debug node/worker-0 -- chroot /host cat /etc/redhat-release');
-    expect(r.out).toBe('Red Hat Enterprise Linux release 9.8 (Plow)\n');
+    expect(r.out).toBe('Red Hat Enterprise Linux release 9.6 (Plow)\n');
     expect(r.err).toContain('Temporary namespace openshift-debug-');
     expect(r.err).toContain('Removing debug pod ...');
     expect(run('oc get projects').out).not.toContain('openshift-debug');

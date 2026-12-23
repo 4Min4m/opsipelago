@@ -7,10 +7,15 @@ import { createKubeState, getObj, iso, listObjs, newMeta, putObj, removeObj } fr
 import type { ClusterSpec, J, KObj, KubeState } from '../kube/types';
 import type { SimState } from '../state';
 import { Vfs } from '../vfs/vfs';
-import { release, PUBLIC_IMAGES } from './images';
+import { knowRelease, release, PUBLIC_IMAGES } from './images';
 import { annotateProject, projectsOf, syncProjects } from './projects';
 import { DEFAULT_SCCS, defaultScc } from './sccdefs';
-import { apiServer, appsDomain, OCP_K8S, OCP_VERSION, type OpenShiftState } from './types';
+import { apiServer, appsDomain, OCP_VERSION, type OpenShiftState } from './types';
+import { installMachineConfigs, MCO_CRDS } from './admin/machineconfig';
+import { machineConfigController } from './admin/pools';
+import { installOlm, OLM_CRDS, olmController, seedOperator, type OperatorSeed } from './admin/olm';
+import { finishControlPlane, releaseEntry } from './admin/upgrade';
+import { minorOf, releaseImage, releaseOf } from './admin/versions';
 import { CRDS } from './kinds';
 import { BUILD_CRDS, syncTags } from './build/kinds';
 import { TEKTON_CRDS } from './tekton/kinds';
@@ -40,20 +45,24 @@ interface Platform {
   /** On the control plane, on the workers, or everywhere (a DaemonSet). */
   on: 'masters' | 'workers' | 'all';
   labels?: Record<string, string>;
+  /** Never two on one node (they use the node's own ports), and never all away at once. */
+  spread?: boolean;
 }
 
 const PLATFORM: Platform[] = [
   { ns: 'openshift-apiserver', name: 'apiserver', image: 'openshift-apiserver', on: 'masters' },
-  { ns: 'openshift-authentication', name: 'oauth-openshift', image: 'oauth-server', replicas: 2, on: 'masters' },
+  { ns: 'openshift-authentication', name: 'oauth-openshift', image: 'oauth-server', replicas: 2, on: 'masters', spread: true },
   { ns: 'openshift-authentication-operator', name: 'authentication-operator', image: 'operator', on: 'masters' },
   { ns: 'openshift-cluster-version', name: 'cluster-version-operator', image: 'operator', on: 'masters' },
-  { ns: 'openshift-console', name: 'console', image: 'console', replicas: 2, on: 'masters' },
+  { ns: 'openshift-console', name: 'console', image: 'console', replicas: 2, on: 'masters', spread: true },
   { ns: 'openshift-console', name: 'downloads', image: 'cli-artifacts', on: 'masters' },
   { ns: 'openshift-console-operator', name: 'console-operator', image: 'operator', on: 'masters' },
   { ns: 'openshift-image-registry', name: 'image-registry', image: 'docker-registry', on: 'workers' },
-  { ns: 'openshift-ingress', name: 'router-default', image: 'haproxy-router', replicas: 2, on: 'workers', labels: { 'ingresscontroller.operator.openshift.io/deployment-ingresscontroller': 'default' } },
+  { ns: 'openshift-ingress', name: 'router-default', image: 'haproxy-router', replicas: 2, on: 'workers', spread: true, labels: { 'ingresscontroller.operator.openshift.io/deployment-ingresscontroller': 'default' } },
   { ns: 'openshift-ingress-operator', name: 'ingress-operator', image: 'operator', on: 'masters' },
   { ns: 'openshift-machine-config-operator', name: 'machine-config-operator', image: 'operator', on: 'masters' },
+  { ns: 'openshift-machine-config-operator', name: 'machine-config-controller', image: 'operator', on: 'masters' },
+  { ns: 'openshift-machine-config-operator', name: 'machine-config-daemon', image: 'operator', on: 'all' },
   { ns: 'openshift-marketplace', name: 'marketplace-operator', image: 'operator', on: 'masters' },
   { ns: 'openshift-monitoring', name: 'metrics-server', image: 'metrics-server', on: 'workers' },
   { ns: 'openshift-monitoring', name: 'prometheus-k8s', image: 'prometheus', on: 'workers' },
@@ -69,7 +78,10 @@ const MASTER_TAINT = 'node-role.kubernetes.io/master';
 
 const container = (name: string, image: string): J => ({ name, image, imagePullPolicy: 'IfNotPresent', resources: { requests: { cpu: '10m', memory: '50Mi' } }, terminationMessagePath: '/dev/termination-log', terminationMessagePolicy: 'FallbackToLogsOnError' });
 
-function workload(ks: KubeState, t0: number, p: Platform): KObj {
+/** A budget for the two pods of a spread workload: a drain takes one, and waits for its replacement before the other. */
+const budget = (ks: KubeState, t0: number, p: Platform): KObj => ({ apiVersion: 'policy/v1', kind: 'PodDisruptionBudget', metadata: newMeta(ks, t0, p.name, p.ns, {}), spec: { maxUnavailable: 1, selector: { matchLabels: p.labels ?? { app: p.name } } } });
+
+function workload(ks: KubeState, t0: number, p: Platform, version: string): KObj {
   const labels = p.labels ?? { app: p.name };
   const all = p.on === 'all';
   return {
@@ -77,13 +89,14 @@ function workload(ks: KubeState, t0: number, p: Platform): KObj {
     kind: all ? 'DaemonSet' : 'Deployment',
     metadata: newMeta(ks, t0, p.name, p.ns, { labels, generation: 1, ...(all ? {} : { annotations: { 'deployment.kubernetes.io/revision': '1' } }) }),
     spec: {
-      ...(all ? { updateStrategy: { type: 'RollingUpdate', rollingUpdate: { maxUnavailable: 1 } } } : { replicas: p.replicas ?? 1, progressDeadlineSeconds: 600, strategy: { type: 'RollingUpdate', rollingUpdate: { maxSurge: '25%', maxUnavailable: '25%' } } }),
+      ...(all ? { updateStrategy: { type: 'RollingUpdate', rollingUpdate: { maxUnavailable: 1 } } } : { replicas: p.replicas ?? 1, progressDeadlineSeconds: 600, strategy: { type: 'RollingUpdate', rollingUpdate: p.spread ? { maxSurge: 0, maxUnavailable: 1 } : { maxSurge: '25%', maxUnavailable: '25%' } } }),
       revisionHistoryLimit: 10,
       selector: { matchLabels: labels },
       template: {
         metadata: { labels },
         spec: {
-          containers: [container(p.name === 'router-default' ? 'router' : p.name, release(p.image))],
+          containers: [container(p.name === 'router-default' ? 'router' : p.name, p.name === 'nfs-client-provisioner' ? release(p.image) : release(p.image, version))],
+          ...(p.spread ? { affinity: { podAntiAffinity: { requiredDuringSchedulingIgnoredDuringExecution: [{ labelSelector: { matchLabels: labels }, topologyKey: 'kubernetes.io/hostname' }] } } } : {}),
           dnsPolicy: 'ClusterFirst',
           restartPolicy: 'Always',
           schedulerName: 'default-scheduler',
@@ -99,12 +112,12 @@ function workload(ks: KubeState, t0: number, p: Platform): KObj {
   };
 }
 
-function staticPod(ks: KubeState, t0: number, comp: string, nodeName: string): KObj {
+function staticPod(ks: KubeState, t0: number, comp: string, nodeName: string, version: string): KObj {
   return {
     apiVersion: 'v1',
     kind: 'Pod',
     metadata: newMeta(ks, t0, `${comp}-${nodeName}`, `openshift-${comp}`, { labels: { app: comp === 'kube-apiserver' ? 'openshift-kube-apiserver' : comp }, annotations: { 'kubernetes.io/config.source': 'file' } }),
-    spec: { containers: [container(comp, release(comp))], dnsPolicy: 'ClusterFirst', restartPolicy: 'Always', schedulerName: 'default-scheduler', securityContext: {}, terminationGracePeriodSeconds: 30, hostNetwork: true, nodeName, priority: 2000001000, priorityClassName: 'system-node-critical', tolerations: [{ operator: 'Exists' }] },
+    spec: { containers: [container(comp, release(comp, version))], dnsPolicy: 'ClusterFirst', restartPolicy: 'Always', schedulerName: 'default-scheduler', securityContext: {}, terminationGracePeriodSeconds: 30, hostNetwork: true, nodeName, priority: 2000001000, priorityClassName: 'system-node-critical', tolerations: [{ operator: 'Exists' }] },
     status: { phase: 'Pending' },
   };
 }
@@ -147,9 +160,12 @@ function roles(ks: KubeState, t0: number): void {
   // Everybody may use the tasks OpenShift Pipelines brings (through the cluster resolver) and look at them.
   add('openshift-pipelines-read', [{ ...PIPELINES, resources: ['tasks', 'pipelines'], verbs: READ }]);
   putObj(ks, { apiVersion: 'rbac.authorization.k8s.io/v1', kind: 'RoleBinding', metadata: newMeta(ks, t0, 'openshift-pipelines-read', 'openshift-pipelines', {}), roleRef: { apiGroup: 'rbac.authorization.k8s.io', kind: 'ClusterRole', name: 'openshift-pipelines-read' }, subjects: [{ apiGroup: 'rbac.authorization.k8s.io', kind: 'Group', name: 'system:authenticated' }] } as KObj);
-  add('admin', [R(ROUTES, ['routes', 'routes/custom-host'], WRITE), ...builder, R(['project.openshift.io'], ['projects'], ['delete', 'get', 'patch', 'update']), R([''], ['serviceaccounts/token'], ['create'])]);
-  add('edit', [R(ROUTES, ['routes', 'routes/custom-host'], WRITE), ...builder, R(['project.openshift.io'], ['projects'], ['get']), R([''], ['serviceaccounts/token'], ['create'])]);
-  add('view', [{ ...PIPELINES, verbs: READ }, R(ROUTES, ['routes'], READ), R(IMAGES, ['imagestreams', 'imagestreamtags', 'imagestreamimages'], READ), R(BUILDS, ['buildconfigs', 'buildconfigs/webhooks', 'builds', 'builds/log'], READ), R(['project.openshift.io'], ['projects'], ['get'])]);
+  const OLM = ['operators.coreos.com', 'packages.operators.coreos.com'];
+  const olmRead = R(OLM, ['clusterserviceversions', 'catalogsources', 'installplans', 'subscriptions', 'operatorgroups', 'packagemanifests'], READ);
+  const olmWrite = R(['operators.coreos.com'], ['subscriptions', 'clusterserviceversions', 'installplans'], ['delete']);
+  add('admin', [olmRead, R(['operators.coreos.com'], ['subscriptions'], WRITE), olmWrite, R(ROUTES, ['routes', 'routes/custom-host'], WRITE), ...builder, R(['project.openshift.io'], ['projects'], ['delete', 'get', 'patch', 'update']), R([''], ['serviceaccounts/token'], ['create'])]);
+  add('edit', [olmRead, R(ROUTES, ['routes', 'routes/custom-host'], WRITE), ...builder, R(['project.openshift.io'], ['projects'], ['get']), R([''], ['serviceaccounts/token'], ['create'])]);
+  add('view', [olmRead, { ...PIPELINES, verbs: READ }, R(ROUTES, ['routes'], READ), R(IMAGES, ['imagestreams', 'imagestreamtags', 'imagestreamimages'], READ), R(BUILDS, ['buildconfigs', 'buildconfigs/webhooks', 'builds', 'builds/log'], READ), R(['project.openshift.io'], ['projects'], ['get'])]);
   add('basic-user', [R(['user.openshift.io'], ['users'], ['get']), R(['project.openshift.io'], ['projects'], ['list', 'watch']), R(['storage.k8s.io'], ['storageclasses'], ['get', 'list'])]);
   add('self-provisioner', [R(['project.openshift.io'], ['projectrequests'], ['create'])]);
   add('cluster-status', [{ nonResourceURLs: ['/healthz', '/healthz/', '/readyz', '/version', '/version/*'], verbs: ['get'] }]);
@@ -174,7 +190,10 @@ function roles(ks: KubeState, t0: number): void {
 
 const cond = (type: string, status: string, at: number, message = '', reason = 'AsExpected') => ({ type, status, reason, message, lastTransitionTime: iso(at) });
 
-export function createOpenShift(now: number): KubeState {
+export function createOpenShift(now: number, version = OCP_VERSION, channel = `stable-${minorOf(version)}`): KubeState {
+  const rel = releaseOf(version);
+  if (!rel) throw new Error(`openshift.version: ${version} is not a release the simulator knows (admin/versions.ts)`);
+  knowRelease(version);
   const ks = createKubeState(now, OCP_NODES, 'ocp4');
   const t0 = ks.lastTick;
   // Take away what only a kind/kubeadm cluster has.
@@ -187,8 +206,8 @@ export function createOpenShift(now: number): KubeState {
     const o = getObj(ks, 'ClusterRoleBinding', undefined, n);
     if (o) removeObj(ks, o);
   }
-  ks.crds = [...CRDS, ...BUILD_CRDS, ...TEKTON_CRDS];
-  ks.openshift = { name: 'ocp4', base: 'example.com', kubeconfig: { contexts: {}, tokens: {} }, tokens: {}, uidBlock: 0, oauth: { providers: [], hash: '' } };
+  ks.crds = [...CRDS, ...BUILD_CRDS, ...TEKTON_CRDS, ...MCO_CRDS, ...OLM_CRDS];
+  ks.openshift = { name: 'ocp4', base: 'example.com', kubeconfig: { contexts: {}, tokens: {} }, tokens: {}, uidBlock: 0, oauth: { providers: [], hash: '' }, mco: { version, rendered: {}, nodes: {}, orig: {} }, components: Object.fromEntries(PLATFORM.filter((p) => p.name !== 'nfs-client-provisioner').map((p) => [`${p.ns}/${p.name}`, p.image])) };
   Object.assign(ks.images, structuredClone({ ...PUBLIC_IMAGES, ...BUILDER_IMAGES, ...PIPELINE_IMAGES }));
   for (const n of listObjs(ks, 'Node')) {
     const spec = OCP_NODES.nodes.find((x) => x.name === n.metadata.name)!;
@@ -197,20 +216,21 @@ export function createOpenShift(now: number): KubeState {
     labels['node.openshift.io/os_id'] = 'rhel';
     if (spec.controlPlane) labels[MASTER_TAINT] = '';
     else labels['node-role.kubernetes.io/worker'] = '';
-    n.metadata.annotations = { 'machineconfiguration.openshift.io/state': 'Done' };
+    n.metadata.annotations = { 'machineconfiguration.openshift.io/controlPlaneTopology': 'HighlyAvailable' };
     delete n.spec.providerID;
     delete n.spec.podCIDR;
     delete n.spec.podCIDRs;
     if (spec.controlPlane) n.spec.taints = [{ effect: 'NoSchedule', key: MASTER_TAINT }];
     n.status.capacity = { cpu: '4', 'ephemeral-storage': '104266732Ki', memory: '16374536Ki', pods: '250' };
     n.status.allocatable = { cpu: '3500m', 'ephemeral-storage': '95069439022', memory: '15223560Ki', pods: '250' };
-    Object.assign(n.status.nodeInfo, { containerRuntimeVersion: 'cri-o://1.35.1-4.rhaos4.22.el9', kernelVersion: '5.14.0-570.60.1.el9_6.x86_64', kubeProxyVersion: OCP_K8S, kubeletVersion: OCP_K8S, osImage: 'Red Hat Enterprise Linux CoreOS 9.6.20261012-0 (Plow)' });
+    Object.assign(n.status.nodeInfo, { containerRuntimeVersion: rel.crio, kernelVersion: rel.kernel, kubeProxyVersion: rel.k8s, kubeletVersion: rel.k8s, osImage: `Red Hat Enterprise Linux CoreOS ${rel.coreos} (Plow)` });
   }
   for (const n of NAMESPACES) putObj(ks, { apiVersion: 'v1', kind: 'Namespace', metadata: newMeta(ks, t0, n, undefined, { labels: { 'kubernetes.io/metadata.name': n, 'pod-security.kubernetes.io/enforce': 'privileged' } }), spec: { finalizers: ['kubernetes'] }, status: { phase: 'Active' } });
   for (const n of listObjs(ks, 'Namespace')) annotateProject(ks, n);
-  for (const m of OCP_NODES.nodes.filter((x) => x.controlPlane)) for (const c of ['etcd', 'kube-apiserver']) putObj(ks, staticPod(ks, t0, c, m.name));
-  for (const p of PLATFORM) putObj(ks, workload(ks, t0, p));
-  for (const n of Object.keys(ks.nodeImages)) ks.nodeImages[n] = [...new Set([...PLATFORM.map((p) => release(p.image)), release('etcd'), release('kube-apiserver'), release('tools'), release('docker-builder')])];
+  for (const m of OCP_NODES.nodes.filter((x) => x.controlPlane)) for (const c of ['etcd', 'kube-apiserver']) putObj(ks, staticPod(ks, t0, c, m.name, version));
+  for (const p of PLATFORM) putObj(ks, workload(ks, t0, p, version));
+  for (const p of PLATFORM) if (p.spread) putObj(ks, budget(ks, t0, p));
+  for (const n of Object.keys(ks.nodeImages)) ks.nodeImages[n] = [...new Set([...PLATFORM.flatMap((p) => [release(p.image), release(p.image, version)]), release('etcd', version), release('kube-apiserver', version), release('tools'), release('docker-builder')])];
   putObj(ks, service(ks, t0, 'default', 'kubernetes', '172.30.0.1', 443, 6443));
   putObj(ks, { ...service(ks, t0, 'default', 'openshift', '', 80, 80), spec: { externalName: 'kubernetes.default.svc.cluster.local', sessionAffinity: 'None', type: 'ExternalName' } });
   putObj(ks, service(ks, t0, 'openshift-console', 'console', '172.30.118.21', 443, 8443, { app: 'console' }));
@@ -237,11 +257,11 @@ export function createOpenShift(now: number): KubeState {
     apiVersion: 'config.openshift.io/v1',
     kind: 'ClusterVersion',
     metadata: newMeta(ks, t0, 'version', undefined, {}),
-    spec: { channel: 'stable-4.22', clusterID: '6f0a2c3e-52a7-4d0c-9d3e-0f6b1f0c7a11' },
+    spec: { channel, clusterID: '6f0a2c3e-52a7-4d0c-9d3e-0f6b1f0c7a11' },
     status: {
-      conditions: [cond('Available', 'True', done, `Done applying ${OCP_VERSION}`), cond('Progressing', 'False', done, `Cluster version is ${OCP_VERSION}`), cond('Failing', 'False', done)],
-      desired: { version: OCP_VERSION, image: `quay.io/openshift-release-dev/ocp-release@sha256:${release('release').slice(-64)}` },
-      history: [{ state: 'Completed', startedTime: iso(t0), completionTime: iso(done), version: OCP_VERSION, verified: false }],
+      conditions: [cond('Available', 'True', done, `Done applying ${version}`, ''), cond('Failing', 'False', done, '', ''), cond('Progressing', 'False', done, `Cluster version is ${version}`, ''), cond('ReleaseAccepted', 'True', done, `Payload loaded version="${version}" image="${releaseImage(version)}" architecture="amd64"`, 'PayloadLoaded')],
+      desired: releaseEntry(version),
+      history: [{ state: 'Completed', startedTime: iso(t0), completionTime: iso(done), version, image: releaseImage(version), verified: false }],
     },
   });
   for (const o of OPERATORS) {
@@ -250,7 +270,7 @@ export function createOpenShift(now: number): KubeState {
       kind: 'ClusterOperator',
       metadata: newMeta(ks, t0, o, undefined, {}),
       spec: {},
-      status: { conditions: [cond('Available', 'True', done), cond('Progressing', 'False', done), cond('Degraded', 'False', done)], versions: [{ name: 'operator', version: OCP_VERSION }] },
+      status: { conditions: [cond('Available', 'True', done), cond('Progressing', 'False', done), cond('Degraded', 'False', done)], versions: [{ name: 'operator', version }] },
     });
   }
   const route = (ns: string, name: string, svc: string, termination: string, targetPort: string | number): KObj => ({
@@ -266,6 +286,8 @@ export function createOpenShift(now: number): KubeState {
   oauth.spec.host = `oauth-openshift.${appsDomain(ks.openshift)}`;
   putObj(ks, oauth);
   putObj(ks, { apiVersion: 'v1', kind: 'ConfigMap', metadata: newMeta(ks, t0, 'console-public', 'openshift-config-managed', {}), data: { consoleURL: `https://console-openshift-console.${appsDomain(ks.openshift)}` } } as KObj);
+  installMachineConfigs(ks, t0, version);
+  installOlm(ks, t0);
   installSamples(ks, t0);
   installPipelines(ks, t0);
   syncTags(ks, t0);
@@ -282,6 +304,15 @@ export interface OpenShiftSeed {
   groups?: Record<string, string[]>;
   /** Log the workstation in as this user (`kubeadmin` works too). */
   login?: string;
+  /** The release the cluster runs (default 4.22.3; the known ones are in `admin/versions.ts`) and its update channel. */
+  version?: string;
+  channel?: string;
+  /** The control plane was updated to this release some hours ago; the workers still run `version`. */
+  updatedTo?: string;
+  /** Operators installed besides OpenShift Pipelines, from the catalogue (`admin/catalog.ts`). */
+  operators?: OperatorSeed[];
+  /** Machine config pools somebody paused. */
+  paused?: string[];
 }
 
 /** The generated password of kubeadmin (the installer's four groups of five). */
@@ -294,7 +325,7 @@ export const DEFAULT_USERS = [
 /** Put an OpenShift cluster behind the workstation's `oc`, with its users and the installer's files. */
 export function installOpenShift(host: SimState, seed: OpenShiftSeed = {}): KubeState {
   const now = host.clock;
-  const ks = createOpenShift(now);
+  const ks = createOpenShift(now, seed.version, seed.channel);
   const t0 = ks.lastTick;
   const pushed = Object.keys(host.registry?.images ?? {});
   if (pushed.length) ks.pushed = pushed;
@@ -314,6 +345,11 @@ export function installOpenShift(host: SimState, seed: OpenShiftSeed = {}): Kube
   }
   for (const [name, members] of Object.entries(seed.groups ?? {})) putObj(ks, { apiVersion: 'user.openshift.io/v1', kind: 'Group', metadata: newMeta(ks, t0, name, undefined, {}), users: members } as KObj);
   loadProviders(ks);
+  machineConfigController(host, ks, t0);
+  for (const o of seed.operators ?? []) seedOperator(ks, t0, o);
+  olmController(ks, t0);
+  for (const p of seed.paused ?? []) getObj(ks, 'MachineConfigPool', undefined, p)!.spec.paused = true;
+  if (seed.updatedTo) finishControlPlane(host, ks, seed.updatedTo, now - 5 * 3_600_000, now - 4 * 3_600_000, () => machineConfigController(host, ks, now - 4 * 3_600_000));
   installerFiles(host, ks);
   return ks;
 }

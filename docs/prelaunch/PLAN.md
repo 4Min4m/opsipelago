@@ -1587,7 +1587,17 @@ exists, the finished lessons show under Platform Engineer.
   stopped, same bytes in production, red test still online, only main goes live, quiz, "The release that shipped last month's
   code"). New checks `openshiftBuild`, `imageTag`, `pipelineRun`. Fixed on the way: the shell reads `$'…'`, `sed`'s `a`
   text knows `\n`. L.
-- [ ] **213 · Users and groups; operators, nodes and cluster upgrades**, with a lesson. L.
+- [x] **213 · Users and groups; operators, nodes and cluster upgrades, and a lesson** (2026-12-23): `src/sim/openshift/admin/`:
+  releases and channels, the Cluster Version Operator (`oc adm upgrade`, `status`, `channel`, conditional updates, what blocks a
+  minor version), the Machine Config Operator (rendered configs, pools, one node at a time through cordon, drain, restart;
+  budgets that block, pause, drift), OLM (catalogue, Subscription → InstallPlan → ClusterServiceVersion, approvals, operator
+  groups) and the File Integrity Operator, which finds files changed on a node. In the web console: Software Catalog,
+  Installed Operators with Approve and Uninstall, Cluster Settings with channel, update and progress, node pools, *Mark as
+  unschedulable*, OAuth with an HTPasswd provider. Lesson `ocp-admin` (one joins and one leaves, an operator that watches files,
+  the right time on every worker, to 4.22 if the cluster lets you, quiz, "The upgrade that stopped"). New checks
+  `clusterVersion`, `machineConfigPool`, `operatorInstalled`, `nodeFile`. Fixed on the way: `kubectl patch node` works; a console
+  page starts at its top after a click far down in the menu. Not simulated, and says so: `oc adm upgrade recommend`,
+  `accept` and `rollback`, other identity providers. L.
 - [ ] **214 · The path**: its own island (the eight places around Base Camp are taken: the map needs a new layout), Start
   here, a project, a practice exam, three interviews. L.
 - [ ] **215 · Exam simulator** in the style of EX280. L.

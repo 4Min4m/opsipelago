@@ -1,3 +1,10 @@
+import { bundleOf } from '../sim/openshift/admin/catalog';
+import { versionOf } from '../sim/openshift/admin/machineconfig';
+import { isTrue } from '../sim/openshift/admin/operators';
+import { nodesOfPool } from '../sim/openshift/admin/pools';
+import { completed } from '../sim/openshift/admin/upgrade';
+import { nodeRoot } from '../sim/kube/nodefs';
+import type { FsNode } from '../sim/vfs/types';
 import { tokenIdentity } from '../sim/kube/tokens';
 import { gatewayRequest } from '../sim/gateway';
 import { verifyCert } from '../sim/security/tls';
@@ -31,7 +38,7 @@ import { KUBE_CHECK_TYPES } from './checkTypes';
 
 export { KUBE_CHECK_TYPES };
 
-export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' | 'kubeToken' | 'kyvernoResult' | 'routeHttp' | 'podScc' | 'openshiftUser' | 'openshiftBuild' | 'imageTag' | 'pipelineRun' }>;
+export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' | 'kubeToken' | 'kyvernoResult' | 'routeHttp' | 'podScc' | 'openshiftUser' | 'openshiftBuild' | 'imageTag' | 'pipelineRun' | 'clusterVersion' | 'machineConfigPool' | 'operatorInstalled' | 'nodeFile' }>;
 
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
@@ -256,6 +263,29 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       const b = bc && buildsOf(ks, bc)[0];
       return !!b && b.status?.phase === (check.status ?? 'Complete') && (!check.commit || String(b.spec.revision?.git?.message ?? '').includes(check.commit));
     }
+    case 'clusterVersion': {
+      if (!ks.openshift || ks.openshift.update) return false;
+      const fits = (v: string) => v === check.version || v.startsWith(`${check.version}.`);
+      const pools = listObjs(ks, 'MachineConfigPool');
+      return fits(completed(ks)) && (!check.nodes || pools.every((p) => fits(versionOf(getObj(ks, 'MachineConfig', undefined, p.status?.configuration?.name))) && isTrue(p, 'Updated')));
+    }
+    case 'machineConfigPool': {
+      const pool = getObj(ks, 'MachineConfigPool', undefined, check.name);
+      return !!pool && isTrue(pool, 'Updated') === (check.updated ?? true) && (check.paused === undefined || !!pool.spec.paused === check.paused);
+    }
+    case 'operatorInstalled':
+      return listObjs(ks, 'ClusterServiceVersion', check.namespace).some((c) => {
+        const b = bundleOf(c.metadata.name);
+        return c.status?.phase === 'Succeeded' && !c.metadata.labels?.['olm.copiedFrom'] && b?.pkg.name === check.name && (!check.version || b.bundle.version === check.version);
+      });
+    case 'nodeFile': {
+      const pool = check.pool ? getObj(ks, 'MachineConfigPool', undefined, check.pool) : undefined;
+      const nodes = check.node ? [check.node] : pool ? nodesOfPool(ks, pool).map((n) => n.metadata.name) : [];
+      return nodes.length > 0 && nodes.every((n) => {
+        const node = check.path.split('/').filter(Boolean).reduce<FsNode | undefined>((d, k) => (d?.type === 'dir' ? d.children[k] : undefined), nodeRoot(state, ks, n, state.clock));
+        return check.contains === null ? !node : node?.type === 'file' && node.content.includes(check.contains);
+      });
+    }
     case 'imageTag': {
       if (!ks.openshift) return false;
       const item = latestImage(ks, ns(check), check.tag);
@@ -353,6 +383,14 @@ export function describeKube(check: KubeCheck): string {
       return `\`${check.user}\` should ${check.exists === false ? 'NOT ' : ''}be able to log in`;
     case 'openshiftBuild':
       return `the newest build of \`${check.config}\`${check.namespace ? ` in \`${check.namespace}\`` : ''} should be **${check.status ?? 'Complete'}**${check.commit ? ` and hold the commit "${check.commit}"` : ''}`;
+    case 'clusterVersion':
+      return `the cluster should run **${check.version}**${check.nodes ? ', and all of its nodes too' : ''}`;
+    case 'machineConfigPool':
+      return `the machine config pool \`${check.name}\` should ${check.updated === false ? 'NOT ' : ''}be up to date${check.paused === undefined ? '' : check.paused ? ' and paused' : ' and not paused'}`;
+    case 'operatorInstalled':
+      return `the operator \`${check.name}\`${check.version ? ` ${check.version}` : ''} should run${check.namespace ? ` in \`${check.namespace}\`` : ''} (its cluster service version **Succeeded**)`;
+    case 'nodeFile':
+      return `\`${check.path}\` on ${check.node ? `the node \`${check.node}\`` : `every node of the pool \`${check.pool}\``} should ${check.contains === null ? 'not exist' : `contain "${check.contains}"`}`;
     case 'imageTag':
       return `the image stream tag \`${check.tag}\`${check.namespace ? ` in \`${check.namespace}\`` : ''} should ${check.sameAs ? `hold the same image as \`${check.sameAs}\`` : 'hold an image'}`;
     case 'pipelineRun': {

@@ -13,6 +13,8 @@ import type { J, KObj, KubeState } from '../../kube/types';
 import { DISPLAY, projectsOf, REQUESTER } from '../projects';
 import { backendsOf } from '../router';
 import { OCP_VERSION } from '../types';
+import { updateModel } from './adminPages';
+import { condition } from '../admin/operators';
 import { buildColumns, buildDetail, buildFields, buildsFor, byNewest, importPage, NEWEST_FIRST, working } from './buildPages';
 
 export type Tone = 'ok' | 'warn' | 'error' | 'info';
@@ -42,7 +44,7 @@ const KINDS: Record<string, [string, string]> = {
   persistentvolumes: ['PersistentVolume', 'PersistentVolumes'], persistentvolumeclaims: ['PersistentVolumeClaim', 'PersistentVolumeClaims'], storageclasses: ['StorageClass', 'StorageClasses'], imagestreams: ['ImageStream', 'ImageStreams'],
   nodes: ['Node', 'Nodes'], users: ['User', 'Users'], groups: ['Group', 'Groups'], serviceaccounts: ['ServiceAccount', 'ServiceAccounts'], roles: ['Role', 'Roles'], clusterroles: ['ClusterRole', 'Roles'], rolebindings: ['RoleBinding', 'RoleBindings'], clusterrolebindings: ['ClusterRoleBinding', 'RoleBindings'],
   namespaces: ['Namespace', 'Namespaces'], resourcequotas: ['ResourceQuota', 'ResourceQuotas'], limitranges: ['LimitRange', 'LimitRanges'], buildconfigs: ['BuildConfig', 'BuildConfigs'], builds: ['Build', 'Builds'], pipelines: ['Pipeline', 'Pipelines'], pipelineruns: ['PipelineRun', 'PipelineRuns'], tasks: ['Task', 'Tasks'], taskruns: ['TaskRun', 'TaskRuns'],
-  clusteroperators: ['ClusterOperator', 'ClusterOperators'], securitycontextconstraints: ['SecurityContextConstraints', 'SecurityContextConstraints'],
+  clusteroperators: ['ClusterOperator', 'ClusterOperators'], machineconfigs: ['MachineConfig', 'MachineConfigs'], machineconfigpools: ['MachineConfigPool', 'MachineConfigPools'], fileintegrities: ['FileIntegrity', 'FileIntegrities'], fileintegritynodestatuses: ['FileIntegrityNodeStatus', 'FileIntegrityNodeStatuses'], securitycontextconstraints: ['SecurityContextConstraints', 'SecurityContextConstraints'],
 };
 export const resourceOf = (plural: string): ResourceInfo | undefined => (KINDS[plural] ? RESOURCES.find((r) => r.kind === KINDS[plural][0]) : undefined);
 const pluralOf = (kind: string) => Object.keys(KINDS).find((p) => KINDS[p][0] === kind);
@@ -67,14 +69,14 @@ export function navOf(ks: KubeState, id: Identity, ns: string | undefined): { se
   const topo = ns ? `/topology/ns/${ns}` : '/topology/all-namespaces';
   return [
     { section: 'Home', items: [...(admin ? [{ label: 'Overview', to: '/dashboards' }] : []), ...c('projects'), { label: 'Search', to: '/search' }, { label: 'Events', to: `${scope}/events` }] },
-    { section: 'Ecosystem', items: [{ label: 'Software Catalog', to: '/catalog' }, { label: 'Installed Operators', to: '/installed-operators' }] },
+    { section: 'Ecosystem', items: [{ label: 'Software Catalog', to: `/catalog${ns ? `/ns/${ns}` : '/all-namespaces'}` }, { label: 'Installed Operators', to: `/installed-operators${ns ? `/ns/${ns}` : '/all-namespaces'}` }] },
     { section: 'Workloads', items: [{ label: 'Topology', to: topo }, ...n('pods', 'deployments', 'statefulsets', 'secrets', 'configmaps', 'cronjobs', 'jobs', 'daemonsets', 'replicasets', 'horizontalpodautoscalers', 'poddisruptionbudgets')] },
     { section: 'Networking', items: n('services', 'routes', 'ingresses', 'networkpolicies') },
     { section: 'Storage', items: [...c('persistentvolumes'), ...n('persistentvolumeclaims'), ...c('storageclasses')] },
     { section: 'Builds', items: n('buildconfigs', 'builds', 'imagestreams') },
     { section: 'Pipelines', items: n('pipelines', 'pipelineruns', 'tasks', 'taskruns') },
     { section: 'Observe', items: [{ label: 'Metrics', to: '/monitoring/query-browser' }] },
-    ...(can(ks, id, 'list', infoOf('Node')) ? [{ section: 'Compute', items: c('nodes') }] : []),
+    ...(can(ks, id, 'list', infoOf('Node')) ? [{ section: 'Compute', items: c('nodes', 'machineconfigs', 'machineconfigpools') }] : []),
     { section: 'User Management', items: [...c('users', 'groups'), ...n('serviceaccounts', 'roles', 'rolebindings')] },
     { section: 'Administration', items: [...(can(ks, id, 'get', infoOf('ClusterVersion'), undefined, 'version') ? [{ label: 'Cluster Settings', to: '/settings/cluster' }] : []), ...c('namespaces'), ...n('resourcequotas', 'limitranges')] },
   ];
@@ -83,8 +85,6 @@ export function navOf(ks: KubeState, id: Identity, ns: string | undefined): { se
 /** Menu entries that exist in the console, but whose product isn't simulated: say so instead of drawing an empty page. */
 export const NOT_HERE: Record<string, string> = {
   '/search': 'Search across resource types is not simulated. Use the lists in the menu, or `oc get TYPE -l app=NAME`.',
-  '/catalog': 'The Software Catalog is not simulated yet. Import from Git or deploy a container image from the + menu instead.',
-  '/installed-operators': 'Operators are not simulated yet.',
   '/monitoring/query-browser': 'The console’s metrics are not simulated. The Prometheus and Grafana lessons cover queries; `oc adm top pods` shows usage here.',
   '/user-preferences': 'User preferences are not simulated.',
 };
@@ -137,6 +137,20 @@ const COLUMNS: Record<string, { head: string[]; row: (o: KObj, now: number, ks: 
   ConfigMap: { head: ['Size', 'Created'], row: (o, now) => [String(Object.keys(o.data ?? {}).length), age(o, now)] },
   User: { head: ['Full name', 'Identities'], row: (o) => [o.fullName || '-', (o.identities ?? []).join(', ')] },
   Group: { head: ['Users', 'Created'], row: (o, now) => [String((o.users ?? []).length), age(o, now)] },
+  Node: {
+    head: ['Status', 'Roles', 'Pods', 'Machine config', 'Version', 'Created'],
+    row: (o, now, ks) => {
+      const s = nodeState(o, ks);
+      return [s, Object.keys(o.metadata.labels ?? {}).filter((k) => k.startsWith('node-role.kubernetes.io/')).map((k) => k.split('/')[1]).sort().join(', '), String(listObjs(ks, 'Pod').filter((p) => p.spec.nodeName === o.metadata.name).length), o.metadata.annotations?.['machineconfiguration.openshift.io/state'] ?? '-', o.status.nodeInfo.kubeletVersion, age(o, now)];
+    },
+    tone: (o) => nodeState(o).tone,
+  },
+  MachineConfigPool: {
+    head: ['Configuration', 'Update status', 'Machines', 'Updated', 'Degraded'],
+    row: (o) => [o.status?.configuration?.name ?? '-', poolState(o), String(o.status?.machineCount ?? 0), String(o.status?.updatedMachineCount ?? 0), String(o.status?.degradedMachineCount ?? 0)],
+    tone: (o) => poolState(o).tone,
+  },
+  MachineConfig: { head: ['Generated by controller', 'Ignition version', 'Created'], row: (o, now) => [(o.metadata.annotations?.['machineconfiguration.openshift.io/generated-by-controller-version'] ?? '-').slice(0, 12), o.spec?.config?.ignition?.version ?? '-', age(o, now)] },
   RoleBinding: { head: ['Role ref', 'Subject kind', 'Subject name'], row: bindingRow },
   ClusterRoleBinding: { head: ['Role ref', 'Subject kind', 'Subject name'], row: bindingRow },
   ClusterOperator: { head: ['Status', 'Version', 'Message'], row: (o) => [operatorState(o), o.status?.versions?.[0]?.version ?? 'Unknown', (o.status?.conditions ?? []).find((c: J) => (c.type === 'Degraded' && c.status === 'True') || (c.type === 'Progressing' && c.status === 'True'))?.message ?? '-'] },
@@ -145,6 +159,20 @@ const COLUMNS: Record<string, { head: string[]; row: (o: KObj, now: number, ks: 
 function bindingRow(o: KObj): Cell[] {
   const s: J[] = o.subjects ?? [];
   return [{ text: o.roleRef.name, link: linkTo(o.roleRef.kind, o.metadata.namespace, o.roleRef.name) }, s.map((x) => x.kind).join(', '), s.map((x) => x.name).join(', ')];
+}
+
+/** A node as the console words it: its readiness, whether it takes pods, and what the Machine Config Operator does to it. */
+function nodeState(o: KObj, ks?: KubeState): { text: string; tone: Tone } {
+  const ready = (o.status.conditions ?? []).some((c: J) => c.type === 'Ready' && c.status === 'True');
+  const updating = !!ks?.openshift?.mco?.nodes[o.metadata.name];
+  return { text: [ready ? 'Ready' : 'Not Ready', ...(o.spec.unschedulable ? ['Scheduling disabled'] : []), ...(updating ? ['Updating'] : [])].join(', '), tone: updating ? 'warn' : !ready ? 'error' : o.spec.unschedulable ? 'warn' : 'ok' };
+}
+
+function poolState(o: KObj): { text: string; tone: Tone } {
+  const is = (t: string) => condition(o, t)?.status === 'True';
+  if (is('Degraded')) return { text: 'Degraded', tone: 'error' };
+  if (o.spec.paused) return { text: 'Paused', tone: is('Updated') ? 'ok' : 'error' };
+  return is('Updated') ? { text: 'Up to date', tone: 'ok' } : { text: 'Updating', tone: 'warn' };
 }
 
 function operatorState(o: KObj): { text: string; tone: Tone } {
@@ -165,7 +193,10 @@ function rowsOf(ks: KubeState, res: ResourceInfo, objs: KObj[], now: number): { 
 
 const denied = (title: string, details: string): J => ({ page: 'restricted', title, details });
 const notFound: J = { page: 'not-found', title: 'Page Not Found (404)' };
-const WATCHED = ['Pod', 'Deployment', 'StatefulSet', 'ReplicaSet', 'DaemonSet', 'Route'];
+const WATCHED = ['Pod', 'Deployment', 'StatefulSet', 'ReplicaSet', 'DaemonSet', 'Route', 'MachineConfigPool'];
+/** Pages about nodes that restart: more simulated time per look, or nobody would wait for the end. */
+const SLOW = ['MachineConfigPool', 'Node'];
+const nodesMoving = (ks: KubeState) => Object.values(ks.openshift?.mco?.nodes ?? {}).some((u) => !u.refused);
 /** Kinds with a form behind their Create button; the others open the YAML editor. */
 const FORMS: Record<string, string> = { Project: 'project', Route: 'route', RoleBinding: 'rolebinding' };
 
@@ -184,9 +215,10 @@ export function listPage(ks: KubeState, id: Identity, plural: string, ns: string
     return {
       page: 'list', title, plural, kind: res.kind, namespaced: !!res.namespaced, ...t,
       hidden: platform.length, showAll,
-      create: res.kind === 'Project' ? can(ks, id, 'create', { ...res, plural: 'projectrequests' }) : can(ks, id, 'create', res, ns) && !['ClusterOperator', 'Node', 'User', 'Build'].includes(res.kind),
+      create: res.kind === 'Project' ? can(ks, id, 'create', { ...res, plural: 'projectrequests' }) : can(ks, id, 'create', res, ns) && !['ClusterOperator', 'Node', 'User', 'Build', 'FileIntegrityNodeStatus'].includes(res.kind),
       form: FORMS[res.kind],
-      progressing: WATCHED.includes(res.kind) && t.rows.some((r) => r.tone === 'warn'),
+      progressing: SLOW.includes(res.kind) ? nodesMoving(ks) : WATCHED.includes(res.kind) && t.rows.some((r) => r.tone === 'warn'),
+      pace: SLOW.includes(res.kind) ? 15 : undefined,
     };
   } catch (e) {
     return denied(title, errorOf(e));
@@ -218,7 +250,7 @@ export function overviewPage(ks: KubeState, id: Identity, now: number): J {
     details: [['Cluster API address', id && ks.openshift ? `https://api.${ks.openshift.name}.${ks.openshift.base}:6443` : ''], ['Cluster ID', version?.spec.clusterID ?? ''], ['Infrastructure provider', 'None'], ['OpenShift version', version?.status?.desired?.version ?? OCP_VERSION], ['Update channel', version?.spec.channel ?? '']],
     status: [
       { label: 'Cluster', tone: bad.length ? 'warn' : 'ok', text: bad.length ? 'Degraded' : '' },
-      { label: 'Control Plane', tone: 'ok', text: '' },
+      { label: 'Control Plane', tone: 'ok', text: ks.openshift?.update ? `Updating to ${ks.openshift.update.to}` : '', link: ks.openshift?.update ? '/settings/cluster' : undefined },
       { label: 'Operators', tone: bad.length ? 'error' : 'ok', text: bad.length ? `${bad.length} ${bad.length === 1 ? 'operator' : 'operators'}: ${bad.map((o) => o.metadata.name).join(', ')}` : '', link: '/settings/cluster/clusteroperators' },
     ],
     alerts: [...(kubeadmin ? ['The kubeadmin user still exists. Remove it once another cluster administrator can log in.'] : [])],
@@ -241,7 +273,9 @@ export function clusterSettings(ks: KubeState, id: Identity, tab: string, now: n
   const v = getObj(ks, 'ClusterVersion', undefined, 'version')!;
   const base = { page: 'settings', title: 'Cluster Settings', tab };
   if (tab === 'clusteroperators') return { ...base, ...rowsOf(ks, infoOf('ClusterOperator'), listAs(ks, id, infoOf('ClusterOperator')), now) };
-  return { ...base, version: v.status.desired.version, channel: v.spec.channel, clusterID: v.spec.clusterID, conditions: v.status.conditions.map((c: J) => ({ type: c.type, status: c.status, message: c.message ?? '' })), history: v.status.history.map((h: J) => [h.version, h.state, h.startedTime, h.completionTime ?? '-']) };
+  if (tab === 'globalconfig') return { ...base, mayOAuth: can(ks, id, 'get', infoOf('OAuth'), undefined, 'cluster') };
+  const update = updateModel(ks, id, v);
+  return { ...base, update, progressing: update.moving, pace: 60, version: v.status.desired.version, channel: v.spec.channel, clusterID: v.spec.clusterID, conditions: v.status.conditions.map((c: J) => ({ type: c.type, status: c.status, message: c.message ?? '' })), history: v.status.history.map((h: J) => [h.version, h.state, h.startedTime, h.completionTime ?? '-']) };
 }
 
 // ------------------------------------------------------------------ topology
@@ -259,7 +293,7 @@ export function moving(ks: KubeState, ns: string): boolean {
   return (
     working(ks, ns) ||
     pods.some((p) => isTerminating(p) || podTone(p) === 'warn') ||
-    listObjs(ks, 'Deployment', ns).some((d) => !d.spec.paused && (d.status?.updatedReplicas ?? 0) !== (d.spec.replicas ?? 1) && !pods.some((p) => podTone(p) === 'error' && p.metadata.name.startsWith(`${d.metadata.name}-`)))
+    listObjs(ks, 'Deployment', ns).some((d) => !d.spec.paused && ((d.status?.updatedReplicas ?? 0) !== (d.spec.replicas ?? 1) || (d.status?.replicas ?? 0) > (d.status?.updatedReplicas ?? 0)) && !pods.some((p) => podTone(p) === 'error' && p.metadata.name.startsWith(`${d.metadata.name}-`)))
   );
 }
 
@@ -318,6 +352,8 @@ export const TABS: Record<string, string[]> = {
   Deployment: ['details', 'yaml', 'replicasets', 'pods', 'environment', 'events'],
   StatefulSet: ['details', 'yaml', 'pods', 'environment', 'events'],
   DaemonSet: ['details', 'yaml', 'pods', 'environment', 'events'],
+  MachineConfigPool: ['details', 'yaml', 'events'],
+  FileIntegrity: ['details', 'yaml', 'events'],
   ReplicaSet: ['details', 'yaml', 'pods', 'environment', 'events'],
   Job: ['details', 'yaml', 'pods', 'environment', 'events'],
   Service: ['details', 'yaml', 'pods'],
@@ -376,6 +412,8 @@ export function detailPage(ks: KubeState, id: Identity, plural: string, ns: stri
     page.data = Object.fromEntries(Object.entries(o.data ?? {}).map(([k, v]) => [k, decode(String(v))]));
     page.workloads = LOADS.flatMap((k) => (can(ks, id, 'patch', infoOf(k), ns) ? listObjs(ks, k, ns).map((w) => ({ kind: k, name: w.metadata.name, apiPath: apiPath(infoOf(k), ns, w.metadata.name) })) : []));
   }
+  if (o.kind === 'Node') page.unschedulable = !!o.spec.unschedulable;
+  if (o.kind === 'MachineConfigPool') page.poolPaused = !!o.spec.paused;
   if (o.kind === 'Group') page.users = o.users ?? [];
   if (o.kind === 'Role' || o.kind === 'ClusterRole') page.rules = (o.rules ?? []).map((r: J) => [(r.verbs ?? []).join(', '), (r.apiGroups ?? []).map((g: string) => g || '""').join(', '), (r.resources ?? r.nonResourceURLs ?? []).join(', '), (r.resourceNames ?? []).join(', ')]);
   if (o.kind === 'Route') {
@@ -403,6 +441,7 @@ export function detailPage(ks: KubeState, id: Identity, plural: string, ns: stri
   }
   const rows: Row[] = page.pods?.rows ?? [];
   page.progressing = WATCHED.includes(o.kind) && (isTerminating(o) || (o.kind === 'Pod' ? podTone(o) === 'warn' : o.kind === 'Route' ? routeStatus(o).tone === 'warn' : rows.some((r) => r.tone === 'warn') || (scalable && !o.spec.paused && (o.status?.readyReplicas ?? 0) !== (o.spec.replicas ?? 1) && rows.every((r) => r.tone !== 'error'))));
+  if (SLOW.includes(o.kind)) Object.assign(page, { progressing: nodesMoving(ks), pace: 15 });
   return page;
 }
 
@@ -414,6 +453,14 @@ function fieldsFor(ks: KubeState, o: KObj, now: number): [string, string][] {
       return [['Full name', o.fullName || '-'], ['Identities', (o.identities ?? []).join(', ') || '-'], ['Groups', listObjs(ks, 'Group').filter((g) => (g.users ?? []).includes(o.metadata.name)).map((g) => g.metadata.name).join(', ') || '-']];
     case 'Pod':
       return [...fieldsOf(o, now), ['Security context constraint', o.metadata.annotations?.['openshift.io/scc'] ?? '-']];
+    case 'MachineConfigPool':
+      return [['Update status', poolState(o).text], ['Current configuration', o.status?.configuration?.name ?? '-'], ['Target configuration', o.spec.configuration?.name ?? '-'], ['Total machines', String(o.status?.machineCount ?? 0)], ['Ready machines', String(o.status?.readyMachineCount ?? 0)], ['Updated machines', String(o.status?.updatedMachineCount ?? 0)], ['Unavailable machines', String(o.status?.unavailableMachineCount ?? 0)], ['Max unavailable machines', String(o.spec.maxUnavailable ?? 1)], ['Paused', o.spec.paused ? 'True' : 'False']];
+    case 'MachineConfig':
+      return [['Ignition version', o.spec?.config?.ignition?.version ?? '-'], ['Files', ((o.spec?.config?.storage?.files ?? []) as J[]).map((f) => f.path).join(', ') || '-'], ['Kernel arguments', (o.spec?.kernelArguments ?? []).join(' ') || '-'], ['OS image URL', o.spec?.osImageURL || '-']];
+    case 'FileIntegrity':
+      return [['Phase', o.status?.phase ?? 'Pending'], ['Seconds between checks', String(o.spec?.config?.gracePeriod ?? 900)], ['Node statuses', listObjs(ks, 'FileIntegrityNodeStatus', o.metadata.namespace).filter((s) => s.metadata.ownerReferences?.[0]?.name === o.metadata.name).map((s) => `${s.nodeName}: ${s.lastResult?.condition ?? 'Pending'}`).join(', ') || '-']];
+    case 'FileIntegrityNodeStatus':
+      return [['Node', o.nodeName], ['Last result', o.lastResult?.condition ?? '-'], ['Last check', o.lastResult?.lastProbeTime ?? '-'], ['Files added', String(o.lastResult?.filesAdded ?? 0)], ['Files changed', String(o.lastResult?.filesChanged ?? 0)], ['Files removed', String(o.lastResult?.filesRemoved ?? 0)], ['Result log (ConfigMap)', o.lastResult?.resultConfigMapName ?? '-']];
     case 'PersistentVolumeClaim':
       return [['Status', o.status?.phase ?? ''], ['Requested capacity', o.spec.resources?.requests?.storage ?? ''], ['Capacity', o.status?.capacity?.storage ?? '-'], ['Access modes', (o.spec.accessModes ?? []).join(', ')], ['StorageClass', o.spec.storageClassName ?? '-']];
   }

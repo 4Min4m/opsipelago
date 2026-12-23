@@ -5,11 +5,13 @@ import { Detail } from './Detail';
 import { Add, BindingForm, DeployImage, ImportYaml, RouteFormPage } from './Forms';
 import { ImportGit } from './ImportGit';
 import './openshift.css';
-import { EventsPage, List, Overview, Settings, Simple } from './Pages';
+import { EventsPage, List, Overview, Simple } from './Pages';
+import { HtpasswdForm, OAuth, Settings } from './ClusterSettings';
+import { Catalog, InstalledOperators, Operator, Subscribe } from './Operators';
 import { SignIn } from './SignIn';
 import { Topology } from './Topology';
 
-const LIVE_LIMIT = 30; // polls (2 s of simulated time each) before live updates pause
+const LIVE_LIMIT = 30; // polls (2 s of simulated time each, more where nodes restart) before live updates pause
 
 /** The OpenShift web console and its sign-in pages, drawn from the page models their servers send. */
 export default function OpenShiftConsole({ page, url, navigate, api }: AppPageProps) {
@@ -26,15 +28,20 @@ export default function OpenShiftConsole({ page, url, navigate, api }: AppPagePr
   };
   const ctx: Ctx = { p, url, navigate, api, notify };
 
+  // An upgrade takes about an hour: a page that sets its own pace may be watched to the end.
+  const limit = p.pace ? 3 * LIVE_LIMIT : LIVE_LIMIT;
   // The console watches what it shows; here simulated time moves on (2 s per poll) while something is on its way.
+  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     polls.current = 0;
+    // A new page begins at its top, also after a click far down in the long menu.
+    for (let e = root.current?.parentElement; e && e !== document.body; e = e.parentElement) if (e.scrollTop) e.scrollTop = 0;
   }, [p.path]);
   useEffect(() => {
-    if (!p.progressing || !live || polls.current >= LIVE_LIMIT) return;
+    if (!p.progressing || !live || polls.current >= limit) return;
     const t = setTimeout(() => {
       polls.current += 1;
-      api('GET', '/api/console/version', undefined, { wait: 2 });
+      api('GET', '/api/console/version', undefined, { wait: p.pace ?? 2 });
       navigate(url);
     }, 1200);
     return () => clearTimeout(t);
@@ -60,11 +67,11 @@ export default function OpenShiftConsole({ page, url, navigate, api }: AppPagePr
     navigate(to);
   };
   const scope = p.project ? `/ns/${p.project}` : '/all-namespaces';
-  const paused = p.progressing && (!live || polls.current >= LIVE_LIMIT);
+  const paused = p.progressing && (!live || polls.current >= limit);
   // The address without the object's own part: `/k8s/ns/shop/pods/web-1` belongs to the menu entry `…/pods`.
   const active = (to: string) => p.path === to || (to !== '/' && p.path.startsWith(`${to}/`)) || (to.startsWith('/topology') && p.path.startsWith('/topology'));
   return (
-    <div className="ocp">
+    <div className="ocp" ref={root}>
       <header className="ocp-top">
         <button type="button" className="ocp-icon ocp-nav-btn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
           ☰
@@ -160,6 +167,18 @@ function Body({ ctx, onCreateProject }: { ctx: Ctx; onCreateProject: () => void 
       return <EventsPage ctx={ctx} />;
     case 'settings':
       return <Settings ctx={ctx} />;
+    case 'oauth':
+      return <OAuth ctx={ctx} />;
+    case 'idp-form':
+      return <HtpasswdForm ctx={ctx} />;
+    case 'catalog':
+      return <Catalog ctx={ctx} />;
+    case 'subscribe':
+      return <Subscribe key={ctx.url} ctx={ctx} />;
+    case 'operators':
+      return <InstalledOperators ctx={ctx} />;
+    case 'operator':
+      return <Operator key={p.path} ctx={ctx} />;
     case 'topology':
       return <Topology key={p.path} ctx={ctx} onCreateProject={onCreateProject} />;
     case 'add':

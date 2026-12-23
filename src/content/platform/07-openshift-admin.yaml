@@ -1,0 +1,581 @@
+id: ocp-admin
+title: "OpenShift: users, operators, nodes and upgrades"
+branch: ocp-admin
+prerequisites: [ocp-scc]
+reading:
+  - title: OKD — configuring an htpasswd identity provider
+    url: https://docs.okd.io/4.22/authentication/identity_providers/configuring-htpasswd-identity-provider.html
+  - title: OKD — adding Operators to a cluster
+    url: https://docs.okd.io/4.22/operators/admin/olm-adding-operators-to-cluster.html
+  - title: OKD — machine configuration overview
+    url: https://docs.okd.io/4.22/machine_configuration/index.html
+  - title: OKD — updating a cluster using the CLI
+    url: https://docs.okd.io/4.22/updating/updating_a_cluster/updating-cluster-cli.html
+theory: |
+  The other OpenShift lessons are about apps. This one is about the cluster itself, and about the person who looks after
+  it.
+
+  **One idea explains almost everything:** OpenShift is run by **operators**. An operator is a program in a pod. It
+  reads what you *want* from an object, compares it with what *is*, and works until both agree. You rarely repair a
+  part by hand. You change the object, and its operator does the rest.
+
+  | You want | You change | Who does the work |
+  |---|---|---|
+  | people to log in | `OAuth` and a Secret | the authentication operator |
+  | an extra product | a `Subscription` | OLM, the operator that installs operators |
+  | a file on every node | a `MachineConfig` | the Machine Config Operator |
+  | a newer OpenShift | the `ClusterVersion` | the Cluster Version Operator |
+
+  **Two kinds of operators.** *Cluster operators* are parts of OpenShift: `oc get clusteroperators` lists them, and they
+  move together with the cluster's version. *Optional operators* come from a catalogue, have their own versions, and you
+  decide when they move.
+
+  **Nodes are not pets.** They run CoreOS and belong to a **pool**: `master` or `worker`. Everybody in a pool has the
+  same configuration. A file you edit on one node over SSH isn't a change, it's a difference, and the pool will report
+  it as *Degraded*.
+
+  **Read in this order when the cluster is unwell:**
+
+  1. `oc get clusterversion`: which version, and is something going on?
+  2. `oc get clusteroperators`: who isn't *Available*, or is *Degraded*?
+  3. `oc get machineconfigpools`: are all nodes up to date?
+  4. `oc get nodes`: who is `NotReady` or `SchedulingDisabled`?
+learn:
+  concept: |
+    **Logging in.** OpenShift asks an *identity provider* who you are. The simplest is a file with names and password
+    hashes, made with `htpasswd`, and kept in a Secret in `openshift-config`. The user object appears at the **first
+    login**, not when you write the file. For the same reason, taking somebody out needs three steps: the line in the
+    file, the `User`, and the `Identity`.
+
+    **Groups instead of names.** Give roles to a group. When a colleague joins or leaves, you change one list.
+
+    **Installing an operator** takes three objects. A *Namespace*, an *OperatorGroup* (which namespaces it watches) and a
+    *Subscription* (which package, which **channel**, automatic or manual updates). OLM answers with an *InstallPlan*,
+    and with a *ClusterServiceVersion*, the CSV. When the CSV says `Succeeded`, the operator runs.
+
+    **Changing nodes.** A `MachineConfig` carries a label with the role it is for. The Machine Config Operator merges all
+    of them into one *rendered* config per pool. Then it takes the nodes **one at a time**: close it for new pods, move
+    the pods away, write the files, restart, open it again.
+
+    **What can stop it:** the step "move the pods away" respects every **PodDisruptionBudget**. A budget that allows no
+    pod to go holds the node, and with it the whole pool.
+
+    **Upgrading** goes in the same order each time. First the control plane's operators, then the nodes. A **channel**
+    such as `stable-4.22` decides which versions you are offered. An operator that doesn't know the next version may
+    veto the step to it: the cluster is then not *Upgradeable*.
+  example:
+    intro: |
+      Looking around on a healthy cluster as its administrator: the version, the pools, and a group with a role.
+    initialState:
+      openshift: { login: admin }
+      setup:
+        - oc new-project demo
+    steps:
+      - cmd: oc get clusterversion
+        output: |-
+          NAME      VERSION   AVAILABLE   PROGRESSING   SINCE   STATUS
+          version   4.22.3    True        False         9d      Cluster version is 4.22.3
+      - cmd: oc get clusteroperators | head -5
+        output: |-
+          NAME                                       VERSION   AVAILABLE   PROGRESSING   DEGRADED   SINCE   MESSAGE
+          authentication                             4.22.3    True        False         False      9d
+          baremetal                                  4.22.3    True        False         False      9d
+          cloud-controller-manager                   4.22.3    True        False         False      9d
+          cloud-credential                           4.22.3    True        False         False      9d
+        note: True, False, False is the healthy row.
+      - cmd: oc get machineconfigpools -o custom-columns=NAME:.metadata.name,MACHINES:.status.machineCount,UPDATED:.status.updatedMachineCount
+        output: |-
+          NAME     MACHINES   UPDATED
+          master   3          3
+          worker   2          2
+      - cmd: oc adm upgrade
+        output: |-
+          Cluster version is 4.22.3
+
+          Upstream is unset, so the cluster will use an appropriate default.
+          Channel: stable-4.22 (available channels: candidate-4.22, eus-4.22, fast-4.22, stable-4.22)
+
+          Recommended updates:
+
+            VERSION     IMAGE
+            4.22.6      quay.io/openshift-release-dev/ocp-release@sha256:eb4869bdf7ee4fee8b5d0a0011eb65dfdc0bd485ee4349a88c26e4f08f02aa0f
+            4.22.4      quay.io/openshift-release-dev/ocp-release@sha256:5c79372a4cf54aae824c49bf443e6f37588db8425c644c4e86ce3d408194c985
+
+          Additional updates which are not recommended for your cluster configuration are available, to view those re-run the command with --include-not-recommended.
+        note: The channel, and which versions it offers from here.
+      - cmd: oc adm groups new readers developer
+        output: |-
+          group.user.openshift.io/readers created
+      - cmd: oc policy add-role-to-group view readers -n demo
+        output: |-
+          clusterrole.rbac.authorization.k8s.io/view added: "readers"
+      - cmd: oc auth can-i list pods -n demo --as=developer --as-group=readers
+        output: |-
+          yes
+      - cmd: oc get packagemanifests -n openshift-marketplace
+        output: |-
+          NAME                              CATALOG             AGE
+          file-integrity-operator           Red Hat Operators   10d
+          openshift-cert-manager-operator   Red Hat Operators   10d
+          openshift-pipelines-operator-rh   Red Hat Operators   10d
+        note: What the catalogue offers. A real one has hundreds of entries.
+      - cmd: oc debug node/worker-0 -- chroot /host cat /etc/redhat-release
+        output: |-
+          Temporary namespace openshift-debug-895kh is created for debugging node...
+          Starting pod/worker-0-debug-wvj25, command was: chroot /host cat /etc/redhat-release
+          To use host binaries, run `chroot /host`. Instead, if you need to access host namespaces, run `nsenter -a -t 1`.
+          Red Hat Enterprise Linux release 9.6 (Plow)
+
+          Removing debug pod ...
+          Temporary namespace openshift-debug-895kh was removed.
+        note: A look at a node without SSH. The debug pod goes away by itself.
+  cheatsheet:
+    - cmd: oc extract secret/NAME -n openshift-config --to=-
+      does: read the password file out of its Secret
+    - cmd: oc set data secret/NAME --from-file=htpasswd=FILE -n openshift-config
+      does: put the changed file back
+    - cmd: oc adm groups new GROUP USER1 USER2
+      does: a group with members
+    - cmd: oc policy add-role-to-group edit GROUP -n PROJECT
+      does: a role in one project for the whole group
+    - cmd: oc get subscriptions,installplans,csv -n NAMESPACE
+      does: how far an operator's installation is
+    - cmd: oc get machineconfigpools
+      does: are the nodes of each pool up to date
+    - cmd: "oc patch machineconfigpool/worker --type merge -p '{\"spec\":{\"paused\":false}}'"
+      does: let a paused pool go on
+    - cmd: oc adm upgrade channel stable-4.22
+      does: choose where the updates come from
+    - cmd: oc adm upgrade --to=VERSION
+      does: start the upgrade
+    - cmd: oc adm upgrade status
+      does: how far it is, and what holds it
+  mistakes:
+    - mistake: Writing a new htpasswd file with only the new user in it.
+      fix: The Secret holds the whole file. Extract it first, add the line, and put the complete file back.
+    - mistake: Editing a file on a node by hand to make it work "for now".
+      fix: The pool notices the difference and stops with Degraded. Write a MachineConfig.
+    - mistake: Creating a MachineConfig without the role label.
+      fix: No pool picks it up, and nothing happens. Set `machineconfiguration.openshift.io/role`.
+    - mistake: Calling the upgrade finished when the version shows the new number.
+      fix: That is the control plane. Wait until every machine config pool says UPDATED True as well.
+    - mistake: Pausing the worker pool before an upgrade and forgetting it.
+      fix: The nodes stay on the old version, and other changes wait too. Resume it, and check the pool.
+missions:
+  - id: ocpa-new-colleague
+    title: One joins, one leaves
+    type: guided
+    prompt: |
+      You are the cluster administrator. **Nadia** starts today in the web team. **Omar** left last week, and Omar's
+      login still works.
+
+      People log in with a password file. It is in the Secret `htpasswd-secret` in the project `openshift-config`.
+
+      - Nadia can log in as `nadia` with the password `welcome-2026`.
+      - Omar can't log in any more, and the user `omar` and its identity are gone.
+      - The group `web-team` has the members `nadia` and `developer`.
+      - The **group** has the role `edit` in the project `webshop`.
+
+      The others must still be able to log in.
+    initialState:
+      openshift:
+        login: admin
+        users:
+          - { name: admin, password: redhatocp, clusterAdmin: true }
+          - { name: developer, password: developer }
+          - { name: omar, password: summer-2024 }
+      setup:
+        - oc new-project webshop
+        - oc login -u omar -p summer-2024
+        - oc login -u admin -p redhatocp
+    hints:
+      - text: "`oc extract secret/htpasswd-secret -n openshift-config --to=.` writes the file `htpasswd` into the current directory."
+        cost: 5
+      - text: "`htpasswd -Bb htpasswd nadia welcome-2026` adds a line, `htpasswd -D htpasswd omar` takes one out. Then `oc set data secret/htpasswd-secret --from-file=htpasswd -n openshift-config`."
+        cost: 10
+      - text: "Omar logged in before, so the cluster also has a `user` and an `identity` named `htpasswd_provider:omar`. The group: `oc adm groups new web-team nadia developer`, then `oc policy add-role-to-group edit web-team -n webshop`."
+        cost: 10
+    validator:
+      checks:
+        - { type: openshiftUser, user: nadia, password: welcome-2026 }
+        - { type: openshiftUser, user: omar, password: summer-2024, exists: false }
+        - { type: kubeResource, kind: User, name: omar, exists: false }
+        - { type: kubeResource, kind: Identity, name: "htpasswd_provider:omar", exists: false }
+        - { type: kubeResource, kind: Group, name: web-team, path: users, regex: '^(?=.*"nadia")(?=.*"developer")' }
+        - { type: kubeCanI, as: nadia, verb: update, resource: deployments, namespace: webshop, allowed: true }
+        - { type: kubeCanI, as: the-next-colleague, groups: [web-team], verb: update, resource: deployments, namespace: webshop, allowed: true }
+      guards:
+        - { type: openshiftUser, user: admin, password: redhatocp }
+        - { type: openshiftUser, user: developer, password: developer }
+    xp: 60
+    par: 12
+    solution:
+      - oc extract secret/htpasswd-secret -n openshift-config --to=.
+      - htpasswd -Bb htpasswd nadia welcome-2026 2>/dev/null
+      - htpasswd -D htpasswd omar 2>/dev/null
+      - oc set data secret/htpasswd-secret --from-file=htpasswd -n openshift-config
+      - oc delete user omar
+      - oc delete identity htpasswd_provider:omar
+      - oc adm groups new web-team nadia developer
+      - oc policy add-role-to-group edit web-team -n webshop
+      - sleep 60
+    explain: |
+      The authentication operator sees the changed Secret and restarts the login pods with it, one after the other. That
+      takes about a minute, so a new user who is refused at once should simply try again.
+
+      Deleting only the `User` would have been a trap: with a valid line in the file, Omar's next login would create it
+      again. And with only the line gone, the objects would stay behind, together with every role given to Omar by name.
+
+  - id: ocpa-watch-the-nodes
+    title: An operator that watches files
+    type: guided
+    prompt: |
+      The security team asks: *would we notice if somebody changed a system file on a node?* The **File Integrity
+      Operator** can answer that. It's in the catalogue as `file-integrity-operator`.
+
+      1. Install it in the namespace `openshift-file-integrity`, from the channel `stable`. The file `~/operator.yaml`
+         has the namespace and the subscription. **One of the three objects is missing.**
+      2. When it runs, apply `~/integrity.yaml`. It checks the workers every 60 seconds.
+      3. Test it: when the first check of `worker-1` says `Succeeded`, add the line `10.0.0.66 updates.example.com` to
+         `/etc/hosts` **on worker-1**.
+      4. Wait until the operator reports the node, and write the name of the changed node to `~/changed.txt`.
+
+      You can also install operators in the web console: 🌐 Browser → OpenShift → Ecosystem → Software Catalog.
+    initialState:
+      openshift: { login: admin }
+      files:
+        /home/student/operator.yaml: |
+          apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: openshift-file-integrity
+          ---
+          apiVersion: operators.coreos.com/v1alpha1
+          kind: Subscription
+          metadata:
+            name: file-integrity-operator
+            namespace: openshift-file-integrity
+          spec:
+            channel: stable
+            installPlanApproval: Automatic
+            name: file-integrity-operator
+            source: redhat-operators
+            sourceNamespace: openshift-marketplace
+        /home/student/integrity.yaml: |
+          apiVersion: fileintegrity.openshift.io/v1alpha1
+          kind: FileIntegrity
+          metadata:
+            name: workers
+            namespace: openshift-file-integrity
+          spec:
+            nodeSelector:
+              node-role.kubernetes.io/worker: ""
+            config:
+              gracePeriod: 60
+    hints:
+      - text: "`oc get subscription,csv -n openshift-file-integrity` shows a subscription and no CSV. OLM needs an **OperatorGroup** in the same namespace, with `spec.targetNamespaces` set to that namespace."
+        cost: 5
+      - text: "`apiVersion: operators.coreos.com/v1`, `kind: OperatorGroup`. When it exists, `oc get csv -n openshift-file-integrity` reaches `Succeeded` in about a minute."
+        cost: 10
+      - text: "A file on a node: `oc debug node/worker-1 -- chroot /host sh -c 'echo \"10.0.0.66 updates.example.com\" >> /etc/hosts'`. The results: `oc get fileintegritynodestatuses -n openshift-file-integrity`."
+        cost: 10
+    validator:
+      checks:
+        - { type: operatorInstalled, name: file-integrity-operator, namespace: openshift-file-integrity }
+        - { type: nodeFile, node: worker-1, path: /etc/hosts, contains: "10.0.0.66 updates.example.com" }
+        - { type: kubeResource, kind: FileIntegrityNodeStatus, name: workers-worker-1, namespace: openshift-file-integrity, path: lastResult.condition, equals: Failed }
+        - { type: fileContains, path: /home/student/changed.txt, text: worker-1 }
+      guards:
+        - { type: nodeFile, node: worker-0, path: /etc/hosts, contains: "localhost" }
+    xp: 70
+    par: 14
+    solution:
+      - oc apply -f operator.yaml
+      - |
+        cat <<'EOF' | oc apply -f -
+        apiVersion: operators.coreos.com/v1
+        kind: OperatorGroup
+        metadata:
+          name: file-integrity
+          namespace: openshift-file-integrity
+        spec:
+          targetNamespaces: [openshift-file-integrity]
+        EOF
+      - sleep 120
+      - oc get csv -n openshift-file-integrity
+      - oc apply -f integrity.yaml
+      - sleep 180
+      - oc get fileintegritynodestatuses -n openshift-file-integrity
+      - oc debug node/worker-1 -- chroot /host sh -c 'echo "10.0.0.66 updates.example.com" >> /etc/hosts' 2>/dev/null
+      - sleep 120
+      - oc get fileintegritynodestatuses -n openshift-file-integrity
+      - echo worker-1 > ~/changed.txt
+    explain: |
+      Without an operator group OLM doesn't know which namespaces the operator may watch, so it waits.
+      Nothing on the subscription tells you. The web console makes the group for you, which is why this gap appears when people move from clicking
+      to files.
+
+      The order in the test mattered. The first check writes down what the files look like **now**. A change made before
+      it would have become part of the normal state.
+
+      `/etc/hosts` isn't managed by a MachineConfig here, so the pool didn't complain. That is what this operator adds:
+      it also watches the files nobody declared.
+
+  - id: ocpa-time-server
+    title: The right time on every worker
+    type: free
+    prompt: |
+      From today all **worker** nodes must take their time from `ntp.corp.example.com`. The file `~/99-worker-chrony.yaml`
+      is ready, says the colleague who wrote it. It was applied, and nothing happened.
+
+      Bring the setting to both workers, the way OpenShift wants it: not by hand on the nodes.
+
+      - `/etc/chrony.conf` on both workers names `ntp.corp.example.com`.
+      - The pool `worker` is up to date, and not paused.
+      - The shop in the project `shop` keeps running with 2 pods and still has its PodDisruptionBudget. **At least one**
+        pod must always be there.
+    initialState:
+      openshift: { login: admin }
+      files:
+        /home/student/99-worker-chrony.yaml: |
+          apiVersion: machineconfiguration.openshift.io/v1
+          kind: MachineConfig
+          metadata:
+            name: 99-worker-chrony
+          spec:
+            config:
+              ignition:
+                version: 3.4.0
+              storage:
+                files:
+                  - path: /etc/chrony.conf
+                    mode: 0644
+                    overwrite: true
+                    contents:
+                      source: data:,server%20ntp.corp.example.com%20iburst%0Adriftfile%20%2Fvar%2Flib%2Fchrony%2Fdrift%0Amakestep%201.0%203%0Artcsync%0A
+      setup:
+        - oc new-project shop
+        - oc create deployment shop --image=quay.io/redhattraining/hello-world-nginx:v1.0 --replicas=2
+        - oc create poddisruptionbudget shop --selector=app=shop --min-available=2
+        - oc apply -f /home/student/99-worker-chrony.yaml
+        - sleep 60
+    hints: []
+    validator:
+      checks:
+        - { type: nodeFile, pool: worker, path: /etc/chrony.conf, contains: ntp.corp.example.com }
+        - { type: machineConfigPool, name: worker, updated: true, paused: false }
+        - { type: kubeResource, kind: PodDisruptionBudget, name: shop, namespace: shop, path: spec.minAvailable, regex: '^(1|50%)$' }
+        - { type: kubePods, selector: app=shop, namespace: shop, ready: 2, allReady: true }
+      guards:
+        - { type: machineConfigPool, name: master, updated: true }
+        - { type: kubeResource, kind: PodDisruptionBudget, name: shop, namespace: shop }
+        - { type: kubePods, selector: app=shop, namespace: shop, ready: 1 }
+    xp: 90
+    par: 12
+    solution:
+      - oc get machineconfigpools
+      - oc label machineconfig 99-worker-chrony machineconfiguration.openshift.io/role=worker
+      - sleep 120
+      - oc get machineconfigpools
+      - oc get poddisruptionbudgets -n shop
+      - "oc patch poddisruptionbudget shop -n shop --type merge -p '{\"spec\":{\"minAvailable\":1}}'"
+      - oc wait machineconfigpool/worker --for=condition=Updated --timeout=20m
+      - oc get nodes
+    explain: |
+      Two separate causes, one after the other. Without the label `machineconfiguration.openshift.io/role` a MachineConfig
+      belongs to no pool. That isn't an error, so nobody says anything.
+
+      After that, the first worker stayed at `SchedulingDisabled`. The budget asked for 2 of 2 pods at any moment, so not
+      one of them could be moved. Such a budget doesn't protect the shop. It only blocks every maintenance.
+
+      The pool then went on by itself, one node at a time, with a restart each. In a real cluster, plan for that: ten
+      workers are ten restarts.
+
+  - id: ocpa-next-minor
+    title: To 4.22, if the cluster lets you
+    type: free
+    prompt: |
+      The cluster runs **4.21.14**. It should run **4.22**, all nodes included. A colleague tried and wrote: *"It doesn't
+      even offer 4.22, and there's a warning about some operator."*
+
+      - The cluster runs a 4.22 release completely, and so do all of its nodes.
+      - The file integrity operator is still installed and runs.
+
+      Don't use `--force`. An upgrade takes about an hour of simulated time. `sleep 600` makes ten minutes pass, and
+      `oc adm upgrade status` shows how far it is. The web console has all of this too: Administration → Cluster
+      Settings.
+    initialState:
+      openshift:
+        login: admin
+        version: 4.21.14
+        channel: stable-4.21
+        operators:
+          - { package: file-integrity-operator, version: 1.3.6, approval: Manual }
+    hints: []
+    validator:
+      checks:
+        - { type: clusterVersion, version: "4.22", nodes: true }
+        - { type: operatorInstalled, name: file-integrity-operator }
+      guards:
+        - { type: kubeResource, kind: Subscription, name: file-integrity-operator, namespace: openshift-file-integrity }
+    xp: 90
+    par: 16
+    solution:
+      - oc adm upgrade
+      - oc get installplan -n openshift-file-integrity
+      - |
+        oc patch installplan $(oc get installplan -n openshift-file-integrity -o jsonpath='{.items[?(@.spec.approved==false)].metadata.name}') -n openshift-file-integrity --type merge -p '{"spec":{"approved":true}}'
+      - oc adm upgrade channel stable-4.22
+      - sleep 180
+      - oc get csv -n openshift-file-integrity
+      - oc adm upgrade
+      - oc adm upgrade --to-latest
+      - sleep 2400
+      - oc adm upgrade status
+      - sleep 1800
+      - oc get machineconfigpools
+      - oc get clusterversion
+    explain: |
+      Three gates stood before this upgrade, and each one is useful.
+
+      The **channel** offers only the versions it holds: `stable-4.21` never shows 4.22. The installed version **1.3.6** of
+      the operator says it supports OpenShift up to 4.21, so the cluster isn't *Upgradeable* to the next minor version. And
+      the operator's own update waited in an **InstallPlan**, because somebody had chosen manual approval.
+
+      Manual approval is a promise to look regularly. If nobody does, the first to notice is the person who wants to
+      upgrade the cluster.
+
+      `oc get clusterversion` showed the new number while workers were still restarting. The upgrade was done when both
+      pools were `UPDATED True`.
+
+  - id: ocpa-quiz
+    title: "Knowledge check: running an OpenShift cluster"
+    type: quiz
+    prompt: "Five questions about users, operators, nodes and upgrades."
+    questions:
+      - kind: single
+        prompt: "You added a line for Priya to the htpasswd file and put it back into the Secret. `oc get users` doesn't show her. What is wrong?"
+        options:
+          - "The Secret must be in the project `openshift-authentication`."
+          - "Nothing. The user object is made at the first login."
+          - "You also need `oc create user priya`."
+          - "Users of a file never appear in that list."
+        answer: 1
+        explain: "The identity provider only answers whether a name and a password fit. OpenShift creates `User` and `Identity` when somebody logs in with them for the first time."
+      - kind: single
+        prompt: "A subscription exists for ten minutes, and there is no ClusterServiceVersion and no InstallPlan. What do you look for first?"
+        options:
+          - "An OperatorGroup in the same namespace."
+          - "A worker node with more memory."
+          - "A MachineConfig for the operator."
+          - "The ClusterVersion's channel."
+        answer: 0
+        explain: "Without exactly one operator group in the namespace, OLM doesn't start. With manual approval you would see an InstallPlan that waits."
+      - kind: single
+        prompt: "The pool `worker` is `Degraded` after somebody edited `/etc/chrony.conf` on one worker over SSH. Why?"
+        options:
+          - "The time on the node is wrong now."
+          - "SSH to a node is forbidden and locks the node."
+          - "The file on the node no longer matches the pool's rendered MachineConfig."
+          - "The node must restart after each change of a file."
+        answer: 2
+        explain: "A file that a MachineConfig declares must be exactly as declared. The Machine Config Operator doesn't guess who is right. It stops and reports the difference."
+      - kind: single
+        prompt: "During a node update one worker has been `Ready,SchedulingDisabled` for an hour. What is the most likely reason?"
+        options:
+          - "Its restart takes that long."
+          - "The control plane has too few nodes."
+          - "The image registry is full."
+          - "A PodDisruptionBudget doesn't let one of its pods go."
+        answer: 3
+        explain: "The node is still Ready, so it hasn't restarted yet. It's being drained. A budget with no room (`ALLOWED DISRUPTIONS 0`) holds the drain until somebody changes it or adds pods."
+      - kind: single
+        prompt: "`oc get clusterversion` says 4.22.3, Available True, Progressing False. The pool `worker` says UPDATED False and is paused. What does that mean?"
+        options:
+          - "The upgrade is complete."
+          - "The control plane is new, and the workers still run the old release."
+          - "The upgrade was rolled back."
+          - "The workers are updated, but not counted yet."
+        answer: 1
+        explain: "A paused pool gets nothing: no new release, and no other node change either. This is allowed for a while, to choose the moment of the restarts, but not as a permanent state."
+    xp: 30
+    par: 5
+    explain: |
+      OpenShift changes itself through operators. Your work is to say what you want, to read the conditions, and to know
+      what may hold a step: a missing group, an approval, a budget, a pause.
+
+  - id: boss-ocpa-stopped-upgrade
+    title: "Boss: the upgrade that stopped"
+    type: boss
+    prompt: |
+      Monday, 08:40. The weekend team upgraded the cluster to **4.22.3**, and the handover note says: *"Upgrade done! 🎉
+      Version is green. One worker was a bit strange, we closed it so nobody gets hurt."*
+
+      Now three teams complain. The new pods of the `reports` project stay *Pending*. And the security team's scan still
+      finds the **old** release on the workers.
+
+      Finish what was started:
+
+      - Every node of the cluster runs 4.22.3, and no pool is paused.
+      - Every node takes pods again.
+      - All pods of `reports` are running.
+      - `payments` never has fewer than **one** pod, still has 2 pods and its PodDisruptionBudget.
+      - `~/handover.txt` names the thing that had stopped the workers' upgrade on purpose: the `kind/name` of the object
+        (for example `node/worker-7`).
+    initialState:
+      openshift:
+        login: admin
+        version: 4.21.14
+        updatedTo: 4.22.3
+        paused: [worker]
+      setup:
+        - oc new-project payments
+        - oc create deployment payments --image=quay.io/redhattraining/hello-world-nginx:v1.0 --replicas=2
+        - oc create poddisruptionbudget payments --selector=app=payments --min-available=2
+        - sleep 40
+        - oc adm cordon worker-1
+        - oc new-project reports
+        - oc create deployment reports --image=quay.io/redhattraining/hello-world-nginx:v1.0 --replicas=0
+        - oc set resources deployment/reports --requests=cpu=1800m
+        - oc scale deployment/reports --replicas=2
+        - sleep 60
+        - oc project default
+    hints: []
+    validator:
+      checks:
+        - { type: clusterVersion, version: 4.22.3, nodes: true }
+        - { type: machineConfigPool, name: worker, updated: true, paused: false }
+        - { type: kubeResource, kind: Node, name: worker-0, path: spec.unschedulable, equals: "" }
+        - { type: kubeResource, kind: Node, name: worker-1, path: spec.unschedulable, equals: "" }
+        - { type: kubePods, selector: app=reports, namespace: reports, ready: 2, allReady: true }
+        - { type: kubePods, selector: app=payments, namespace: payments, ready: 2, allReady: true }
+        - { type: kubeResource, kind: PodDisruptionBudget, name: payments, namespace: payments, path: spec.minAvailable, regex: '^(1|50%)$' }
+        - { type: fileContains, path: /home/student/handover.txt, regex: '(machineconfigpool|mcp)(\.machineconfiguration\.openshift\.io)?s?/worker\b' }
+      guards:
+        - { type: kubeResource, kind: PodDisruptionBudget, name: payments, namespace: payments }
+        - { type: kubePods, selector: app=payments, namespace: payments, ready: 1 }
+    xp: 150
+    par: 16
+    solution:
+      - oc get clusterversion
+      - oc get machineconfigpools
+      - oc get nodes
+      - oc get pods -n reports
+      - echo machineconfigpool/worker > ~/handover.txt
+      - oc adm uncordon worker-1
+      - oc get poddisruptionbudgets -n payments
+      - "oc patch poddisruptionbudget payments -n payments --type merge -p '{\"spec\":{\"minAvailable\":1}}'"
+      - "oc patch machineconfigpool worker --type merge -p '{\"spec\":{\"paused\":false}}'"
+      - oc wait machineconfigpool/worker --for=condition=Updated --timeout=40m
+      - sleep 60
+      - oc get nodes
+      - oc get pods -n reports
+    explain: |
+      The version was green because it only speaks for the **control plane**. The pool `worker` was paused, so its nodes
+      had never started. The team saw no error, because a paused pool isn't one.
+
+      Three things were wrong at once, and only one of them was the cause. The pause had stopped the upgrade. The closed
+      node `worker-1` made the pods of `reports` wait. And the budget of `payments` hadn't done any harm yet: it would have
+      stopped the first drain after you resumed the pool.
+
+      For the next handover, one more line is enough: `oc get clusterversion,machineconfigpools,nodes`.

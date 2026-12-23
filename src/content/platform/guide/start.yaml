@@ -70,6 +70,8 @@ paths:
         note: The same platform in the browser, where many teams spend their day — Topology, forms, and a login for your terminal.
       - lesson: ocp-builds
         note: From a Git address to a running app, inside the cluster — builds, image tags as releases, and Tekton pipelines with a real gate.
+      - lesson: ocp-admin
+        note: The other side of the counter — users and groups, operators from the catalogue, node changes, and an upgrade that gets stuck.
       - capstone: kube-platform
       - exam: cka
       - lesson: ci-github-actions

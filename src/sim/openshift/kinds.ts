@@ -7,7 +7,7 @@ import { backendsOf } from './router';
 import { DESCRIPTION, DISPLAY, NODE_SELECTOR } from './projects';
 import { tabbed } from './tabwriter';
 
-export const kind = (k: string, plural: string, group: string, namespaced: boolean, short: string[] = [], singular = k.toLowerCase()) => ({ kind: k, plural, singular, short, apiVersion: `${group}/v1`, namespaced, crd: `${plural}.${group}` });
+export const kind = (k: string, plural: string, group: string, namespaced: boolean, short: string[] = [], singular = k.toLowerCase(), v = 'v1') => ({ kind: k, plural, singular, short, apiVersion: `${group}/${v}`, namespaced, crd: `${plural}.${group}` });
 
 const INFOS = [
   kind('Project', 'projects', 'project.openshift.io', false),
@@ -263,7 +263,7 @@ export function registerOpenShiftKinds(): void {
   registerKind({ info: info('OAuth'), columns: (objs, age) => ({ head: ['NAME', 'AGE'], rows: objs.map((o) => ({ obj: o, cells: [o.metadata.name, age(o)] })) }), validate: validateOAuth });
   registerKind({
     info: info('ClusterVersion'),
-    columns: (objs) => ({ head: ['NAME', 'VERSION', 'AVAILABLE', 'PROGRESSING', 'SINCE', 'STATUS'], rows: objs.map((o) => ({ obj: o, cells: [o.metadata.name, o.status?.history?.[0]?.version ?? '', status(o, 'Available').status, status(o, 'Progressing').status, short(clock - parseIso(status(o, 'Progressing').lastTransitionTime)), status(o, 'Progressing').message ?? ''] })) }),
+    columns: (objs) => ({ head: ['NAME', 'VERSION', 'AVAILABLE', 'PROGRESSING', 'SINCE', 'STATUS'], rows: objs.map((o) => ({ obj: o, cells: [o.metadata.name, (o.status?.history ?? []).find((h: J) => h.state === 'Completed')?.version ?? '', status(o, 'Available').status, status(o, 'Progressing').status, short(clock - parseIso(status(o, 'Progressing').lastTransitionTime)), status(o, 'Progressing').message ?? ''] })) }),
   });
   registerKind({
     info: info('ClusterOperator'),
@@ -304,13 +304,8 @@ export const NOT_SIMULATED: Record<string, string> = Object.fromEntries(
     ['Template', 'template', 'templates'],
     ['Machine', 'machine', 'machines'],
     ['MachineSet', 'machineset', 'machinesets'],
-    ['MachineConfig', 'mc', 'machineconfig', 'machineconfigs'],
-    ['MachineConfigPool', 'mcp', 'machineconfigpool', 'machineconfigpools'],
-    ['Subscription', 'sub', 'subs', 'subscription', 'subscriptions'],
-    ['ClusterServiceVersion', 'csv', 'csvs', 'clusterserviceversion', 'clusterserviceversions'],
-    ['OperatorGroup', 'og', 'operatorgroup', 'operatorgroups'],
-    ['CatalogSource', 'catsrc', 'catalogsource', 'catalogsources'],
-    ['PackageManifest', 'packagemanifest', 'packagemanifests'],
+    ['KubeletConfig', 'kubeletconfig', 'kubeletconfigs'],
+    ['ContainerRuntimeConfig', 'ctrcfg', 'containerruntimeconfig', 'containerruntimeconfigs'],
     ['ClusterResourceQuota', 'clusterresourcequota', 'clusterresourcequotas'],
     ['EgressIP', 'eip', 'egressip', 'egressips'],
   ].flatMap(([kind, ...words]) => words.map((w) => [w, kind])),

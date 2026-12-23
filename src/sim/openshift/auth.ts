@@ -2,9 +2,10 @@
  * Logging in: the OAuth server's identity providers (HTPasswd), kubeadmin, access tokens, and the
  * authentication operator that rolls the OAuth server out again when its configuration changes.
  */
-import { emit, getObj, iso, listObjs, newMeta, putObj, suffix } from '../kube/cluster';
+import { emit, getObj, listObjs, newMeta, putObj, suffix } from '../kube/cluster';
 import { impersonate, type Identity } from '../kube/rbac';
 import type { J, KObj, KubeState } from '../kube/types';
+import { operatorStatus } from './admin/operators';
 import { checkPassword, parseHtpasswd } from './htpasswd';
 import type { LoadedProvider } from './types';
 
@@ -40,13 +41,6 @@ export function loadProviders(ks: KubeState): void {
   ks.openshift!.oauth = { providers, hash };
   const d = getObj(ks, 'Deployment', 'openshift-authentication', 'oauth-openshift');
   if (d) d.spec.template.metadata.annotations = { 'operator.openshift.io/rvs-hash': hash };
-}
-
-function operatorStatus(ks: KubeState, now: number, name: string, type: string, on: boolean, reason: string, message: string): void {
-  const c = (getObj(ks, 'ClusterOperator', undefined, name)?.status.conditions ?? []).find((x: J) => x.type === type);
-  const status = on ? 'True' : 'False';
-  if (!c || (c.status === status && c.message === message)) return;
-  Object.assign(c, { status, reason, message, ...(c.status !== status ? { lastTransitionTime: iso(now) } : {}) });
 }
 
 /** The authentication operator: a new configuration means new oauth-openshift pods, and it counts once they serve. */

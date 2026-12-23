@@ -47,7 +47,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | Practice interviews for your path: a broken machine and the interviewer's opening line, then follow-up questions, a score, what a strong answer covers and a debrief. Open to everyone. Below them, a timed replay: 3 random missions you've already solved, 10 minutes, no hints; it opens once you have solved three hands-on missions. |
-| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces, Alertmanager and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, an OpenShift cluster (`oc`, projects, routes, security context constraints, builds and pipelines), HashiCorp Vault, GitHub pull requests, GitLab pipelines (merge requests, environments, `glab`), Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), a PostgreSQL server with pgAdmin (the Database Console), or a Kafka cluster with live traffic and Kafka UI (the Event Streaming Console). The web UIs open in the 🌐 Browser view. |
+| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces, Alertmanager and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, an OpenShift cluster (`oc`, projects, routes, security context constraints, builds, pipelines and cluster upgrades), HashiCorp Vault, GitHub pull requests, GitLab pipelines (merge requests, environments, `glab`), Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), a PostgreSQL server with pgAdmin (the Database Console), or a Kafka cluster with live traffic and Kafka UI (the Event Streaming Console). The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
 | **Every lesson** (footer) | Every lesson of every path, by stage, with what each holds; a link opens it. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
@@ -468,8 +468,14 @@ API as you, so the console and `oc` always agree. *Your name → Copy login comm
 from Git** builds an app from a repository of the simulated GitHub (*Validate* finds the language), **Builds** has the build
 configurations, builds and image streams, and **Pipelines** draws each Tekton run as a graph with the log of every task
 (*Actions → Start*, *Rerun*). In the terminal the same is `oc new-app`, `oc start-build`, `oc tag` and `tkn`. Pipeline steps
-run your scripts in the simulated shell, and `npm test` gives the results the lesson or sandbox has prepared. Search, the
-catalogs and the monitoring pages say that they are not simulated.
+run your scripts in the simulated shell, and `npm test` gives the results the lesson or sandbox has prepared.
+
+As `admin` you also run the cluster. **Ecosystem → Software Catalog** installs operators, and **Installed Operators** shows
+their state and an *Approve* button when an update waits. **Administration → Cluster Settings** has the update channel, *Select
+a version* and the progress of a running upgrade; under *Configuration → OAuth* you add a password file. **Compute** lists
+nodes, machine configs and pools. An upgrade takes about an hour of simulated time: the page moves a minute at each look,
+or use `sleep 600` and `oc adm upgrade status`. The catalogue has three operators. Search and the monitoring pages say that they
+are not simulated.
 
 ### Kafka UI (Event Streaming Console)
 

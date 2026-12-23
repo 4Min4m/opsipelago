@@ -40,6 +40,46 @@ export interface OpenShiftState {
   steps?: Record<string, { i: number; pod?: string; from?: number; until?: number; code?: number; waits: import('../kube/extensions').StepWait[] }>;
   /** The OAuth server's configuration: what it runs with, and what the operator is rolling out. */
   oauth: { providers: LoadedProvider[]; hash: string; pending?: { providers: LoadedProvider[]; hash: string }; error?: string };
+  /** The Machine Config Operator: the release it runs, what each pool was rendered from, and the nodes it is changing. */
+  mco?: {
+    version: string;
+    rendered: Record<string, string>;
+    nodes: Record<string, NodeUpdate>;
+    /** What a managed file held before the first machine config wrote it (null = no such file), by node and path. */
+    orig: Record<string, Record<string, string | null>>;
+  };
+  /** The release image component of each platform workload (`namespace/name`), so an update can roll the right image. */
+  components?: Record<string, string>;
+  /** The cluster version operator: the update it is working on. */
+  update?: ClusterUpdate;
+  /** Operator Lifecycle Manager: when each cluster service version entered its phase, by `namespace/name`. */
+  /** File Integrity Operator: each scan's database per node (path → content hash), by scan name. */
+  integrity?: Record<string, { since: number; reinit?: string; nodes: Record<string, { base: Record<string, string>; config: string; last: number }> }>;
+}
+
+/** One node on its way to another machine config. */
+export interface NodeUpdate {
+  phase: 'drain' | 'apply' | 'reboot' | 'start';
+  since: number;
+  target: string;
+  /** When the drain began, and the last time an eviction was refused. */
+  drain: number;
+  refused?: number;
+  /** The drain has failed for over an hour. */
+  failed?: boolean;
+  /** Only SSH keys change: no drain and no reboot. */
+  quick?: boolean;
+}
+
+export interface ClusterUpdate {
+  from: string;
+  to: string;
+  started: number;
+  /** The step of the payload the operator is at (`admin/upgrade.ts` STAGES), and when it got there. */
+  stage: number;
+  since: number;
+  /** An operator that holds the update up, and since when. */
+  held?: { name: string; since: number };
 }
 
 export const OCP_VERSION = '4.22.3';

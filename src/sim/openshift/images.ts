@@ -2,17 +2,19 @@
 import { uid } from '../kube/cluster';
 import { SYSTEM_IMAGES } from '../kube/cluster';
 import type { AppSpec } from '../kube/types';
+import { OCP_VERSION } from './types';
 
 const RELEASE = 'quay.io/openshift-release-dev/ocp-v4.0-art-dev';
 const refs = new Map<string, string>();
 
-/** The release image of a platform component: every one is the same repository at another digest. */
-export function release(component: string): string {
-  let ref = refs.get(component);
+/** The release image of a platform component: every one is the same repository at another digest, and each version has its own. */
+export function release(component: string, version = OCP_VERSION): string {
+  const key = version === OCP_VERSION ? component : `${component}@${version}`;
+  let ref = refs.get(key);
   if (!ref) {
-    const hex = Array.from({ length: 3 }, (_, i) => uid(`ocp-${component}-${i}`).replace(/-/g, '')).join('').slice(0, 64);
+    const hex = Array.from({ length: 3 }, (_, i) => uid(`ocp-${key}-${i}`).replace(/-/g, '')).join('').slice(0, 64);
     ref = `${RELEASE}@sha256:${hex}`;
-    refs.set(component, ref);
+    refs.set(key, ref);
   }
   return ref;
 }
@@ -51,4 +53,8 @@ const PUBLIC: Record<string, AppSpec> = {
 };
 
 for (const [c, spec] of Object.entries(COMPONENTS)) SYSTEM_IMAGES[release(c)] = c === 'tools' ? spec : { process: `/usr/bin/${c}`, ...spec };
+/** Make the platform images of another version known (a cluster at that version, or one that updates to it). */
+export function knowRelease(version: string): void {
+  for (const c of Object.keys(COMPONENTS)) SYSTEM_IMAGES[release(c, version)] ??= SYSTEM_IMAGES[release(c)];
+}
 export const PUBLIC_IMAGES = PUBLIC;

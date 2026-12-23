@@ -1,4 +1,5 @@
 /** kubectl patch (merge / strategic / json) and kubectl set selector. */
+import { setUnschedulable } from './admin';
 import { parse } from 'yaml';
 import { qualified } from '../cluster';
 import { admit, AdmissionError } from '../manifest';
@@ -87,6 +88,15 @@ export function kubectlPatch(k: KCtx, argv: string[]): number {
   }
   if (f.flags['dry-run']) {
     k.out(`${q} patched (${f.flags['dry-run'] === 'server' ? 'server' : 'client'} dry run)\n`);
+    return 0;
+  }
+  if (obj.kind === 'Node') {
+    // Nodes register themselves, so no manifest makes one; a patch of an existing node is fine. Closing it brings its taint.
+    const closed = !!next.spec?.unschedulable;
+    Object.assign(obj.metadata, { labels: next.metadata?.labels, annotations: next.metadata?.annotations });
+    obj.spec = { ...next.spec, unschedulable: obj.spec.unschedulable };
+    setUnschedulable(k, obj, closed);
+    k.out(`${q} patched\n`);
     return 0;
   }
   try {

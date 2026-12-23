@@ -589,6 +589,14 @@ export type Check = CheckBase &
     | { type: 'openshiftBuild'; config: string; namespace?: string; status?: string; commit?: string }
     /** OpenShift: the image stream tag (`name:tag`) holds an image; `sameAs` (`project/name:tag`) = the very same image. */
     | { type: 'imageTag'; tag: string; namespace?: string; sameAs?: string }
+    /** OpenShift: the cluster runs `version` (or a release that starts with it, like `4.22`) completely; `nodes` = every node of every pool does too. */
+    | { type: 'clusterVersion'; version: string; nodes?: boolean }
+    /** OpenShift: every node of the machine config pool has its newest configuration (`updated`, default true), and whether the pool is paused. */
+    | { type: 'machineConfigPool'; name: string; updated?: boolean; paused?: boolean }
+    /** OpenShift: an operator of the catalogue (package name) runs (its cluster service version Succeeded), at `version` when given. */
+    | { type: 'operatorInstalled'; name: string; namespace?: string; version?: string }
+    /** OpenShift: this file on every node of the pool (or on `node`) contains the text (`contains: null` = no such file). */
+    | { type: 'nodeFile'; path: string; pool?: string; node?: string; contains: string | null }
     /**
      * Tekton: a finished run of `pipeline` with these parameters ended in `status` (default Succeeded) and its tasks
      * as given (Succeeded, Failed, Skipped; `none` = the pipeline has no such task).

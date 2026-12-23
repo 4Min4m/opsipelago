@@ -577,6 +577,7 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
       'Run a pipeline (in a project): \x1b[1moc apply -f pipeline.yaml\x1b[0m, \x1b[1mtkn pipeline start build-test-tell --showlog\x1b[0m. Break the test in the file and watch what still runs.',
       'Meet the security rules: \x1b[1moc new-app --name=web --image=nginx\x1b[0m, then \x1b[1moc status --suggest\x1b[0m and \x1b[1moc logs deployment/web\x1b[0m.',
       'Be the cluster admin: \x1b[1moc login -u admin -p redhatocp\x1b[0m (and back: \x1b[1moc login -u developer -p developer\x1b[0m). Then \x1b[1moc get clusteroperators\x1b[0m, \x1b[1moc get scc\x1b[0m, \x1b[1moc debug node/worker-0\x1b[0m.',
+      'Upgrade the cluster (as admin): \x1b[1moc adm upgrade\x1b[0m, \x1b[1moc adm upgrade --to-latest\x1b[0m, then \x1b[1msleep 600\x1b[0m and \x1b[1moc adm upgrade status\x1b[0m. Or in the console: Administration → Cluster Settings. Operators are under Ecosystem → Software Catalog.',
     ],
     spec: {
       openshift: { login: 'developer' },

@@ -18,6 +18,7 @@ import { admNewProject, groups, policy } from './cli/policy';
 import { createRouteCommand, expose, routeBackends } from './cli/routes';
 import { login, logout, newProject, project, projects, version, whoami } from './cli/session';
 import { debug, rsh } from './cli/shells';
+import { upgrade, waitForStable } from './cli/upgrade';
 import { extract, setData, setProbe, setServiceAccount, setVolume } from './cli/setcmds';
 import { isOpenShift } from './cluster';
 import { config, session } from './kubeconfig';
@@ -35,6 +36,13 @@ import { wireOpenShiftConsole } from './console/server';
 import { routeController, wireRouter } from './router';
 import { wireScc } from './scc';
 import { apiServer } from './types';
+import { knowRelease } from './images';
+import { registerMachineConfigKinds } from './admin/machineconfig';
+import { machineConfigController } from './admin/pools';
+import { versionController } from './admin/upgrade';
+import { registerOlmKinds, olmController } from './admin/olm';
+import { registerIntegrityKinds, integrityController } from './admin/integrity';
+import { RELEASES } from './admin/versions';
 
 const NOT_YET: Record<string, string> = {
   image: 'image mirroring', registry: 'the integrated registry', rollback: 'DeploymentConfigs (use oc rollout undo)', idle: 'idling', process: 'templates', secrets: 'linking secrets', rsync: 'rsync (use oc cp)', observe: 'observe', 'get-token': 'external logins', plugin: 'plugins', proxy: 'the API proxy', attach: 'attach', completion: 'completion', events: 'oc events (use oc get events)', certificate: 'certificate requests',
@@ -58,13 +66,17 @@ function adm(k: KCtx, args: string[]): number {
       return kubectlDrain(k, rest);
     case 'taint':
       return kubectlTaint(k, rest);
+    case 'upgrade':
+      return upgrade(k, rest);
+    case 'wait-for-stable-cluster':
+      return waitForStable(k, rest);
     case undefined:
     case '-h':
     case '--help':
-      k.out('Administrative Commands\n\n Actions for administering an OpenShift cluster are exposed here.\n\nUsage:\n  oc adm [flags]\n\nCluster Management:\n  top           Show usage statistics of resources on the server\n\nNode Management:\n  cordon        Mark node as unschedulable\n  drain         Drain node in preparation for maintenance\n  taint         Update the taints on one or more nodes\n  uncordon      Mark node as schedulable\n\nSecurity and Policy:\n  groups        Manage groups\n  new-project   Create a new project\n  policy        Manage cluster authorization and security policy\n');
+      k.out('Administrative Commands\n\n Actions for administering an OpenShift cluster are exposed here.\n\nUsage:\n  oc adm [flags]\n\nCluster Management:\n  upgrade                   Upgrade a cluster or adjust the upgrade channel\n  top                       Show usage statistics of resources on the server\n  wait-for-stable-cluster   Wait for the platform operators to become stable\n\nNode Management:\n  cordon        Mark node as unschedulable\n  drain         Drain node in preparation for maintenance\n  taint         Update the taints on one or more nodes\n  uncordon      Mark node as schedulable\n\nSecurity and Policy:\n  groups        Manage groups\n  new-project   Create a new project\n  policy        Manage cluster authorization and security policy\n');
       return 0;
   }
-  if (['upgrade', 'must-gather', 'inspect', 'node-logs', 'release', 'prune', 'certificate', 'create-bootstrap-project-template', 'pod-network', 'catalog', 'wait-for-stable-cluster', 'ocp-certificates', 'reboot-machine-config-pool', 'migrate'].includes(sub)) throw new KubectlError(`opsipelago: 'oc adm ${sub}' is real, but not simulated yet`);
+  if (['must-gather', 'inspect', 'node-logs', 'release', 'prune', 'certificate', 'create-bootstrap-project-template', 'pod-network', 'catalog', 'ocp-certificates', 'reboot-machine-config-pool', 'migrate'].includes(sub)) throw new KubectlError(`opsipelago: 'oc adm ${sub}' is real, but not simulated yet`);
   throw new KubectlError(`error: unknown command "${sub}"\nSee 'oc adm -h' for help and examples`);
 }
 
@@ -233,7 +245,11 @@ let wired = false;
 export function wireOpenShift(): void {
   if (wired) return;
   wired = true;
+  for (const r of RELEASES) knowRelease(r.version);
   registerOpenShiftKinds();
+  registerMachineConfigKinds();
+  registerOlmKinds();
+  registerIntegrityKinds();
   registerBuildKinds();
   wireStreams();
   wireBuilds();
@@ -258,5 +274,9 @@ export function wireOpenShift(): void {
     syncTags(ks, now);
     oauthController(ks, now);
     routeController(ks, now);
+    olmController(ks, now);
+    versionController(ks, now);
+    machineConfigController(host, ks, now);
+    integrityController(host, ks, now);
   });
 }

@@ -19,10 +19,12 @@ import { identityOf, issueToken, KUBEADMIN, signIn, userOfToken } from '../auth'
 import { newProject } from '../cli/session';
 import { cancelBuild, startBuild } from '../cli/builds';
 import { projectsOf } from '../projects';
-import { apiServer, appsDomain, consoleUrl, OCP_VERSION } from '../types';
+import { apiServer, appsDomain, consoleUrl } from '../types';
 import { can } from '../../headlamp/api';
 import { readRepository } from './buildPages';
 import { infoOf } from '../../kube/cluster';
+import { catalogPage, oauthPage, operatorPage, operatorsPage, subscribePage } from './adminPages';
+import { versionNow } from '../admin/upgrade';
 import { addPage, bindingFormPage, clusterSettings, detailPage, eventsPage, isPlatform, listPage, moving, navOf, NOT_HERE, overviewPage, routeFormPage, topologyPage } from './pages';
 
 export const SESSION = 'openshift-session-token';
@@ -83,7 +85,7 @@ export function oauthServer(host: SimState, ks: KubeState, req: Request): HttpRe
     if (url.pathname === '/oauth/authorize' && !user) return redirect(back('/login', { then: url.pathname + url.search }));
     return respond(200, '<!DOCTYPE html>\n<html><head><title>Log in</title></head><body><div id="app"></div></body></html>\n', { 'Content-Type': 'text/html' });
   }
-  const base = { host: 'oauth', version: OCP_VERSION };
+  const base = { host: 'oauth', version: versionNow(ks) };
   if (url.pathname === '/oauth/authorize') {
     if (!user) return redirect(back('/login', { then: url.pathname + url.search }));
     const code = `sha256~${suffix(`code-${user}-${++ks.seq}`, 43)}`;
@@ -172,7 +174,7 @@ function consolePage(host: SimState, ks: KubeState, id: Identity, url: URL): Htt
   const isAdmin = nav[0].items[0].label === 'Overview';
   if (path === '/') return redirect(isAdmin ? '/dashboards' : ns ? `/topology/ns/${ns}` : '/k8s/cluster/projects');
   const base = {
-    host: 'console', version: OCP_VERSION, path, now: new Date(now).toISOString().replace(/\.\d+Z$/, 'Z'), user: id.user, nav, project: ns, scope: here,
+    host: 'console', version: versionNow(ks), path, now: new Date(now).toISOString().replace(/\.\d+Z$/, 'Z'), user: id.user, nav, project: ns, scope: here,
     projects: mine.filter((n) => !isPlatform(n) || n === ns), platformProjects: mine.filter(isPlatform),
     temporary: id.user === KUBEADMIN, tokenUrl: `${oauthUrl(ks)}/oauth/token/request`,
   };
@@ -184,6 +186,7 @@ function consolePage(host: SimState, ks: KubeState, id: Identity, url: URL): Htt
     case 'dashboards':
       return isAdmin ? show(overviewPage(ks, id, now)) : redirect('/k8s/cluster/projects');
     case 'settings':
+      if (parts[1] === 'oauth' || (parts[1] === 'idp' && parts[2] === 'htpasswd')) return show(oauthPage(ks, id, parts[1] === 'idp' ? 'htpasswd' : undefined));
       if (parts[1] === 'cluster') return show(clusterSettings(ks, id, parts[2] ?? 'details', now));
       break;
     case 'topology':
@@ -194,6 +197,14 @@ function consolePage(host: SimState, ks: KubeState, id: Identity, url: URL): Htt
       return show(addPage(ks, id, here ?? undefined, 'deploy-image'));
     case 'import':
       return show(addPage(ks, id, here ?? undefined, 'import-git'));
+    case 'catalog':
+      return show(catalogPage(ks, id, here ?? undefined, url.searchParams.get('selected')));
+    case 'operatorhub':
+      if (parts[1] === 'subscribe') return show(subscribePage(ks, id, url.searchParams.get('pkg'), mine));
+      break;
+    case 'installed-operators':
+      if (here && parts[3]) return show(operatorPage(ks, id, here, parts[3], parts[4], now));
+      return show(operatorsPage(ks, id, here ?? undefined, now));
     case 'command-line-tools':
       return show({ page: 'tools', title: 'Command Line Tools' });
     case 'k8s': {
@@ -237,7 +248,7 @@ export function consoleServer(host: SimState, ks: KubeState, req: Request): Http
       delete ks.openshift!.tokens[token!];
       return json({ next: `${oauthUrl(ks)}/logout?then=${encodeURIComponent(consoleUrl(ks.openshift!) + '/')}` }, 200, { 'Set-Cookie': `${SESSION}=; Path=/; Max-Age=0` });
     }
-    if (path === '/api/console/version') return json({ version: OCP_VERSION });
+    if (path === '/api/console/version') return json({ version: versionNow(ks) });
     // The form asks what is behind a Git URL (the real console asks the Git host's API).
     if (path === '/api/console/git') return json(readRepository(host, url.searchParams.get('url') ?? '', url.searchParams.get('ref') ?? '', url.searchParams.get('dir') ?? ''));
     if (path.startsWith('/api/kubernetes/')) return api(host, ks, id, req, url);

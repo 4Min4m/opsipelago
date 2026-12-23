@@ -7,6 +7,7 @@ import type { CommandContext } from '../../shell/types';
 import { issueToken, KUBEADMIN, signIn, userOfToken } from '../auth';
 import { configOf, session, switchProject, usesAdminConfig, writeFile } from '../kubeconfig';
 import { createProject, DISPLAY, mayRead, projectsOf } from '../projects';
+import { completed } from '../admin/upgrade';
 import { apiHost, apiServer, consoleUrl, OCP_K8S, OCP_VERSION } from '../types';
 
 const out = (ks: KubeState) => apiServer(ks.openshift!);
@@ -217,9 +218,10 @@ export function newProject(k: KCtx, argv: string[]): number {
 export const CLIENT = `Client Version: ${OCP_VERSION}\nKustomize Version: v5.7.1\n`;
 
 export function version(k: KCtx, tool: string): number {
-  const v = getObj(k.ks, 'ClusterVersion', undefined, 'version')?.status?.history?.[0]?.version ?? OCP_VERSION;
-  if (tool === 'kubectl') k.out(`Client Version: ${OCP_K8S}\nKustomize Version: v5.7.1\nServer Version: ${OCP_K8S}\n`);
+  const v = completed(k.ks) || OCP_VERSION;
+  const server = getObj(k.ks, 'Node', undefined, 'master-0')?.status.nodeInfo.kubeletVersion ?? OCP_K8S;
+  if (tool === 'kubectl') k.out(`Client Version: ${OCP_K8S}\nKustomize Version: v5.7.1\nServer Version: ${server}\n`);
   // Only who may read the ClusterVersion is told OpenShift's own version.
-  else k.out(`${CLIENT}${allowed(k.ks, k.id, { verb: 'get', resource: 'clusterversions', group: 'config.openshift.io', name: 'version' }) ? `Server Version: ${v}\n` : ''}Kubernetes Version: ${OCP_K8S}\n`);
+  else k.out(`${CLIENT}${allowed(k.ks, k.id, { verb: 'get', resource: 'clusterversions', group: 'config.openshift.io', name: 'version' }) ? `Server Version: ${v}\n` : ''}Kubernetes Version: ${server}\n`);
   return 0;
 }

@@ -19,7 +19,7 @@ export const DOCKER_CHECK_TYPES = [
 
 export const GIT_CHECK_TYPES = ['gitRepo', 'gitBranch', 'gitHead', 'gitClean', 'gitCommit', 'gitFile', 'gitHistory', 'gitTracked', 'gitRemote', 'gitStash'] as const;
 
-export const KUBE_CHECK_TYPES = ['kubeResource', 'kubePods', 'kubeRollout', 'kubeEndpoints', 'kubeAvailability', 'meshSplit', 'meshSidecars', 'kubeHttp', 'kubeIngress', 'gatewayHttp', 'kubeCanI', 'kubeSecretEncrypted', 'kubeAdmission', 'helmRelease', 'kubeVolumeFile', 'argoApp', 'argoPassword', 'kubeToken', 'kyvernoResult', 'routeHttp', 'podScc', 'openshiftUser', 'openshiftBuild', 'imageTag', 'pipelineRun'] as const;
+export const KUBE_CHECK_TYPES = ['kubeResource', 'kubePods', 'kubeRollout', 'kubeEndpoints', 'kubeAvailability', 'meshSplit', 'meshSidecars', 'kubeHttp', 'kubeIngress', 'gatewayHttp', 'kubeCanI', 'kubeSecretEncrypted', 'kubeAdmission', 'helmRelease', 'kubeVolumeFile', 'argoApp', 'argoPassword', 'kubeToken', 'kyvernoResult', 'routeHttp', 'podScc', 'openshiftUser', 'openshiftBuild', 'imageTag', 'pipelineRun', 'clusterVersion', 'machineConfigPool', 'operatorInstalled', 'nodeFile'] as const;
 
 export const CI_CHECK_TYPES = ['ciRun', 'registryImage', 'pullRequest', 'branchProtection', 'gitlabProject', 'jenkinsBuild', 'jenkinsJob', 'jenkinsCredential', 'jenkinsNode'] as const;
 

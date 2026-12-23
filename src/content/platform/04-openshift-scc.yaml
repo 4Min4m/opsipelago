@@ -89,14 +89,14 @@ learn:
       - cmd: oc get pods
         output: |-
           NAME                    READY   STATUS             RESTARTS      AGE
-          site-6cglvht6w5-hc5wt   0/1     CrashLoopBackOff   2 (30s ago)   62s
+          site-6cglvht6w5-7jvh9   0/1     CrashLoopBackOff   2 (30s ago)   62s
       - cmd: oc logs deployment/site --tail=1
         output: |-
           nginx: [emerg] mkdir() "/var/cache/nginx/client_temp" failed (13: Permission denied)
         note: nginx wants to create folders that belong to root.
       - cmd: "oc debug deployment/site -- id"
         output: |-
-          Starting pod/site-debug-k5wh2, command was: id
+          Starting pod/site-debug-bq6cl, command was: id
           uid=1000280000 gid=0(root) groups=0(root)
 
           Removing debug pod ...

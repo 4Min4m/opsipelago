@@ -218,3 +218,18 @@ export function pipelineRunObject(f: { name: string; namespace: string; pipeline
     },
   };
 }
+
+// ------------------------------------------------------------------ installing an operator
+
+export const namespaceObject = (name: string): J => ({ apiVersion: 'v1', kind: 'Namespace', metadata: { name } });
+
+/** The operator group the install form makes: the operator watches its own namespace. */
+export const groupObject = (ns: string): J => ({ apiVersion: 'operators.coreos.com/v1', kind: 'OperatorGroup', metadata: { name: `${ns}-group`, namespace: ns }, spec: { targetNamespaces: [ns] } });
+
+/** `startingCSV` is a version of the channel to begin with (left out = the newest). */
+export const subscriptionObject = (f: { pkg: string; csv: string; ns: string; channel: string; approval: string; startingCSV?: string }): J => ({
+  apiVersion: 'operators.coreos.com/v1alpha1',
+  kind: 'Subscription',
+  metadata: { name: f.pkg, namespace: f.ns },
+  spec: { channel: f.channel, installPlanApproval: f.approval, name: f.pkg, source: 'redhat-operators', sourceNamespace: 'openshift-marketplace', ...(f.startingCSV ? { startingCSV: `${f.csv}.v${f.startingCSV}` } : {}) },
+});

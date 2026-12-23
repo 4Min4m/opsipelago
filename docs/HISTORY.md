@@ -6,6 +6,13 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Run an OpenShift cluster, not just apps on it**: upgrade the cluster and watch operators and nodes
+  follow one by one, install operators from a catalogue, change a file on every node with one object, and see what blocks each
+  of them. In the terminal with `oc`, and in the web console: Software Catalog, Installed Operators, Cluster Settings.
+- **2026-12-23** · [post] **New lesson: OpenShift users, operators, nodes and upgrades** (Platform Engineer path). A colleague who
+  left but can still log in, an operator that notices a changed file, and a boss: the upgrade is "done", and the workers
+  never started.
+- **2026-12-23** · **`kubectl patch node`** works, for example to close a node for new pods.
 - **2026-12-23** · [post] **Builds and pipelines on OpenShift**: give the simulated cluster a Git address and it builds the
   image, deploys it and publishes it. Promote images between projects by tag, and run Tekton pipelines with `tkn`: your own
   scripts really run, and a red test really stops the release. All of it also in the web console, with the pipeline as a graph.
