@@ -1,0 +1,856 @@
+id: gitlab-ui
+title: Pipelines in the browser (GitLab)
+branch: cicd-gitlab-ui
+prerequisites: [pipeline-design-gitlab]
+sources:
+  - 06-CI-CD/04-GitLab-CI
+  - written for Opsipelago (merge requests, pipelines, environments and CI/CD settings on GitLab's web UI, played in the Browser view)
+reading:
+  - title: Merge requests
+    url: https://docs.gitlab.com/user/project/merge_requests/
+  - title: Merge request pipelines
+    url: https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/
+  - title: Auto-merge
+    url: https://docs.gitlab.com/user/project/merge_requests/auto_merge/
+  - title: Environments
+    url: https://docs.gitlab.com/ci/environments/
+  - title: Protected branches
+    url: https://docs.gitlab.com/user/project/repository/branches/protected/
+  - title: GitLab CI/CD variables
+    url: https://docs.gitlab.com/ci/variables/
+theory: |
+  In the last lesson you wrote `.gitlab-ci.yml` and followed it with `glab`. A team spends most of its day
+  on the other side of that file: the pages that show which stage broke, which change may be merged, and
+  what is running in production right now. Open the 🌐 **Browser** next to the terminal and choose ⛓️
+  **GitLab**. (The pages are drawn in Opsipelago's own neutral style; the addresses, rules and behaviour
+  are GitLab's.)
+
+  **Every button is an API call.** The pages use GitLab's REST API under `https://gitlab.com/api/v4`, and
+  so do `glab` and `glab api`. Whatever you click, you can check from the terminal:
+
+  | In the browser | From the terminal |
+  |---|---|
+  | Merge requests → the list, one merge request | `glab mr list`, `glab mr view N` |
+  | *New merge request* | `glab mr create --fill --yes` |
+  | *Merge* / *Set to auto-merge* | `glab mr merge N --yes` |
+  | Pipelines → the graph, a job's log | `glab ci status`, `glab ci trace JOB` |
+  | ▶ on a manual job, ↻ on a finished one | `glab ci trigger JOB`, `glab ci retry JOB` |
+  | Environments, *Rollback* | `glab api projects/:id/deployments`, a retry of the old deploy job |
+  | Settings → CI/CD → Variables | `glab variable set` / `list` / `delete` |
+  | Settings → Repository → Protected branches | `glab api projects/:id/protected_branches -f name=…` |
+  | Settings → Merge requests | `glab api -X PUT projects/:id -F only_allow_merge_if_pipeline_succeeds=true` |
+
+  **Merge request pipelines.** A job whose `rules:` match `$CI_PIPELINE_SOURCE == "merge_request_event"`
+  runs in a pipeline that belongs to the merge request, again on every push to its branch. The widget on the
+  merge request's page shows that pipeline next to the merge button. On its own a red pipeline is only a
+  warning: it blocks nothing until the project turns on **Pipelines must succeed**. With **auto-merge** you
+  decide now and GitLab merges when the pipeline has passed; new commits cancel it.
+
+  **Environments.** A job with `environment: production` records a **deployment** each time it runs: which
+  commit, which job, who started it. The Environments page is that record. A **rollback** there is nothing
+  magic: GitLab runs the deploy job of the earlier deployment again, with that commit's files.
+
+  **Protected branches and variables.** A variable marked **Protected** is only given to pipelines of
+  protected branches and tags. Anywhere else it is simply missing, without a message, so the job fails with
+  something unrelated. A wildcard such as `release/*` protects every branch that matches.
+
+  **Stuck jobs.** A job waits for a runner that has *all* its `tags:`. If there is none, the job's page says
+  it is *stuck* and lists the tags; Settings → CI/CD → Runners shows which tags exist.
+learn:
+  concept: |
+    On GitLab the pieces of CI/CD meet on a few pages. A **merge request** runs its own pipeline and shows it
+    beside the merge button; **Pipelines must succeed** turns that result into a rule, and **auto-merge**
+    waits for it on your behalf. **Pipelines** draws the stages, with a play button on manual jobs.
+    **Environments** remembers every deployment and can put an earlier one back. **Settings** holds what the
+    file must not: variables, protected branches, runners. The pages, `glab` and `glab api` share one API.
+  example:
+    intro: The acme/web project with alex-dev's merge request, whose pipeline is red.
+    from: glui-red-mr
+    steps:
+      - cmd: glab mr list
+        output: |-
+          Showing 1 open merge request on acme/web. (Page 1)
+
+          !1	acme/web!1	Round totals to whole cents	(main) ← (alex/round-totals)
+        note: The Merge requests tab.
+      - cmd: glab mr view 1
+        output: |-
+          open • opened by alex-dev about 2 hours ago
+          Round totals to whole cents !1
+
+          Totals such as 89.99999 look odd on the receipt.
+
+          The pipeline is red and I can't see why, could you have a look?
+
+
+          0 upvotes • 0 downvotes • 0 comments
+          Reviewers: student
+          Pipeline status: failed (View pipeline with `glab ci view alex/round-totals`)
+          ✓ This merge request has 1 changes.
+
+          View this merge request on GitLab: https://gitlab.com/acme/web/-/merge_requests/1
+        note: The merge request's page in short. The pipeline status is what its widget shows.
+      - cmd: glab api projects/:id/merge_requests/1/pipelines | jq -c '.[] | {id, status, source, ref}'
+        output: |-
+          {"id":1540015838,"status":"failed","source":"merge_request_event","ref":"refs/merge-requests/1/head"}
+        note: A merge request pipeline runs on its own ref, not on the branch.
+      - cmd: glab api projects/:id/protected_branches | jq -c '.[].name'
+        output: |-
+          "main"
+        note: Settings → Repository. Only the default branch is protected at first.
+  cheatsheet:
+    - cmd: https://gitlab.com/GROUP/PROJECT/-/merge_requests/N
+      does: a merge request (Overview, Commits, Pipelines, Changes)
+    - cmd: https://gitlab.com/GROUP/PROJECT/-/pipelines
+      does: every pipeline, with its stages
+    - cmd: glab mr create --fill --yes
+      does: push the branch and open a merge request from its commit
+    - cmd: glab mr merge N --yes --remove-source-branch
+      does: merge, or set auto-merge while the pipeline runs
+    - cmd: glab ci trigger JOB · glab ci retry JOB
+      does: play a manual job · run a finished job again
+    - cmd: glab variable set KEY --type file --protected < FILE
+      does: add a protected variable of type File
+    - cmd: glab api projects/:id/protected_branches -f name='release/*'
+      does: protect every branch that matches a wildcard
+    - cmd: glab api projects/:id/environments
+      does: the Environments page as JSON
+  mistakes:
+    - mistake: Assuming a red pipeline stops a merge.
+      fix: It only warns until Settings → Merge requests → Pipelines must succeed is on.
+    - mistake: Removing Protected from a variable because a release branch can't see it.
+      fix: Protect the branch (or a wildcard) instead. Unprotected, every feature branch could read the secret.
+    - mistake: Rolling back with kubectl and leaving the pipeline page saying something else.
+      fix: Roll back from Environments, so the record and the cluster agree; then fix or revert the commit.
+    - mistake: Waiting for a stuck job.
+      fix: Compare its tags with Settings → CI/CD → Runners. No runner with all the tags means it never starts.
+    - mistake: Adding a kubeconfig as an ordinary variable.
+      fix: Tools expect a path in KUBECONFIG. Use type File, and the variable holds the path of a file with the content.
+missions:
+  - id: glui-red-mr
+    title: The merge request with the red cross
+    type: guided
+    prompt: |
+      alex-dev opened merge request **!1** in **gitlab.com/acme/web** and asked you to look: its pipeline is
+      red, and alex has left for the day.
+
+      Open 🌐 **Browser** → ⛓️ **GitLab** → *Merge requests* → **!1**, follow the failed pipeline to the
+      job's log, and find out what is wrong. **Fix it on alex's branch, push, and get a green pipeline on
+      the merge request.** Don't merge it: alex wants to do that tomorrow.
+    initialState:
+      gitHosted: &webRepo
+        - url: https://gitlab.com/acme/web.git
+          message: Initial web
+          files: &webFiles
+            VERSION: |
+              1.4.0
+            package.json: |
+              {
+                "name": "web",
+                "version": "1.4.0",
+                "scripts": { "test": "jest" }
+              }
+            package-lock.json: |
+              { "name": "web", "lockfileVersion": 3 }
+            src/total.js: |
+              export function total(price, discount) {
+                return price - price * discount;
+              }
+            src/total.test.js: |
+              import { total } from './total';
+              test('takes 10% off', () => expect(total(100, 0.1)).toBe(90));
+            Dockerfile: |
+              FROM nginx:1.27-alpine
+              COPY src/ /usr/share/nginx/html/
+            .gitlab-ci.yml: |
+              stages: [test, build, staging, production]
+
+              unit-tests:
+                stage: test
+                image: node:20-alpine
+                script:
+                  - npm ci
+                  - npm test
+                rules:
+                  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+                  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+                  - if: $CI_COMMIT_BRANCH =~ /^release\//
+
+              build-image:
+                stage: build
+                image: docker:27
+                services: [docker:27-dind]
+                script:
+                  - echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
+                  - docker build -t $CI_REGISTRY_IMAGE:$(cat VERSION) .
+                  - docker push $CI_REGISTRY_IMAGE:$(cat VERSION)
+                rules:
+                  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+                  - if: $CI_COMMIT_BRANCH =~ /^release\//
+
+              deploy_staging:
+                stage: staging
+                image: bitnami/kubectl:1.31
+                script:
+                  - kubectl set image deployment/web web=$CI_REGISTRY_IMAGE:$(cat VERSION) -n staging
+                environment:
+                  name: staging
+                  url: https://staging.acme.example
+                rules:
+                  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+              deploy_production:
+                stage: production
+                image: bitnami/kubectl:1.31
+                script:
+                  - kubectl set image deployment/web web=$CI_REGISTRY_IMAGE:$(cat VERSION) -n production
+                environment:
+                  name: production
+                  url: https://www.acme.example
+                rules:
+                  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH =~ /^release\//
+                    when: manual
+                    allow_failure: true
+          branches:
+            - name: alex/round-totals
+              author: alex-dev
+              message: Round totals to whole cents
+              files:
+                src/total.js: |
+                  export function total(price, discount) {
+                    return Math.round((price + price * discount) * 100) / 100;
+                  }
+      projects: &webTests
+        web:
+          tests:
+            - suite: src/total.test.js
+              name: takes 10% off
+              file: src/total.js
+              regex: 'price - price \* discount'
+              failure: "expect(received).toBe(expected) // Object.is equality\n\nExpected: 90\nReceived: 110"
+      pullRequests:
+        https://gitlab.com/acme/web.git:
+          - title: Round totals to whole cents
+            head: alex/round-totals
+            author: alex-dev
+            body: "Totals such as 89.99999 look odd on the receipt.\n\nThe pipeline is red and I can't see why, could you have a look?"
+            reviewers: [student]
+            ageMinutes: 90
+      setup:
+        - git clone -q https://gitlab.com/acme/web.git
+      cwd: /home/student/web
+    hints:
+      - text: "On the merge request, click the pipeline's number, then the red `unit-tests` job. The log ends with the failed assertion: expected 90, received 110."
+        cost: 5
+      - text: "A 10 % discount gave 110, so it was *added*. The *Changes* tab shows the line: `price + price * discount`."
+        cost: 5
+      - text: "`git switch alex/round-totals`, `sed -i 's/price + price/price - price/' src/total.js`, commit, `git push`, and watch the merge request's page."
+        cost: 10
+    validator:
+      checks:
+        - type: pullRequest
+          repo: https://gitlab.com/acme/web.git
+          number: 1
+          state: open
+          checks: pass
+        - type: gitRemote
+          url: https://gitlab.com/acme/web.git
+          branch: alex/round-totals
+          file: src/total.js
+          regex: 'Math\.round\(\(price - price \* discount\)'
+      guards:
+        - type: gitRemote
+          url: https://gitlab.com/acme/web.git
+          branch: alex/round-totals
+          file: src/total.test.js
+          contains: toBe(90)
+    xp: 60
+    par: 8
+    solution:
+      - glab mr view 1
+      - glab ci trace unit-tests -b alex/round-totals | tail -n 25
+      - git switch -q alex/round-totals
+      - sed -i 's/price + price/price - price/' src/total.js
+      - git commit -qam "Subtract the discount again"
+      - git push -q
+      - sleep 60
+      - glab mr view 1
+    explain: |
+      The widget said *failed*, the pipeline's graph showed which stage, and the job's log showed why:
+      `Expected: 90, Received: 110`. Three clicks from "it's red" to the line that is wrong.
+
+      The push to `alex/round-totals` started a **new merge request pipeline** (`merge_request_event`) for the
+      new commit. The old, red one stays in the *Pipelines* tab; only the newest counts.
+
+  - id: glui-auto-merge
+    title: Merge it when it's green
+    type: guided
+    prompt: |
+      Last week somebody merged a red pipeline into `main` of **acme/web**: GitLab warned, and nothing
+      stopped them.
+
+      1. In *Settings → Merge requests*, turn on **Pipelines must succeed**.
+      2. Your branch `student/free-shipping` is already pushed. **Open a merge request for it into `main`.**
+      3. Don't sit and wait for the pipeline: **Set to auto-merge**, with *Delete source branch* ticked.
+
+      Done when GitLab has merged it and the branch is gone.
+    initialState:
+      gitHosted:
+        - url: https://gitlab.com/acme/web.git
+          message: Initial web
+          files: *webFiles
+      forge: &webForge
+        https://gitlab.com/acme/web.git:
+          variables:
+            KUBECONFIG: { value: "apiVersion: v1\nkind: Config\nclusters:\n- name: acme\n", file: true, protected: true }
+      projects: *webTests
+      registryImages: ["registry.gitlab.com/acme/web:1.4.0"]
+      kubeImages: &webImages
+        "registry.gitlab.com/acme/web:*":
+          listen: [80]
+          http: { "/": { body: "acme web {tag}\n" } }
+      kubeManifests: &webManifests |
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: staging
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: production
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: web
+          namespace: staging
+          labels: { app: web }
+        spec:
+          replicas: 1
+          selector:
+            matchLabels: { app: web }
+          template:
+            metadata:
+              labels: { app: web }
+            spec:
+              containers:
+              - name: web
+                image: registry.gitlab.com/acme/web:1.4.0
+        ---
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: web
+          namespace: production
+          labels: { app: web }
+        spec:
+          replicas: 2
+          selector:
+            matchLabels: { app: web }
+          template:
+            metadata:
+              labels: { app: web }
+            spec:
+              containers:
+              - name: web
+                image: registry.gitlab.com/acme/web:1.4.0
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: web
+          namespace: production
+        spec:
+          selector: { app: web }
+          ports:
+          - port: 80
+      setup:
+        - git clone -q https://gitlab.com/acme/web.git
+        - cd web
+        - git switch -qc student/free-shipping
+        - "echo 'export const shipping = (total) => (total >= 50 ? 0 : 4.9);' > src/shipping.js"
+        - git add src/shipping.js
+        - git commit -qm "Free shipping from 50 euros"
+        - git push -q -u origin student/free-shipping
+      cwd: /home/student/web
+    hints:
+      - text: "*Settings → Merge requests → Merge checks → Pipelines must succeed*, then **Save changes**."
+        cost: 5
+      - text: "*Merge requests → New merge request*: source branch `student/free-shipping`, target `main`, **Create merge request**. The widget then offers **Set to auto-merge** while the pipeline runs."
+        cost: 5
+      - text: "From the terminal: `glab mr create --fill --yes`, then `glab mr merge --yes --remove-source-branch` while the pipeline still runs."
+        cost: 10
+    validator:
+      checks:
+        - type: gitlabProject
+          repo: https://gitlab.com/acme/web.git
+          pipelinesMustSucceed: true
+        - type: pullRequest
+          repo: https://gitlab.com/acme/web.git
+          head: student/free-shipping
+          base: main
+          state: merged
+          checks: pass
+        - type: gitlabProject
+          repo: https://gitlab.com/acme/web.git
+          deletedBranch: student/free-shipping
+    xp: 60
+    par: 6
+    solution:
+      - glab api -X PUT projects/:id -F only_allow_merge_if_pipeline_succeeds=true --silent
+      - glab mr create --fill --yes 2>/dev/null
+      - glab mr merge --yes --remove-source-branch
+      - sleep 60
+      - glab mr list --merged
+    explain: |
+      Before, a red pipeline was only advice. With **Pipelines must succeed** the merge button waits for it,
+      for everybody, maintainers included.
+
+      **Auto-merge** is the other half: you say yes once, and GitLab merges the moment the pipeline has
+      passed. If it fails, nothing happens and the merge request stays open; if somebody pushes another
+      commit, auto-merge is cancelled, because that commit is not the one you agreed to.
+
+  - id: glui-release
+    title: Press play on the right pipeline
+    type: guided
+    prompt: |
+      Version **1.5.0** of **acme/web** is on `main` and on staging. The team has tested it there: production
+      may have it.
+
+      Look at *Pipelines* and *Environments*: production is still on 1.4.0, and more than one pipeline waits
+      with a ▶ **deploy_production**. **Release 1.5.0 to production by playing the job of the right
+      pipeline**, and see it appear on the Environments page.
+    initialState:
+      gitHosted: &webMain
+        - url: https://gitlab.com/acme/web.git
+          message: Initial web
+          files: *webFiles
+      forge: *webForge
+      projects: *webTests
+      registryImages: ["registry.gitlab.com/acme/web:1.4.0"]
+      kubeImages: *webImages
+      kubeManifests: *webManifests
+      setup:
+        - git clone -q https://gitlab.com/acme/web.git
+        - cd web
+        - git commit -q --allow-empty -m "Release 1.4.0"
+        - git push -q
+        - sleep 180
+        - glab ci trigger deploy_production
+        - sleep 7200
+        - "echo 1.4.1 > VERSION"
+        - git commit -qam "Release 1.4.1 (withdrawn, wrong prices)"
+        - git push -q
+        - sleep 7200
+        - "echo 1.5.0 > VERSION"
+        - git commit -qam "Release 1.5.0"
+        - git push -q
+        - sleep 1800
+      cwd: /home/student/web
+    hints:
+      - text: "*Environments* names the commit each environment runs. Staging runs *Release 1.5.0*; the pipeline with that title (and the *latest* label) is the one to use."
+        cost: 5
+      - text: "Open that pipeline: the last stage holds `deploy_production` with a ▶. The one of 1.4.1 was withdrawn; leave it alone."
+        cost: 5
+      - text: "`glab ci trigger deploy_production` plays the job of the branch's newest pipeline; `glab ci status --live` follows it."
+        cost: 10
+    validator:
+      checks:
+        - type: gitlabProject
+          repo: https://gitlab.com/acme/web.git
+          environment: { name: production, file: VERSION, regex: '^1\.5\.0$', minDeployments: 2 }
+        - type: kubeResource
+          kind: Deployment
+          name: web
+          namespace: production
+          path: spec.template.spec.containers.0.image
+          equals: registry.gitlab.com/acme/web:1.5.0
+        - type: kubeRollout
+          name: web
+          namespace: production
+    xp: 60
+    par: 5
+    solution:
+      - glab ci list
+      - glab ci trigger deploy_production
+      - glab ci status --live
+      - kubectl rollout status deployment/web -n production
+    explain: |
+      A manual job belongs to **its** pipeline, so it deploys that pipeline's commit. Playing the job of
+      1.4.1 would have put the withdrawn version in production, without any warning. The title, the short SHA
+      and the *latest* label tell pipelines apart.
+
+      The Environments page is now the answer to "what is in production, since when, and who put it there?",
+      because the job says `environment: production`.
+
+  - id: glui-protected
+    title: The variable that isn't there
+    type: guided
+    prompt: |
+      1.5 gets its own branch, `release/1.5`. Its pipeline passed every test, but **deploy_production** fails,
+      and the same job works on `main`.
+
+      Read the job's log, then compare *Settings → CI/CD → Variables* with *Settings → Repository → Protected
+      branches*. **Make the release branches able to deploy, now and for `release/1.6` too, and run the job
+      again.** The kubeconfig opens production: it must stay **Protected**, and ordinary feature branches must
+      not get it.
+    initialState:
+      gitHosted: *webMain
+      forge: *webForge
+      projects: *webTests
+      registryImages: ["registry.gitlab.com/acme/web:1.4.0"]
+      kubeImages: *webImages
+      kubeManifests: *webManifests
+      setup:
+        - git clone -q https://gitlab.com/acme/web.git
+        - cd web
+        - git switch -qc release/1.5
+        - "echo 1.5.0 > VERSION"
+        - git commit -qam "Release 1.5.0"
+        - git push -q -u origin release/1.5
+        - sleep 180
+        - glab ci trigger deploy_production
+        - sleep 600
+      cwd: /home/student/web
+    hints:
+      - text: "The log says kubectl can't reach `localhost:8080`: it has no kubeconfig. The variable `KUBECONFIG` exists, but it is **Protected**, and `release/1.5` is not a protected branch."
+        cost: 5
+      - text: "In *Settings → Repository → Protected branches*, protect the wildcard `release/*`. Then retry the failed job."
+        cost: 5
+      - text: "`glab api projects/:id/protected_branches -f name='release/*'`, then `glab ci retry deploy_production`."
+        cost: 10
+    validator:
+      checks:
+        - type: gitlabProject
+          repo: https://gitlab.com/acme/web.git
+          protectedBranches: [main, release/1.5, release/1.6]
+          unprotectedBranches: [feature/banner, student/free-shipping]
+        - type: gitlabProject
+          repo: https://gitlab.com/acme/web.git
+          variable: { key: KUBECONFIG, protected: true, file: true }
+        - type: ciRun
+          repo: https://gitlab.com/acme/web.git
+          branch: release/1.5
+          job: deploy_production
+        - type: kubeResource
+          kind: Deployment
+          name: web
+          namespace: production
+          path: spec.template.spec.containers.0.image
+          equals: registry.gitlab.com/acme/web:1.5.0
+    xp: 70
+    par: 6
+    solution:
+      - glab ci trace deploy_production | tail -n 6
+      - glab variable list
+      - glab api projects/:id/protected_branches -f name='release/*' --silent
+      - glab ci retry deploy_production
+      - glab ci status --live
+    explain: |
+      GitLab doesn't say "you may not have this variable". It leaves it out, so `kubectl` fell back to
+      `localhost:8080` and failed with a message about a connection. When a job works on `main` and not on
+      another branch, look for **Protected** first.
+
+      Unticking *Protected* would have worked too, and handed production to every branch anyone can push.
+      Protecting `release/*` says what you mean: these branches are trusted. The retry was enough: variables
+      are read when a job starts.
+
+  - id: glui-rollback
+    title: Put the last good one back
+    type: guided
+    prompt: |
+      1.5.0 went to production a few minutes ago, and customers now get
+      *Internal Server Error* from the web shop.
+
+      The fix will take hours. **On the Environments page, roll production back to the last good version.**
+      Do it there and not with `kubectl`, so that GitLab's record says what really runs.
+    initialState:
+      gitHosted: *webMain
+      forge: *webForge
+      projects: *webTests
+      registryImages: ["registry.gitlab.com/acme/web:1.4.0"]
+      kubeImages: &badRelease
+        "registry.gitlab.com/acme/web:1.4.0":
+          listen: [80]
+          http: { "/": { body: "acme web 1.4.0\n" } }
+        "registry.gitlab.com/acme/web:1.5.0":
+          listen: [80]
+          http: { "/": { status: 500, body: "Internal Server Error\n" } }
+      kubeManifests: *webManifests
+      setup:
+        - git clone -q https://gitlab.com/acme/web.git
+        - cd web
+        - git commit -q --allow-empty -m "Release 1.4.0"
+        - git push -q
+        - sleep 180
+        - glab ci trigger deploy_production
+        - sleep 86400
+        - "echo 1.5.0 > VERSION"
+        - git commit -qam "Release 1.5.0"
+        - git push -q
+        - sleep 180
+        - glab ci trigger deploy_production
+        - sleep 300
+      cwd: /home/student/web
+    hints:
+      - text: "*Environments* → **production** lists its deployments. The one marked *latest* is 1.5.0; below it is *Release 1.4.0*."
+        cost: 5
+      - text: "**Rollback** on the row of *Release 1.4.0*, then confirm. GitLab starts that deployment's job again."
+        cost: 5
+      - text: "The same call from the terminal: find the old job with `glab api projects/:id/deployments | jq '.[] | {iid, sha, job: .deployable.id}'`, then `glab api -X POST projects/:id/jobs/JOB/retry`."
+        cost: 10
+    validator:
+      checks:
+        - type: gitlabProject
+          repo: https://gitlab.com/acme/web.git
+          environment: { name: production, file: VERSION, regex: '^1\.4\.0$', minDeployments: 3 }
+        - type: kubeHttp
+          service: web
+          namespace: production
+          contains: acme web 1.4.0
+        - type: kubeRollout
+          name: web
+          namespace: production
+    xp: 70
+    par: 5
+    solution:
+      - glab api projects/:id/deployments | jq -c '.[] | {iid, status, env:.environment.name, job:.deployable.id}'
+      - glab api -X POST projects/:id/jobs/$(glab api projects/:id/deployments | jq '[.[] | select(.environment.name == "production")] | sort_by(.iid) | .[0].deployable.id')/retry --silent
+      - sleep 30
+      - kubectl rollout status deployment/web -n production
+    explain: |
+      **Rollback** ran `deploy_production` of the *old* pipeline again. That job has the old commit checked out,
+      so `$(cat VERSION)` was 1.4.0, whose image was still in the registry: nothing had to be rebuilt.
+
+      `kubectl rollout undo` would also have stopped the errors, but the Environments page would keep saying
+      1.5.0, and the next person would believe it. Remember that `main` still holds the bad version: until it
+      is fixed or reverted, the next release brings it back.
+
+  - id: glui-quiz
+    title: "Knowledge check: GitLab's pages"
+    type: quiz
+    prompt: What the pages tell you, and what they leave out.
+    questions:
+      - kind: single
+        prompt: A merge request's pipeline is red and the *Merge* button still works. Why?
+        options:
+          - The project doesn't require it; "Pipelines must succeed" is off
+          - The pipeline ran on the wrong branch
+          - Maintainers can always merge
+          - The job has no `environment:`
+        answer: 0
+        explain: A failed pipeline blocks merging only when the project's merge checks say so (Settings → Merge requests).
+      - kind: single
+        prompt: You set auto-merge, then a colleague pushes one more commit to the branch. What happens?
+        options:
+          - GitLab merges when the old pipeline passes
+          - Auto-merge is cancelled; somebody has to set it again
+          - The new commit is left out of the merge
+          - Both pipelines must pass
+        answer: 1
+        explain: You agreed to merge a certain commit. New commits cancel auto-merge so that nothing unseen slips in.
+      - kind: single
+        prompt: A deploy job works on `main` and fails on `release/2.0` because a variable is empty. The variable is Protected. What is the best fix?
+        options:
+          - Untick Protected on the variable
+          - Write the value into `.gitlab-ci.yml`
+          - Protect `release/*`
+          - Merge `release/2.0` into `main` first
+        answer: 2
+        explain: Protected variables go to protected branches and tags only. Protecting the release branches keeps feature branches out.
+      - kind: single
+        prompt: What does *Rollback* on the Environments page do?
+        options:
+          - Reverts the last commit on the default branch
+          - Runs the deploy job of an earlier deployment again
+          - Restores the cluster from a backup
+          - Deletes the newest deployment
+        answer: 1
+        explain: It retries the earlier deployment's job, with that commit. The branch isn't changed, so fix or revert the bad commit as well.
+      - kind: single
+        prompt: A job shows *stuck* and lists the tags `linux` and `arm64`. The project's runners have the tags `linux` and `docker`. What now?
+        options:
+          - Wait, the runner is busy
+          - Retry the job until it starts
+          - "Give the job tags that one runner has, or add a runner with both tags"
+          - Turn on "Pipelines must succeed"
+        answer: 2
+        explain: A runner takes a job only if it has all of the job's tags. No such runner means the job never starts.
+    xp: 40
+
+  - id: glui-boss
+    title: "Boss: the hotfix that can't ship"
+    type: boss
+    prompt: |
+      Friday, 17:40. Checkout on **www.acme.example** answers with an error, and alex-dev's hotfix **1.4.1**
+      has been waiting in merge request **!1** of **gitlab.com/acme/web** for an hour. Its pipeline never
+      finishes. Alex suspects "GitLab is slow today" and has gone home.
+
+      To make it better, somebody tidied up the project's CI/CD settings this afternoon. What was removed was
+      saved first: `~/ci-kubeconfig.yaml`.
+
+      **Get the hotfix into production through the pipeline:**
+
+      - merge request !1 is merged with a green pipeline, and **Pipelines must succeed** stays on;
+      - production runs **1.4.1**, deployed by GitLab, and answers again;
+      - whatever secret you put back is protected.
+    initialState:
+      gitHosted:
+        - url: https://gitlab.com/acme/web.git
+          message: Release 1.4.0
+          files:
+            VERSION: |
+              1.4.0
+            package.json: |
+              {
+                "name": "web",
+                "version": "1.4.0",
+                "scripts": { "test": "jest" }
+              }
+            package-lock.json: |
+              { "name": "web", "lockfileVersion": 3 }
+            src/total.js: |
+              export function total(price, discount) {
+                return price - price * discount;
+              }
+            src/total.test.js: |
+              import { total } from './total';
+              test('takes 10% off', () => expect(total(100, 0.1)).toBe(90));
+            Dockerfile: |
+              FROM nginx:1.27-alpine
+              COPY src/ /usr/share/nginx/html/
+            .gitlab-ci.yml: |
+              stages: [test, build, staging, production]
+
+              unit-tests:
+                stage: test
+                tags: [acme-docker]
+                image: node:20-alpine
+                script:
+                  - npm ci
+                  - npm test
+                rules:
+                  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+                  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+                  - if: $CI_COMMIT_BRANCH =~ /^release\//
+
+              build-image:
+                stage: build
+                image: docker:27
+                services: [docker:27-dind]
+                script:
+                  - echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
+                  - docker build -t $CI_REGISTRY_IMAGE:$(cat VERSION) .
+                  - docker push $CI_REGISTRY_IMAGE:$(cat VERSION)
+                rules:
+                  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+                  - if: $CI_COMMIT_BRANCH =~ /^release\//
+
+              deploy_staging:
+                stage: staging
+                image: bitnami/kubectl:1.31
+                script:
+                  - kubectl set image deployment/web web=$CI_REGISTRY_IMAGE:$(cat VERSION) -n staging
+                environment:
+                  name: staging
+                  url: https://staging.acme.example
+                rules:
+                  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+              deploy_production:
+                stage: production
+                image: bitnami/kubectl:1.31
+                script:
+                  - kubectl set image deployment/web web=$CI_REGISTRY_IMAGE:$(cat VERSION) -n production
+                environment:
+                  name: production
+                  url: https://www.acme.example
+                rules:
+                  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH =~ /^release\//
+                    when: manual
+                    allow_failure: true
+          branches:
+            - name: hotfix/checkout
+              author: alex-dev
+              message: Fix the checkout error
+              files:
+                VERSION: |
+                  1.4.1
+      forge:
+        https://gitlab.com/acme/web.git:
+          runnerTags: [acme-linux]
+          mergeSettings: { pipelinesMustSucceed: true }
+      projects: *webTests
+      registryImages: ["registry.gitlab.com/acme/web:1.4.0"]
+      kubeImages:
+        "registry.gitlab.com/acme/web:1.4.0":
+          listen: [80]
+          http: { "/": { status: 500, body: "Internal Server Error\n" } }
+        "registry.gitlab.com/acme/web:1.4.1":
+          listen: [80]
+          http: { "/": { body: "acme web 1.4.1\n" } }
+      kubeManifests: *webManifests
+      pullRequests:
+        https://gitlab.com/acme/web.git:
+          - title: Fix the checkout error
+            head: hotfix/checkout
+            author: alex-dev
+            body: "Checkout fails for everybody since this morning. Please merge as soon as the pipeline is green."
+            reviewers: [student]
+            labels: [hotfix]
+            ageMinutes: 60
+      setup:
+        - "printf 'apiVersion: v1\\nkind: Config\\nclusters:\\n- name: acme\\n' > ~/ci-kubeconfig.yaml"
+        - git clone -q https://gitlab.com/acme/web.git
+      cwd: /home/student/web
+    hints: []
+    validator:
+      checks:
+        - type: pullRequest
+          repo: https://gitlab.com/acme/web.git
+          number: 1
+          state: merged
+          checks: pass
+        - type: gitlabProject
+          repo: https://gitlab.com/acme/web.git
+          pipelinesMustSucceed: true
+          variable: { key: KUBECONFIG, protected: true, file: true }
+        - type: gitlabProject
+          repo: https://gitlab.com/acme/web.git
+          environment: { name: production, file: VERSION, regex: '^1\.4\.1$' }
+        - type: kubeHttp
+          service: web
+          namespace: production
+          contains: acme web 1.4.1
+    xp: 150
+    par: 14
+    solution:
+      - glab ci status -b hotfix/checkout
+      - git switch -q hotfix/checkout
+      - sed -i 's/acme-docker/acme-linux/' .gitlab-ci.yml
+      - git commit -qam "Use the runner that exists"
+      - git push -q
+      - glab variable set KUBECONFIG --type file --protected < ~/ci-kubeconfig.yaml
+      - sleep 60
+      - glab mr merge 1 --yes --remove-source-branch
+      - git switch -q main
+      - git pull -q
+      - sleep 180
+      - glab ci trigger deploy_production
+      - sleep 60
+      - kubectl rollout status deployment/web -n production
+    explain: |
+      **The pipeline that never finished** wasn't slow, it was *stuck*: `unit-tests` asked for the tag
+      `acme-docker`, and Settings → CI/CD → Runners shows a project runner tagged `acme-linux`. Nothing would
+      ever pick the job up. Changing the tag on the hotfix branch started a pipeline that could run.
+
+      **Pipelines must succeed** was in the way, and right to be. Switching it off would have merged the
+      stuck pipeline, and `main` would have had the same stuck job.
+
+      **The missing variable** showed up after the merge: without `KUBECONFIG`, `deploy_staging` failed on
+      `localhost:8080`, and production waited behind it. It had to come back as type **File** (kubectl wants a
+      path) and **Protected** (it opens production). Jobs that had already failed needed a retry; if you
+      restored it before merging, everything went through at once.
+
+      On Monday, ask who tidies up CI/CD settings, and where such changes are written down.

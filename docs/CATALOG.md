@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 9 |
-| Lessons in the shared library | 106 |
-| Guided missions | 281 |
+| Lessons in the shared library | 107 |
+| Guided missions | 286 |
 | Free missions | 58 |
-| Boss fights | 85 |
-| Knowledge checks (quizzes) | 116 |
+| Boss fights | 86 |
+| Knowledge checks (quizzes) | 117 |
 | Capstone projects | 7 (38 stages) |
 | Practice exams | 9 |
 | Exam simulators | 6 (93 tasks) |
@@ -44,7 +44,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-76 lessons (75 from its own folder, 1 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `terraform-sim`, `lfcs-sim`.
+77 lessons (76 from its own folder, 1 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `terraform-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -128,6 +128,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🚀 CI pipelines with GitHub Actions | `ci-github-actions` | 3 guided, 1 boss, 1 quiz |
 | 🔀 CI/CD in the browser (GitHub) | `github-ui` | 4 guided, 1 boss, 1 quiz |
 | ⛓️ Pipeline design with GitLab CI | `pipeline-design-gitlab` | 3 guided, 1 boss, 1 quiz |
+| 🖥️ Pipelines in the browser (GitLab) | `gitlab-ui` | 5 guided, 1 boss, 1 quiz |
 | 🏗️ CI with Jenkins | `jenkins-pipelines` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🐤 Deployment strategies | `deployment-strategies` | 3 guided, 1 boss, 1 quiz |
 | ⛵ GitOps with Argo CD | `gitops-argocd` | 3 guided, 1 boss, 1 quiz |
@@ -225,7 +226,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-41 lessons (2 from its own folder, 39 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
+42 lessons (2 from its own folder, 40 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -272,6 +273,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🔁 CI pipelines with GitHub Actions | `ci-github-actions` | 3 guided, 1 boss, 1 quiz |
 | 🔁 CI/CD in the browser (GitHub) | `github-ui` | 4 guided, 1 boss, 1 quiz |
 | 🔁 Pipeline design with GitLab CI | `pipeline-design-gitlab` | 3 guided, 1 boss, 1 quiz |
+| 🔁 Pipelines in the browser (GitLab) | `gitlab-ui` | 5 guided, 1 boss, 1 quiz |
 | 🔁 CI with Jenkins | `jenkins-pipelines` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔁 Deployment strategies | `deployment-strategies` | 3 guided, 1 boss, 1 quiz |
 | ⛵ GitOps with Argo CD | `gitops-argocd` | 3 guided, 1 boss, 1 quiz |
@@ -888,7 +890,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `etcdutl` | etcd offline tool: snapshot status/restore |
 | `falco` | runtime security (runs as the falco service; --version, -L, -V FILE) |
 | `gh` | GitHub CLI (simulated: pr, run, workflow, secret, variable, auth) |
-| `glab` | GitLab CLI (simulated: ci, variable, auth) |
+| `glab` | GitLab CLI (simulated: ci, mr, variable, api, auth) |
 | `helm` | the Kubernetes package manager (simulated) |
 | `istioctl` | configure and debug the (simulated) Istio service mesh |
 | `java` | Java runtime (runs the Jenkins CLI jar) |
@@ -1186,6 +1188,7 @@ The Browser view opens web UIs over the simulated network: the page only loads w
 | 🏗️ Jenkins | `jenkins` |
 | ⛵ Argo CD | `argocd` |
 | 🔀 GitHub | `forge` |
+| ⛓️ GitLab | `gitlab` |
 | 🔦 Headlamp | `headlamp` |
 | ☁️ AWS Console | `aws-console` |
 | 📈 Prometheus | `prometheus` |
@@ -1205,7 +1208,7 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `commandResult`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
 | git | `gitRepo`, `gitBranch`, `gitHead`, `gitClean`, `gitCommit`, `gitFile`, `gitHistory`, `gitTracked`, `gitRemote`, `gitStash` | `gitHosted` |
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
-| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |
+| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `gitlabProject`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `certbotCert`, `tlsServed`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |

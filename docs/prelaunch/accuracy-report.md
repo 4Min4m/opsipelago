@@ -5,18 +5,18 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## ShellCheck
 
-593 scripts (3103 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
+624 scripts (3355 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
 
 | Level | Findings |
 |---|---|
 | error | 0 |
-| warning | 51 |
-| info | 136 |
+| warning | 64 |
+| info | 187 |
 | style | 0 |
 
 ### warning
 
-**SC2046** (46×): Quote this to prevent word splitting.
+**SC2046** (59×): Quote this to prevent word splitting.
 
 - cl-elb / alb-unhealthy: `curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)`
 - cl-elb / alb-path-routing: `aws elbv2 register-targets --target-group-arn $API --targets Id=$(aws ec2 describe-instances --filters Name=tag:Name,Values=api --query 'Res`
@@ -56,6 +56,7 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - k8s-debugging / dbg-copy: `kubectl debug $(kubectl get pod -l app=worker -o name) -it --copy-to=worker-debug --container=worker -- sh`
 - k8s-debugging / boss-pod-wont-talk: `kubectl debug -it $(kubectl get pod -l app=checkout -o name | head -n 1) --image=busybox:1.37 --target=checkout`
 - alertmanager-ui / am-silence-too-much: `amtool silence expire $(amtool silence query -q severity=critical)`
+- gitlab-ui / glui-rollback: `glab api -X POST projects/:id/jobs/$(glab api projects/:id/deployments | jq '[.[] | select(.environment.name == "production")] | sort_by(.ii`
 - landing-zone / drift: `aws ec2 replace-route --route-table-id $(aws ec2 describe-route-tables --filters Name=tag:Name,Values=landing-private --query 'RouteTables[0`
 - landing-zone / drift: `aws ec2 replace-route --route-table-id $(aws ec2 describe-route-tables --filters Name=tag:Name,Values=landing-private --query 'RouteTables[0`
 - three-tier / app: `aws elbv2 wait target-in-service --target-group-arn $(aws elbv2 describe-target-groups --names shop --query 'TargetGroups[0].TargetGroupArn'`
@@ -64,6 +65,18 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - three-tier / gameday: `aws elbv2 modify-target-group --target-group-arn $(aws elbv2 describe-target-groups --names shop --query 'TargetGroups[0].TargetGroupArn' --`
 - three-tier / gameday: `aws elbv2 describe-target-health --target-group-arn $(aws elbv2 describe-target-groups --names shop --query 'TargetGroups[0].TargetGroupArn'`
 - three-tier / gameday: `curl -s $(terraform output -raw url)/db.txt`
+- cloud-ops-sim / store-unhealthy: `aws elbv2 register-targets --target-group-arn $TG --targets $(aws ec2 describe-instances --filters Name=tag:Name,Values=store-1,store-2 --qu`
+- cloud-ops-sim / store-unhealthy: `aws ec2 authorize-security-group-ingress --group-id $(aws ec2 describe-security-groups --group-names store-web --query 'SecurityGroups[0].Gr`
+- cloud-ops-sim / store-unhealthy: `aws ec2 authorize-security-group-ingress --group-id $(aws ec2 describe-security-groups --group-names store-web --query 'SecurityGroups[0].Gr`
+- cloud-ops-sim / store-unhealthy: `curl -s http://$(aws elbv2 describe-load-balancers --names store --query 'LoadBalancers[0].DNSName' --output text)`
+- cloud-ops-sim / orders-db: `aws ec2 authorize-security-group-ingress --group-id $DBSG --protocol tcp --port 5432 --source-group $(aws ec2 describe-security-groups --gro`
+- cloud-ops-sim / reports-restore: `PGPASSWORD=$(cat db-password) psql -q -h $(aws rds describe-db-instances --db-instance-identifier reports --query 'DBInstances[0].Endpoint.A`
+- cloud-ops-sim / reports-restore: `PGPASSWORD=$(cat db-password) psql -q -h $(aws rds describe-db-instances --db-instance-identifier reports --query 'DBInstances[0].Endpoint.A`
+- cloud-ops-sim / reports-restore: `aws rds restore-db-instance-from-db-snapshot --db-instance-identifier reports-restored --db-snapshot-identifier reports-before-cleanup --vpc`
+- cloud-ops-sim / reports-restore: `PGPASSWORD=$(cat ~/db-password) psql -h $(aws rds describe-db-instances --db-instance-identifier reports-restored --query 'DBInstances[0].En`
+- cloud-ops-sim / checkout-alarm: `aws sns confirm-subscription --topic-arn $TOPIC --token $(grep -o 'Token=[0-9a-f]*' /var/mail/student | tail -n 1 | cut -d= -f2) --query Sub`
+- terraform-sim / batch-drift: `aws ec2 create-tags --resources $(aws ec2 describe-instances --filters Name=tag:Name,Values=batch-1 --query 'Reservations[0].Instances[0].In`
+- terraform-sim / ledger-lifecycle: `aws ec2 create-tags --resources $(aws ec2 describe-instances --filters Name=tag:Name,Values=ledger-worker --query 'Reservations[0].Instances`
 
 **SC1083** (2×): This { is literal. Check expression (missing ;/\n?) or quote it.
 
@@ -84,12 +97,12 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ### info
 
-**SC2086** (91×): Double quote to prevent globbing and word splitting.
+**SC2086** (141×): Double quote to prevent globbing and word splitting.
 
 - cl-vpc / vpc-public-private: `aws ec2 create-route --route-table-id $PUB_RT --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4`
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PUB_RT --subnet-id subnet-0b52e5b899e262bea`
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PRIV_RT --subnet-id subnet-009c71aefb242dc95`
-- … and 88 more
+- … and 138 more
 
 **SC2317** (34×): Command appears to be unreachable. Check usage (or ignore if invoked indirectly).
 
@@ -98,12 +111,12 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - dbre-replication / dbre-standby: `sudo rm -rf /var/lib/postgresql/16/main`
 - … and 31 more
 
-**SC2016** (7×): Expressions don't expand in single quotes, use double quotes for that.
+**SC2016** (8×): Expressions don't expand in single quotes, use double quotes for that.
 
 - cl-elb / asg-create: `aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-siz`
 - pipeline-design-gitlab / gl-rules: `sed -i 's/^  environment: staging/  environment: staging\n  rules:\n    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH/' .gitlab-ci.yml`
 - pipeline-design-gitlab / boss-release-day: `sed -i 's/web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA /web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA /' .gitlab-ci.yml`
-- … and 4 more
+- … and 5 more
 
 **SC2009** (2×): Consider using pgrep instead of grepping ps output.
 
@@ -120,16 +133,15 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## Cheatsheets
 
-552 entries are shell commands, 191 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
+559 entries are shell commands, 193 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
 
-### Answered with a `opsipelago:` note (8)
+### Answered with a `opsipelago:` note (7)
 
 - processes: `top` — opsipelago: top shows a single snapshot here (like top -bn1); press q is not needed
 - images-dockerfile: `docker history IMAGE` — opsipelago: 'docker history' is a real command, but it needs per-layer build records and is not simulated
 - performance: `top (keys P and M sort by CPU and memory)` — opsipelago: top shows a single snapshot here (like top -bn1); press q is not needed
 - git-basics: `git add -p` — opsipelago: interactive staging (git add -p) is not simulated; stage whole files with git add <file>
 - aws-fundamentals: `aws configure` — opsipelago: `aws configure` asks four questions; answer them with `aws configure set <name> <value>` (aws_access_key_id, aws_secret_access_key, region, output), or pipe the answers in.
-- terraform-patterns: `terraform workspace new staging` — opsipelago: only the default workspace is simulated (terraform workspace list / show)
 - users-sudo: `sudo passwd alice` — opsipelago: passwords are not simulated (accounts here log in with SSH keys or sudo). passwd supports -l USER, -u USER and -S [USER].
 - secrets-vault: `vault operator unseal` — opsipelago: `vault operator unseal` cannot prompt for the key here; pass it as an argument: vault operator unseal <key>
 

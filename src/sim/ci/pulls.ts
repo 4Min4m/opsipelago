@@ -366,7 +366,7 @@ export function settleAutoMerges(host: SimState): void {
   const remotes = host.git?.remotes ?? {};
   for (const [url, repo] of Object.entries(forgeState(host).repos)) {
     const remote = remotes[url];
-    if (!remote) continue;
+    if (!remote || repo.kind === 'gitlab') continue;
     for (const pr of pullsOf(repo)) {
       if (pr.state !== 'open' || !pr.autoMerge) continue;
       const m = mergeability(repo, remote, pr, host.clock);

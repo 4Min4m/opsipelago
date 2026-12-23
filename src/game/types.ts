@@ -504,11 +504,18 @@ export type Check = CheckBase &
      */
     | { type: 'ciRun'; repo: string; workflow?: string; branch?: string; event?: string; status?: string; job?: string; jobStatus?: string; anyCommit?: boolean; minRuns?: number }
     /**
-     * Some pull request on a hosted GitHub repo matches every given field: `state` (default open),
+     * Some pull request (GitHub) or merge request (GitLab) of a hosted repo matches every given field: `state` (default open),
+     * on GitLab `checks` is the status of its newest pipeline;
      * `checks` = pass/fail/pending on its head commit, `review` = the review decision, `reviewedBy`
      * = a user whose latest review is APPROVED/CHANGES_REQUESTED/COMMENTED (`reviewState`), `method` of a merge.
      */
     | { type: 'pullRequest'; repo: string; number?: number; head?: string; base?: string; title?: string; author?: string; state?: 'open' | 'closed' | 'merged'; method?: 'merge' | 'squash' | 'rebase'; checks?: 'pass' | 'fail' | 'pending'; review?: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | 'NONE'; reviewedBy?: string; reviewState?: 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED'; draft?: boolean; label?: string }
+    /**
+     * Settings and deployments of a hosted GitLab project: a CI/CD `variable` and its flags, branch names that are (or
+     * must not be) covered by a protected branch or wildcard, "Pipelines must succeed", a branch that is gone, and what
+     * an `environment` runs: its latest successful deployment's commit has `file` matching `regex` (`minDeployments`).
+     */
+    | { type: 'gitlabProject'; repo: string; variable?: { key: string; exists?: boolean; protected?: boolean; masked?: boolean; file?: boolean }; protectedBranches?: string[]; unprotectedBranches?: string[]; pipelinesMustSucceed?: boolean; deletedBranch?: string; environment?: { name: string; file?: string; regex?: string; minDeployments?: number } }
     /** The branch has a protection rule with at least these settings; `notRequiredChecks` must not be required. */
     | { type: 'branchProtection'; repo: string; branch: string; requirePullRequest?: boolean; requiredApprovals?: number; requiredChecks?: string[]; notRequiredChecks?: string[]; dismissStaleReviews?: boolean; strict?: boolean; enforceAdmins?: boolean }
     /**
@@ -653,6 +660,9 @@ export interface InitialStateSpec {
       variables?: Record<string, string | { value: string; protected?: boolean; masked?: boolean; file?: boolean }>;
       environments?: Record<string, { secrets?: Record<string, string> }>;
       runnerTags?: string[];
+      /** GitLab: protected branches and wildcards (default: the default branch) and the merge checks. */
+      protectedBranches?: string[];
+      mergeSettings?: { pipelinesMustSucceed?: boolean; removeSourceBranch?: boolean };
     }
   >;
   /** How each project's simulated npm toolchain behaves (tests, lint, build), by package name. */

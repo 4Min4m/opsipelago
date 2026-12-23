@@ -9,8 +9,8 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 106 lessons in one library across 9 roadmaps (DevOps 76, SRE 33, Platform 41, Cloud 27, Linux 21, DevSecOps 34, Database Reliability 38, ML 15,
 Junior 25); 339 hands-on missions, 85 boss fights, 116 knowledge checks; 7 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
-style and Cloud operations, AWS-style); 11 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
-forge, Jenkins, MLflow, pgAdmin). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
+style and Cloud operations, AWS-style); 12 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
+forge, GitLab, Jenkins, MLflow, pgAdmin). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
 Known thin spots (from Checkpoints 7–12): the ML roadmap (4 of 15 lessons are theory only since step 176), placeholder theory in
 DevOps lessons 50–53 (needs the owner's notes), no SRE capstone, no exam simulator for the Linux, Cloud or Terraform
@@ -58,7 +58,7 @@ Learn prose never reviewed.
 | 4.2 | ✅ **Alertmanager UI** (step 183: alerts by receiver, silences with Preview Alerts, status and config, on a real routing, inhibition and notification engine; lesson `alertmanager-ui`) | `amtool` + Prometheus alerting exist | S |
 | 4.3 | ✅ **Trace explorer** (step 171: Grafana Explore for Tempo, search table and trace waterfall) | with 2.1 | M |
 | 4.4 | **Kafka UI** (topics, partitions, consumer lag) | `kafka/` exists | M |
-| 4.5 | **GitLab-like pipelines view** | `ci/` GitLab CI exists; the forge renderer can be reused | M |
+| 4.5 | ✅ **GitLab-like pipelines view** (step 194: merge requests with their pipeline, the stage graph, job logs, manual jobs, environments with rollback, CI/CD settings, on the REST API `glab` uses; lesson `gitlab-ui`) | `ci/` GitLab CI exists; the forge renderer can be reused | M |
 | 4.6 | **Database console** (query, explain, roles). ✅ **Done (step 180):** a simulated pgAdmin 4 in server mode ("Database Console (simulated pgAdmin 4)"), lesson `pgadmin-ui` on the DBRE path | `pg/` exists | M |
 | 4.7 | **Jenkins** (owner's request, step 157): an automation-server console (jobs, build history, console output, the Blue-Ocean-like stage view, credentials, agents) on a new `ci/jenkins/` simulator that runs declarative `Jenkinsfile` pipelines on the existing runner machines, with a lesson "the pipeline that only fails on Jenkins" (agent labels, credentials binding, `when`, `post`). Still common in enterprise job ads, and nothing in the app covers it today. Labelled "Automation Server Console (simulated Jenkins)", no logo or butler mascot. ✅ **Done: simulator (step 168), console (step 169), lesson `jenkins-pipelines` (step 170)** | `ci/` runners, forge, registry | L |
 
@@ -199,7 +199,7 @@ that.
 
 ## Parked (2026-12-22)
 
-Since 2026-12-23, steps 188–197 in `prelaunch/PLAN.md` plan 1.3's capstone, 2.5, 2.6, 2.7, 4.4, 4.5, "Cloud part 3"
+Since 2026-12-23, steps 188–197 in `prelaunch/PLAN.md` plan 1.3's capstone, 2.5, 2.6, 2.7, 4.4, 4.5 (done, step 194), "Cloud part 3"
 and the §6 maintenance pass; the rest below stays parked.
 
 Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learners ask for it (GoatCounter page views,
@@ -209,7 +209,7 @@ Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learner
   Learn prose (the examples are tested, the explanations are not).
 - **Lessons:** 2.5 Redis, 2.6 NFS / RAID / LUKS, Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints),
   MongoDB, Pulumi.
-- **Web UIs:** 4.4 Kafka UI, 4.5 GitLab-like pipelines view; the AWS Console pages for RDS, Lambda, ELB/ASG, SNS,
+- **Web UIs:** 4.4 Kafka UI; the AWS Console pages for RDS, Lambda, ELB/ASG, SNS,
   Logs; Argo CD settings and ApplicationSets; Grafana users and teams.
 - **Large:** 2.8 Azure or GCP (a second cloud API + Terraform provider), a Data Engineer roadmap.
 - **Features (§7.3):** a mistake journal, a lesson editor in the app, translations, optional sync without a server.

@@ -47,7 +47,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | Practice interviews for your path: a broken machine and the interviewer's opening line, then follow-up questions, a score, what a strong answer covers and a debrief. Open to everyone. Below them, a timed replay: 3 random missions you've already solved, 10 minutes, no hints; it opens once you have solved three hands-on missions. |
-| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces, Alertmanager and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, HashiCorp Vault, GitHub pull requests, Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), or a PostgreSQL server with pgAdmin (the Database Console). The web UIs open in the 🌐 Browser view. |
+| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces, Alertmanager and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, HashiCorp Vault, GitHub pull requests, GitLab pipelines (merge requests, environments, `glab`), Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), or a PostgreSQL server with pgAdmin (the Database Console). The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
 | **Every lesson** (footer) | Every lesson of every path, by stage, with what each holds; a link opens it. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
@@ -416,7 +416,12 @@ console password, and the terminal is there if you prefer it.
 `kubectl port-forward svc/argocd-server -n argocd 8080:443` and the bookmark appears. Sign in as `admin`; the password
 is in the secret (`kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`).
 The DevOps lesson *Argo CD in the browser* is played here. Create, sync, diff, roll back and delete applications, open any resource for its manifest, events and logs. While a sync
-is running the page watches it and simulated time passes; *Pause* stops that. The `argocd` CLI sees the same apps. Any other address shows what the server
+is running the page watches it and simulated time passes; *Pause* stops that. The `argocd` CLI sees the same apps.
+⛓️ **GitLab** (`https://gitlab.com/`, missions with a GitLab project) shows merge requests with their pipeline and the
+merge button (*Merge*, *Set to auto-merge*), pipelines as a graph of stages with ▶ on manual jobs and ↻ on finished
+ones, job logs, Environments with *Rollback*, and Settings: CI/CD variables and runners, protected branches, merge
+checks. `glab mr`, `glab ci`, `glab variable` and `glab api` work on the same project. The DevOps lesson *Pipelines in
+the browser (GitLab)* is played here. Any other address shows what the server
 sends (an nginx page, JSON, text).
 
 ### MLOps missions

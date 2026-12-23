@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **GitLab in the browser**: a new lesson, *Pipelines in the browser (GitLab)*, and the
+  Pipelines Console (simulated GitLab) it is played in. Follow a red merge request to the line in the job's log, turn
+  on "Pipelines must succeed" and let auto-merge do the waiting, press play on the right production job, find out why a
+  protected variable is missing on a release branch, and roll production back from the Environments page. The boss is a
+  Friday hotfix whose pipeline never finishes. Every button is a call to GitLab's REST API, so `glab mr`, `glab api` and
+  `curl` (all new or extended) see the same project. On the DevOps and Platform paths; *GitLab pipelines* in the Sandbox.
 - **2026-12-23** · [post] **Git on the Junior path**: the Junior / Career changer path now teaches Git in Month 1, right
   after the shell (basics, branching, remotes), and its Start here explains how a pushed branch becomes a pull request
   your team reviews. 25 lessons now.

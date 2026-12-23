@@ -1379,9 +1379,26 @@ rest down. Sizes and **Ask first** as above.
   consumer groups and lag, messages), its console label, a web-UI lesson on DBRE (`dbre-streaming`) and DevOps: a
   consumer group falling behind, an under-replicated partition after a broker stops, a topic with too few partitions.
   M.
-- [ ] **194 · GitLab-like pipelines view** (CONTENT_ROADMAP 4.5): pipelines, jobs and their logs, merge requests with
+- [x] **194 · GitLab-like pipelines view** (2026-12-23; CONTENT_ROADMAP 4.5): pipelines, jobs and their logs, merge requests with
   their pipeline, retry and manual jobs, on `sim/ci/` GitLab CI, reusing the forge renderer's pieces; a web-UI lesson on
   the CI/CD branch next to `pipeline-design-gitlab`. M.
+  **Done:** https://gitlab.com in the 🌐 Browser ("Pipelines Console (simulated GitLab)"). Simulator: merge requests on
+  GitLab projects (`sim/ci/mrs.ts`: drafts, approvals, notes, squash, delete source branch, "Pipelines must succeed",
+  auto-merge that finishes when the pipeline did and is cancelled by a push), merge request pipelines
+  (`$CI_PIPELINE_SOURCE == "merge_request_event"`, `CI_MERGE_REQUEST_*`), protected branches with wildcards (protected
+  variables follow them), deployments recorded per environment. `gitlab-web/`: `rest.ts` = the REST API under
+  `/api/v4` (curl needs a `PRIVATE-TOKEN`), `pages.ts` + `server.ts` = page models. `glab` learned `mr` (list, view,
+  create, merge, approve, revoke, update, note, close, reopen, checkout) and `api` (wording from glab 1.48). UI:
+  `ui/browser/apps/gitlab/` shares the forge's code pages (a `Site` says what differs) and its live updates
+  (`forge/shell.tsx`): the stage graph with play and retry, job logs, the stuck-job notice, the merge widget,
+  Environments with Rollback, CI/CD variables, runners, protected branches, merge checks. Seeds `forge[].protectedBranches`
+  and `mergeSettings`, `pullRequests` for GitLab URLs; checks `gitlabProject` (new) and `pullRequest` (GitLab too);
+  sandbox preset `gitlab`. Lesson 77 `gitlab-ui` (DevOps branch `cicd-gitlab-ui`, Platform `pe-ci`; a web-UI lesson): a
+  red merge request, auto-merge behind the merge check, releasing the right pipeline, a protected variable on a
+  release branch, a rollback from Environments, quiz, the-hotfix-that-can't-ship boss. In both "Start here" guides (the
+  DevOps one now also takes `pipeline-design-gitlab`). Tests: `gitlab-web.test.ts`, e2e `gitlab.e2e.ts` and two
+  missions in `lessons.e2e.ts`. Not simulated, and said so: cancelling or deleting a pipeline, `glab mr rebase`,
+  issues, releases, GraphQL. The similarity check doesn't compare with GitLab's docs (they aren't on GitHub).
 - [ ] **195 · AWS, part 3** (parked "Cloud part 3"): Route 53 hosted zones and records, ACM certificates on an HTTPS
   ALB listener, KMS keys for S3 and RDS encryption, VPC endpoints for S3; the CLI, Terraform resources and checks; a
   Cloud lesson (a domain for the shop, HTTPS on the load balancer, encryption at rest, quiz, boss). M–L: split into

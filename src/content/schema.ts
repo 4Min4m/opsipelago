@@ -156,6 +156,7 @@ function checkCheck(c: unknown, where: string, p: Problems): void {
       break;
     case 'ciRun':
     case 'pullRequest':
+    case 'gitlabProject':
       needs('repo');
       break;
     case 'branchProtection':

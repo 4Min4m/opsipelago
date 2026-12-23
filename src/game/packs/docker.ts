@@ -21,6 +21,8 @@ registerSeeder('docker', {
         repo.environments[env] = { secrets: Object.fromEntries(Object.entries(e.secrets ?? {}).map(([k, v]) => [k, { value: v, updatedAt: state.clock - 86400_000 }])) };
       }
       if (f.runnerTags) repo.runnerTags = [...f.runnerTags];
+      if (f.protectedBranches) repo.protectedBranches = [...f.protectedBranches];
+      if (f.mergeSettings) repo.mergeSettings = { ...f.mergeSettings };
     }
     for (const ref of spec.registryImages ?? []) registryPush(state, ref, blobSha(ref) + blobSha(ref + '!').slice(0, 24));
   },

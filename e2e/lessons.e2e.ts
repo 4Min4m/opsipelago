@@ -250,6 +250,58 @@ test("github-ui boss: the release that can't merge", async ({ page }) => {
   await solved(page);
 });
 
+test('gitlab-ui 2: auto-merge when the pipeline succeeds', async ({ page }) => {
+  await openMission(page, 'gitlab-ui', 2);
+  const ui = await browser(page, /GitLab/);
+  await ui.getByRole('link', { name: 'acme/web', exact: true }).click();
+  const project = ui.getByRole('navigation', { name: 'Project' });
+  await project.getByRole('link', { name: 'Settings' }).click();
+  await ui.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Merge requests' }).click();
+  await ui.getByLabel(/Pipelines must succeed/).check();
+  await ui.getByRole('button', { name: 'Save changes' }).click();
+  await project.getByRole('link', { name: 'Merge requests' }).click();
+  await ui.getByRole('button', { name: 'New merge request' }).click();
+  await ui.getByLabel('Source branch', { exact: true }).selectOption('student/free-shipping');
+  await ui.getByRole('form', { name: 'New merge request' }).getByRole('button', { name: 'Create merge request' }).click();
+  await ui.getByRole('button', { name: 'Set to auto-merge' }).click();
+  await expect(ui.getByText('Merged by student')).toBeVisible({ timeout: 40_000 });
+  await solved(page);
+});
+
+test("gitlab-ui boss: the hotfix that can't ship", async ({ page }) => {
+  await openMission(page, 'gitlab-ui', 7);
+  // The job is stuck: no runner has its tag. The fix goes on the hotfix branch.
+  const ui = await browser(page, /GitLab/);
+  await ui.getByRole('link', { name: 'Fix the checkout error' }).click();
+  await ui.getByRole('region', { name: 'Merge request status' }).getByRole('link', { name: /^#\d+$/ }).click();
+  await ui.getByRole('link', { name: 'unit-tests' }).click();
+  await expect(ui.getByText(/This job is stuck because/)).toContainText('acme-docker');
+  await sh(page, "git switch -q hotfix/checkout && sed -i 's/acme-docker/acme-linux/' .gitlab-ci.yml && git commit -qam 'Use the runner that exists' && git push -q");
+  const kubeconfig = await capture(page, 'cat ~/ci-kubeconfig.yaml');
+  // The deleted variable comes back as a protected file.
+  await browser(page, /GitLab/);
+  await ui.getByRole('link', { name: 'acme/web', exact: true }).first().click();
+  const project = ui.getByRole('navigation', { name: 'Project' });
+  await project.getByRole('link', { name: 'Settings' }).click();
+  await ui.getByRole('button', { name: 'Add variable' }).click();
+  const form = ui.getByRole('form', { name: 'Add variable' });
+  await form.getByLabel('Type').selectOption('file');
+  await form.getByLabel('Key').fill('KUBECONFIG');
+  await form.getByRole('textbox', { name: 'Value' }).fill(kubeconfig);
+  await form.getByRole('button', { name: 'Add variable' }).click();
+  await project.getByRole('link', { name: /Merge requests/ }).click();
+  await ui.getByRole('link', { name: 'Fix the checkout error' }).click();
+  const widget = ui.getByRole('region', { name: 'Merge request status' });
+  await expect(widget.getByText('Ready to merge!')).toBeVisible({ timeout: 40_000 });
+  await widget.getByRole('button', { name: 'Merge', exact: true }).click();
+  await expect(widget).toContainText('Merged by student');
+  // main's pipeline: staging by itself, production by hand.
+  await project.getByRole('link', { name: 'Pipelines' }).click();
+  await ui.getByRole('list', { name: 'Pipelines' }).getByRole('listitem').first().getByRole('link', { name: /Merge branch/ }).click();
+  await ui.getByRole('button', { name: 'Run deploy_production' }).click({ timeout: 60_000 });
+  await solved(page);
+});
+
 test('cl-console boss: on call with read-only access', async ({ page }) => {
   await openMission(page, 'cl-console', 7);
   const ui = await browser(page, /AWS Console/);

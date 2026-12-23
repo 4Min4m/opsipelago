@@ -27,6 +27,7 @@ export const CONSOLES: Record<string, ConsoleLabel> = {
   headlamp: { name: 'Cluster Explorer', simulates: 'Headlamp', owner: `the Headlamp project or ${CNCF}` },
   vault: { name: 'Secrets', simulates: 'Vault', owner: 'HashiCorp' },
   forge: { name: 'Code Hosting', simulates: 'GitHub', owner: 'GitHub' },
+  gitlab: { name: 'Pipelines', simulates: 'GitLab', owner: 'GitLab Inc.' },
   jenkins: { name: 'Automation Server', simulates: 'Jenkins', owner: 'the Jenkins project or the Continuous Delivery Foundation' },
   pgadmin: { name: 'Database', simulates: 'pgAdmin 4', owner: 'the pgAdmin Development Team or the PostgreSQL Community Association' },
   mlflow: { name: 'Experiment Tracking', simulates: 'MLflow', owner: 'the MLflow project, a Series of LF Projects, LLC' },

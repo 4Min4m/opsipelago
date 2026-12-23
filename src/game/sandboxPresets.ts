@@ -92,6 +92,113 @@ spec:
         image: ghcr.io/acme/worker:1.4
 `;
 
+const GITLAB_CI = `stages: [test, build, staging, production]
+
+unit-tests:
+  stage: test
+  image: node:20-alpine
+  script:
+    - npm ci
+    - npm test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH =~ /^release\\//
+
+build-image:
+  stage: build
+  image: docker:27
+  services: [docker:27-dind]
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
+    - docker build -t $CI_REGISTRY_IMAGE:$(cat VERSION) .
+    - docker push $CI_REGISTRY_IMAGE:$(cat VERSION)
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH =~ /^release\\//
+
+deploy_staging:
+  stage: staging
+  image: bitnami/kubectl:1.31
+  script:
+    - kubectl set image deployment/web web=$CI_REGISTRY_IMAGE:$(cat VERSION) -n staging
+  environment:
+    name: staging
+    url: https://staging.acme.example
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+deploy_production:
+  stage: production
+  image: bitnami/kubectl:1.31
+  script:
+    - kubectl set image deployment/web web=$CI_REGISTRY_IMAGE:$(cat VERSION) -n production
+  environment:
+    name: production
+    url: https://www.acme.example
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH =~ /^release\\//
+      when: manual
+      allow_failure: true
+`;
+
+const GITLAB_MANIFESTS = `apiVersion: v1
+kind: Namespace
+metadata:
+  name: staging
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: production
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: staging
+  labels: { app: web }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: web }
+  template:
+    metadata:
+      labels: { app: web }
+    spec:
+      containers:
+      - name: web
+        image: registry.gitlab.com/acme/web:1.4.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: production
+  labels: { app: web }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: web }
+  template:
+    metadata:
+      labels: { app: web }
+    spec:
+      containers:
+      - name: web
+        image: registry.gitlab.com/acme/web:1.4.0
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: production
+spec:
+  selector: { app: web }
+  ports:
+  - port: 80
+`;
+
 export const SANDBOX_PRESETS: SandboxPreset[] = [
   {
     id: 'linux',
@@ -291,6 +398,58 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
       },
       setup: ['git clone -q https://github.com/acme/shop.git'],
       cwd: '/home/student/shop',
+    },
+  },
+  {
+    id: 'gitlab',
+    title: 'GitLab pipelines',
+    icon: '⛓️',
+    summary: 'A web project on GitLab: a teammate’s red merge request, staging deployed by every push to main, and a production job that waits for you.',
+    tips: [
+      'The project is cloned in \x1b[1m~/web\x1b[0m. Try \x1b[1mglab mr list\x1b[0m, \x1b[1mglab ci status\x1b[0m, \x1b[1mglab api projects/:id/environments\x1b[0m.',
+      'Open \x1b[1m🌐 Browser\x1b[0m above → ⛓️ GitLab: read the failing job of merge request !1, then press ▶ on deploy_production in main’s pipeline.',
+      'Settings holds the CI/CD variables, the runners’ tags, the protected branches and “Pipelines must succeed”.',
+    ],
+    spec: {
+      gitHosted: [
+        {
+          url: 'https://gitlab.com/acme/web.git',
+          message: 'Initial web',
+          files: {
+            VERSION: '1.4.0\n',
+            'package.json': '{\n  "name": "web",\n  "version": "1.4.0",\n  "scripts": { "test": "jest" }\n}\n',
+            'package-lock.json': '{ "name": "web", "lockfileVersion": 3 }\n',
+            'src/total.js': 'export function total(price, discount) {\n  return price - price * discount;\n}\n',
+            'src/total.test.js': "import { total } from './total';\ntest('takes 10% off', () => expect(total(100, 0.1)).toBe(90));\n",
+            Dockerfile: 'FROM nginx:1.27-alpine\nCOPY src/ /usr/share/nginx/html/\n',
+            'README.md': '# Acme web\n\nEvery push to `main` goes to staging. Production is one click: `deploy_production` in the pipeline.\n',
+            '.gitlab-ci.yml': GITLAB_CI,
+          },
+          branches: [{ name: 'alex/round-totals', files: { 'src/total.js': 'export function total(price, discount) {\n  return Math.round((price + price * discount) * 100) / 100;\n}\n' }, message: 'Round totals to whole cents', author: 'alex-dev' }],
+        },
+      ],
+      projects: {
+        web: { tests: [{ suite: 'src/total.test.js', name: 'takes 10% off', file: 'src/total.js', regex: 'price - price \\* discount', failure: 'expect(received).toBe(expected) // Object.is equality\n\nExpected: 90\nReceived: 110' }] },
+      },
+      forge: { 'https://gitlab.com/acme/web.git': { variables: { KUBECONFIG: { value: 'apiVersion: v1\nkind: Config\nclusters:\n- name: acme\n', file: true, protected: true } } } },
+      pullRequests: { 'https://gitlab.com/acme/web.git': [{ title: 'Round totals to whole cents', head: 'alex/round-totals', author: 'alex-dev', body: 'Totals such as 89.99999 look odd on the receipt.', reviewers: ['student'], ageMinutes: 90 }] },
+      registryImages: ['registry.gitlab.com/acme/web:1.4.0'],
+      kubeImages: { 'registry.gitlab.com/acme/web:*': { listen: [80], http: { '/': { body: 'acme web {tag}\n' } } } },
+      kubeManifests: GITLAB_MANIFESTS,
+      setup: [
+        'git clone -q https://gitlab.com/acme/web.git',
+        'cd web',
+        'git commit -q --allow-empty -m "Release 1.4.0"',
+        'git push -q',
+        'sleep 180',
+        'glab ci trigger deploy_production',
+        'sleep 7200',
+        'echo 1.5.0 > VERSION',
+        'git commit -qam "Release 1.5.0"',
+        'git push -q',
+        'sleep 900',
+      ],
+      cwd: '/home/student/web',
     },
   },
   {
