@@ -111,6 +111,21 @@ describe('Grafana alerting: rules and states', () => {
     expect(t.run('cat /var/mail/student').out).toContain('Subject: [RESOLVED] Queue too long Workers (queue_depth worker orders critical)');
   });
 
+  it('a notification sent during a long sleep is dated when it was sent, not when the sleep ended', () => {
+    const { t, v } = lab({ ini: '[smtp]\nenabled = true\n' });
+    const start = t.state.clock;
+    post(t, v, '/api/v1/provisioning/contact-points', JSON.stringify({ name: 'ops-email', type: 'email', settings: { addresses: 'oncall@shop.example' } }));
+    post(t, v, '/api/v1/provisioning/policies', JSON.stringify({ receiver: 'ops-email', group_by: ['grafana_folder', 'alertname'] }), 'PUT');
+    post(t, v, '/api/v1/provisioning/alert-rules', rule({ for: '0s' }));
+    t.run('sleep 3600');
+    const dates = [...t.run('cat /var/mail/student').out.matchAll(/^Date: (.+)$/gm)].map((m) => Date.parse(m[1]));
+    expect(dates).toHaveLength(2);
+    // Fired a few minutes in, resolved about 20 minutes in: both long before the hour was over.
+    expect(dates[0] - start).toBeLessThan(600_000);
+    expect(dates[1] - start).toBeGreaterThan(1_200_000);
+    expect(dates[1] - start).toBeLessThan(1_800_000);
+  });
+
   it('webhook contact point, a child policy by label, group_wait and the resolved notification', () => {
     const { t, v } = lab({ receiver: true });
     post(t, v, '/api/v1/provisioning/contact-points', JSON.stringify({ name: 'pager', type: 'webhook', settings: { url: 'http://localhost:9000/alerts' } }));

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { catalog, catalogOf } from '../../content/catalog';
-import { archipelago, clearsFogOf, currentWaypoint, IslandModel, summitsInSight, Waypoint } from '../../game/archipelago';
+import { archipelago, clearsFogOf, currentWaypoint, ISLAND_TONES, IslandModel, summitsInSight, Waypoint } from '../../game/archipelago';
 import { ROADMAPS } from '../../game/roadmaps';
 import { Button, Island } from '../components';
 import { routePath } from '../router';
@@ -59,7 +59,11 @@ export function Archipelago() {
   const progress = useProgress();
   const { roadmap } = useRoadmap();
   const wide = useWide();
-  const map = useMemo(() => archipelago(progress, catalog, catalogOf), [progress]);
+  const map = useMemo(() => {
+    const m = archipelago(progress, catalog, catalogOf);
+    // A path without an island (Junior, step 187): Base Camp is its island, so its "full trail" is that path's tree.
+    return roadmap.island === false ? { ...m, baseCamp: { ...m.baseCamp, roadmap: roadmap.id } } : m;
+  }, [progress, roadmap]);
   const here = currentWaypoint(map, roadmap.id);
   const opens = here ? clearsFogOf(map, here.lessonId) : [];
   const summits = summitsInSight(map, catalog, progress, roadmap.id);
@@ -121,7 +125,7 @@ export function Archipelago() {
             <h2 id="dq-path-h">My path</h2>
             <div className="dq-path-chips" role="group" aria-label="Career path">
               {ROADMAPS.map((r) => (
-                <button key={r.id} type="button" className={`dq-path-chip dq-tone--${r.id === 'ml-engineer' ? 'ml' : r.id}`} aria-pressed={r.id === roadmap.id} onClick={() => pickRoadmap(r.id)}>
+                <button key={r.id} type="button" className={`dq-path-chip dq-tone--${ISLAND_TONES[r.id]}`} aria-pressed={r.id === roadmap.id} onClick={() => pickRoadmap(r.id)}>
                   {shortName(r.id)}
                 </button>
               ))}

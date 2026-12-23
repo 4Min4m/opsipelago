@@ -1,5 +1,11 @@
 /** Executes parsed SQL against a cluster as a role, with PostgreSQL's privilege rules and messages. */
-import { Cond, Expr, Privilege, SqlError, Stmt } from './sql';
+import { evalExpr, Row, stamp, test } from './expr';
+import { createIndex, dropIndex, uniqueViolation } from './indexes';
+import { acquire, checkWriteTime, lockMode, rememberCreated } from './locks';
+import { countScans, explain } from './plan';
+import { backendHooks, endTransaction, LSN0, walHooks } from './txn';
+import { select } from './select';
+import { parse, Privilege, splitStatements, SqlError, Stmt } from './sql';
 import type { Column, Database, PgCluster, Role, Table, Value } from './types';
 
 export interface Session {
@@ -9,10 +15,30 @@ export interface Session {
   now: number;
   /** Called by pg_reload_conf(). */
   reload?: () => void;
+  /** This connection's backend (pg_stat_activity), when it is a client connection. */
+  pid?: number;
+  /** SET parameters of this session (lock_timeout, statement_timeout, application_name). */
+  settings?: Record<string, string>;
+  /** Inside BEGIN ... COMMIT, or a multi-statement -c string (an implicit transaction). */
+  inTxn?: 'explicit' | 'implicit';
+  /** A statement failed inside BEGIN: everything but ROLLBACK/COMMIT is refused. */
+  aborted?: boolean;
+  /** The query being run (pg_stat_activity.query). */
+  query?: string;
+  /** The server machine (system views that look at other servers: replication). */
+  machine?: import('../state').SimState;
+  /** Let simulated time pass (a statement waiting for a lock). */
+  wait?: (ms: number) => void;
+  /** A NOTICE/WARNING line for the client (stderr). */
+  notice?: (msg: string) => void;
 }
 
 export interface Result {
   tag?: string;
+  /** A WARNING the server sends with the result. */
+  warning?: string;
+  /** A NOTICE the server sends with the result. */
+  notice?: string;
   columns?: string[];
   /** Per column: right-align numbers like psql. */
   numeric?: boolean[];
@@ -22,7 +48,6 @@ export interface Result {
 }
 
 const TABLE_PRIVS: Privilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'];
-const AGG = ['count', 'sum', 'avg', 'min', 'max'];
 
 export function hasTablePriv(s: Session, t: Table, priv: string): boolean {
   if (s.role.superuser || t.owner === s.role.name) return true;
@@ -31,6 +56,48 @@ export function hasTablePriv(s: Session, t: Table, priv: string): boolean {
 
 export function canConnect(role: Role, db: Database): boolean {
   return role.superuser || db.owner === role.name || db.connect.includes('PUBLIC') || db.connect.includes(role.name);
+}
+
+/** Settings SHOW knows besides the ones read from postgresql.conf. */
+export const GUC_DEFAULTS: Record<string, string> = {
+  lock_timeout: '0',
+  statement_timeout: '0',
+  idle_in_transaction_session_timeout: '0',
+  application_name: 'psql',
+  max_connections: '100',
+  shared_buffers: '128MB',
+  work_mem: '4MB',
+  wal_level: 'replica',
+  max_wal_senders: '10',
+  max_replication_slots: '10',
+  hot_standby: 'on',
+  synchronous_commit: 'on',
+  synchronous_standby_names: '',
+  primary_conninfo: '',
+  primary_slot_name: '',
+  wal_keep_size: '0',
+  max_slot_wal_keep_size: '-1',
+  data_directory: '/var/lib/postgresql/16/main',
+  config_file: '/etc/postgresql/16/main/postgresql.conf',
+  hba_file: '/etc/postgresql/16/main/pg_hba.conf',
+  password_encryption: 'scram-sha-256',
+  random_page_cost: '4',
+  seq_page_cost: '1',
+  enable_seqscan: 'on',
+  enable_indexscan: 'on',
+  enable_bitmapscan: 'on',
+  log_lock_waits: 'off',
+  deadlock_timeout: '1s',
+};
+
+export function showSetting(s: Session, name: string): string | null {
+  const n = name.toLowerCase();
+  if (s.settings?.[n] !== undefined) return s.settings[n];
+  if (n === 'server_version') return s.cluster.version;
+  if (n === 'listen_addresses') return s.cluster.loaded.listen.join(',');
+  if (n === 'port') return String(s.cluster.loaded.port);
+  if (s.cluster.loaded.conf?.[n] !== undefined) return s.cluster.loaded.conf[n];
+  return GUC_DEFAULTS[n] ?? null;
 }
 
 function table(s: Session, name: string): Table {
@@ -43,7 +110,6 @@ function need(s: Session, t: Table, priv: string): void {
   if (!hasTablePriv(s, t, priv)) throw new SqlError(`permission denied for table ${t.name}`);
 }
 
-const isNumType = (type: string) => /^(int|integer|bigint|smallint|numeric|decimal|real|double|serial|bigserial|float)/.test(type);
 
 /** Convert a value to a column's type, as PostgreSQL's input functions do. */
 function coerce(col: Column, v: Value): Value {
@@ -71,155 +137,15 @@ function coerce(col: Column, v: Value): Value {
   return String(v);
 }
 
-function stamp(ms: number): string {
-  return new Date(ms).toISOString().replace('T', ' ').replace('Z', '+00');
+/** Primary keys of a table being bulk-loaded, so a big INSERT ... SELECT stays linear. */
+type PkSet = Set<string>;
+const pkOf = (t: Table) => t.columns.map((c, i) => (c.primaryKey ? i : -1)).filter((i) => i >= 0);
+function pkSet(t: Table): PkSet | undefined {
+  const pk = pkOf(t);
+  return pk.length ? new Set(t.rows.map((r) => JSON.stringify(pk.map((i) => r[i])))) : undefined;
 }
 
-function evalExpr(s: Session, e: Expr, row?: { cols: Column[]; vals: Value[] }): Value {
-  switch (e.k) {
-    case 'lit':
-      return e.v;
-    case 'star':
-      throw new SqlError('syntax error at or near "*"');
-    case 'col': {
-      const i = row?.cols.findIndex((c) => c.name === e.name) ?? -1;
-      if (!row || i < 0) throw new SqlError(`column "${e.name}" does not exist`);
-      return row.vals[i];
-    }
-    case 'fn': {
-      const a = e.args.map((x) => evalExpr(s, x, row));
-      switch (e.name) {
-        case 'now':
-        case 'current_timestamp':
-          return stamp(s.now);
-        case 'current_date':
-          return stamp(s.now).slice(0, 10);
-        case 'current_user':
-        case 'session_user':
-          return s.role.name;
-        case 'current_database':
-          return s.db.name;
-        case 'version':
-          // Amazon RDS (its engine superuser is rdsadmin) prints its own build.
-          if (s.cluster.roles.rdsadmin?.superuser) return `PostgreSQL ${s.cluster.version} on x86_64-pc-linux-gnu, compiled by gcc (GCC) 12.4.0, 64-bit`;
-          return `PostgreSQL ${s.cluster.version} (Ubuntu ${s.cluster.version}-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.2.0-23ubuntu4) 13.2.0, 64-bit`;
-        case 'pg_is_in_recovery':
-          return false;
-        case 'pg_reload_conf':
-          if (!s.role.superuser) throw new SqlError('permission denied for function pg_reload_conf');
-          s.reload?.();
-          return true;
-        case 'set_config':
-          return a[1];
-        case 'lower':
-          return a[0] === null ? null : String(a[0]).toLowerCase();
-        case 'upper':
-          return a[0] === null ? null : String(a[0]).toUpperCase();
-        case 'length':
-          return a[0] === null ? null : String(a[0]).length;
-        case 'nextval': {
-          const seq = String(a[0]).replace(/^public\./, '');
-          if (!(seq in s.db.sequences)) throw new SqlError(`relation "${seq}" does not exist`);
-          return ++s.db.sequences[seq];
-        }
-        case 'setval': {
-          const seq = String(a[0]).replace(/^public\./, '');
-          if (!(seq in s.db.sequences)) throw new SqlError(`relation "${seq}" does not exist`);
-          s.db.sequences[seq] = Number(a[1]);
-          return Number(a[1]);
-        }
-      }
-      throw new SqlError(`function ${e.name}(${a.map(() => 'unknown').join(', ')}) does not exist`, undefined, 'No function matches the given name and argument types. You might need to add explicit type casts.');
-    }
-  }
-}
-
-function compare(a: Value, b: Value): number {
-  if (typeof a === 'number' && typeof b === 'number') return a - b;
-  const x = String(a), y = String(b);
-  return x < y ? -1 : x > y ? 1 : 0;
-}
-
-function test(s: Session, c: Cond, row: { cols: Column[]; vals: Value[] }): boolean {
-  switch (c.k) {
-    case 'and':
-      return test(s, c.a, row) && test(s, c.b, row);
-    case 'or':
-      return test(s, c.a, row) || test(s, c.b, row);
-    case 'not':
-      return !test(s, c.a, row);
-    case 'null': {
-      const v = evalExpr(s, c.a, row);
-      return c.not ? v !== null : v === null;
-    }
-    case 'cmp': {
-      let a = evalExpr(s, c.a, row);
-      let b = evalExpr(s, c.b, row);
-      if (a === null || b === null) return false;
-      if (typeof a === 'number' && typeof b === 'string' && b.trim() !== '' && !Number.isNaN(Number(b))) b = Number(b);
-      if (typeof b === 'number' && typeof a === 'string' && a.trim() !== '' && !Number.isNaN(Number(a))) a = Number(a);
-      if (c.op === 'like' || c.op === 'ilike') {
-        const re = new RegExp('^' + String(b).replace(/[.+^${}()|[\]\\?*]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.') + '$', c.op === 'ilike' ? 'i' : '');
-        return re.test(String(a));
-      }
-      const d = compare(a, b);
-      return c.op === '=' ? d === 0 : c.op === '<>' ? d !== 0 : c.op === '<' ? d < 0 : c.op === '>' ? d > 0 : c.op === '<=' ? d <= 0 : d >= 0;
-    }
-  }
-}
-
-function exprName(e: Expr): string {
-  return e.k === 'col' ? e.name : e.k === 'fn' ? e.name : '?column?';
-}
-
-function select(s: Session, st: Extract<Stmt, { kind: 'select' }>): Result {
-  const t = st.from ? table(s, st.from) : undefined;
-  if (t) need(s, t, 'SELECT');
-  const cols = t?.columns ?? [];
-  let rows = t ? t.rows.map((vals) => ({ cols, vals })) : [{ cols, vals: [] as Value[] }];
-  if (st.where) rows = rows.filter((r) => test(s, st.where!, r));
-  const items = st.items.flatMap((it) => (it.expr.k === 'star' ? cols.map((c) => ({ expr: { k: 'col', name: c.name } as Expr, alias: undefined as string | undefined })) : [it]));
-  if (st.items.some((it) => it.expr.k === 'star') && !t) throw new SqlError('SELECT * with no tables specified is not valid');
-  const isAgg = (e: Expr) => e.k === 'fn' && AGG.includes(e.name);
-  const columns = items.map((it) => it.alias ?? exprName(it.expr));
-  if (items.some((it) => isAgg(it.expr))) {
-    const plain = items.find((it) => !isAgg(it.expr) && it.expr.k === 'col');
-    if (plain) throw new SqlError(`column "${t?.name}.${(plain.expr as { name: string }).name}" must appear in the GROUP BY clause or be used in an aggregate function`);
-    const out = items.map((it) => {
-      const e = it.expr as Extract<Expr, { k: 'fn' }>;
-      if (!isAgg(e)) return evalExpr(s, e);
-      if (e.name === 'count' && e.star) return rows.length;
-      const vals = rows.map((r) => evalExpr(s, e.args[0], r)).filter((v) => v !== null);
-      if (e.name === 'count') return vals.length;
-      if (!vals.length) return null;
-      if (e.name === 'sum') return Math.round(vals.reduce((x: number, v) => x + Number(v), 0) * 1e6) / 1e6;
-      if (e.name === 'avg') return Number((vals.reduce((x: number, v) => x + Number(v), 0) / vals.length).toFixed(16));
-      return vals.reduce((x, v) => ((e.name === 'min' ? compare(v, x) < 0 : compare(v, x) > 0) ? v : x));
-    });
-    const scale = items.map((it) => {
-      const e = it.expr as Extract<Expr, { k: 'fn' }>;
-      const arg = e.k === 'fn' && ['sum', 'min', 'max'].includes(e.name) && e.args[0]?.k === 'col' ? cols.find((c) => c.name === (e.args[0] as { name: string }).name) : undefined;
-      const m = arg ? /\(\d+,(\d+)\)/.exec(arg.type) : null;
-      return m ? Number(m[1]) : undefined;
-    });
-    return { columns, rows: [out], numeric: out.map((v) => typeof v === 'number'), scale };
-  }
-  for (const o of [...st.order].reverse()) rows.sort((a, b) => compare(evalExpr(s, o.expr, a), evalExpr(s, o.expr, b)) * (o.desc ? -1 : 1));
-  if (st.limit !== undefined) rows = rows.slice(0, st.limit);
-  const out = rows.map((r) => items.map((it) => evalExpr(s, it.expr, r)));
-  const numeric = items.map((it) => {
-    if (it.expr.k === 'col') return isNumType(cols.find((c) => c.name === (it.expr as { name: string }).name)?.type ?? '');
-    return out.length > 0 && typeof out[0][items.indexOf(it)] === 'number';
-  });
-  const scale = items.map((it) => {
-    const type = it.expr.k === 'col' ? cols.find((c) => c.name === (it.expr as { name: string }).name)?.type : undefined;
-    const m = type ? /\(\d+,(\d+)\)/.exec(type) : null;
-    return m ? Number(m[1]) : undefined;
-  });
-  return { columns, rows: out, numeric, scale, tag: `SELECT ${out.length}` };
-}
-
-function insertRow(s: Session, t: Table, cols: string[] | undefined, values: Value[]): void {
+function insertRow(s: Session, t: Table, cols: string[] | undefined, values: Value[], keys?: PkSet): void {
   const names = cols ?? t.columns.map((c) => c.name).slice(0, values.length);
   if (values.length > names.length) throw new SqlError('INSERT has more expressions than target columns');
   if (values.length < names.length) throw new SqlError('INSERT has more target columns than expressions');
@@ -236,11 +162,14 @@ function insertRow(s: Session, t: Table, cols: string[] | undefined, values: Val
       throw new SqlError(`null value in column "${c.name}" of relation "${t.name}" violates not-null constraint`, `Failing row contains (${row.map((v) => (v === null ? 'null' : String(v))).join(', ')}).`);
     }
   });
-  const pk = t.columns.map((c, i) => (c.primaryKey ? i : -1)).filter((i) => i >= 0);
-  if (pk.length && t.rows.some((r) => pk.every((i) => r[i] === row[i]))) {
+  const pk = pkOf(t);
+  const key = keys && JSON.stringify(pk.map((i) => row[i]));
+  if (pk.length && (key !== undefined ? keys!.has(key) : t.rows.some((r) => pk.every((i) => r[i] === row[i])))) {
     throw new SqlError(`duplicate key value violates unique constraint "${t.name}_pkey"`, `Key (${pk.map((i) => t.columns[i].name).join(', ')})=(${pk.map((i) => row[i]).join(', ')}) already exists.`);
   }
+  uniqueViolation(t, row);
   t.rows.push(row);
+  if (key !== undefined) keys!.add(key);
 }
 
 /** COPY ... FROM stdin: tab-separated lines, \N for NULL. */
@@ -263,13 +192,110 @@ function role(s: Session, name: string): Role {
   return r;
 }
 
+/** The command tag of a statement that writes (a standby refuses it), or null for a read. */
+function writeTag(st: Stmt): string | null {
+  switch (st.kind) {
+    case 'insert':
+    case 'update':
+    case 'delete':
+      return st.kind.toUpperCase();
+    case 'truncate':
+      return 'TRUNCATE TABLE';
+    case 'createTable':
+    case 'createIndex':
+    case 'createSequence':
+    case 'createDatabase':
+      return { createTable: 'CREATE TABLE', createIndex: 'CREATE INDEX', createSequence: 'CREATE SEQUENCE', createDatabase: 'CREATE DATABASE' }[st.kind];
+    case 'dropIndex':
+      return 'DROP INDEX';
+    case 'drop':
+      return `DROP ${st.what.toUpperCase()}`;
+    case 'addColumn':
+    case 'dropColumn':
+    case 'setDefault':
+    case 'addPrimaryKey':
+      return 'ALTER TABLE';
+    case 'alterOwner':
+      return `ALTER ${st.what.toUpperCase()}`;
+    case 'role':
+      return st.create ? 'CREATE ROLE' : 'ALTER ROLE';
+    case 'grant':
+    case 'grantRole':
+      return st.revoke ? 'REVOKE' : 'GRANT';
+    case 'copy':
+      return 'COPY FROM';
+    default:
+      return null;
+  }
+}
+
 export function execute(s: Session, st: Stmt): Result {
+  const tag = writeTag(st);
+  if (tag && s.cluster.standby) throw new SqlError(`cannot execute ${tag} in a read-only transaction`);
+  if (st.kind === 'lock' && s.cluster.standby && !/^(access share|row share|row exclusive)$/i.test(st.mode.trim())) throw new SqlError('cannot execute LOCK TABLE during recovery');
+  const r = run(s, st);
+  if (tag) {
+    // Every write goes to the WAL: the LSN moves (and a standby has something to replay).
+    const rows = Number(/ (\d+)$/.exec(r.tag ?? '')?.[1] ?? 1);
+    s.cluster.wal = (s.cluster.wal ?? LSN0) + 152 + 72 * Math.max(1, rows);
+    s.cluster.lastCommit = s.now;
+    for (const h of walHooks) h(s);
+  }
+  return r;
+}
+
+function run(s: Session, st: Stmt): Result {
   switch (st.kind) {
     case 'select':
+      for (const f of st.from) if (s.db.tables[f.table]) acquire(s, f.table, 'AccessShareLock');
+      countScans(s, st);
       return select(s, st);
+    case 'explain':
+      return explain(s, st);
+    case 'createIndex':
+      return createIndex(s, st);
+    case 'dropIndex':
+      return dropIndex(s, st);
+    case 'lock': {
+      const mode = lockMode(st.mode);
+      for (const n of st.tables) {
+        const t = table(s, n);
+        if (!s.role.superuser && t.owner !== s.role.name && !hasTablePriv(s, t, mode === 'AccessShareLock' ? 'SELECT' : 'UPDATE')) throw new SqlError(`permission denied for table ${n}`);
+        if (s.inTxn !== 'explicit') throw new SqlError('LOCK TABLE can only be used in transaction blocks');
+        acquire(s, n, mode, st.nowait);
+      }
+      return { tag: 'LOCK TABLE' };
+    }
+    case 'txn':
+      if (st.tag === 'BEGIN' || st.tag === 'START TRANSACTION') {
+        if (s.inTxn === 'explicit') return { tag: st.tag, warning: 'there is already a transaction in progress' };
+        s.inTxn = 'explicit';
+      } else {
+        if (s.inTxn !== 'explicit') {
+          endTransaction(s);
+          return { tag: st.tag, warning: 'there is no transaction in progress' };
+        }
+        s.inTxn = undefined;
+        endTransaction(s, st.tag === 'ROLLBACK' || !!s.aborted);
+        if (s.aborted) {
+          s.aborted = false;
+          return { tag: 'ROLLBACK' };
+        }
+      }
+      return { tag: st.tag };
+    case 'set':
+      (s.settings ??= {})[st.name] = st.value.replace(/^'(.*)'$/, '$1');
+      return { tag: 'SET' };
     case 'insert': {
       const t = table(s, st.table);
       need(s, t, 'INSERT');
+      acquire(s, t.name, 'RowExclusiveLock');
+      if (st.select) {
+        const res = select(s, st.select);
+        const keys = pkSet(t);
+        for (const r of res.rows ?? []) insertRow(s, t, st.cols, r, keys);
+        return { tag: `INSERT 0 ${res.rows?.length ?? 0}` };
+      }
       for (const r of st.rows) insertRow(s, t, st.cols, r.map((e) => evalExpr(s, e)));
       return { tag: `INSERT 0 ${st.rows.length}` };
     }
@@ -277,10 +303,14 @@ export function execute(s: Session, st: Stmt): Result {
       const t = table(s, st.table);
       need(s, t, 'UPDATE');
       if (st.where) need(s, t, 'SELECT');
+      acquire(s, t.name, 'RowExclusiveLock');
       let n = 0;
-      for (const vals of t.rows) {
-        const r = { cols: t.columns, vals };
-        if (st.where && !test(s, st.where, r)) continue;
+      const scope = t.columns.map((col) => ({ rel: t.name, table: t.name, col }));
+      // A big UPDATE takes time: past statement_timeout it is cancelled and changes nothing.
+      const hit = st.where ? t.rows.filter((vals) => test(s, st.where!, { scope, vals })) : t.rows;
+      checkWriteTime(s, hit.length);
+      for (const vals of hit) {
+        const r: Row = { scope, vals };
         for (const [c, e] of st.sets) {
           const i = t.columns.findIndex((x) => x.name === c);
           if (i < 0) throw new SqlError(`column "${c}" of relation "${t.name}" does not exist`);
@@ -294,14 +324,19 @@ export function execute(s: Session, st: Stmt): Result {
       const t = table(s, st.table);
       need(s, t, 'DELETE');
       if (st.where) need(s, t, 'SELECT');
+      acquire(s, t.name, 'RowExclusiveLock');
       const before = t.rows.length;
-      t.rows = t.rows.filter((vals) => st.where && !test(s, st.where, { cols: t.columns, vals }));
+      const scope = t.columns.map((col) => ({ rel: t.name, table: t.name, col }));
+      const kept = t.rows.filter((vals) => st.where && !test(s, st.where, { scope, vals }));
+      checkWriteTime(s, before - kept.length);
+      t.rows = kept;
       return { tag: `DELETE ${before - t.rows.length}` };
     }
     case 'truncate':
       for (const n of st.tables) {
         const t = table(s, n);
         need(s, t, 'TRUNCATE');
+        acquire(s, t.name, 'AccessExclusiveLock');
         t.rows = [];
       }
       return { tag: 'TRUNCATE TABLE' };
@@ -321,8 +356,45 @@ export function execute(s: Session, st: Stmt): Result {
           cols[i].sequence = seq;
         }
       });
-      s.db.tables[st.name] = { name: st.name, owner: s.role.name, columns: cols, rows: [], grants: {} };
+      const indexes = st.cols.filter((c) => c.unique && !c.primaryKey).map((c) => ({ name: `${st.name}_${c.name}_key`, columns: [c.name], unique: true, valid: true, constraint: true }));
+      rememberCreated(s, st.name);
+      s.db.tables[st.name] = { name: st.name, owner: s.role.name, columns: cols, rows: [], grants: {}, ...(indexes.length ? { indexes } : {}) };
       return { tag: 'CREATE TABLE' };
+    }
+    case 'addColumn': {
+      const t = table(s, st.table);
+      if (!s.role.superuser && t.owner !== s.role.name) throw new SqlError(`must be owner of table ${t.name}`);
+      if (t.columns.some((c) => c.name === st.col.name)) {
+        if (st.ifNotExists) return { tag: 'ALTER TABLE', notice: `column "${st.col.name}" of relation "${t.name}" already exists, skipping` };
+        throw new SqlError(`column "${st.col.name}" of relation "${t.name}" already exists`);
+      }
+      acquire(s, t.name, 'AccessExclusiveLock');
+      const col: Column = { name: st.col.name, type: st.col.type, notNull: st.col.notNull, primaryKey: false, defaultValue: st.col.defaultValue };
+      if (st.col.serial) {
+        col.sequence = `${t.name}_${col.name}_seq`;
+        s.db.sequences[col.sequence] = 0;
+      }
+      const fill = () => (col.sequence ? ++s.db.sequences[col.sequence] : col.defaultValue === 'now()' ? stamp(s.now) : col.defaultValue ?? null);
+      const vals = t.rows.map(fill);
+      if (col.notNull && vals.some((v) => v === null)) throw new SqlError(`column "${col.name}" of relation "${t.name}" contains null values`);
+      t.columns.push(col);
+      t.rows.forEach((r, i) => r.push(vals[i]));
+      if (st.col.unique) (t.indexes ??= []).push({ name: `${t.name}_${col.name}_key`, columns: [col.name], unique: true, valid: true, constraint: true });
+      return { tag: 'ALTER TABLE' };
+    }
+    case 'dropColumn': {
+      const t = table(s, st.table);
+      if (!s.role.superuser && t.owner !== s.role.name) throw new SqlError(`must be owner of table ${t.name}`);
+      const i = t.columns.findIndex((c) => c.name === st.column);
+      if (i < 0) {
+        if (st.ifExists) return { tag: 'ALTER TABLE', notice: `column "${st.column}" of relation "${t.name}" does not exist, skipping` };
+        throw new SqlError(`column "${st.column}" of relation "${t.name}" does not exist`);
+      }
+      acquire(s, t.name, 'AccessExclusiveLock');
+      t.columns.splice(i, 1);
+      t.rows.forEach((r) => r.splice(i, 1));
+      t.indexes = t.indexes?.filter((x) => !x.columns.includes(st.column));
+      return { tag: 'ALTER TABLE' };
     }
     case 'createSequence':
       s.db.sequences[st.name] ??= 0;
@@ -348,6 +420,7 @@ export function execute(s: Session, st: Stmt): Result {
             throw new SqlError(`table "${n}" does not exist`);
           }
           if (!s.role.superuser && t.owner !== s.role.name) throw new SqlError(`must be owner of table ${n}`);
+          acquire(s, n, 'AccessExclusiveLock');
           delete s.db.tables[n];
         } else if (st.what === 'sequence') delete s.db.sequences[n];
         else if (st.what === 'database') {
@@ -384,11 +457,11 @@ export function execute(s: Session, st: Stmt): Result {
       }
       if (st.create) {
         if (s.cluster.roles[st.name]) throw new SqlError(`role "${st.name}" already exists`);
-        s.cluster.roles[st.name] = { name: st.name, login: !!st.opts.login, superuser: !!st.opts.superuser, createdb: !!st.opts.createdb, createrole: !!st.opts.createrole, password: st.opts.password ?? undefined };
+        s.cluster.roles[st.name] = { name: st.name, login: !!st.opts.login, superuser: !!st.opts.superuser, createdb: !!st.opts.createdb, createrole: !!st.opts.createrole, ...(st.opts.replication ? { replication: true } : {}), password: st.opts.password ?? undefined };
         return { tag: 'CREATE ROLE' };
       }
       const r = role(s, st.name);
-      for (const k of ['login', 'superuser', 'createdb', 'createrole'] as const) if (st.opts[k] !== undefined) r[k] = st.opts[k]!;
+      for (const k of ['login', 'superuser', 'createdb', 'createrole', 'replication'] as const) if (st.opts[k] !== undefined) r[k] = st.opts[k]!;
       if (st.opts.password !== undefined) r.password = st.opts.password ?? undefined;
       return { tag: 'ALTER ROLE' };
     }
@@ -441,7 +514,7 @@ export function execute(s: Session, st: Stmt): Result {
       return { tag: st.revoke ? 'REVOKE ROLE' : 'GRANT ROLE' };
     }
     case 'show': {
-      const v = st.name === 'server_version' ? s.cluster.version : st.name === 'listen_addresses' ? s.cluster.loaded.listen.join(',') : st.name === 'port' ? String(s.cluster.loaded.port) : null;
+      const v = showSetting(s, st.name);
       if (v === null) throw new SqlError(`unrecognized configuration parameter "${st.name}"`);
       return { columns: [st.name], rows: [[v]], numeric: [false] };
     }
@@ -451,3 +524,16 @@ export function execute(s: Session, st: Stmt): Result {
       throw new SqlError('COPY from stdin needs psql');
   }
 }
+
+backendHooks.run = (c, b, now) => {
+  const role = c.roles[b.user];
+  const db = c.databases[b.db];
+  if (!role || !db) return;
+  for (const sql of splitStatements(b.then ?? '')) {
+    try {
+      execute({ cluster: c, role, db, now }, parse(sql));
+    } catch (e) {
+      if (!(e instanceof SqlError)) throw e;
+    }
+  }
+};

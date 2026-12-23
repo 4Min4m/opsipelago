@@ -6,7 +6,8 @@ import { Vfs } from '../vfs/vfs';
 import type { BinarySpec, JournalEntry, SystemdState, UnitRuntime } from './types';
 import { parseUnit, UnitConfig } from './unitfile';
 import { unpem } from '../security/tls';
-import { appStart, startHooks } from './hooks';
+import { appStart, scriptRunner, startHooks } from './hooks';
+import { nextElapse, parseCalendar } from './calendar';
 import type { Cert } from '../security/tls';
 
 export const UNIT_DIRS = ['/etc/systemd/system', '/lib/systemd/system'];
@@ -62,7 +63,7 @@ export class Systemd {
     const names = new Set(Object.keys(this.sd.units));
     for (const dir of UNIT_DIRS) {
       try {
-        for (const f of this.vfs().readdir(dir)) if (f.endsWith('.service')) names.add(f);
+        for (const f of this.vfs().readdir(dir)) if (f.endsWith('.service') || f.endsWith('.timer')) names.add(f);
       } catch {
         /* dir missing */
       }
@@ -140,7 +141,7 @@ export class Systemd {
    * Run the unit's program once. Returns null on success (process started) or the
    * failure: the exit status and the log lines the program/systemd write.
    */
-  private spawn(u: LoadedUnit): { pid: number; status?: number; step?: string; lines: { ident: string; msg: string; prio: number }[] } {
+  private spawn(u: LoadedUnit): { pid: number; status?: number; step?: string; finished?: boolean; lines: { ident: string; msg: string; prio: number }[] } {
     const cfg = u.config;
     const [exe] = cfg.execStart.split(/\s+/);
     const pid = this.state.nextPid++;
@@ -162,12 +163,14 @@ export class Systemd {
     } catch {
       node = null;
     }
-    if (!node || node.type !== 'file') {
+    // Simulated commands (/usr/bin/tar, /bin/sh...) have no file: a oneshot service may still run them.
+    const builtin = !node && cfg.type === 'oneshot' && !!scriptRunner.run && /^\/(usr\/)?s?bin\/[^/]+$/.test(exe);
+    if ((!node || node.type !== 'file') && !builtin) {
       lines.push({ ident: '(' + exeName + ')', msg: `${u.name}: Unable to locate executable '${exe}': No such file or directory`, prio: 3 });
       lines.push({ ident: '(' + exeName + ')', msg: `${u.name}: Failed at step EXEC spawning ${exe}: No such file or directory`, prio: 3 });
       return { pid, status: 203, step: 'EXEC', lines };
     }
-    if ((node.mode & 0o111) === 0) {
+    if (node && (node.mode & 0o111) === 0) {
       lines.push({ ident: '(' + exeName + ')', msg: `${u.name}: Failed to execute ${exe}: Permission denied`, prio: 3 });
       lines.push({ ident: '(' + exeName + ')', msg: `${u.name}: Failed at step EXEC spawning ${exe}: Permission denied`, prio: 3 });
       return { pid, status: 203, step: 'EXEC', lines };
@@ -179,6 +182,19 @@ export class Systemd {
       return { pid, status: 243, step: 'EXEC', lines };
     }
     const env = envOrErr;
+    if (cfg.type === 'oneshot' && !this.sd.binaries[exe] && scriptRunner.run) {
+      // A oneshot service whose program is a script: run it, its output goes to the journal.
+      const user = cfg.user ?? 'root';
+      const line = builtin ? cfg.execStart.replace(exe, exeName) : cfg.execStart;
+      const r = scriptRunner.run(this.state, user, line, env, cfg.workingDirectory);
+      if (builtin && r.code === 127) {
+        lines.push({ ident: '(' + exeName + ')', msg: `${u.name}: Unable to locate executable '${exe}': No such file or directory`, prio: 3 });
+        lines.push({ ident: '(' + exeName + ')', msg: `${u.name}: Failed at step EXEC spawning ${exe}: No such file or directory`, prio: 3 });
+        return { pid, status: 203, step: 'EXEC', lines };
+      }
+      for (const l of r.lines) lines.push({ ident: exeName, msg: l, prio: 6 });
+      return r.code ? { pid, status: r.code, lines } : { pid, lines, finished: true };
+    }
     const spec: BinarySpec = this.sd.binaries[exe] ?? {};
     const name = spec.name ?? exeName;
     const ident = name;
@@ -253,7 +269,7 @@ export class Systemd {
       ...(bind ? { bind } : {}),
     };
     this.state.processes.push(proc);
-    for (const l of spec.startLog ?? []) lines.push({ ident, msg: l.replace('{port}', String(port)), prio: 6 });
+    for (const l of (own && 'log' in own && own.log) || spec.startLog || []) lines.push({ ident, msg: l.replace('{port}', String(port)), prio: 6 });
     return { pid, lines };
   }
 
@@ -267,6 +283,16 @@ export class Systemd {
       this.log('systemd', 1, name, u.config.badSetting, 3);
       return u;
     }
+    if (u.config.timer) {
+      for (const w of u.config.warnings) this.log('systemd', 1, name, w, 4);
+      rt.active = 'active';
+      rt.sub = 'waiting';
+      rt.since = this.state.clock;
+      rt.activatedAt = this.state.clock;
+      rt.nextElapse = this.nextTimerElapse(u, this.state.clock, true);
+      this.log('systemd', 1, name, `Started ${name} - ${u.config.description}.`);
+      return u;
+    }
     for (const w of u.config.warnings) this.log('systemd', 1, name, w, 4);
     const restartOnFail = u.config.restart === 'always' || u.config.restart === 'on-failure' || u.config.restart === 'on-abnormal';
     let attempts = 0;
@@ -277,6 +303,18 @@ export class Systemd {
       this.log('systemd', 1, name, waits ? `Starting ${name} - ${u.config.description}...` : `Started ${name} - ${u.config.description}.`);
       const r = this.spawn(u);
       for (const l of r.lines) this.log(l.ident, l.ident === 'systemd' ? 1 : r.pid, name, l.msg, l.prio);
+      if (r.finished) {
+        // A oneshot script ran to completion.
+        this.log('systemd', 1, name, `${name}: Deactivated successfully.`);
+        this.log('systemd', 1, name, `Finished ${name} - ${u.config.description}.`);
+        rt.active = u.config.remainAfterExit ? 'active' : 'inactive';
+        rt.sub = u.config.remainAfterExit ? 'exited' : 'dead';
+        rt.mainPid = r.pid;
+        rt.since = this.state.clock;
+        rt.result = 'success';
+        rt.exitStatus = 0;
+        return u;
+      }
       if (r.status === undefined) {
         if (waits) this.log('systemd', 1, name, `Started ${name} - ${u.config.description}.`);
         rt.active = 'active';
@@ -289,7 +327,7 @@ export class Systemd {
         return u;
       }
       const label = r.step ? `${r.status}/${r.step}` : `${r.status}/FAILURE`;
-      this.log('systemd', 1, name, `${name}: ${waits ? 'Control' : 'Main'} process exited, code=exited, status=${label}`, 4);
+      this.log('systemd', 1, name, `${name}: ${waits && u.config.type !== 'oneshot' ? 'Control' : 'Main'} process exited, code=exited, status=${label}`, 4);
       this.log('systemd', 1, name, `${name}: Failed with result 'exit-code'.`, 4);
       rt.exitStatus = r.status;
       rt.mainPid = r.pid;
@@ -325,7 +363,11 @@ export class Systemd {
     const u = this.load(name);
     if (!u) return null;
     const rt = u.runtime;
-    if (rt.active === 'active' && rt.mainPid) {
+    if (u.config.timer && rt.active === 'active') {
+      this.log('systemd', 1, name, `${name}: Deactivated successfully.`);
+      this.log('systemd', 1, name, `Stopped ${name} - ${u.config.description}.`);
+      rt.nextElapse = null;
+    } else if (rt.active === 'active' && rt.mainPid && rt.sub !== 'exited') {
       this.log('systemd', 1, name, `Stopping ${name} - ${u.config.description}...`);
       this.state.processes = this.state.processes.filter((p) => p.pid !== rt.mainPid);
       this.log('systemd', 1, name, `${name}: Deactivated successfully.`);
@@ -344,6 +386,55 @@ export class Systemd {
     if (!this.unitPath(name)) return null;
     this.stop(name);
     return this.start(name);
+  }
+
+  /**
+   * When a timer elapses next, after `after`. `starting`: the timer is being activated (monotonic triggers
+   * that already passed, and a Persistent= calendar run missed while it was stopped, elapse at once).
+   */
+  nextTimerElapse(u: LoadedUnit, after: number, starting = false): number | null {
+    const t = u.config.timer!;
+    const rt = u.runtime;
+    const cands: number[] = [];
+    for (const c of t.onCalendar) {
+      const spec = parseCalendar(c);
+      if (starting && t.persistent && rt.lastTrigger !== undefined) {
+        const missed = nextElapse(spec, rt.lastTrigger);
+        if (missed !== null && missed <= after) cands.push(after);
+      }
+      const n = nextElapse(spec, after);
+      if (n !== null) cands.push(n);
+    }
+    const act = rt.activatedAt ?? after;
+    const firedSinceStart = rt.lastTrigger !== undefined && rt.lastTrigger >= act;
+    // The machine booted long ago: OnBootSec=/OnStartupSec= elapse as soon as the timer starts.
+    if (t.onBootSec !== undefined && !firedSinceStart) cands.push(act);
+    if (t.onActiveSec !== undefined && !firedSinceStart) cands.push(act + t.onActiveSec);
+    const svc = this.sd.units[t.unit];
+    const lastRun = svc?.mainPid ? svc.since : undefined;
+    if (t.onUnitActiveSec !== undefined && rt.lastTrigger !== undefined) cands.push(rt.lastTrigger + t.onUnitActiveSec);
+    if (t.onUnitInactiveSec !== undefined && lastRun !== undefined) cands.push(lastRun + t.onUnitInactiveSec);
+    return cands.length ? Math.min(...cands) : null;
+  }
+
+  /** Elapse every timer that is due (called as simulated time passes): start its unit at the moment it was due. */
+  runTimers(): void {
+    const now = this.state.clock;
+    for (const name of Object.keys(this.sd.units).filter((n) => n.endsWith('.timer'))) {
+      const u = this.load(name);
+      if (!u?.config.timer || u.runtime.active !== 'active') continue;
+      const rt = u.runtime;
+      for (let i = 0; i < 500 && rt.nextElapse != null && rt.nextElapse <= now; i++) {
+        const at = rt.nextElapse;
+        this.state.clock = at;
+        rt.lastTrigger = at;
+        const target = u.config.timer.unit;
+        const svc = this.sd.units[target];
+        if (!(svc?.active === 'active' && svc.sub === 'running')) this.start(target);
+        rt.nextElapse = this.nextTimerElapse(u, at);
+      }
+    }
+    this.state.clock = now;
   }
 
   /** The unit's main process (if running). */

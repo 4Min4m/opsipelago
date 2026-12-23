@@ -1,0 +1,121 @@
+id: bill-tripled
+title: The bill tripled
+role: Cloud engineer
+roadmaps: [cloud, devops]
+minutes: 20
+xp: 150
+summary: Finance says this month's AWS forecast is three times last month's. Find where the money goes when the biggest spender carries no tags, cut it without losing anything anyone needs, and make the next surprise arrive by email.
+opening: |
+  "Finance just forwarded me the AWS forecast: three times last month, and nobody can say why. The tag
+  report shows nothing unusual. Production is two small web servers. You have the account's CLI. How
+  would you find out where the money goes, and what would you do about it?"
+prompt: |
+  **Bring the account's run rate under $150 a month**, without stopping production (`env=prod`) and
+  without losing anything someone asked to keep: the requests are in `~/tickets/`.
+
+  **Give every instance a `team` tag** so the cost report can group by it, and **create a monthly cost
+  budget named `monthly` of at most $200**, so the next surprise reaches someone.
+initialState:
+  aws:
+    instances:
+      - { name: web-1, type: t3.medium, daysAgo: 120, tags: { team: shop, env: prod } }
+      - { name: web-2, type: t3.medium, daysAgo: 120, tags: { team: shop, env: prod } }
+      - { name: ml-train, type: m5.4xlarge, daysAgo: 12, disk: 200 }
+    volumes:
+      - { size: 1000, type: gp2, daysAgo: 10, tags: { project: migration } }
+      - { size: 1000, type: gp2, daysAgo: 10, tags: { project: migration } }
+      - { size: 1000, type: gp2, daysAgo: 10, tags: { project: migration } }
+    addresses:
+      - { daysAgo: 10, tags: { project: migration } }
+      - { daysAgo: 10, tags: { project: migration } }
+      - { daysAgo: 10, tags: { project: migration } }
+  files:
+    /home/student/tickets/ML-231.txt: |
+      ML-231  Model training box
+      From: data science
+      We started `ml-train` on the 22nd for the recommender model. Training is paused until January,
+      but PLEASE keep its disk: the prepared dataset took a week to build. (We forgot to tag it,
+      sorry. We're team "data-science".)
+    /home/student/tickets/OPS-498.txt: |
+      OPS-498  Database migration
+      Status: done (2026-10-30)
+      The three 1 TB staging volumes and their Elastic IPs (project=migration) were only needed during
+      the copy. They can be deleted now; the data is in the new cluster and verified.
+validator:
+  checks:
+    - type: awsRunRate
+      max: 150
+      message: The account still runs at more than $150 a month.
+    - type: awsTagged
+      key: team
+      message: Every instance should carry a `team` tag.
+    - type: awsBudget
+      name: monthly
+      maxLimit: 200
+      message: A monthly budget named `monthly` of at most $200 should exist.
+  guards:
+    - type: awsResource
+      kind: instance
+      where: { tags.env: prod, state: running }
+      count: 2
+      message: Production must keep running.
+    - type: awsResource
+      kind: instance
+      where: { tags.Name: ml-train, state: terminated }
+      exists: false
+      message: Data science asked to keep ml-train's disk; terminating the instance deletes it.
+par: 10
+solution:
+  - aws ce get-cost-and-usage --time-period Start=2026-11-01,End=2026-11-04 --granularity MONTHLY --metrics UnblendedCost --group-by Type=TAG,Key=team
+  - aws ce get-cost-and-usage --time-period Start=2026-11-01,End=2026-11-04 --granularity MONTHLY --metrics UnblendedCost --group-by Type=DIMENSION,Key=SERVICE
+  - aws ec2 describe-instances --query 'Reservations[].Instances[].[Tags[?Key==`Name`].Value|[0],InstanceType,State.Name]' --output text
+  - cat tickets/*.txt
+  - "ML=$(aws ec2 describe-instances --filters Name=tag:Name,Values=ml-train --query 'Reservations[0].Instances[0].InstanceId' --output text) && aws ec2 stop-instances --instance-ids $ML && aws ec2 create-tags --resources $ML --tags Key=team,Value=data-science"
+  - for v in $(aws ec2 describe-volumes --filters Name=tag:project,Values=migration --query 'Volumes[].VolumeId' --output text); do aws ec2 delete-volume --volume-id $v; done
+  - for a in $(aws ec2 describe-addresses --filters Name=tag:project,Values=migration --query 'Addresses[].AllocationId' --output text); do aws ec2 release-address --allocation-id $a; done
+  - "echo '{\"BudgetName\": \"monthly\", \"BudgetLimit\": {\"Amount\": \"200\", \"Unit\": \"USD\"}, \"TimeUnit\": \"MONTHLY\", \"BudgetType\": \"COST\"}' > budget.json"
+  - aws budgets create-budget --account-id $(aws sts get-caller-identity --query Account --output text) --budget file://budget.json
+  - aws ce get-cost-forecast --time-period Start=2026-11-03,End=2026-12-01 --metric UNBLENDED_COST --granularity MONTHLY
+followUps:
+  - kind: single
+    prompt: The report grouped by the `team` tag showed nothing unusual. Why, and what did you do instead?
+    options:
+      - "The biggest spender had no tags, so it hid in the empty-tag bucket; grouping by service (or usage type, instance type) shows every dollar"
+      - "Cost Explorer only reports tagged resources"
+      - "Tags take a month to appear, so the report is always wrong"
+      - "The tag report was right: the bill didn't really grow"
+    answer: 0
+    explain: "Grouping by a tag answers 'which team', but only for what is tagged. Start from dimensions every resource has (service, usage type), find the spike, then ask who owns it."
+  - kind: single
+    prompt: Why stop `ml-train` instead of terminating it?
+    options:
+      - "Stopping ends the compute charge but keeps the EBS root volume (and its data); terminating deletes the volume with it"
+      - "Stopped instances cost nothing at all"
+      - "Terminating needs approval from AWS support"
+      - "Stopping is faster"
+    answer: 0
+    explain: "A stopped instance still pays for its volumes (here 200 GB, about $16 a month), which is the price of keeping the dataset. A snapshot and terminating would be cheaper still, once the team agrees."
+  - kind: single
+    prompt: "What else would you put in place so this is caught in days, not at the end of the month?"
+    options:
+      - "Budget alerts on actual and forecasted spend (e.g. 80% and 100%) to a team address, cost anomaly detection, and a tag policy that requires `team` on new resources"
+      - "Delete everything untagged every night"
+      - "Only allow t3.micro instances"
+      - "Check the bill once a quarter"
+    answer: 0
+    explain: "A budget with a forecast alert would have mailed someone a week after ml-train started. Required tags (tag policies, SCPs, or IaC checks) keep the report honest."
+rubric:
+  - "Grouped costs by service when the tag report came up empty, and found the untagged m5.4xlarge."
+  - "Read the tickets before deleting anything, and kept what someone asked to keep (stopped, not terminated)."
+  - "Removed what was confirmed unused: the migration volumes and their idle Elastic IPs."
+  - "Tagged the owner and checked the forecast after the changes."
+  - "Set up a budget, and talked about alerts, anomaly detection and required tags."
+debrief: |
+  Three things tripled the bill: an untagged m5.4xlarge training box running 24/7 (about $560 a month),
+  three 1 TB gp2 volumes left from a finished migration ($300) and their idle Elastic IPs. The tag report
+  couldn't show the biggest of them because it had no tags.
+
+  Cost questions in interviews are about method more than about prices: start from where every dollar is
+  counted (service, usage type), find the owner before you act, prefer the reversible action when someone
+  still needs the data, and finish with something that warns earlier next time: budgets, anomaly detection
+  and tags that are required, not hoped for.

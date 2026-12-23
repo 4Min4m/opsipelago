@@ -121,7 +121,7 @@ learn:
     - cmd: kubectl exec -it NAME -- sh
       does: look inside a running container
     - cmd: kubectl debug -it NAME --image=busybox
-      does: attach a debug container (on real clusters)
+      does: add a debug container to a running pod (next lesson)
     - cmd: 'readinessProbe: {httpGet: {path: /ready, port: 8080}}'
       does: gate traffic on readiness
     - cmd: 'startupProbe: {failureThreshold: 30, periodSeconds: 5}'

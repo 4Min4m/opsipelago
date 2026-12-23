@@ -1,7 +1,7 @@
 id: ml-statistics
 title: Statistics for ML
 branch: statistics
-prerequisites: []
+prerequisites: [ml-numpy]
 sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: OpenIntro Statistics (free book)
@@ -27,6 +27,104 @@ theory: |
   - **Bayes' rule:** P(A|B) = P(B|A)·P(A)/P(B). With a rare condition, even an accurate test produces
     mostly false positives — base rates matter.
 missions:
+  - id: stats-typical
+    title: What is a typical salary?
+    type: guided
+    prompt: |
+      `salaries` holds the yearly pay of a ten-person team — including the founder.
+
+      **Compute `mean_salary`, `median_salary` and `std_salary` (NumPy's default, population standard
+      deviation), then set `typical` to whichever of the mean or the median better describes a typical
+      team member.**
+    notebook:
+      packages: [numpy]
+      setup: |
+        import numpy as np
+        salaries = np.array([42, 45, 47, 48, 50, 51, 53, 55, 58, 950]) * 1000
+      cells:
+        - |
+          salaries
+    hints:
+      - text: "`salaries.mean()`, `np.median(salaries)`, `salaries.std()`."
+        cost: 5
+      - text: "One salary is 950 000: which statistic does one extreme value not move?"
+        cost: 10
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "abs(mean_salary - 139900) < 1e-6 and abs(median_salary - 50500) < 1e-6"
+          message: "`mean_salary` and `median_salary` should be the mean and the median of `salaries`."
+        - type: pyCheck
+          expr: "abs(std_salary - salaries.std()) < 1e-6"
+          message: "`std_salary` should be `salaries.std()`."
+        - type: pyCheck
+          expr: "typical == median_salary"
+          message: "Nine of ten people earn 42 000–58 000: which statistic says that?"
+    xp: 35
+    par: 2
+    solution:
+      - |
+        mean_salary = salaries.mean()
+        median_salary = np.median(salaries)
+        std_salary = salaries.std()
+        typical = median_salary
+        mean_salary, median_salary, std_salary
+    explain: |
+      One outlier lifts the mean to 139 900, more than anyone but the founder earns; the median, 50 500,
+      is not moved by it. The standard deviation is huge for the same reason. Look at the data (and its
+      median) before trusting a mean.
+
+  - id: stats-ab-test
+    title: Is variant B really better?
+    type: guided
+    prompt: |
+      An A/B test showed the old checkout (A) and a new one (B) to 2 400 users each. A converted 120
+      users, B 156.
+
+      **Compute the conversion rates `rate_a` and `rate_b`, a two-proportion z-test's `z` and its
+      two-sided `p_value`, and `significant` (True if `p_value` < 0.05).**
+    notebook:
+      setup: |
+        import math
+        n_a, conv_a = 2400, 120
+        n_b, conv_b = 2400, 156
+      cells:
+        - |
+          # pooled rate p = (conv_a + conv_b) / (n_a + n_b)
+          # standard error se = sqrt(p * (1 - p) * (1/n_a + 1/n_b))
+          # z = (rate_b - rate_a) / se; two-sided p-value = math.erfc(abs(z) / math.sqrt(2))
+    hints:
+      - text: "`rate_a = conv_a / n_a`; the pooled rate is all conversions over all users."
+        cost: 5
+      - text: "`p_value = math.erfc(abs(z) / math.sqrt(2))` is the two-sided tail of the normal distribution."
+        cost: 10
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "abs(rate_a - 0.05) < 1e-12 and abs(rate_b - 0.065) < 1e-12"
+          message: "`rate_a` and `rate_b` should be conversions over users for each variant."
+        - type: pyCheck
+          expr: "abs(z - 2.2320672755) < 1e-6"
+          message: "`z` should be (rate_b − rate_a) over the pooled standard error."
+        - type: pyCheck
+          expr: "abs(p_value - 0.0256105169) < 1e-6 and significant is True"
+          message: "`p_value` should be the two-sided p-value of `z`, and `significant` True when it is below 0.05."
+    xp: 40
+    par: 3
+    solution:
+      - |
+        rate_a, rate_b = conv_a / n_a, conv_b / n_b
+        p = (conv_a + conv_b) / (n_a + n_b)
+        se = math.sqrt(p * (1 - p) * (1 / n_a + 1 / n_b))
+        z = (rate_b - rate_a) / se
+        p_value = math.erfc(abs(z) / math.sqrt(2))
+        significant = p_value < 0.05
+        z, p_value, significant
+    explain: |
+      p ≈ 0.026: if both checkouts converted equally, a gap this large would happen about 2.6 % of the
+      time. That is evidence, not proof — and only valid because the sample size and the metric were
+      fixed before the test started.
+
   - id: ml-statistics-check
     title: "Knowledge check: statistics"
     type: quiz
@@ -56,3 +154,49 @@ missions:
         prompt: Two variables have correlation 0. What can you conclude?
         options: ["There is no linear relationship (there may be another kind)", "They are independent", "One does not cause the other", "Nothing about linearity"]
         answer: 0
+
+  - id: stats-base-rate
+    title: The test that is "95 % accurate"
+    type: free
+    prompt: |
+      A fraud screen flags 95 % of fraudulent payments (sensitivity) and passes 95 % of honest ones
+      (specificity). 1 % of payments are fraud.
+
+      **Compute `p_fraud_given_flag`: the probability that a flagged payment is really fraud. Then check
+      it by simulation: draw 200 000 payments with `rng`, flag them the way the screen does, and put the
+      share of flagged payments that are fraud in `simulated`.**
+    notebook:
+      packages: [numpy]
+      setup: |
+        import numpy as np
+        rng = np.random.default_rng(0)
+        prevalence, sensitivity, specificity = 0.01, 0.95, 0.95
+      cells:
+        - |
+          # Bayes: P(fraud | flag) = P(flag | fraud) · P(fraud) / P(flag)
+    hints: []
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "abs(p_fraud_given_flag - 0.95 * 0.01 / (0.95 * 0.01 + 0.05 * 0.99)) < 1e-9"
+          message: "`p_fraud_given_flag` should follow Bayes' rule (P(flag) counts the honest payments flagged too)."
+        - type: pyCheck
+          expr: "abs(simulated - p_fraud_given_flag) < 0.02"
+          message: "`simulated` should be the share of flagged payments that are fraud, in 200 000 simulated payments."
+    xp: 70
+    par: 3
+    solution:
+      - |
+        p_flag = sensitivity * prevalence + (1 - specificity) * (1 - prevalence)
+        p_fraud_given_flag = sensitivity * prevalence / p_flag
+        p_fraud_given_flag
+      - |
+        n = 200_000
+        fraud = rng.random(n) < prevalence
+        flagged = np.where(fraud, rng.random(n) < sensitivity, rng.random(n) > specificity)
+        simulated = fraud[flagged].mean()
+        simulated
+    explain: |
+      Only about 16 % of flags are fraud: 99 % of payments are honest, so 5 % of them (4.95 % of all)
+      outnumber the 0.95 % of real fraud flagged. With rare events, precision collapses even for an
+      "accurate" test — which is why base rates matter.

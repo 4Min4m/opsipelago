@@ -106,7 +106,7 @@ function awsObjects(state: SimState, kind: string): Record<string, unknown>[] {
   return [];
 }
 
-function readState(state: SimState, dir: string): { resources: { module?: string; mode: string; type: string; name: string; instances: { index_key?: unknown; attributes: Record<string, unknown> }[] }[]; outputs: Record<string, { value: unknown }>; serial: number } | null {
+function readState(state: SimState, dir: string, ws = 'default'): { resources: { module?: string; mode: string; type: string; name: string; instances: { index_key?: unknown; attributes: Record<string, unknown> }[] }[]; outputs: Record<string, { value: unknown }>; serial: number } | null {
   const v = new Vfs(state.fs, { name: 'root', groups: ['root'] });
   let backendType = 'local';
   try {
@@ -121,13 +121,14 @@ function readState(state: SimState, dir: string): { resources: { module?: string
         const bucket = /bucket\s*=\s*"([^"]+)"/.exec(t)?.[1];
         const key = /key\s*=\s*"([^"]+)"/.exec(t)?.[1];
         if (bucket && key && /backend\s+"s3"/.test(t)) {
-          const o = state.aws?.buckets[bucket]?.objects[key];
+          const prefix = /workspace_key_prefix\s*=\s*"([^"]+)"/.exec(t)?.[1] ?? 'env:';
+          const o = state.aws?.buckets[bucket]?.objects[ws === 'default' ? key : `${prefix}/${ws}/${key}`];
           return o ? JSON.parse(o.body) : null;
         }
       }
       return null;
     }
-    return JSON.parse(v.readFile(`${dir}/terraform.tfstate`));
+    return JSON.parse(v.readFile(ws === 'default' ? `${dir}/terraform.tfstate` : `${dir}/terraform.tfstate.d/${ws}/terraform.tfstate`));
   } catch {
     return null;
   }
@@ -233,7 +234,7 @@ export function evaluateInfra(check: InfraCheck, state: SimState): boolean {
       return okStatus && (!check.contains || r.res.body.includes(check.contains));
     }
     case 'tfState': {
-      const st = readState(state, check.dir);
+      const st = readState(state, check.dir, check.workspace);
       if (!st) return check.exists === false && !check.address && !check.output;
       if (check.output) {
         const o = st.outputs[check.output];
@@ -255,7 +256,7 @@ export function evaluateInfra(check: InfraCheck, state: SimState): boolean {
       // Plan on a copy of the world: nothing the learner sees changes.
       const copy = structuredClone(state);
       copy.cwd = check.dir;
-      const r = createShell(copy).run(`terraform plan -detailed-exitcode -lock=false -input=false`);
+      const r = createShell(copy).run(`${check.workspace ? `TF_WORKSPACE=${check.workspace} ` : ''}terraform plan -detailed-exitcode -lock=false -input=false`);
       return r.exitCode === 0;
     }
   }
@@ -291,8 +292,8 @@ export function describeInfra(check: InfraCheck): string {
     case 'tfState':
       if (check.output) return `Terraform output \`${check.output}\`${check.equals !== undefined ? ` should be \`${check.equals}\`` : ' should exist'}`;
       if (check.count !== undefined) return `Terraform state in \`${check.dir}\` should hold ${check.count} resources`;
-      return `\`${check.address}\` should ${check.exists === false ? 'not ' : ''}be in the Terraform state${check.attr ? ` with ${check.attr} = ${check.equals}` : ''}`;
+      return `\`${check.address}\` should ${check.exists === false ? 'not ' : ''}be in the Terraform state${check.workspace ? ` of workspace \`${check.workspace}\`` : ''}${check.attr ? ` with ${check.attr} = ${check.equals}` : ''}`;
     case 'tfNoChanges':
-      return `\`terraform plan\` in \`${check.dir}\` should report no changes`;
+      return `\`terraform plan\` in \`${check.dir}\`${check.workspace ? ` (workspace \`${check.workspace}\`)` : ''} should report no changes`;
   }
 }

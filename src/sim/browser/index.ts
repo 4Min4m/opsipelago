@@ -11,6 +11,9 @@ import type { SimState } from '../state';
 /** Content type of a page model; only the browser asks for it (in its Accept header). */
 export const PAGE_TYPE = 'application/vnd.opsipelago.page+json';
 
+/** The `#/...` route of the page, sent with a page-model request (see `browse`). */
+export const ROUTE_HEADER = 'x-opsipelago-route';
+
 /** A page model: `app` picks the renderer, the rest is the app's own data. */
 export interface WebPage {
   app: string;
@@ -113,7 +116,10 @@ export function browse(state: SimState, raw: string): BrowseResult {
     if (!/^https?:\/\//i.test(url)) return failure(url, 'ERR_UNKNOWN_URL_SCHEME', 'This address can’t be opened', 'The simulated browser opens http:// and https:// addresses.');
     const req = parseUrl(url);
     if (!req) return failure(url, 'ERR_INVALID_URL', 'This address is not valid', `“${raw}” is not a web address.`);
-    const r = send(state, req, `${PAGE_TYPE}, text/html;q=0.9, */*;q=0.8`);
+    // A single-page app routes on the fragment (MLflow's `/#/experiments/1`), which a browser never sends: its
+    // front end reads location.hash. Here the server builds the page model, so the browser hands it the route.
+    const hash = new URL(url).hash;
+    const r = send(state, req, `${PAGE_TYPE}, text/html;q=0.9, */*;q=0.8`, undefined, undefined, hash.startsWith('#/') ? { [ROUTE_HEADER]: decodeURIComponent(hash.slice(1)) } : undefined);
     if (r.kind === 'error') return networkError(url, req.host, r.code, r.message);
     const { status, body = '', headers = {} } = r.res;
     const header = (name: string) => Object.entries(headers).find(([k]) => k.toLowerCase() === name)?.[1];

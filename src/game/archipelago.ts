@@ -11,7 +11,7 @@ import type { LessonMeta } from './types';
 export const BASE_CAMP_SHARED_BY = 4;
 
 export type IslandId = 'basecamp' | RoadmapId;
-export type IslandTone = 'basecamp' | 'devops' | 'cloud' | 'sre' | 'platform' | 'linux' | 'devsecops' | 'ml';
+export type IslandTone = 'basecamp' | 'devops' | 'cloud' | 'sre' | 'platform' | 'linux' | 'devsecops' | 'dbre' | 'ml';
 export type WaypointState = 'locked' | 'available' | 'in-progress' | 'done';
 export type IslandState = 'fog' | 'available' | 'exploring' | 'summit';
 
@@ -23,9 +23,11 @@ export const ISLAND_NAMES: Record<IslandId, string> = {
   cloud: 'Cloud Isle',
   linux: 'Linux Isle',
   devsecops: 'DevSecOps Isle',
+  dbre: 'Database Isle',
   'ml-engineer': 'ML Isle',
+  junior: 'Base Camp',
 };
-export const ISLAND_TONES: Record<IslandId, IslandTone> = { basecamp: 'basecamp', devops: 'devops', sre: 'sre', platform: 'platform', cloud: 'cloud', linux: 'linux', devsecops: 'devsecops', 'ml-engineer': 'ml' };
+export const ISLAND_TONES: Record<IslandId, IslandTone> = { basecamp: 'basecamp', devops: 'devops', sre: 'sre', platform: 'platform', cloud: 'cloud', linux: 'linux', devsecops: 'devsecops', dbre: 'dbre', 'ml-engineer': 'ml', junior: 'basecamp' };
 
 export interface Waypoint {
   lessonId: string;
@@ -68,7 +70,7 @@ export interface Archipelago {
 /** The ids of the Base Camp lessons, in the DevOps skill-tree order. */
 export function baseCampIds(catalogOf: (r: RoadmapId) => LessonMeta[], roadmaps: Roadmap[] = ROADMAPS): string[] {
   const count = new Map<string, number>();
-  for (const r of roadmaps) for (const l of catalogOf(r.id)) count.set(l.id, (count.get(l.id) ?? 0) + 1);
+  for (const r of roadmaps) if (r.island !== false) for (const l of catalogOf(r.id)) count.set(l.id, (count.get(l.id) ?? 0) + 1);
   const first = roadmaps[0];
   return lessonsInTreeOrder(catalogOf(first.id), first)
     .filter((l) => (count.get(l.id) ?? 0) >= BASE_CAMP_SHARED_BY)
@@ -132,7 +134,7 @@ export function archipelago(p: ProgressState, all: LessonMeta[], catalogOf: (r: 
     p,
     all,
   );
-  const islands = roadmaps.map((r) =>
+  const islands = roadmaps.filter((r) => r.island !== false).map((r) =>
     island(
       r.id,
       lessonsInTreeOrder(catalogOf(r.id), r).filter((l) => !camp.includes(l.id)),

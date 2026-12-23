@@ -7,13 +7,14 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-98 lessons in one library across 7 roadmaps (DevOps 72, SRE 30, Platform 39, Cloud 26, Linux 19, DevSecOps 33, ML 14);
-295 hands-on missions, 78 boss fights, 104 knowledge checks; 5 capstones; 8 practice exams; 3 exam simulators (CKA/CKAD/CKS
-style); 8 web UIs (Prometheus, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
-forge, Jenkins). Interview Mode offers authored practice interviews (14, steps 164–165) next to a replay of 3 missions you already solved.
+106 lessons in one library across 9 roadmaps (DevOps 76, SRE 33, Platform 41, Cloud 27, Linux 21, DevSecOps 34, Database Reliability 38, ML 15,
+Junior 25); 339 hands-on missions, 85 boss fights, 116 knowledge checks; 7 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
+style and Cloud operations, AWS-style); 11 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
+forge, Jenkins, MLflow, pgAdmin). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
-Known thin spots (from Checkpoints 7–12): the ML roadmap (10 of 14 lessons are theory only), placeholder theory in
-DevOps lessons 50–53, no traces in observability, AWS only (no Azure/GCP),
+Known thin spots (from Checkpoints 7–12): the ML roadmap (4 of 15 lessons are theory only since step 176), placeholder theory in
+DevOps lessons 50–53 (needs the owner's notes), no SRE capstone, no exam simulator for the Linux, Cloud or Terraform
+paths, AWS only (no Azure/GCP),
 Learn prose never reviewed.
 
 ## 1. New roadmaps (each is mostly a `roadmaps.ts` entry that borrows lessons)
@@ -21,19 +22,19 @@ Learn prose never reviewed.
 | # | Roadmap | Reuses | New content needed | Effort |
 |---|---|---|---|---|
 | 1.1 | ✅ **DevSecOps / Security Engineer** (step 167, the roadmap `devsecops`) | workload security, runtime & supply chain (trivy, cosign, SBOM), Falco, Vault + `vault-ui`, gitleaks, ufw/sshd, IAM least privilege, network policies, RBAC | 2 own lessons: *policy as code* (✅ step 166, `policy-as-code`, Kyverno) and *security in CI* (✅ step 167, `security-in-ci`: secret scanning as a required check, signing in the pipeline, `verifyImages` at admission; the "breach week" boss) | M — best reuse of all |
-| 1.2 | ✅ **Linux System Administrator** (LFCS-style; step 163, the roadmap; its exam simulator is still 3.2) | every Linux, networking, storage/LVM, systemd, cron, users, nginx, DNS, firewall lesson + the build-a-server capstone + LFCS practice exam | an LFCS-style **exam simulator** (3.2) | S |
-| 1.3 | **Database Reliability Engineer** | PostgreSQL, Kafka, RDS, backups, storage, observability, on-call | 2 lessons: *Postgres replication & failover* (a replica on a second machine), *migrations without downtime*; a capstone "the slow database" | M |
-| 1.4 | **Junior / career changer** ("first 90 days") | Base Camp lessons in a gentler order + theory lessons | 1 orientation lesson (how teams ship software, tickets, on-call etiquette), quiz-heavy | S |
-| 1.5 | **ML Engineer, part 2 (MLOps)** | existing 4 hands-on ML lessons, MLflow, DVC, docker, kube, monitoring | notebook missions for the 10 theory lessons; an MLOps capstone (train → register → serve → drift alarm) | L |
+| 1.2 | ✅ **Linux System Administrator** (LFCS-style; step 163, the roadmap; its exam simulator step 174) | every Linux, networking, storage/LVM, systemd, cron, users, nginx, DNS, firewall lesson + the build-a-server capstone + LFCS practice exam | ✅ an LFCS-style **exam simulator** (3.2, step 174) | S |
+| 1.3 | ✅ **Database Reliability Engineer** (step 179, the roadmap `dbre`, island Database Isle; its capstone "the slow database" is still open) | PostgreSQL, Kafka, RDS, backups, storage, observability, on-call | 2 lessons: *Postgres replication & failover* (a replica on a second machine), *migrations without downtime*; a capstone "the slow database" | M |
+| 1.4 | ✅ **Junior / career changer** ("first 90 days"; step 187: roadmap `junior`, Base Camp's lessons in a gentler order + `first-job`, also on every infrastructure path; no island of its own, Base Camp is its island) | Base Camp lessons in a gentler order + theory lessons | 1 orientation lesson (how teams ship software, tickets, on-call etiquette), quiz-heavy | S |
+| 1.5 | **ML Engineer, part 2 (MLOps)** ✅ (step 176: notebook missions for NumPy, pandas, statistics, scikit-learn models, evaluation and feature engineering; step 177: the MLOps capstone `mlops`, with a real Prometheus scrape of the model server) | existing 4 hands-on ML lessons, MLflow, DVC, docker, kube, monitoring | notebook missions for the 10 theory lessons; an MLOps capstone (train → register → serve → drift alarm) | L |
 
 ## 2. New lessons on existing roadmaps
 
 | # | Lesson | Roadmap(s) | Simulator work | Effort |
 |---|---|---|---|---|
 | 2.1 | ✅ **Distributed tracing** (OpenTelemetry spans, a trace view, latency by span; step 171, lesson `sre-tracing`: Tempo, TraceQL, the OpenTelemetry Collector) | SRE, DevOps observability | new `obs/traces.ts` model next to metrics/logs + a Tempo/Jaeger-like page in the browser | M |
-| 2.2 | **`kubectl debug` / `explain` / ephemeral containers** | DevOps, SRE, CKA/CKAD | small: kube core already has pods/exec | S |
+| 2.2 | ✅ **`kubectl debug` / `explain` / ephemeral containers** (step 172, lesson `k8s-debugging`; also `kubectl diff` and `kubectl cp`, a task in the CKA and CKAD simulators) | DevOps, SRE, CKA/CKAD | small: kube core already has pods/exec | S |
 | 2.3 | ✅ **Policy as code** (Kyverno; step 166, lesson `policy-as-code`) | Platform, DevSecOps | `sim/kyverno/` on the VAP admission hook; Gatekeeper not simulated | M |
-| 2.4 | **certbot for nginx** (HTTP-01 against the simulated Let's Encrypt) | DevOps Linux/web | reuse cert-manager's ACME + nginx TLS | S |
+| 2.4 | ✅ **certbot for nginx** (step 184: webroot, nginx installer, renewals with the timer and deploy hooks, rate limits; lesson `letsencrypt`) | DevOps Linux/web | reuse cert-manager's ACME + nginx TLS | S |
 | 2.5 | **Redis** (cache, persistence, eviction) | DevOps, DBRE | new small server like `pg/` | M |
 | 2.6 | **NFS, RAID (mdadm), LUKS** | Linux SysAdmin | extend `storage/` | M |
 | 2.7 | **Rewrite placeholder theory** of lessons 50–53 from the owner's notes | DevOps | none | S |
@@ -44,21 +45,21 @@ Learn prose never reviewed.
 | # | Exam | Notes | Effort |
 |---|---|---|---|
 | 3.1 | ✅ **SRE practice exam** and **Platform practice exam** (step 162) | drawn from those roadmaps' branches, web-UI lessons left out (the exams test the command line) | S |
-| 3.2 | **Linux admin exam simulator** (LFCS-style, ~18 tasks on several machines) | engine exists (`examSim.ts`) | M |
-| 3.3 | **Terraform exam simulator** (hands-on tasks with state, modules, imports) | engine exists | M |
-| 3.4 | **Observability practice exam** (PromQL, LogQL, alerting; Prometheus-Certified-Associate-style multiple choice + hands-on) | quiz engine + checks exist | S |
-| 3.5 | **Cloud ops simulator** (AWS-style hands-on: IAM, VPC, ALB/ASG, RDS, alarms) | engine exists; Cloud roadmap has no simulator today | M |
+| 3.2 | ✅ **Linux admin exam simulator** (LFCS-style, step 174: 18 tasks on a workstation and four servers; systemd timers added to the simulator) | engine exists (`examSim.ts`; tasks may name a `host`) | M |
+| 3.3 | ✅ **Terraform exam simulator** (step 186, `terraform-sim`: 12 tasks on tfvars, validate/fmt, a broken backend and state migration, a stale lock, modules with `moved`, import, drift, `-replace`, workspaces, `for_each`, lifecycle, data sources; the simulator gained workspaces, `moved`/`import` blocks, `-refresh-only` and `-target`) | engine exists | M |
+| 3.4 | ~~**Observability practice exam** (PromQL, LogQL, alerting; Prometheus-Certified-Associate-style multiple choice + hands-on)~~ ✅ step 182 (`observability`: 5 hands-on tasks + 10 multiple-choice questions, on SRE and DevOps) | quiz engine + checks exist | S |
+| 3.5 | ✅ **Cloud ops simulator** (step 185, `cloud-ops-sim`: 12 AWS-style tasks on IAM, VPC, ALB/ASG, RDS, alarms and Lambda, cost and S3, in the CLI or the AWS Console) | engine exists | M |
 
 ## 4. New web UIs (each with its own lesson, kept apart from "as code")
 
 | # | UI | Simulator it sits on | Effort |
 |---|---|---|---|
-| 4.1 | **MLflow UI** (experiments, runs compare, model registry stages) | `ml/server.ts` REST API already exists | M |
-| 4.2 | **Alertmanager UI** (alerts, silences, receivers) | `amtool` + Prometheus alerting exist | S |
+| 4.1 | ✅ **MLflow UI** (step 175: experiments, runs table, compare runs, artifacts, model registry with aliases and tags; lesson `mlflow-ui`) | `ml/server.ts` REST API already exists | M |
+| 4.2 | ✅ **Alertmanager UI** (step 183: alerts by receiver, silences with Preview Alerts, status and config, on a real routing, inhibition and notification engine; lesson `alertmanager-ui`) | `amtool` + Prometheus alerting exist | S |
 | 4.3 | ✅ **Trace explorer** (step 171: Grafana Explore for Tempo, search table and trace waterfall) | with 2.1 | M |
 | 4.4 | **Kafka UI** (topics, partitions, consumer lag) | `kafka/` exists | M |
 | 4.5 | **GitLab-like pipelines view** | `ci/` GitLab CI exists; the forge renderer can be reused | M |
-| 4.6 | **Database console** (query, explain, roles) | `pg/` exists | M |
+| 4.6 | **Database console** (query, explain, roles). ✅ **Done (step 180):** a simulated pgAdmin 4 in server mode ("Database Console (simulated pgAdmin 4)"), lesson `pgadmin-ui` on the DBRE path | `pg/` exists | M |
 | 4.7 | **Jenkins** (owner's request, step 157): an automation-server console (jobs, build history, console output, the Blue-Ocean-like stage view, credentials, agents) on a new `ci/jenkins/` simulator that runs declarative `Jenkinsfile` pipelines on the existing runner machines, with a lesson "the pipeline that only fails on Jenkins" (agent labels, credentials binding, `when`, `post`). Still common in enterprise job ads, and nothing in the app covers it today. Labelled "Automation Server Console (simulated Jenkins)", no logo or butler mascot. ✅ **Done: simulator (step 168), console (step 169), lesson `jenkins-pipelines` (step 170)** | `ci/` runners, forge, registry | L |
 
 All of them use the original "simulated console" language from the redesign, the SIMULATED badge and the
@@ -66,17 +67,17 @@ All of them use the original "simulated console" language from the redesign, the
 
 ## 5. Interview scenarios (authored, not random)
 
-✅ **Done in steps 164 (engine + 2) and 165 (12 more).** Each is a broken starting state + an interviewer's opening
+✅ **Done in steps 164 (engine + 2), 165 (12 more) and 173 (7 more: 21, at least three per role and per path).** Each is a broken starting state + an interviewer's opening
 line + follow-up questions (one answer each) + a rubric and a debrief at the end, in `src/content/<roadmap>/interviews/`;
-Interview Mode lists the active path's scenarios by role above the random replay. The list below is marked: ✅ written,
-⏳ still open (S each, whenever wanted):
+Interview Mode lists the active path's scenarios by role above the random replay. All written (✅); new ideas are
+S each, whenever wanted:
 
-- **Junior DevOps:** ✅ "the website is down" (nginx + systemd), ✅ "the build is red" (CI secret), ✅ "disk full at 2 a.m."
-- **SRE:** ✅ "errors after a deploy" (metrics + logs + rollback), ✅ "the alert that never fired", ⏳ "write the postmortem timeline"
-- **Platform:** ✅ "a team can't deploy" (quota + LimitRange), ✅ "drift in production" (Argo CD), ⏳ "noisy neighbour"
-- **Cloud:** ⏳ "the bill tripled" (FinOps), ✅ "the private server can't reach the internet" (NAT route), ✅ "the public S3 bucket"
+- **Junior DevOps:** ✅ "the website is down" (nginx + systemd), ✅ "the build is red" (CI secret), ✅ "disk full at 2 a.m.", ✅ "the server is slow" (load, I/O wait, cron; also Linux, step 173)
+- **SRE:** ✅ "errors after a deploy" (metrics + logs + rollback), ✅ "the alert that never fired", ✅ "write the postmortem timeline", ✅ "p99 doubled overnight" (traces; step 173)
+- **Platform:** ✅ "a team can't deploy" (quota + LimitRange), ✅ "drift in production" (Argo CD), ✅ "noisy neighbour", ✅ "green on my laptop, red on Jenkins" (step 173)
+- **Cloud:** ✅ "the bill tripled" (FinOps; step 173), ✅ "the private server can't reach the internet" (NAT route), ✅ "the public S3 bucket"
 - **Kubernetes:** ✅ "CrashLoopBackOff" (as "the release that crash-loops"), ✅ "pods stuck in Pending" (cordon + taint), ✅ "the Service with no endpoints"
-- **Security:** ✅ "a cloud key pushed to GitHub", ✅ "an unsigned image in production"
+- **Security:** ✅ "a cloud key pushed to GitHub", ✅ "an unsigned image in production", ✅ "lock down the namespace" (Pod Security; step 173)
 
 Effort: M for the engine and the first 6, then S per scenario. This is the most job-relevant feature after launch.
 
@@ -86,7 +87,7 @@ Effort: M for the engine and the first 6, then S per scenario. This is the most 
   Node 20 reached end of life in April 2026. The offline image catalog and the expected outputs change with it.
 - **Quote `$(...)` and `$VAR`** in Learn examples when those lessons are next edited (ShellCheck SC2046/SC2086;
   `docs/prelaunch/accuracy-report.md` lists them).
-- **`kubectl debug`** is the most useful command a cheatsheet mentions that is not simulated (CKA/CKAD material).
+- ~~**`kubectl debug`** is the most useful command a cheatsheet mentions that is not simulated~~ ✅ step 172.
 
 ## 7. Open gaps and larger options (the old `docs/ROADMAP.md`, assessment after step 96)
 
@@ -103,13 +104,13 @@ the notes; the "Start here" paths give a newcomer an order to follow.
 
 What is thinner, in order of impact:
 
-1. **The ML Engineer roadmap** has 4 hands-on lessons; the 10 theory lessons need notebook missions.
+1. ~~**The ML Engineer roadmap** has 4 hands-on lessons; the 10 theory lessons need notebook missions.~~ ✅ 11 of 15 are hands-on since step 176 (ML concepts, neural networks, model serving and LLM basics stay theory).
 2. **Placeholder theory** in lessons 50–53 (the Learn sections now cover the gap for learners, but the
    theory should come from your notes).
 3. ~~**No cloud capstone**~~ ✅ the landing zone (step 64) and the three-tier app (step 74). Still no
-   "incident week" capstone for SRE, and no practice exam drawn from the SRE or Platform lessons.
+   ~~"incident week" capstone for SRE~~ (✅ step 181, `incident-week`); ~~no practice exam drawn from the SRE or Platform lessons~~ (✅ step 162).
 4. **Breadth gaps a job may still ask for** (each one lesson or less): observability depth (traces;
-   ✅ dashboards: Grafana, step 79), Azure/GCP (only AWS is simulated), Redis/MongoDB, `kubectl debug`/`explain`, RAID/LUKS/NFS,
+   ✅ dashboards: Grafana, step 79), Azure/GCP (only AWS is simulated), Redis/MongoDB, ~~`kubectl debug`/`explain`~~ (✅ step 172), RAID/LUKS/NFS,
    ~~Kyverno~~ (✅ step 166; Gatekeeper not simulated), certbot for nginx.
 5. **Learn prose is untested.** The examples are replayed by the tests; the explanations are not.
 
@@ -117,7 +118,9 @@ What is thinner, in order of impact:
 
 - **Commands:** `watch`, `rsync`, ~~`zip`~~ (✅ `zip`/`unzip`), `yq`, `python3 -c`, `kubectl explain/debug/diff/cp`, `select`
   and `>(cmd)` in the shell; `read` cannot prompt. Errors inside scripts say `bash:` instead of
-  `./script.sh: line N:`. PostgreSQL: single-table `SELECT` only (no JOIN, GROUP BY, table aliases).
+  `./script.sh: line N:`. PostgreSQL: ~~single-table `SELECT` only~~ (✅ step 178: joins, GROUP BY/HAVING, aliases,
+  EXPLAIN, indexes, locks, streaming replication); not simulated: subqueries and CTEs, window functions, views,
+  logical replication, synchronous standbys.
   `dig` cannot query SOA records. Not simulated: `docker history`, `column`, `kubectl run --overrides`,
   `kubectl get managed`/`crd`, `kubectl api-resources --api-group`; the `alpine` image has no `wget`.
   (The Learn examples work around all of these; fixing them lets the examples show the usual command.)
@@ -194,10 +197,33 @@ that.
 - **No backend** is a feature (free, private, offline). Any sync or community feature should keep
   that property.
 
+## Parked (2026-12-22)
+
+Since 2026-12-23, steps 188–197 in `prelaunch/PLAN.md` plan 1.3's capstone, 2.5, 2.6, 2.7, 4.4, 4.5, "Cloud part 3"
+and the §6 maintenance pass; the rest below stays parked.
+
+Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learners ask for it (GoatCounter page views,
+"Lesson request" issues) or the owner picks it:
+
+- **Needs the owner first:** 2.7 the placeholder theory of lessons 50–53 (from the owner's notes); a review of the
+  Learn prose (the examples are tested, the explanations are not).
+- **Lessons:** 2.5 Redis, 2.6 NFS / RAID / LUKS, Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints),
+  MongoDB, Pulumi.
+- **Web UIs:** 4.4 Kafka UI, 4.5 GitLab-like pipelines view; the AWS Console pages for RDS, Lambda, ELB/ASG, SNS,
+  Logs; Argo CD settings and ApplicationSets; Grafana users and teams.
+- **Large:** 2.8 Azure or GCP (a second cloud API + Terraform provider), a Data Engineer roadmap.
+- **Features (§7.3):** a mistake journal, a lesson editor in the app, translations, optional sync without a server.
+- **Maintenance (§6):** Node.js 20 → 22/24 in the CI lessons and quoting in Learn examples, at the next edit of those
+  lessons.
+
 ## Recommended order after launch
 
-Since 2026-12-20 this order starts before launch, while the date is open: it is planned as steps 162–171 in
-[prelaunch/PLAN.md](prelaunch/PLAN.md) ("Before launch, while the date is open").
+Since 2026-12-20 this order starts before launch, while the date is open: steps 162–171 in
+[prelaunch/PLAN.md](prelaunch/PLAN.md) ("Before launch, while the date is open") did items 1–5 below; since
+2026-12-22 the next round is planned there as steps 172–187 ("Content plan, steps 172–187"), in this order: 2.2
+`kubectl debug`, the last interview scenarios + six new ones, 3.2 LFCS simulator, 4.1 MLflow UI, 1.5 ML part 2
+(notebook missions, MLOps capstone), PostgreSQL depth → 1.3 DBRE roadmap → 4.6 database console, the SRE "incident
+week" capstone, 3.4, 4.2, 2.4, 3.5, 3.3, 1.4. The list below is the order of 2026-12-20, kept.
 
 
 1. **3.1 + 1.2** (cheap, fills obvious gaps), 2. **interview scenarios** (§5), 3. **1.1 DevSecOps** with 2.3,

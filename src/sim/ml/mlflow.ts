@@ -115,7 +115,7 @@ function runs(ctx: CommandContext, args: string[]): number {
       ctx.err(`mlflow.exceptions.MlflowException: No Experiment with id=${id} exists\n`);
       return 1;
     }
-    const rs = st.s.runs.filter((r) => r.experimentId === id).sort((a, b) => b.start - a.start);
+    const rs = st.s.runs.filter((r) => r.experimentId === id && r.lifecycle !== 'deleted').sort((a, b) => b.start - a.start);
     ctx.out(table(['Date', 'Name', 'ID'], rs.map((r) => [stamp(r.start).replace(/\//g, '-'), r.name, r.id])));
     return 0;
   }

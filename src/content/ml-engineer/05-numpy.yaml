@@ -1,7 +1,7 @@
 id: ml-numpy
 title: NumPy, arrays not loops
 branch: numpy
-prerequisites: []
+prerequisites: [ml-python-basics]
 sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: NumPy for absolute beginners
@@ -22,6 +22,86 @@ theory: |
     predictions are `X @ w + b`.
   - **Randomness:** `rng = np.random.default_rng(42)` — a seeded generator makes experiments reproducible.
 missions:
+  - id: np-standardise
+    title: Standardise every column at once
+    type: guided
+    prompt: |
+      `X` holds 100 customers and 3 features on very different scales (age, years as customer,
+      yearly spend). Many models want every feature on the same scale.
+
+      **Make `Z`: each column of `X` minus its mean, divided by its standard deviation — with no
+      loop.** Every column of `Z` then has mean 0 and standard deviation 1.
+    notebook:
+      packages: [numpy]
+      setup: |
+        import numpy as np
+        rng = np.random.default_rng(7)
+        X = rng.normal([45, 5, 1200], [12, 2, 300], size=(100, 3))
+      cells:
+        - |
+          X.shape, X.mean(axis=0).round(1)
+    hints:
+      - text: "`X.mean(axis=0)` and `X.std(axis=0)` give one value per column, shape `(3,)`."
+        cost: 5
+      - text: "Broadcasting does the rest: `(X - X.mean(axis=0)) / X.std(axis=0)`."
+        cost: 10
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "Z.shape == (100, 3)"
+          message: "`Z` should have the same shape as `X`, (100, 3)."
+        - type: pyCheck
+          expr: "np.allclose(Z.mean(axis=0), 0) and np.allclose(Z.std(axis=0), 1)"
+          message: "Each column of `Z` should have mean 0 and standard deviation 1."
+    xp: 35
+    par: 2
+    solution:
+      - |
+        Z = (X - X.mean(axis=0)) / X.std(axis=0)
+        Z.mean(axis=0).round(6), Z.std(axis=0)
+    explain: |
+      `X.mean(axis=0)` has shape `(3,)`; against `(100, 3)` it lines up from the right and stretches
+      over the 100 rows. This is what `StandardScaler` does inside scikit-learn.
+
+  - id: np-masks
+    title: Select with a mask
+    type: guided
+    prompt: |
+      `temps` holds ten readings from a server room.
+
+      **Make `hot`, the readings above 30 (in their original order), and `n_hot`, how many there are.**
+    notebook:
+      packages: [numpy]
+      setup: |
+        import numpy as np
+        temps = np.array([22.5, 31.0, 28.4, 35.2, 30.0, 33.8, 19.9, 30.1, 27.0, 36.5])
+      cells:
+        - |
+          temps > 30
+    hints:
+      - text: "`temps > 30` is an array of True/False; index with it: `temps[temps > 30]`."
+        cost: 5
+      - text: "True counts as 1: `(temps > 30).sum()`."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "list(hot) == [31.0, 35.2, 33.8, 30.1, 36.5]"
+          message: "`hot` should hold the readings above 30 (30.0 itself is not above 30)."
+        - type: pyCheck
+          expr: "n_hot == 5"
+          message: "`n_hot` should be the number of readings above 30."
+    xp: 30
+    par: 2
+    solution:
+      - |
+        hot = temps[temps > 30]
+        n_hot = int((temps > 30).sum())
+        hot, n_hot
+    explain: |
+      A boolean mask selects rows (or elements) where a condition holds — the NumPy way to filter,
+      and the same idea pandas uses for `df[df.price > 100]`.
+
   - id: ml-numpy-check
     title: "Knowledge check: NumPy"
     type: quiz
@@ -53,3 +133,43 @@ missions:
         options: ["So the same random numbers come out every run, making results reproducible", "To make the numbers more random", "It is required before calling rng.normal", "To run on the GPU"]
         answer: 0
         explain: Reproducibility — the same split, the same initial weights, the same result.
+
+  - id: np-linear-predict
+    title: A linear model by hand
+    type: free
+    prompt: |
+      A linear model predicts `X @ w + b`. `X` holds 5 examples with 3 features, `w` the learned
+      weights, `b` the bias and `y` the true values.
+
+      **Compute `pred`, the model's 5 predictions, and `mse`, the mean squared error against `y` —
+      with array operations, not loops.**
+    notebook:
+      packages: [numpy]
+      setup: |
+        import numpy as np
+        X = np.array([[1.0, 2.0, 0.5], [0.0, 1.0, 1.5], [2.0, 0.0, 1.0], [1.5, 1.5, 0.0], [0.5, 2.5, 2.0]])
+        w = np.array([0.8, -0.4, 1.2])
+        b = 0.5
+        y = np.array([1.4, 1.6, 3.4, 1.0, 2.8])
+      cells:
+        - |
+          X.shape, w.shape
+    hints: []
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "np.allclose(pred, [1.1, 1.9, 3.3, 1.1, 2.3])"
+          message: "`pred` should be `X @ w + b`, one prediction per row."
+        - type: pyCheck
+          expr: "abs(mse - 0.09) < 1e-9"
+          message: "`mse` should be the mean of the squared differences between `pred` and `y`."
+    xp: 60
+    par: 2
+    solution:
+      - |
+        pred = X @ w + b
+        mse = float(((pred - y) ** 2).mean())
+        pred, mse
+    explain: |
+      `(5, 3) @ (3,)` gives `(5,)`: one dot product per row. Training a linear model is choosing `w`
+      and `b` to make this `mse` as small as possible.

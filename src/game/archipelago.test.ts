@@ -17,14 +17,26 @@ describe('the archipelago (D2)', () => {
   it('Base Camp is the lessons at least four paths share; no Base Camp lesson is repeated on an island', () => {
     // Step 163: the Linux path made networking, performance and bash-scripting shared by four paths.
     // Step 167: the DevSecOps path made the first five Kubernetes lessons, AWS fundamentals, observability and security shared by four.
+    // Step 179: the Database Reliability path made incident-response shared by four.
+    // Step 187: the orientation lesson first-job is on every infrastructure path; the Junior path doesn't count.
     expect(baseCampIds(of)).toEqual([
-      'foundations', 'networking', 'system-design', 'linux-basics', 'files-permissions', 'processes', 'text-processing', 'systemd', 'network-tools', 'performance', 'bash-scripting', 'docker-basics',
-      'k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting', 'k8s-storage', 'k8s-scheduling', 'aws-fundamentals', 'observability', 'security',
+      'first-job', 'foundations', 'networking', 'system-design', 'linux-basics', 'files-permissions', 'processes', 'text-processing', 'systemd', 'network-tools', 'performance', 'bash-scripting', 'docker-basics',
+      'k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting', 'k8s-storage', 'k8s-scheduling', 'aws-fundamentals', 'observability', 'security', 'incident-response',
     ]);
     const m = map(initialProgress());
     const camp = new Set(m.baseCamp.lessons.map((w) => w.lessonId));
     for (const i of m.islands) expect(i.lessons.filter((w) => camp.has(w.lessonId))).toEqual([]);
-    expect(m.islands.map((i) => i.id)).toEqual(ROADMAPS.map((r) => r.id));
+    expect(m.islands.map((i) => i.id)).toEqual(ROADMAPS.filter((r) => r.island !== false).map((r) => r.id));
+  });
+
+  it('the Junior path (step 187) has no island: its lessons are exactly Base Camp, and it is "here" on Base Camp', () => {
+    const m0 = () => map(initialProgress());
+    expect(m0().islands.some((i) => i.id === 'junior')).toBe(false);
+    // The Junior path holds every Base Camp lesson plus the Git lessons (step 189), and doesn't change Base Camp.
+    const git = ['git-basics', 'git-branching', 'git-remotes'];
+    expect([...of('junior').map((l) => l.id)].sort()).toEqual([...baseCampIds(of), ...git].sort());
+    for (const id of git) expect(baseCampIds(of), id).not.toContain(id);
+    expect(currentWaypoint(m0(), 'junior')!.lessonId).toBe('linux-basics');
   });
 
   it('a first visit: Base Camp is open, the first hands-on lesson available, the rest locked behind their prerequisite', () => {

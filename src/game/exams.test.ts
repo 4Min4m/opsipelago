@@ -2,7 +2,7 @@ import { PRACTICE_EXAM_COUNT } from './examCount';
 import { describe, expect, it } from 'vitest';
 import { lessons } from '../content';
 import { findRoadmap } from './roadmaps';
-import { EXAMS, examPool, examsOf, findExam, HISTORY_LIMIT, pickExam, recordExam, scoreExam, TaskScore, trend } from './exams';
+import { EXAMS, examPool, examsOf, findExam, HISTORY_LIMIT, isChoice, pickExam, pickQuestions, QUESTION_WEIGHT, quizPool, recordExam, scoreExam, scoreQuestion, TaskScore, trend, WEB_UI_LESSONS } from './exams';
 import { scoreTask } from './examScore';
 import * as P from './progress';
 import { MissionSession } from './session';
@@ -25,9 +25,9 @@ describe('practice exams', () => {
       expect(pool.every((t) => missionOf(t.missionId).type !== 'quiz'), e.id).toBe(true);
       expect(e.passPercent).toBeGreaterThan(50);
     }
-    expect(examsOf('devops').map((e) => e.id)).toEqual(['lfcs', 'cka', 'ckad', 'cks', 'terraform', 'aws']);
+    expect(examsOf('devops').map((e) => e.id)).toEqual(['lfcs', 'cka', 'ckad', 'cks', 'terraform', 'aws', 'observability']);
     expect(examsOf('ml-engineer')).toEqual([]);
-    expect(examsOf('sre').map((e) => e.id)).toEqual(['sre-practice', 'lfcs', 'cka']);
+    expect(examsOf('sre').map((e) => e.id)).toEqual(['sre-practice', 'observability', 'lfcs', 'cka']);
     expect(examsOf('platform').map((e) => e.id)).toEqual(['platform-practice', 'cka', 'terraform']);
   });
 
@@ -46,6 +46,47 @@ describe('practice exams', () => {
       expect(new Set(pickExam(e, lessons, 3).map((t) => t.branch)).size).toBe(e.tasks);
     }
     expect(findExam('nope')).toBeUndefined();
+  });
+
+  it('the observability exam: hands-on tasks from three domains, terminal missions of the tracing lesson, and questions (step 182)', () => {
+    const e = findExam('observability')!;
+    const pool = examPool(e, lessons);
+    for (const b of e.branches) expect(pool.some((t) => t.branch === b), b).toBe(true);
+    expect(pool.filter((t) => t.branch === 'sre-tracing').map((t) => t.missionId).sort()).toEqual(['tr-collector', 'tr-logs', 'tr-traceql']);
+    // No mission of the other web-UI lessons of the domain (Prometheus UI, Grafana, Loki Explore).
+    const lessonOf = (id: string) => lessons.find((l) => l.missions.some((m) => m.id === id))!.id;
+    expect(pool.filter((t) => WEB_UI_LESSONS.includes(lessonOf(t.missionId))).map((t) => t.missionId).sort()).toEqual(['tr-collector', 'tr-logs', 'tr-traceql']);
+    const quizzes = quizPool(e, lessons);
+    // Knowledge checks of web-UI lessons count: a question needs no machine.
+    expect(quizzes.length).toBeGreaterThanOrEqual(6);
+    const loaded = quizzes.map((q) => missionOf(q.missionId));
+    const choice = loaded.flatMap((m) => m.questions ?? []).filter(isChoice).length;
+    expect(choice).toBeGreaterThanOrEqual(e.questions! * 2);
+    const qs = pickQuestions(e, quizzes, loaded, 7);
+    expect(qs).toHaveLength(e.questions!);
+    expect(pickQuestions(e, quizzes, loaded, 7)).toEqual(qs);
+    expect(new Set(qs.map((q) => `${q.missionId}#${q.question}`)).size).toBe(qs.length);
+    expect(new Set(qs.map((q) => q.branch))).toEqual(new Set(e.branches));
+    for (const q of qs) {
+      const question = missionOf(q.missionId).questions![q.question!];
+      expect(isChoice(question)).toBe(true);
+      expect(q.weight).toBe(QUESTION_WEIGHT);
+      expect(q.title).toBe(question.prompt);
+    }
+    // An exam without questions draws none.
+    expect(quizPool(findExam('cka')!, lessons)).toEqual([]);
+  });
+
+  it('scores a question: every right option and no other', () => {
+    const task = { missionId: 'q', title: 'q', branch: 'b', weight: QUESTION_WEIGHT, question: 0 };
+    const single = { kind: 'single' as const, prompt: 'p', options: ['a', 'b'], answer: 1 };
+    const multi = { kind: 'multi' as const, prompt: 'p', options: ['a', 'b', 'c'], answers: [0, 2] };
+    expect(scoreQuestion(task, single, [1]).fraction).toBe(1);
+    expect(scoreQuestion(task, single, [0]).fraction).toBe(0);
+    expect(scoreQuestion(task, single, undefined)).toMatchObject({ passed: 0, total: 1, fraction: 0 });
+    expect(scoreQuestion(task, multi, [2, 0]).fraction).toBe(1);
+    expect(scoreQuestion(task, multi, [0]).fraction).toBe(0);
+    expect(scoreQuestion(task, multi, [0, 1, 2]).fraction).toBe(0);
   });
 
   it('draws a different set per seed, the same set for the same seed, spread over the domains', () => {

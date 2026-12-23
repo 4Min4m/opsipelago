@@ -17,6 +17,10 @@ import { impersonate, kubectlAuth, kubectlAutoscale, kubectlCordon, kubectlDrain
 import { ADMIN } from './rbac';
 import { tokenIdentity } from './tokens';
 import { kubectlPatch } from './cli/patch';
+import { kubectlDebug } from './cli/debug';
+import { kubectlCp } from './cli/cp';
+import { kubectlDiff } from './cli/diff';
+import { kubectlExplain } from './cli/explaincmd';
 import { runnerClusterAccess } from '../ci/access';
 import { kubectlDescribe, kubectlGet } from './cli/get';
 import { kubectlApiResources, kubectlClusterInfo, kubectlConfig, kubectlExec, kubectlLogs, kubectlPortForward, kubectlTop, kubectlVersion } from './cli/pods';
@@ -39,6 +43,7 @@ Basic Commands (Beginner):
   set             Set specific features on objects
 
 Basic Commands (Intermediate):
+  explain         Get documentation for a resource
   get             Display one or many resources
   edit            Edit a resource on the server
   delete          Delete resources by file names, stdin, resources and names, or by resources and label selector
@@ -61,9 +66,12 @@ Troubleshooting and Debugging Commands:
   logs            Print the logs for a container in a pod
   exec            Execute a command in a container
   port-forward    Forward one or more local ports to a pod
+  cp              Copy files and directories to and from containers
+  debug           Create debugging sessions for troubleshooting workloads and nodes
   wait            Experimental: Wait for a specific condition on one or many resources
 
 Advanced Commands:
+  diff            Diff the live version against a would-be applied version
   apply           Apply a configuration to a resource by file name or stdin
   kustomize       Build a kustomization target from a directory
 
@@ -81,7 +89,7 @@ Usage:
   kubectl [flags] [options]
 `;
 
-const NOT_SIMULATED = new Set(['certificate', 'debug', 'attach', 'cp', 'proxy', 'diff', 'plugin', 'events', 'explain']);
+const NOT_SIMULATED = new Set(['certificate', 'attach', 'proxy', 'plugin', 'events']);
 
 /** Pull `--context X` / `--context=X` out of kubectl's arguments (before a `--`). */
 function takeContext(args: string[]): { context?: string; rest: string[] } {
@@ -259,6 +267,14 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
           return kubectlPatch(k, args);
         case 'replace':
           return kubectlReplace(k, args);
+        case 'debug':
+          return kubectlDebug(k, args);
+        case 'cp':
+          return kubectlCp(k, args);
+        case 'diff':
+          return kubectlDiff(k, args);
+        case 'explain':
+          return kubectlExplain(k, args);
       }
       if (NOT_SIMULATED.has(sub)) {
         ctx.err(`opsipelago: 'kubectl ${sub}' is real, but not simulated (see 'kubectl --help' for the simulated commands)\n`);

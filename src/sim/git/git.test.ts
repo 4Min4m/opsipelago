@@ -118,6 +118,27 @@ describe('init, config, status, add, commit', () => {
     expect(t.run('git ls-files').out).toBe('.gitignore\ndebug.log\n');
   });
 
+  it('status --ignored and check-ignore name the rule that hides a file', () => {
+    const t = repo();
+    t.setup("printf 'node_modules/\\n*.json\\n!package.json\\n' > .gitignore", 'echo {} > package.json', 'echo {} > package-lock.json', 'mkdir -p node_modules/x src/fixtures', 'echo 1 > node_modules/x/i.js', 'echo [] > src/fixtures/a.json');
+    expect(t.run('git status -s --ignored').out).toBe('?? .gitignore\n?? package.json\n!! node_modules/\n!! package-lock.json\n!! src/\n');
+    expect(t.run('git status --ignored').out).toContain('Ignored files:\n  (use "git add -f <file>..." to include in what will be committed)\n\tnode_modules/\n\tpackage-lock.json\n\tsrc/\n');
+    expect(t.run('git status').out).not.toContain('Ignored');
+    expect(t.run('git check-ignore package-lock.json README.md src/fixtures/a.json')).toMatchObject({ out: 'package-lock.json\nsrc/fixtures/a.json\n', code: 0 });
+    expect(t.run('git check-ignore -v node_modules/x/i.js package-lock.json').out).toBe('.gitignore:1:node_modules/\tnode_modules/x/i.js\n.gitignore:2:*.json\tpackage-lock.json\n');
+    // A negated rule: not ignored, so plain check-ignore prints nothing; -v shows the rule.
+    expect(t.run('git check-ignore package.json')).toMatchObject({ out: '', code: 1 });
+    expect(t.run('git check-ignore -v package.json').out).toBe('.gitignore:3:!package.json\tpackage.json\n');
+    expect(t.run('git check-ignore -v -n README.md').out).toBe('::\tREADME.md\n');
+    expect(t.run('git check-ignore -q package-lock.json')).toMatchObject({ out: '', code: 0 });
+    expect(t.run('git check-ignore')).toMatchObject({ err: 'fatal: no path specified\n', code: 128 });
+    expect(t.run('git check-ignore -n x')).toMatchObject({ err: 'fatal: --non-matching is only valid with --verbose\n', code: 128 });
+    // Tracked files are not ignored.
+    t.setup('git add -f package-lock.json');
+    expect(t.run('git check-ignore package-lock.json').code).toBe(1);
+    expect(t.run('git check-ignore --no-index package-lock.json').out).toBe('package-lock.json\n');
+  });
+
   it('rm, rm --cached and mv', () => {
     const t = repo();
     t.setup('echo x > a.txt', 'git add a.txt', 'git commit -qm a');

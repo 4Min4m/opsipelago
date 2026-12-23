@@ -563,6 +563,8 @@ export function hpaController(ks: KubeState, now: number): void {
     recs.push([now, desired]);
     st._recs = recs;
     if (desired < current) desired = Math.min(current, Math.max(...recs.map(([, d]) => d)));
+    // The bounds win over the window: a lowered maxReplicas takes effect at the next sync.
+    desired = Math.min(max, Math.max(min, desired));
     if (desired !== current) {
       target.spec.replicas = desired;
       target.metadata.generation = (target.metadata.generation ?? 1) + 1;

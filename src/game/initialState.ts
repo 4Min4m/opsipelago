@@ -136,6 +136,7 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
 
   if (spec.binaries && state.systemd) Object.assign(state.systemd.binaries, spec.binaries);
   if (spec.dns && state.net) state.net.records.push(...spec.dns);
+  if (spec.publicIp && state.net) state.net.publicIp = spec.publicIp;
   if (spec.routing) configureRouted(state, spec.routing.links, spec.routing.routes ?? [], { netplan: spec.routing.netplan });
   if (spec.machines?.length) {
     const hosts: string[] = [];
@@ -206,13 +207,17 @@ export function buildInitialState(spec: InitialStateSpec = {}): SimState {
     state.history = [];
     state.commandLog = [];
     state.lastExit = 0;
+    for (const m of spec.machines ?? []) {
+      const ms = state.machines?.[m.hostname];
+      if (m.downAfterSetup && ms?.machine) ms.machine.up = false;
+    }
     state.clock += (spec.setupAge ?? 300) * 1000;
     state.cwd = spec.cwd ? normalize(spec.cwd) : state.vars.HOME;
     state.vars.PWD = state.cwd;
     delete state.oldCwd;
   }
 
-  seed('after', ['ops', 'git', 'kube'], state, spec);
+  seed('after', ['ops', 'git', 'kube', 'platform'], state, spec);
 
   // Sanity check: the learner must be able to stand in the starting directory.
   const learner = new Vfs(state.fs, identityOf(state));

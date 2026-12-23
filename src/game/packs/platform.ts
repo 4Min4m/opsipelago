@@ -2,7 +2,7 @@
 import '../../sim/packs/platform';
 import { newServer, rootToken, vaultState } from '../../sim/vault/api';
 import { findMachine } from '../../sim/machines';
-import { seedSql } from '../../sim/pg/seed';
+import { seedSessions, seedSql } from '../../sim/pg/seed';
 import { endOffset, newTopic, partitionFor } from '../../sim/kafka/cluster';
 import { installBroker } from '../../sim/kafka/install';
 import { md5 } from '../../sim/ml/md5';
@@ -12,11 +12,19 @@ import { registerSeeder } from '../initialState';
 import { SEED_KEYS } from '../packTable';
 import { describePlatform, evaluatePlatform, PlatformCheck } from '../platformChecks';
 import { registerChecks } from '../validators';
+import { seedPgadmin } from '../../sim/pgadmin/seed';
 
 registerChecks('platform', { describe: (c) => describePlatform(c as PlatformCheck), evaluate: (c, state) => evaluatePlatform(c as PlatformCheck, state) });
 
 registerSeeder('platform', {
   keys: SEED_KEYS.platform,
+  // Open client sessions are seeded last, after setup, so their ages and commit times start from the mission's start.
+  after(state, spec) {
+    if (spec.pgadmin) seedPgadmin(state, spec.pgadmin);
+    for (const p of spec.postgres ?? []) {
+      if (p.sessions) seedSessions(findMachine(state, p.host)!, p.db ?? 'postgres', p.sessions, state.clock);
+    }
+  },
   before(state, spec) {
     const root = new Vfs(state.fs, { name: 'root', groups: ['root'] });
     const owner = new Vfs(state.fs, { name: state.user, groups: [state.user] });

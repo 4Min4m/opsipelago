@@ -28,18 +28,8 @@ export function removeCondition(o: KObj, type: string): void {
 }
 
 /** A stable 32-bit hash, as decimal (cert-manager names orders `<request>-<hash>`). */
-export function hash32(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
-  return h;
-}
-
-/** 40 hex characters from a seed: key ids and serial numbers. */
-export function hexId(seed: string, len = 40): string {
-  let out = '';
-  for (let i = 0; out.length < len; i++) out += hash32(`${seed}#${i}`).toString(16).padStart(8, '0');
-  return out.slice(0, len);
-}
+export { hash32, hexId } from '../security/acmeca';
+import { hash32 } from '../security/acmeca';
 
 /** Five lowercase letters/digits, like generated name suffixes. */
 export function suffix(seed: string): string {

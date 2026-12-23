@@ -1,0 +1,281 @@
+id: first-job
+title: Your first job on an ops team
+branch: jr-orientation
+prerequisites: []
+sources: [Written for Opsipelago (step 187) from general team practice; no vault chapter]
+reading:
+  - title: "The Site Reliability Workbook: On-Call"
+    url: https://sre.google/workbook/on-call/
+  - title: "Site Reliability Engineering: Postmortem Culture"
+    url: https://sre.google/sre-book/postmortem-culture/
+  - title: DORA research
+    url: https://dora.dev/
+  - title: "Pro Git: Branches in a Nutshell"
+    url: https://git-scm.com/book/en/v2/Git-Branching-Branches-in-a-Nutshell
+theory: |
+  The tools in the rest of this course are half of the job. The other half is how a team works together. Nobody
+  expects a junior to know everything; they expect you to work in a way the team can see, review and help with.
+
+  **How a change gets to production.** Almost every team follows some version of the same loop:
+
+  1. A **ticket** (issue, story, task) says what is wanted and why.
+  2. You make a **branch**, change the code or the configuration, and test it where you can.
+  3. You open a **pull request** (merge request). **CI** runs the tests and checks; a teammate **reviews** it.
+  4. After approval it is **merged** to the main branch and **deployed**, often automatically.
+  5. You **watch** it in production (dashboards, logs, error rates) and close the ticket when it works there.
+
+  Small changes go through this loop faster and are easier to review and to roll back than big ones. Infrastructure is
+  no exception: a Terraform plan, a Kubernetes manifest or an Ansible playbook goes through review like code.
+
+  **Tickets.** A good ticket has the context (what is wrong or wanted, for whom), what "done" means (acceptance
+  criteria), and links (logs, dashboards, the conversation it came from). When you pick one up, move it to *in
+  progress* and say so; when you are stuck on it, say that too. A ticket that sits silently for a week is worse than one
+  that says "blocked on access to the staging account".
+
+  **Asking for help.** Try on your own first, for a limited time you decide up front, then ask. A good question says
+  what you are trying to achieve (not only the step you are stuck on), what you tried, the exact error, and where you
+  looked. Ask in the team's channel rather than privately, so the answer helps the next person too. Write down what you
+  learn; turning it into a fix for the runbook or the README is a welcome first contribution.
+
+  **On call.** When you join a rotation, usually after shadowing someone else's:
+
+  - **Acknowledge** a page quickly, so nobody else wonders whether someone is on it.
+  - **Communicate** in the incident channel: what you see, what you are trying, what you need. Short updates at regular
+    intervals beat a long silence.
+  - **Mitigate first** (roll back, fail over, scale up), find the root cause later.
+  - **Escalate** early. Waking a senior up for a real problem is part of the system; nobody is meant to handle a big
+    outage alone.
+  - **Hand over** at the end of a shift: what happened, what is still open.
+
+  **Production manners.** Know which environment you are in before you run a command (`kubectl config
+  current-context`, the AWS account in the prompt). Prefer the change in Git to the change by hand. Announce risky work
+  before you start it. If you break something, say so straight away: the sooner the team knows, the smaller the damage.
+
+  **Blameless postmortems.** After an incident the team writes down what happened, why, and what will stop it from
+  happening again. The question is "what let this happen?", not "who did it?". People who are not afraid of blame report
+  problems early and honestly, which is how systems get better.
+missions:
+  - id: first-job-shipping
+    title: How a change ships
+    type: quiz
+    prompt: The road from a ticket to production, and why small changes travel it faster.
+    xp: 25
+    questions:
+      - kind: order
+        prompt: Put the usual path of a change in order.
+        items:
+          - A ticket says what is wanted and why
+          - You make the change on a branch
+          - You open a pull request; CI runs and a teammate reviews
+          - The change is merged and deployed
+          - You watch it in production, then close the ticket
+      - kind: single
+        prompt: You need to change the instance type of one server in a Terraform configuration. How does it usually reach production?
+        options:
+          - "Through a pull request, reviewed with the output of `terraform plan`, like any code change"
+          - "By changing it in the cloud console, then telling the team"
+          - "By running `terraform apply` from your laptop before anyone reviews it"
+          - "Infrastructure changes don't need review"
+        answer: 0
+        explain: Infrastructure as code goes through the same loop as application code. The plan output shows the reviewer exactly what will change.
+      - kind: multi
+        prompt: Why do teams prefer many small changes to one big one?
+        options:
+          - Small changes are easier to review properly
+          - When something breaks, it is clear which change did it
+          - A small change is easier to roll back
+          - Small changes never need tests
+        answers: [0, 1, 2]
+        explain: Small changes still need tests. They are quicker to review, to blame correctly when something breaks, and to undo.
+      - kind: single
+        prompt: Your change was merged and deployed. When is the work done?
+        options:
+          - "When it works in production, which you checked on the dashboards or logs"
+          - "When the pull request is merged"
+          - "When CI is green"
+          - "When the reviewer approves it"
+        answer: 0
+        explain: Merged is not the same as working. Watch the change in production before you close the ticket.
+
+  - id: first-job-tickets
+    title: Tickets and asking for help
+    type: quiz
+    prompt: What makes a ticket useful, and how to ask a question people can answer.
+    xp: 25
+    questions:
+      - kind: multi
+        prompt: Which belong in a good ticket?
+        options:
+          - What is wrong or wanted, and for whom
+          - What "done" means (acceptance criteria)
+          - Links to the logs, dashboards or conversation it came from
+          - The name of the person who caused the problem
+        answers: [0, 1, 2]
+        explain: A ticket is about the work, not about blame. Context, a clear definition of done and links make it something anyone on the team can pick up.
+      - kind: single
+        prompt: You have been stuck on a ticket for a day because you don't have access to the staging account. What do you do?
+        options:
+          - "Mark it blocked, say what you need and who can grant it, and ask in the team channel"
+          - "Wait quietly until someone notices"
+          - "Borrow a teammate's credentials"
+          - "Close the ticket"
+        answer: 0
+        explain: A blocked ticket that says why gets unblocked. A silent one looks like work in progress for a week. Credentials are never shared.
+      - kind: single
+        prompt: Which question is most likely to get a quick, useful answer?
+        options:
+          - "\"I'm trying to make the app reach the database from the new subnet. `nc -zv db.internal 5432` times out; the security group allows 5432 from the app's group. What else should I check?\""
+          - "\"The database is broken, can someone help?\""
+          - "\"How do I use nc?\""
+          - "A private message to the most senior engineer: \"are you there?\""
+        answer: 0
+        explain: It says the goal, the exact command and result, and what was already checked. "How do I use nc?" asks about a step without the goal (the XY problem), so the answer may not help.
+      - kind: multi
+        prompt: You worked out something that was not documented. What helps the team most?
+        options:
+          - Asking in the public team channel, so the answer is searchable
+          - Adding what you learned to the runbook or README in a pull request
+          - Keeping it in your private notes only
+          - Asking the same question again next month
+        answers: [0, 1]
+        explain: Questions asked in the open and fixes to the documentation help the next person, who might be you.
+      - kind: single
+        prompt: When should you ask for help?
+        options:
+          - "After trying on your own for a limited time you decided up front"
+          - "Never: juniors should prove they can do it alone"
+          - "Before trying anything"
+          - "Only once the deadline has passed"
+        answer: 0
+        explain: A timebox keeps you from spinning for days, and the attempts you made give the helper something to work with.
+
+  - id: first-job-oncall
+    title: On-call etiquette
+    type: quiz
+    prompt: What a team expects from the person holding the pager.
+    xp: 25
+    questions:
+      - kind: single
+        prompt: You are paged at night for an alert you don't understand. What comes first?
+        options:
+          - "Acknowledge the page, so the team knows someone is on it"
+          - "Read the whole codebase before replying"
+          - "Silence the alert and go back to sleep"
+          - "Wait to see whether it resolves by itself, without acknowledging"
+        answer: 0
+        explain: Acknowledging stops the escalation to the next person and tells everyone the page is being handled. Then follow the runbook, and escalate if you are unsure.
+      - kind: order
+        prompt: Put an incident's priorities in order.
+        items:
+          - Acknowledge and tell the team in the incident channel
+          - Mitigate (roll back, fail over, scale up) so users are no longer hurt
+          - Find the root cause
+          - Write the postmortem and its follow-up tickets
+      - kind: single
+        prompt: Users can't check out and you have found nothing in 20 minutes. Escalating would wake up a senior engineer. What do you do?
+        options:
+          - "Escalate: that is what the escalation path is for"
+          - "Keep trying alone until morning"
+          - "Wait for users to stop complaining"
+          - "Post nothing until you have the answer"
+        answer: 0
+        explain: An outage nobody can fix is exactly when to escalate. Nobody expects one person to handle a big incident alone, and teams would rather be woken than find out in the morning.
+      - kind: multi
+        prompt: What makes a good update in the incident channel?
+        options:
+          - What you see (the symptom and since when)
+          - What you are trying now
+          - What you need from others
+          - Silence until it is fixed
+        answers: [0, 1, 2]
+        explain: Short, regular updates let others help, keep stakeholders informed and give the postmortem a timeline.
+      - kind: single
+        prompt: Your on-call shift ends while a disk is still slowly filling up. What do you do?
+        options:
+          - "Hand over: tell the next person what happened, what you did and what is still open"
+          - "Nothing: it's the next shift's problem now"
+          - "Stay up all night so you don't have to explain it"
+          - "Delete the alert so it doesn't bother anyone"
+        answer: 0
+        explain: A handover keeps the context. The next person shouldn't have to rediscover what you already know.
+
+  - id: first-job-production
+    title: Working near production
+    type: quiz
+    prompt: Habits that keep a junior's mistakes small, and the culture that makes them safe to admit.
+    xp: 25
+    questions:
+      - kind: multi
+        prompt: You are about to delete a Kubernetes namespace you believe is unused. Which habits help?
+        options:
+          - "Check which cluster you are in first (`kubectl config current-context`)"
+          - Announce it in the team channel before you start
+          - Look at what is running in it and who owns it
+          - Do it quickly, before anyone can object
+        answers: [0, 1, 2]
+        explain: Most production accidents start with the wrong context or an assumption nobody checked. Announcing risky work gives others the chance to say "wait, that's used".
+      - kind: single
+        prompt: You notice that a command you ran ten minutes ago broke the staging environment. What now?
+        options:
+          - "Say so in the team channel straight away, with what you ran"
+          - "Try to fix it quietly before anyone notices"
+          - "Wait and see whether someone else reports it"
+          - "Blame the CI system"
+        answer: 0
+        explain: The sooner the team knows, the smaller the damage, and the exact command saves the person helping you a lot of guessing.
+      - kind: single
+        prompt: What question does a blameless postmortem ask?
+        options:
+          - "What let this happen, and how do we stop it happening again?"
+          - "Who caused it?"
+          - "How do we avoid writing it down?"
+          - "Which team pays for it?"
+        answer: 0
+        explain: People who aren't afraid of blame report problems early and honestly. The fix is usually in the system (a missing check, a confusing tool), not in one person.
+      - kind: single
+        prompt: A setting needs changing on a server that Ansible manages. Where do you change it?
+        options:
+          - "In the playbook or its variables, through a pull request"
+          - "On the server by hand, it's quicker"
+          - "On the server by hand, and in the playbook next month"
+          - "In a private script on your laptop"
+        answer: 0
+        explain: A change by hand is overwritten by the next run and leaves the code wrong. The change in Git is reviewed, repeatable and recorded.
+
+  - id: first-job-90-days
+    title: The first 90 days
+    type: quiz
+    prompt: A review of the whole lesson, and what to aim for in your first months.
+    xp: 30
+    questions:
+      - kind: multi
+        prompt: Which are good goals for your first weeks?
+        options:
+          - Ship a small change all the way to production
+          - Shadow someone on call before joining the rotation
+          - Fix something in the documentation you found confusing
+          - Rewrite the deployment pipeline on your own
+        answers: [0, 1, 2]
+        explain: Small changes teach the team's loop end to end. A big rewrite can wait until you know why things are the way they are.
+      - kind: single
+        prompt: Your pull request got twelve review comments. What does that usually mean?
+        options:
+          - "The reviewer took your change seriously; answer each comment, fix or discuss"
+          - "You are about to be fired"
+          - "You should close it and start again in secret"
+          - "Reviews are personal attacks"
+        answer: 0
+        explain: Review is about the code, not you. Answer every comment, by changing the code or explaining why not, and ask when a comment isn't clear.
+      - kind: text
+        prompt: What is the common name for a document that lists what to do for a known alert or task, step by step?
+        accept: [runbook, "/^run ?books?$/i", playbook]
+        explain: A runbook. Following it, and improving it when it's wrong, is one of the most useful things a new team member can do.
+      - kind: single
+        prompt: Which comes first when production is broken?
+        options:
+          - "Mitigating, so users are no longer affected"
+          - "Finding the root cause"
+          - "Writing the postmortem"
+          - "Deciding whose fault it was"
+        answer: 0
+        explain: Stop the bleeding first (roll back, fail over), then investigate with the pressure off.

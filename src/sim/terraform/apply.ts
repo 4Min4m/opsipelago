@@ -47,7 +47,7 @@ interface Entry {
 }
 
 /** Execute every change; returns counts and the state to persist (even on error, with what was done). */
-export function applyPlan(e: Engine, prior: StateFile, out: (s: string) => void): ApplyResult {
+export function applyPlan(e: Engine, prior: StateFile, out: (s: string) => void, opts: { keepOutputs?: boolean } = {}): ApplyResult {
   e.phase = 'apply';
   const entries = new Map<string, Entry>();
   for (const r of prior.resources) {
@@ -167,7 +167,8 @@ export function applyPlan(e: Engine, prior: StateFile, out: (s: string) => void)
   // Unchanged instances keep their (refreshed) attributes.
   for (const c of e.changes.values()) if (c.action === 'noop' && c.mode === 'managed' && c.after && !entries.has(c.addr)) put(c, c.after);
   const outputs: StateFile['outputs'] = {};
-  if (!res.error) {
+  if (opts.keepOutputs) Object.assign(outputs, prior.outputs);
+  else if (!res.error) {
     try {
       for (const [name, o] of Object.entries(e.outputs())) {
         const v = plain(o.value);

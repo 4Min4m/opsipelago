@@ -93,8 +93,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const two = (n: number) => String(n).padStart(2, '0');
 
 /** Append a message to the workstation user's mbox. */
-export function mailTo(state: SimState, from: string, to: string, subject: string, body: string): void {
-  const d = new Date(state.clock);
+export function mailTo(state: SimState, from: string, to: string, subject: string, body: string, at = state.clock): void {
+  const d = new Date(at);
   const hms = `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}`;
   const addr = /<([^>]+)>/.exec(from)?.[1] ?? from;
   const text = `From ${addr} ${DAYS[d.getUTCDay()]} ${MONTHS[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2, ' ')} ${hms} ${d.getUTCFullYear()}\nFrom: ${from}\nTo: ${to}\nSubject: ${subject}\nDate: ${DAYS[d.getUTCDay()]}, ${two(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} ${hms} +0000\nContent-Type: text/plain; charset=UTF-8\n\n${body.replace(/^From /gm, '>From ')}\n\n`;
@@ -118,10 +118,11 @@ export function mailTo(state: SimState, from: string, to: string, subject: strin
 
 const SIMULATED = ['email', 'webhook', 'slack', 'discord', 'teams', 'googlechat'];
 
-function post(state: SimState, url: string, body: unknown, method = 'POST', headers: Record<string, string> = {}): string | undefined {
+/** POST (or PUT) JSON over the simulated network; Go's error text, or undefined on a 2xx/3xx answer. */
+export function post(state: SimState, url: string, body: unknown, method = 'POST', headers: Record<string, string> = {}, ua = 'Grafana'): string | undefined {
   const req = parseUrl(url, method);
   if (!url || !req || !/^https?:\/\//.test(url)) return `${method === 'PUT' ? 'Put' : 'Post'} "${url}": unsupported protocol scheme ""`;
-  req.headers = { 'content-type': 'application/json', 'user-agent': 'Grafana', ...headers };
+  req.headers = { 'content-type': 'application/json', 'user-agent': ua, ...headers };
   (req as typeof req & { body?: string }).body = JSON.stringify(body);
   const r = httpRequest(state, req as typeof req & { body?: string }, { silent: false });
   const verb = method === 'PUT' ? 'Put' : 'Post';
@@ -137,7 +138,7 @@ function post(state: SimState, url: string, body: unknown, method = 'POST', head
 }
 
 /** Deliver one message through one integration; the error text, or undefined when it went out. */
-export function send(state: SimState, i: Integration, m: Message): string | undefined {
+export function send(state: SimState, i: Integration, m: Message, at = state.clock): string | undefined {
   const s = i.settings as Record<string, string | undefined>;
   if (!SIMULATED.includes(i.type)) return `opsipelago: the ${i.type} integration is not simulated (email, webhook, Slack, Discord, Teams and Google Chat are)`;
   if (i.type === 'email') {
@@ -151,8 +152,8 @@ export function send(state: SimState, i: Integration, m: Message): string | unde
     const subject = s.subject ? String(s.subject) : m.title;
     const body = s.message ? String(s.message) : m.message;
     const from = `${smtp.fromName} <${smtp.fromAddress}>`;
-    if (s.singleEmail) mailTo(state, from, to.join(', '), subject, body);
-    else for (const addr of to) mailTo(state, from, addr, subject, body);
+    if (s.singleEmail) mailTo(state, from, to.join(', '), subject, body, at);
+    else for (const addr of to) mailTo(state, from, addr, subject, body, at);
     return undefined;
   }
   if (!s.url) return i.type === 'slack' ? 'opsipelago: Slack with a bot token is not simulated - use an incoming webhook URL' : 'could not find url property in settings';
@@ -183,7 +184,8 @@ export function notifyGroup(state: SimState, al: AlertingState, g: AggGroup, rec
   for (const i of cp.integrations) {
     const idx = (perType[i.type] = (perType[i.type] ?? -1) + 1);
     if (!firing.length && i.disableResolveMessage) continue;
-    const error = send(state, i, m);
+    // Dated when the Alertmanager sent it (alerts replayed from history are not all sent "now").
+    const error = send(state, i, m, t);
     if (error) ok = false;
     al.status[i.uid] = { at: t, ...(error ? { error } : {}) };
     al.notifications.push({ time: t, receiver, integration: i.uid, type: i.type, status: m.status, title: m.title, alerts: firing.length + resolved.length, ok: !error, ...(error ? { error } : {}), alertnames: names });

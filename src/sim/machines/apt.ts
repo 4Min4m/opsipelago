@@ -57,7 +57,7 @@ function unpack(state: SimState, name: string, log: string[]): void {
     if (!u) continue;
     if (!u.runtime.enabled) {
       u.runtime.enabled = true;
-      log.push(`Created symlink /etc/systemd/system/multi-user.target.wants/${unit} → /usr/lib/systemd/system/${unit}.`);
+      log.push(`Created symlink /etc/systemd/system/${unit.endsWith('.timer') ? 'timers' : 'multi-user'}.target.wants/${unit} → /usr/lib/systemd/system/${unit}.`);
     }
     sd.start(unit);
   }

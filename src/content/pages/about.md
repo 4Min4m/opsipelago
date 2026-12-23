@@ -39,7 +39,7 @@ exam questions and do not predict a result.
 ## Trademarks
 
 - Amazon Web Services, AWS and related marks are trademarks of Amazon.com, Inc. or its affiliates.
-- Kubernetes, Prometheus, Helm, Argo, Argo CD, Istio, Envoy, etcd, containerd, cert-manager, Crossplane, Falco,
+- Kubernetes, Prometheus (including its Alertmanager), Helm, Argo, Argo CD, Istio, Envoy, etcd, containerd, cert-manager, Crossplane, Falco,
   Headlamp, Chaos Mesh, Kustomize and the other Cloud Native Computing Foundation project names are trademarks of
   The Linux Foundation.
 - LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation. MLflow is a trademark of The Linux Foundation.
@@ -51,7 +51,8 @@ exam questions and do not predict a result.
 - HashiCorp, Terraform, Vault and Packer are trademarks of HashiCorp, Inc.
 - Grafana and Loki are trademarks of Grafana Labs.
 - Ansible and Red Hat are trademarks of Red Hat, Inc.
-- PostgreSQL is a trademark of the PostgreSQL Community Association.
+- PostgreSQL is a trademark of the PostgreSQL Community Association. pgAdmin and pgAdmin 4 are names of the pgAdmin
+  project (the pgAdmin Development Team).
 - Apache Kafka and Kafka are trademarks of the Apache Software Foundation.
 - Python is a trademark of the Python Software Foundation.
 - Ubuntu is a trademark of Canonical Ltd.

@@ -20,20 +20,20 @@ Everything the app contains and simulates, listed from the source itself. For ho
 
 | What | Count |
 |---|---|
-| Roadmaps (career paths) | 7 |
-| Lessons in the shared library | 98 |
-| Guided missions | 248 |
-| Free missions | 47 |
-| Boss fights | 78 |
-| Knowledge checks (quizzes) | 104 |
-| Capstone projects | 5 (28 stages) |
-| Practice exams | 8 |
-| Exam simulators | 3 (49 tasks) |
-| Practice interviews | 14 |
-| Terminal commands | 240 |
+| Roadmaps (career paths) | 9 |
+| Lessons in the shared library | 106 |
+| Guided missions | 281 |
+| Free missions | 58 |
+| Boss fights | 85 |
+| Knowledge checks (quizzes) | 116 |
+| Capstone projects | 7 (38 stages) |
+| Practice exams | 9 |
+| Exam simulators | 6 (93 tasks) |
+| Practice interviews | 21 |
+| Terminal commands | 246 |
 | Kubernetes kinds | 61 |
 | Terraform resource types | 52 |
-| Installable packages (apt) | 20 |
+| Installable packages (apt) | 24 |
 
 ## 2. Roadmaps and lessons
 
@@ -44,12 +44,13 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-72 lessons (72 from its own folder, 0 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`.
+76 lessons (75 from its own folder, 1 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `terraform-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🌱 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🌐 Networking fundamentals | `networking` | 5 quiz |
 | 🗄️ Storage, databases, caches and queues | `storage-databases` | 4 quiz |
@@ -74,6 +75,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | ⏰ Scheduled jobs and log rotation | `cron-logs` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🔀 Reverse proxies and load balancing | `web-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🔒 HTTPS with nginx | `https-nginx` | 3 guided, 1 boss, 1 quiz |
+| 📜 Let's Encrypt with certbot | `letsencrypt` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🧱 Firewalls with iptables | `firewalls` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 📇 Running a DNS server | `dns-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🐘 Running PostgreSQL | `database-ops` | 2 guided, 1 free, 1 boss, 1 quiz |
@@ -103,6 +105,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔗 Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
 | 🩺 Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 🔬 Debugging pods and nodes | `k8s-debugging` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 💾 Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
 | 📈 Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Quotas & limits | `k8s-quotas` | 3 guided, 1 free, 1 boss, 1 quiz |
@@ -154,6 +157,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🔐 Vault in the browser | `vault-ui` | 4 guided, 1 boss, 1 quiz |
 | 🪵 Logs in Grafana Explore | `loki-explore` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔔 Alerting in Grafana | `grafana-alerting` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🚦 Alertmanager: routing, inhibition and silences | `alertmanager-ui` | 4 guided, 1 boss, 1 quiz |
 | 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
 | 🎲 Chaos engineering | `chaos-engineering` | 3 guided, 1 boss, 1 quiz |
@@ -162,12 +166,13 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-30 lessons (3 from its own folder, 27 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
+33 lessons (3 from its own folder, 30 borrowed from the shared library). Projects: `incident-week`, `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `observability`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🧭 Networking fundamentals | `networking` | 5 quiz |
 | 🏗️ System design interviews | `system-design` | 4 quiz |
@@ -194,6 +199,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 | 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🎛️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
 | 🎛️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Debugging pods and nodes | `k8s-debugging` | 3 guided, 1 free, 1 boss, 1 quiz |
 | ⚖️ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Quotas & limits | `k8s-quotas` | 3 guided, 1 free, 1 boss, 1 quiz |
@@ -204,6 +210,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 |---|---|---|
 | 🔭 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔭 The Prometheus web UI | `prometheus-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🔭 Alertmanager: routing, inhibition and silences | `alertmanager-ui` | 4 guided, 1 boss, 1 quiz |
 | 🔭 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔭 Logs in Grafana Explore | `loki-explore` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🔭 Alerting in Grafana | `grafana-alerting` | 3 guided, 1 free, 1 boss, 1 quiz |
@@ -218,12 +225,13 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-39 lessons (2 from its own folder, 37 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`.
+41 lessons (2 from its own folder, 39 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🧭 System design interviews | `system-design` | 4 quiz |
 
@@ -247,6 +255,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🎛️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
 | 🎛️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Debugging pods and nodes | `k8s-debugging` | 3 guided, 1 free, 1 boss, 1 quiz |
 | ⚖️ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Quotas & limits | `k8s-quotas` | 3 guided, 1 free, 1 boss, 1 quiz |
@@ -293,12 +302,13 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 
 AWS accounts done right: IAM least privilege, VPC design, Terraform and golden images, cost control — on a solid Linux base.
 
-26 lessons (6 from its own folder, 20 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: none.
+27 lessons (6 from its own folder, 21 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: `cloud-ops-sim`, `terraform-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind cloud architecture. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🧭 Networking fundamentals | `networking` | 5 quiz |
 | 🏗️ Storage, databases, caches and queues | `storage-databases` | 4 quiz |
@@ -345,12 +355,13 @@ AWS accounts done right: IAM least privilege, VPC design, Terraform and golden i
 
 One Linux server end to end: the shell, services, users and scheduled jobs, disks and LVM, web servers, networks, firewalls and DNS, then automation with Ansible.
 
-19 lessons (0 from its own folder, 19 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: none.
+21 lessons (0 from its own folder, 21 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind running systems. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🧭 Networking fundamentals | `networking` | 5 quiz |
 
@@ -381,6 +392,7 @@ One Linux server end to end: the shell, services, users and scheduled jobs, disk
 |---|---|---|
 | 🌍 Reverse proxies and load balancing | `web-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🌍 HTTPS with nginx | `https-nginx` | 3 guided, 1 boss, 1 quiz |
+| 🌍 Let's Encrypt with certbot | `letsencrypt` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🧱 Linux networking | `linux-networking` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🧱 Firewalls with iptables | `firewalls` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🧱 Running a DNS server | `dns-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
@@ -395,12 +407,13 @@ One Linux server end to end: the shell, services, users and scheduled jobs, disk
 
 Security built into delivery: secret and image scanning, secrets management, workload and runtime security, policy as code, signed images and least-privilege cloud access.
 
-33 lessons (1 from its own folder, 32 borrowed from the shared library). Projects: `ship-the-shop`. Practice exams: `cks`. Exam simulators: `cks-sim`.
+34 lessons (1 from its own folder, 33 borrowed from the shared library). Projects: `ship-the-shop`. Practice exams: `cks`. Exam simulators: `cks-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind secure delivery. Open any time.
 
 | Lesson | Id | Missions |
 |---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
 | 🧭 Core concepts & culture | `foundations` | 3 quiz |
 | 🧭 Networking fundamentals | `networking` | 5 quiz |
 
@@ -455,34 +468,103 @@ Security built into delivery: secret and image scanning, secrets management, wor
 | ☁️ AWS fundamentals | `aws-fundamentals` | 3 guided, 1 free, 1 boss, 1 quiz |
 | ☁️ IAM least privilege | `cl-iam` | 4 guided, 1 boss, 1 quiz |
 
+### 🗄️ Database Reliability Engineer (`dbre`)
+
+Databases that stay up: the servers they run on, PostgreSQL operations, replication and failover, migrations without downtime, Kafka, managed databases, monitoring and on-call.
+
+38 lessons (3 from its own folder, 35 borrowed from the shared library). Projects: `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
+
+**Theory & interviews** — Knowledge checks on storage, databases and reliability. Open any time.
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
+| 🧭 Core concepts & culture | `foundations` | 3 quiz |
+| 🧭 Networking fundamentals | `networking` | 5 quiz |
+| 🧭 Storage, databases, caches and queues | `storage-databases` | 4 quiz |
+| 🧭 SRE practices | `sre` | 4 quiz |
+| 🧭 System design interviews | `system-design` | 4 quiz |
+
+**The database server** — The Linux machine under the database: shell, services, disks and the network
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📁 Finding your way around | `linux-basics` | 2 guided |
+| 📁 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
+| 📁 Processes & signals | `processes` | 1 guided, 1 free |
+| 📁 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
+| 🛠️ Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🛠️ Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
+| 🛠️ Performance & disks | `performance` | 2 guided, 2 boss, 1 quiz |
+| 🛠️ Bash scripting | `bash-scripting` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 💽 Users, groups and sudo | `users-sudo` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 💽 Scheduled jobs and log rotation | `cron-logs` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 💽 Disks, LVM & Swap | `storage-lvm` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🧱 Reverse proxies and load balancing | `web-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🧱 Firewalls with iptables | `firewalls` | 2 guided, 1 free, 1 boss, 1 quiz |
+
+**Databases** — PostgreSQL in production: access, backups, replication, failover and migrations
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🐘 Running PostgreSQL | `database-ops` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🔁 Replication and failover | `dbre-replication` | 3 guided, 1 boss, 1 quiz |
+| 🧬 Migrations without downtime | `dbre-migrations` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🗄️ pgAdmin in the browser | `pgadmin-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
+
+**Managed databases** — PostgreSQL on Amazon RDS
+
+| Lesson | Id | Missions |
+|---|---|---|
+| ☁️ AWS fundamentals | `aws-fundamentals` | 3 guided, 1 free, 1 boss, 1 quiz |
+| ☁️ VPC design | `cl-vpc` | 4 guided, 1 boss, 1 quiz |
+| ☁️ Managed databases with RDS | `cl-rds` | 4 guided, 1 free, 1 boss, 1 quiz |
+
+**Observability & on-call** — Containers, metrics and alerts, SLOs and incidents
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📦 Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
+| 📦 Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 📦 Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
+| 📈 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📈 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📟 SLOs and error budgets in Prometheus | `sre-slos` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 📟 On call — from page to postmortem | `sre-oncall` | 4 guided, 1 boss, 1 quiz |
+| 📟 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 📟 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
+
 ### 🧠 ML Engineer (`ml-engineer`)
 
 Python and data foundations, classical machine learning, deep learning concepts, MLOps and LLM applications.
 
-14 lessons (14 from its own folder, 0 borrowed from the shared library). Projects: none. Practice exams: none. Exam simulators: none.
+15 lessons (15 from its own folder, 0 borrowed from the shared library). Projects: `mlops`. Practice exams: none. Exam simulators: none.
 
 **Python & data** — Python, NumPy and pandas in the browser
 
 | Lesson | Id | Missions |
 |---|---|---|
 | 🐍 Python and data, a first taste | `ml-python-basics` | 3 guided, 1 free, 1 quiz |
-| 🔢 NumPy, arrays not loops | `ml-numpy` | 1 quiz |
-| 🐼 Tables with pandas | `ml-pandas` | 1 quiz |
+| 🔢 NumPy, arrays not loops | `ml-numpy` | 2 guided, 1 free, 1 quiz |
+| 🐼 Tables with pandas | `ml-pandas` | 2 guided, 1 free, 1 quiz |
 
 **Statistics & ML basics** — The ideas every model rests on
 
 | Lesson | Id | Missions |
 |---|---|---|
-| 📐 Statistics for ML | `ml-statistics` | 1 quiz |
+| 📐 Statistics for ML | `ml-statistics` | 2 guided, 1 free, 1 quiz |
 | 🧭 How machine learning works | `ml-concepts` | 1 quiz |
 
 **Classical ML** — scikit-learn from features to evaluation
 
 | Lesson | Id | Missions |
 |---|---|---|
-| 🌳 Models with scikit-learn | `ml-sklearn-models` | 1 quiz |
-| 🎯 Evaluation & tuning | `ml-model-evaluation` | 1 quiz |
-| 🧪 Feature engineering | `ml-feature-engineering` | 1 quiz |
+| 🌳 Models with scikit-learn | `ml-sklearn-models` | 2 guided, 1 free, 1 quiz |
+| 🎯 Evaluation & tuning | `ml-model-evaluation` | 2 guided, 1 free, 1 quiz |
+| 🧪 Feature engineering | `ml-feature-engineering` | 2 guided, 1 free, 1 quiz |
 
 **Deep learning** — Concepts and knowledge checks
 
@@ -495,6 +577,7 @@ Python and data foundations, classical machine learning, deep learning concepts,
 | Lesson | Id | Missions |
 |---|---|---|
 | 📓 Experiment tracking and the model registry (MLflow) | `ml-experiment-tracking` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🧪 MLflow in the browser | `mlflow-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🗃️ Versioning data and pipelines (DVC) | `ml-data-versioning` | 3 guided, 1 boss, 1 quiz |
 | 🚀 Serving models in production | `ml-model-serving` | 1 quiz |
 | 📉 Monitoring models and data drift | `ml-model-monitoring` | 2 guided, 1 free, 1 boss, 1 quiz |
@@ -504,6 +587,57 @@ Python and data foundations, classical machine learning, deep learning concepts,
 | Lesson | Id | Missions |
 |---|---|---|
 | 💬 LLM application basics | `ml-llm-basics` | 1 quiz |
+
+### 🌱 Junior / Career changer (`junior`)
+
+Your first 90 days in an ops team: how a team ships software, then the Linux, networking, container, Kubernetes, cloud and on-call basics every path shares, in a gentle order.
+
+25 lessons (1 from its own folder, 24 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: none.
+
+**Week 1: Orientation** — How the team works, and the words everyone uses
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🌱 Your first job on an ops team | `first-job` | 5 quiz |
+| 🧭 Core concepts & culture | `foundations` | 3 quiz |
+| 🧭 Networking fundamentals | `networking` | 5 quiz |
+
+**Month 1: The server** — The Linux shell, Git, services, the network and scripts
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📁 Finding your way around | `linux-basics` | 2 guided |
+| 📁 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
+| 📁 Processes & signals | `processes` | 1 guided, 1 free |
+| 📁 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
+| 🌿 Git fundamentals | `git-basics` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🌿 Branching & merging | `git-branching` | 4 guided, 1 boss, 1 quiz |
+| 🌿 Remotes & teamwork | `git-remotes` | 4 guided, 1 boss, 1 quiz |
+| 🛠️ Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🛠️ Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
+| 🛠️ Performance & disks | `performance` | 2 guided, 2 boss, 1 quiz |
+| 🛠️ Bash scripting | `bash-scripting` | 2 guided, 1 free, 1 boss, 1 quiz |
+
+**Month 2: Containers & cloud** — Docker, the first Kubernetes lessons and AWS
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📦 Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
+| 📦 Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| ☁️ AWS fundamentals | `aws-fundamentals` | 3 guided, 1 free, 1 boss, 1 quiz |
+
+**Month 3: On call** — Metrics and alerts, security, incidents, then deeper Kubernetes
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📟 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📟 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 📟 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
+| ⚙ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
+| ⚙ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
+| 🏗️ System design interviews | `system-design` | 4 quiz |
 
 ## 3. Projects and exams
 
@@ -518,6 +652,8 @@ Multi-stage projects on one machine that keeps its state between stages.
 | Stand up a server | `build-a-server` | devops | Accounts and sudo → Lock the doors → Serve the site → HTTPS from the internal CA → Nightly backups → The 2 AM page |
 | Run a Kubernetes platform | `kube-platform` | devops | A namespace for the team → A production-ready deployment → Ingress and isolation → Scale with load, survive maintenance → A ledger that keeps its data → The stuck release |
 | Ship the shop | `ship-the-shop` | devops | Build the image → Publish it from CI → Terraform the infrastructure → Deploy with Argo CD → Add an alert → Survive the incident |
+| Train, ship and watch a model | `mlops` | ml-engineer | Two experiments, both tracked → Crown a champion → Serve the champion → A page when the inputs drift → Retrain, promote, redeploy |
+| A week on call | `incident-week` | sre | Monday: the alert that cried wolf → Tuesday: the slow product page → Wednesday: the release that broke the catalog → Thursday: the budget is burning and nobody is paged → Friday: write it down |
 
 ### Practice exams
 
@@ -533,6 +669,7 @@ Timed, no hints, tasks drawn from the lessons of the listed branches.
 | AWS operations | `aws` | AWS SAA / DevOps Engineer | 4 | 25 | 72% |
 | Site reliability engineering | `sre-practice` | hands-on SRE interviews | 6 | 45 | 66% |
 | Platform engineering | `platform-practice` | hands-on platform engineering interviews | 6 | 45 | 66% |
+| Observability | `observability` | hands-on observability interviews | 5 | 45 | 66% |
 
 ### Exam simulators
 
@@ -540,9 +677,12 @@ Fixed task sets on kubeadm clusters, scored per task.
 
 | Simulator | Id | Modelled on | Tasks | Minutes | Pass |
 |---|---|---|---|---|---|
-| Kubernetes administrator — exam simulator | `cka-sim` | CKA | 18 | 120 | 66% |
-| Kubernetes application developer — exam simulator | `ckad-sim` | CKAD | 17 | 120 | 66% |
+| Cloud operations — exam simulator | `cloud-ops-sim` | AWS SysOps Administrator | 12 | 120 | 70% |
+| Kubernetes administrator — exam simulator | `cka-sim` | CKA | 19 | 120 | 66% |
+| Kubernetes application developer — exam simulator | `ckad-sim` | CKAD | 18 | 120 | 66% |
 | Kubernetes security specialist — exam simulator | `cks-sim` | CKS | 14 | 120 | 67% |
+| Terraform — exam simulator | `terraform-sim` | Terraform Associate | 12 | 120 | 70% |
+| Linux system administrator — exam simulator | `lfcs-sim` | LFCS | 18 | 120 | 67% |
 
 ### Practice interviews
 
@@ -551,19 +691,26 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 | Interview | Id | Role | Offered on | Minutes | Follow-ups |
 |---|---|---|---|---|---|
 | The alert that never fired | `alert-never-fires` | Site reliability engineer | sre, devops | 20 | 3 |
+| The bill tripled | `bill-tripled` | Cloud engineer | cloud, devops | 20 | 3 |
 | The build is red | `build-red` | Junior DevOps engineer | devops, platform | 20 | 3 |
 | The release that crash-loops | `crashloop` | Kubernetes administrator | devops, sre, platform | 25 | 3 |
-| Disk full at 2 a.m. | `disk-full` | Junior DevOps engineer | devops, linux, sre | 20 | 3 |
+| Disk full at 2 a.m. | `disk-full` | Junior DevOps engineer | devops, linux, sre, dbre, junior | 20 | 3 |
 | Drift in production | `drift-in-production` | Platform engineer | platform, devops, sre | 25 | 3 |
 | Errors after a deploy | `errors-after-deploy` | Site reliability engineer | sre, devops, platform | 25 | 3 |
+| Green on my laptop, red on Jenkins | `jenkins-only` | Platform engineer | platform, devops | 20 | 3 |
 | A cloud key pushed to GitHub | `leaked-key` | DevSecOps engineer | devops, cloud, platform, devsecops | 20 | 3 |
 | The Service with no endpoints | `no-endpoints` | Kubernetes administrator | devops, platform, sre | 20 | 3 |
+| The noisy neighbour | `noisy-neighbour` | Platform engineer | platform, devops | 20 | 3 |
+| p99 doubled overnight | `p99-doubled` | Site reliability engineer | sre, devops | 25 | 3 |
 | Pods stuck in Pending | `pending-pods` | Kubernetes administrator | devops, platform, sre | 20 | 3 |
+| Write the postmortem timeline | `postmortem-timeline` | Site reliability engineer | sre, devops, dbre | 20 | 3 |
 | The private server can't reach the internet | `private-no-internet` | Cloud engineer | cloud, devops | 25 | 3 |
+| Lock down the namespace | `privileged-pod` | DevSecOps engineer | devsecops, devops, platform | 25 | 3 |
 | The public S3 bucket | `public-bucket` | Cloud engineer | cloud, devops | 20 | 3 |
+| The server is slow | `server-slow` | Junior DevOps engineer | linux, devops, sre, dbre, junior | 20 | 3 |
 | A team can't deploy | `team-cant-deploy` | Platform engineer | platform, devops | 20 | 3 |
 | An unsigned image in production | `unsigned-image` | DevSecOps engineer | devops, platform, sre, devsecops | 25 | 3 |
-| The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud | 20 | 3 |
+| The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud, junior | 20 | 3 |
 
 ## 4. Commands
 
@@ -653,7 +800,7 @@ Shell built-ins, Linux tools, services, networking, users, cron, nginx, DNS, fir
 | `nohup` | run a command immune to hangups (output to nohup.out) |
 | `nproc` | print the number of processing units |
 | `nslookup` | query DNS for a name |
-| `passwd` | lock or unlock an account (-l USER, -u USER); passwords themselves are not simulated |
+| `passwd` | lock, unlock or show an account (-l USER, -u USER, -S USER); passwords themselves are not simulated |
 | `paste` | merge lines of files side by side (-d delimiters, -s serial) |
 | `pgrep` | find process IDs by name (-a: with command line, -f: match full command) |
 | `ping` | send ICMP echo requests (defaults to 4 in opsipelago) |
@@ -681,6 +828,7 @@ Shell built-ins, Linux tools, services, networking, users, cron, nginx, DNS, fir
 | `sudo` | run a command as root or another user, if /etc/sudoers allows it (-l lists what you may run) |
 | `sysctl` | read and set kernel parameters (sysctl KEY, -w KEY=VALUE, -p FILE, --system, -a) |
 | `systemctl` | control systemd services (status, start, stop, enable, daemon-reload...) |
+| `systemd-analyze` | check calendar expressions (systemd-analyze calendar) |
 | `tail` | output the last part of files |
 | `tar` | create, list and extract archives (-c -t -x, -z, -f FILE, -C DIR, -v) |
 | `tee` | copy stdin to stdout and to files (-a to append) |
@@ -770,7 +918,8 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 
 | Command | What it does |
 |---|---|
-| `amtool` | Alertmanager CLI: alert query, silence add/query/expire |
+| `amtool` | Alertmanager CLI: alerts, silences, check-config, config routes show/test |
+| `certbot` | certbot: get and renew Let's Encrypt certificates (certonly --webroot / --nginx / --standalone, renew, certificates, delete) |
 | `cosign` | sign and verify container images and attestations (key pairs: generate-key-pair, sign, verify, attest) |
 | `crossplane` | the Crossplane CLI (beta trace) |
 | `gitleaks` | detect secrets in git history (gitleaks git / detect) or files (gitleaks dir) |
@@ -811,11 +960,15 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `kafka-console-producer.sh` | write records from stdin to a Kafka topic |
 | `kafka-consumer-groups.sh` | list, describe and reset Kafka consumer groups |
 | `kafka-topics.sh` | create, list, describe, alter and delete Kafka topics |
+| `pg_basebackup` | take a base backup of a running PostgreSQL server (streaming replication) |
+| `pg_ctl` | initialize, start, stop, promote or control a PostgreSQL server |
+| `pg_ctlcluster` | start, stop, restart, reload or promote a PostgreSQL cluster (Ubuntu) |
 | `pg_dump` | back up a PostgreSQL database (plain SQL or custom format) |
 | `pg_isready` | check the connection status of a PostgreSQL server |
 | `pg_lsclusters` | show information about all PostgreSQL clusters |
 | `pg_restore` | restore a custom-format pg_dump archive |
 | `psql` | PostgreSQL interactive terminal (scripts, -c, -f) |
+| `setup-web.sh` | configure pgAdmin 4 in web mode under Apache |
 | `vault` | HashiCorp Vault client (secrets, policies, tokens) |
 
 ### Partitions, filesystems, LVM, swap — pack `storage`
@@ -991,6 +1144,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `apache2` | 2.4.58-1ubuntu8.5 | Apache HTTP Server |
 | `bind9` | 1:9.18.28-0ubuntu0.24.04.1 | Internet Domain Name Server |
 | `bind9-utils` | 1:9.18.28-0ubuntu0.24.04.1 | Utilities for BIND 9 |
+| `certbot` | 2.9.0-1 | automatically configure HTTPS using Let's Encrypt |
 | `curl` | 8.5.0-2ubuntu10.4 | command line tool for transferring data with URL syntax |
 | `fail2ban` | 1.0.2-3ubuntu0.1 | ban hosts that cause multiple authentication errors |
 | `falco` | 0.39.2 | Falco - Cloud Native Runtime Security |
@@ -1000,9 +1154,12 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `jq` | 1.7.1-3build1 | lightweight and flexible command-line JSON processor |
 | `nginx` | 1.24.0-2ubuntu7.1 | small, powerful, scalable web/proxy server |
 | `nginx-common` | 1.24.0-2ubuntu7.1 | small, powerful, scalable web/proxy server - common files |
+| `pgadmin4-web` | 8.14 | pgAdmin 4 in web (server) mode, from the pgAdmin APT repository: a web UI for PostgreSQL |
 | `postgresql` | 16+257build1.1 | object-relational SQL database (supported version) |
 | `postgresql-client` | 16+257build1.1 | front-end programs for PostgreSQL (supported version) |
 | `prometheus-node-exporter` | 1.7.0-1ubuntu0.2 | Prometheus exporter for machine metrics |
+| `python3-certbot` | 2.9.0-1 | main library for certbot |
+| `python3-certbot-nginx` | 2.9.0-1 | Nginx plugin for Certbot |
 | `python3-pip` | 24.0+dfsg-1ubuntu1 | Python package installer |
 | `redis-server` | 5:7.0.15-1build2 | Persistent key-value database with network interface |
 | `tree` | 2.1.1-2ubuntu3 | displays an indented directory tree, in color |
@@ -1032,8 +1189,11 @@ The Browser view opens web UIs over the simulated network: the page only loads w
 | 🔦 Headlamp | `headlamp` |
 | ☁️ AWS Console | `aws-console` |
 | 📈 Prometheus | `prometheus` |
+| 🔔 Alertmanager | `alertmanager` |
 | 📊 Grafana | `grafana` |
+| 🧪 MLflow | `mlflow` |
 | 🔐 Vault | `vault` |
+| 🗄️ pgAdmin 4 | `pgadmin` |
 
 ## 7. For lesson authors: checks and starting state
 
@@ -1042,12 +1202,12 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 
 | Pack | Check types | `initialState` fields |
 |---|---|---|
-| core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
+| core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `commandResult`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
 | git | `gitRepo`, `gitBranch`, `gitHead`, `gitClean`, `gitCommit`, `gitFile`, `gitHistory`, `gitTracked`, `gitRemote`, `gitStash` | `gitHosted` |
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
-| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |
+| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `jenkins` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
-| ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
+| ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `certbotCert`, `tlsServed`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |
-| platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages` | `vault`, `postgres`, `kafka` |
+| platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `pgadminServer`, `pgadminPref`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages` | `vault`, `postgres`, `kafka`, `pgadmin` |
 | storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo` | `storage` |

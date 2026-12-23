@@ -4,7 +4,7 @@ intro: |
   budgets and alerts that page only for real user impact — and they run the incident when it happens.
   This roadmap is mostly the operations half of the DevOps roadmap (Linux, Kubernetes, observability,
   incident response), in an SRE order, plus SRE lessons of its own: **SLOs and error budgets** in
-  Prometheus.
+  Prometheus, on call, distributed tracing, and a project: **a week on call**.
 
   **Progress is shared** between roadmaps: every lesson you finished in the DevOps roadmap is already
   done here. Everything runs on simulated servers and clusters; reset a machine and try again as often
@@ -31,6 +31,8 @@ paths:
       alerts, SLOs and error budgets, incident response, capacity and chaos engineering. Lessons you
       finished in another roadmap are already ticked.
     steps:
+      - lesson: first-job
+        note: "How a team ships software, tickets, asking for help and on-call etiquette: a few quizzes before the tools."
       - lesson: linux-basics
       - lesson: files-permissions
       - lesson: processes
@@ -53,10 +55,13 @@ paths:
       - lesson: k8s-workloads
       - lesson: k8s-services-config
       - lesson: k8s-troubleshooting
+      - lesson: k8s-debugging
       - lesson: observability
         note: PromQL, alerting rules and logs — the tools the SLO lesson builds on.
       - lesson: prometheus-ui
         note: The same Prometheus in its web UI — targets, graphs, rules and a failed reload.
+      - lesson: alertmanager-ui
+        note: Who gets paged — Alertmanager's routing tree, inhibition, silences (and one that matched too much), in the terminal and its web UI.
       - lesson: grafana-dashboards
         note: Dashboards in Grafana's web UI, and getting back into a Grafana nobody can log in to.
       - lesson: loki-explore
@@ -67,10 +72,14 @@ paths:
         note: Distributed tracing — spans in Tempo, TraceQL, the OpenTelemetry Collector, and a slowdown sampling hid.
       - lesson: sre-slos
         note: The heart of the role — SLIs, recording rules, burn-rate alerts and error budgets.
+      - exam: observability
+        note: Metrics, logs, traces and alerting, timed — hands-on tasks and multiple-choice questions.
       - lesson: security
       - lesson: incident-response
       - lesson: sre-oncall
         note: A page from start to finish — triage, rollback, verify, postmortem.
+      - capstone: incident-week
+        note: A week on call on one platform — a noisy alert, a slow page in the traces, a GitOps rollback, a burn-rate page, the postmortem. Wednesday rolls back through Argo CD; the DevOps lesson *GitOps with Argo CD* teaches it.
       - lesson: system-design
       - lesson: k8s-storage
       - lesson: k8s-scheduling

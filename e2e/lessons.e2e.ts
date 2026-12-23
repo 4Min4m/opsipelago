@@ -284,3 +284,119 @@ test('cl-console boss: on call with read-only access', async ({ page }) => {
   await expect(ui.getByText('Successfully edited Block Public Access settings for this bucket.')).toBeVisible();
   await solved(page);
 });
+
+test('mlflow-ui first mission: tag the best run', async ({ page }) => {
+  await openMission(page, 'mlflow-ui', 1);
+  const ui = await browser(page, /MLflow/);
+  await ui.getByRole('button', { name: /Metric accuracy/ }).click();
+  await expect(ui.getByRole('columnheader', { name: /accuracy/ })).toHaveAttribute('aria-sort', 'descending');
+  await ui.locator('.mf-table tbody tr').first().getByRole('rowheader').getByRole('button').click();
+  await ui.getByRole('button', { name: 'Add tag' }).click();
+  const dialog = ui.getByRole('dialog');
+  await dialog.getByLabel('Key').fill('candidate');
+  await dialog.getByLabel('Value').fill('true');
+  await dialog.getByRole('button', { name: 'Save tags' }).click();
+  await expect(ui.getByText('candidate: true')).toBeVisible();
+  await solved(page);
+});
+
+test('mlflow-ui boss: the champion nobody validated', async ({ page }) => {
+  await openMission(page, 'mlflow-ui', 6);
+  const ui = await browser(page, /MLflow/);
+  // The newest experiment opens first. Sorted by accuracy, the best run has no registered version.
+  await ui.getByRole('button', { name: /Metric accuracy/ }).click();
+  const best = ui.locator('.mf-table tbody tr').first();
+  await expect(best.getByRole('cell', { name: '1.0', exact: true })).toBeVisible();
+  await best.getByRole('rowheader').getByRole('button').click();
+  await ui.getByRole('tab', { name: 'Artifacts' }).click();
+  await ui.getByRole('button', { name: /model$/ }).click();
+  await ui.getByRole('button', { name: 'Register model' }).click();
+  await ui.getByRole('dialog').getByLabel('Model').selectOption('churn');
+  await ui.getByRole('dialog').getByRole('button', { name: 'Register' }).click();
+  await expect(ui.getByText('Registered churn, version 4.')).toBeVisible();
+  // Version 4: champion moves here, approved.
+  await ui.getByRole('tab', { name: 'Overview' }).click();
+  await ui.getByRole('button', { name: 'churn v4' }).click();
+  await ui.getByRole('button', { name: 'Add alias' }).click();
+  await ui.getByLabel('New alias').fill('champion');
+  await ui.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(ui.getByText('The “champion” alias is also being used by version 3.', { exact: false })).toBeVisible();
+  await ui.getByRole('button', { name: 'Save aliases' }).click();
+  await ui.getByRole('button', { name: 'Add tag' }).click();
+  await ui.getByRole('dialog').getByLabel('Key').fill('validation_status');
+  await ui.getByRole('dialog').getByLabel('Value').fill('approved');
+  await ui.getByRole('dialog').getByRole('button', { name: 'Save tags' }).click();
+  // Version 3: rejected.
+  await ui.getByRole('button', { name: 'churn', exact: true }).click();
+  await ui.getByRole('button', { name: 'Version 3' }).click();
+  await ui.getByRole('button', { name: 'Add tag' }).click();
+  await ui.getByRole('dialog').getByLabel('Key').fill('validation_status');
+  await ui.getByRole('dialog').getByLabel('Value').fill('rejected');
+  await ui.getByRole('dialog').getByRole('button', { name: 'Save tags' }).click();
+  await solved(page);
+});
+
+test('pgadmin-ui boss: the query that locks checkout', async ({ page }) => {
+  await openMission(page, 'pgadmin-ui', 6);
+  const ui = await browser(page, /pgAdmin 4/);
+  await ui.getByLabel('Email Address / Username').fill('dba@example.com');
+  await ui.getByLabel('Password').fill('pgadmin-lab');
+  await ui.getByRole('button', { name: 'Login' }).click();
+  const explorer = ui.getByRole('navigation', { name: 'Object Explorer' });
+  if (!(await explorer.isVisible())) await ui.getByRole('button', { name: 'Object Explorer' }).click();
+  await explorer.getByRole('button', { name: 'db1', exact: true }).click();
+  // The Dashboard: a pgAdmin Query Tool idle in transaction blocks checkout. Terminate it.
+  const sessions = ui.getByRole('table', { name: 'Sessions' });
+  const culprit = sessions.getByRole('row').filter({ hasText: 'pgAdmin 4 - CONN:4821337' });
+  await expect(culprit).toContainText('idle in transaction');
+  await culprit.getByRole('button', { name: /^Terminate session PID/ }).click();
+  await ui.getByRole('dialog', { name: 'Terminate Session?' }).getByRole('button', { name: 'Yes' }).click();
+  await expect(ui.getByText('Session terminated')).toBeVisible();
+  // The preference first, so the new Query Tool commits by itself.
+  await ui.getByRole('button', { name: 'File', exact: true }).click();
+  await ui.getByRole('menuitem', { name: 'Preferences' }).click();
+  await ui.getByRole('switch', { name: 'Auto commit?' }).check();
+  await ui.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(ui.getByText('Preferences saved')).toBeVisible();
+  await ui.getByRole('button', { name: 'Close', exact: true }).click();
+  if (!(await explorer.isVisible())) await ui.getByRole('button', { name: 'Object Explorer' }).click();
+  await explorer.getByRole('button', { name: 'db1', exact: true }).click();
+  await ui.getByRole('button', { name: 'Query Tool', exact: true }).click();
+  await ui.getByRole('textbox', { name: 'Query', exact: true }).fill('ALTER TABLE orders ADD COLUMN gift_note text');
+  await ui.getByRole('button', { name: /Execute script/ }).click();
+  await expect(ui.getByRole('tabpanel', { name: 'Messages' })).toContainText('ALTER TABLE');
+  await solved(page);
+});
+
+test('alertmanager-ui: a maintenance silence made in the browser, previewed first', async ({ page }) => {
+  await openMission(page, 'alertmanager-ui', 3);
+  const ui = await browser(page, /Alertmanager/);
+  const checkout = ui.locator('.am-alert').filter({ hasText: 'service="checkout"' });
+  await checkout.getByRole('button', { name: 'Silence' }).click();
+  await expect(ui.getByRole('heading', { name: 'New Silence' })).toBeVisible();
+  await expect(ui.getByLabel('Matcher 2 value')).toHaveValue('checkout');
+  await ui.getByLabel('Comment').fill('CHG-1042 checkout DB upgrade');
+  await ui.getByRole('button', { name: 'Preview Alerts' }).click();
+  await expect(ui.getByRole('heading', { name: '1 affected alert' })).toBeVisible();
+  await ui.getByRole('button', { name: 'Create' }).click();
+  await expect(ui.getByRole('heading', { name: 'Silence', exact: true })).toBeVisible();
+  await solved(page);
+});
+
+test('alertmanager-ui: the silence that matched too much, narrowed in the browser', async ({ page }) => {
+  await openMission(page, 'alertmanager-ui', 4);
+  const ui = await browser(page, /Alertmanager/);
+  await ui.getByRole('checkbox', { name: 'Silenced' }).check();
+  const payments = ui.locator('.am-alert').filter({ hasText: 'alertname="PaymentsDown"' });
+  await payments.getByRole('button', { name: 'silenced' }).click();
+  await expect(ui.getByText('staging DB migration')).toBeVisible();
+  await ui.getByRole('button', { name: 'Edit' }).click();
+  await ui.getByRole('button', { name: 'Add matcher' }).click();
+  await ui.getByLabel('Matcher 2 label').fill('env');
+  await ui.getByLabel('Matcher 2 value').fill('staging');
+  await ui.getByRole('button', { name: 'Update' }).click();
+  await expect(ui.locator('.am-facts').getByText('env="staging"')).toBeVisible();
+  // On-call hears about payments at the group's next interval.
+  await sh(page, 'sleep 70');
+  await solved(page);
+});

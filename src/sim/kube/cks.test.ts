@@ -64,6 +64,21 @@ describe('Pod Security Admission', () => {
     const doc = 'apiVersion: v1\nkind: Pod\nmetadata: {name: priv, namespace: legacy}\nspec:\n  containers:\n  - {name: a, image: "nginx:1.27", securityContext: {privileged: true}}';
     expect(t.run(`kubectl apply -f - <<'EOF'\n${doc}\nEOF`).err).toContain('violates PodSecurity "baseline:latest": privileged (container "a" must not set securityContext.privileged=true)');
   });
+
+  it('labelling a namespace warns about existing pods; --dry-run=server changes nothing', () => {
+    const t = makeShell();
+    t.setup('kubectl create ns prod', 'kubectl -n prod create deployment web --image=nginx:1.27 --replicas=2', `kubectl apply -f - <<'EOF'\n${SAFE.replace('namespace: secure', 'namespace: prod')}\nEOF`, 'sleep 5');
+    const dry = t.run('kubectl label --dry-run=server ns prod pod-security.kubernetes.io/enforce=restricted');
+    expect(dry.out).toBe('namespace/prod labeled (server dry run)\n');
+    expect(dry.err).toMatch(/^Warning: existing pods in namespace "prod" violate the new PodSecurity enforce level "restricted:latest"\nWarning: web-\S+ \(and 1 other pod\): allowPrivilegeEscalation != false, unrestricted capabilities, runAsNonRoot != true, seccompProfile\n$/);
+    expect(t.run('kubectl get ns prod --show-labels').out).not.toContain('enforce');
+    // Baseline: the plain pods are fine, so no warning.
+    expect(t.run('kubectl label ns prod pod-security.kubernetes.io/enforce=baseline')).toMatchObject({ out: 'namespace/prod labeled\n', err: '' });
+    expect(t.run('kubectl label ns prod pod-security.kubernetes.io/enforce=restricted --overwrite').err).toContain('violate the new PodSecurity enforce level');
+    // The pods keep running: enforcement applies when a pod is created.
+    expect(t.run('kubectl -n prod get pods').out.match(/Running/g)).toHaveLength(3);
+    expect(t.run('kubectl label --dry-run=maybe ns prod a=b')).toMatchObject({ code: 1, err: expect.stringContaining('Invalid dry-run value (maybe)') });
+  });
 });
 
 describe('the kubelet before a container starts', () => {

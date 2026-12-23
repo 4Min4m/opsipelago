@@ -1,5 +1,10 @@
 /** Validator checks for observability and security missions. */
 import { activeAlerts, amAlerts, promQuery } from '../sim/obs';
+import { advanceAm, amAlertViews, runningConfig, silences } from '../sim/obs/alertmanager';
+import { silenceMatchers, silenceState } from '../sim/obs/alertmanager/engine';
+import { matchesAll, routesFor } from '../sim/obs/alertmanager/config';
+
+const labelText = (l: Record<string, string>) => Object.entries(l).map(([k, v]) => `${k}=${v}`).join(', ');
 import { allLines, runLogQL } from '../sim/obs/logql';
 import { searchTraces } from '../sim/obs/tempo';
 import { tracesBetween } from '../sim/obs/traces';
@@ -7,6 +12,7 @@ import { reach } from '../sim/machines';
 import { sshdEffective } from '../sim/security/hardening';
 import { secretFindings } from '../sim/security/gitleaks';
 import { Cert, unpem } from '../sim/security/tls';
+import { lineages } from '../sim/certbot';
 import { configFindings, scanImage } from '../sim/security/trivy';
 import { readPublic, resolve as resolveImage } from '../sim/security/cosign';
 import { commitTree, findRepo, revList } from '../sim/git/repo';
@@ -21,7 +27,7 @@ import { getObj, resourceFor } from '../sim/kube/cluster';
 import { reconcile } from '../sim/kube/controllers';
 import { syncKinds } from '../sim/kube/extensions';
 
-export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'logqlMatches' | 'traceqlMatches' | 'tracesIngested' | 'alertState' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'imageSigned' | 'crossplaneReady' }>;
+export type OpsCheck = Extract<Check, { type: 'promqlMatches' | 'logqlMatches' | 'traceqlMatches' | 'tracesIngested' | 'alertState' | 'amRoute' | 'amAlert' | 'amSilence' | 'amNotified' | 'ruleLoaded' | 'trivyClean' | 'configClean' | 'secretsClean' | 'awsKey' | 'reachable' | 'sshdSetting' | 'certFile' | 'certbotCert' | 'tlsServed' | 'imageSigned' | 'crossplaneReady' }>;
 
 
 const rootVfs = (s: SimState) => new Vfs(s.fs, { name: 'root', groups: ['root'] });
@@ -133,6 +139,29 @@ export function evaluateOps(check: OpsCheck, state: SimState): boolean {
       if (want === 'active') return alerts.length > 0;
       return alerts.some((a) => a.state === want);
     }
+    case 'amRoute': {
+      const c = runningConfig(state);
+      if (!c) return false;
+      const got = [...new Set(routesFor(c, check.labels).map((r) => r.receiver))].sort();
+      return got.join() === [...check.receivers].sort().join();
+    }
+    case 'amAlert': {
+      const list = amAlertViews(state).filter((a) => a.labels.alertname === check.name && Object.entries(check.labels ?? {}).every(([k, v]) => a.labels[k] === v));
+      if (check.state === 'absent') return list.length === 0;
+      return list.length > 0 && list.every((a) => (check.state === 'silenced' ? a.silencedBy.length > 0 : check.state === 'inhibited' ? a.inhibitedBy.length > 0 : a.state === check.state));
+    }
+    case 'amSilence': {
+      advanceAm(state);
+      const active = silences(state).filter((x) => silenceState(x, state.clock) === 'active');
+      const covers = (x: (typeof active)[number], labels: Record<string, string>) => matchesAll(silenceMatchers(x), labels);
+      if (check.notMatches?.some((l) => active.some((x) => covers(x, l)))) return false;
+      if (!check.matches) return true;
+      return active.some((x) => covers(x, check.matches!) && (!check.maxHours || x.endsAt - state.clock <= check.maxHours * 3600_000) && (!check.comment || x.comment.toLowerCase().includes(check.comment.toLowerCase())));
+    }
+    case 'amNotified': {
+      advanceAm(state);
+      return (state.obs?.am?.sent ?? []).some((n) => !n.error && n.receiver === check.receiver && (!check.status || n.status === check.status) && (!check.alertname || n.alerts.some((a) => a.labels.alertname === check.alertname && (!check.status || a.status === check.status))));
+    }
     case 'ruleLoaded': {
       activeAlerts(state);
       const rules = (state.obs?.loaded?.groups ?? []).flatMap((g) => g.rules);
@@ -206,6 +235,35 @@ export function evaluateOps(check: OpsCheck, state: SimState): boolean {
       if (check.san && !c.sans.includes(check.san)) return false;
       return true;
     }
+    case 'certbotCert': {
+      const lin = lineages(state).find((l) => l.name === check.name);
+      if (!lin) return false;
+      if (check.domains && [...lin.cert.sans].sort().join(',') !== [...check.domains].sort().join(',')) return false;
+      if (lin.cert.notAfter < state.clock + (check.minDays ?? 1) * 86400000) return false;
+      if (lin.staging !== (check.staging ?? false)) return false;
+      if (check.reloadsNginx) {
+        const p = lin.conf.params;
+        const mentions = (t: string | undefined) => !!t && /nginx/.test(t) && /(reload|restart|-s\s+reload)/.test(t);
+        if (p.installer === 'nginx' || mentions(p.renew_hook)) return true;
+        const v = new Vfs(state.fs, { name: 'root', groups: ['root'] });
+        const dir = '/etc/letsencrypt/renewal-hooks/deploy';
+        if (!v.exists(dir)) return false;
+        return v.readdir(dir).some((f) => {
+          const node = v.lookup(`${dir}/${f}`);
+          return node.type === 'file' && (node.mode & 0o111) !== 0 && mentions(v.readFile(`${dir}/${f}`));
+        });
+      }
+      return true;
+    }
+    case 'tlsServed': {
+      const port = String(check.port ?? 443);
+      const proc = state.processes.find((p) => p.tlsPorts?.[port] || (p.tls && p.ports?.includes(Number(port))));
+      const served = proc?.tlsPorts?.[port] ? (proc.tlsPorts[port][check.host] ?? proc.tlsPorts[port]['']) : proc?.tls;
+      const file = read(state, check.matchesFile);
+      const a = served ? unpem<Cert>('cert', served)[0] : undefined;
+      const b = file ? unpem<Cert>('cert', file)[0] : undefined;
+      return !!a && !!b && a.serial === b.serial;
+    }
   }
 }
 
@@ -223,6 +281,14 @@ export function describeOps(check: OpsCheck): string {
       return `Tempo should receive ${check.min && check.min > 1 ? `at least ${check.min} ` : ''}new traces${check.service ? ` from \`${check.service}\`` : ''} (in the last ${check.within ?? 60} s)`;
     case 'alertState':
       return `alert \`${check.name}\`${check.labels ? ` (${Object.entries(check.labels).map(([k, v]) => `${k}=${v}`).join(', ')})` : ''} should be ${check.state === 'active' ? 'pending or firing' : check.state ?? 'firing'}`;
+    case 'amRoute':
+      return `Alertmanager should route alerts with ${labelText(check.labels)} to ${check.receivers.map((r) => `\`${r}\``).join(' and ')}${check.receivers.length > 1 ? '' : ' only'}`;
+    case 'amAlert':
+      return check.state === 'absent' ? `Alertmanager should hold no \`${check.name}\` alert${check.labels ? ` with ${labelText(check.labels)}` : ''}` : `Alertmanager's \`${check.name}\` alert${check.labels ? ` (${labelText(check.labels)})` : ''} should be ${check.state}`;
+    case 'amSilence':
+      return [check.matches && `an active silence should cover ${labelText(check.matches)}${check.maxHours ? ` for at most ${check.maxHours} h` : ''}${check.comment ? ` with \`${check.comment}\` in its comment` : ''}`, check.notMatches?.length && `no active silence should cover ${check.notMatches.map(labelText).join(' or ')}`].filter(Boolean).join('; ');
+    case 'amNotified':
+      return `receiver \`${check.receiver}\` should get a notification${check.alertname ? ` about \`${check.alertname}\`` : ''}${check.status ? ` (${check.status})` : ''}`;
     case 'ruleLoaded':
       return `Prometheus should have loaded the rule \`${check.name}\``;
     case 'trivyClean':
@@ -239,6 +305,10 @@ export function describeOps(check: OpsCheck): string {
       return `the running sshd should use \`${check.key} ${check.value}\``;
     case 'imageSigned':
       return `\`${check.ref.replace('{sha}', '<commit>')}\` should be ${check.attestation ? `attested (${check.attestation})` : 'signed'} with the key in \`${check.publicKey}\``;
+    case 'certbotCert':
+      return `certbot should hold the certificate \`${check.name}\`${check.domains ? ` for ${check.domains.join(', ')}` : ''}, ${check.staging ? 'from the staging CA' : "from Let's Encrypt production"}, valid for at least ${check.minDays ?? 1} more days${check.reloadsNginx ? ', with renewals that reload nginx' : ''}`;
+    case 'tlsServed':
+      return `the web server should present the certificate in \`${check.matchesFile}\` for ${check.host}`;
     case 'certFile':
       return `\`${check.path}\` should hold a certificate valid for at least ${check.minDays ?? 1} more days${check.san ? ` covering ${check.san}` : ''}`;
   }

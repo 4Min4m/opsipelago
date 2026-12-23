@@ -10,7 +10,7 @@ import { EXAM_DISCLAIMER, EXAM_NOTICE, examTrademark } from '../config/site';
  * own names ("Certified Kubernetes Administrator") are the only allowed use of "certified".
  */
 const BANNED = /\b(official|real exams?|certified|guarantee[ds]?|guaranteeing)\b/i;
-const CERT_NAMES = /Certified Kubernetes (Administrator|Application Developer|Security Specialist)/g;
+const CERT_NAMES = /Certified Kubernetes (Administrator|Application Developer|Security Specialist)|Linux Foundation Certified System Administrator/g;
 /** Saying what the practice is not is fine: "not real exam questions", "no real exam questions". */
 const NEGATED = /\b(not|no) real exam questions\b/gi;
 const CERT_ACRONYM_TITLE = /\b(LFCS|CKA|CKAD|CKS|SAA)\b/;
@@ -81,7 +81,7 @@ describe('exam wording', () => {
     }
     for (const file of simFiles) {
       const on = /^modelledOn:\s*(.+)$/m.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
-      expect(examTrademark(on), file).toMatch(/is a trademark of The Linux Foundation/);
+      expect(examTrademark(on), file).toMatch(/is a trademark of (The Linux Foundation|Amazon.com, Inc. or its affiliates|HashiCorp, Inc.)/);
     }
   });
 

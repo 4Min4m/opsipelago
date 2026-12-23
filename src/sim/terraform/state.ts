@@ -73,6 +73,7 @@ export function localBackend(state: SimState, dir: string, file = 'terraform.tfs
     },
     write(s) {
       const v = vfs();
+      if (!v.exists(dir)) v.mkdir(dir, { parents: true });
       if (v.exists(path)) v.writeFile(`${dir}/${file}.backup`, v.readFile(path));
       v.writeFile(path, JSON.stringify(s, null, 2) + '\n');
     },
@@ -84,7 +85,9 @@ export function localBackend(state: SimState, dir: string, file = 'terraform.tfs
       }
     },
     lock(info) {
-      vfs().writeFile(lockPath, JSON.stringify(info));
+      const v = vfs();
+      if (!v.exists(dir)) v.mkdir(dir, { parents: true });
+      v.writeFile(lockPath, JSON.stringify(info));
     },
     unlock() {
       try {

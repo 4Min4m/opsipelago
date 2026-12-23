@@ -9,7 +9,7 @@ import type { Check } from './types';
 export const CORE_CHECK_TYPES = [
   'fileExists', 'fileMissing', 'fileContains', 'fileMode', 'fileOwner', 'cwd', 'varEquals',
   'processRunning', 'processAbsent', 'commandUsed', 'outputContains', 'anyOf', 'not', 'onHost', 'onCluster',
-  'httpResponds', 'portState', 'dnsAnswer', 'nginxUpstream', 'pyCheck', 'sudoCan', 'serviceActive', 'serviceEnabled', 'diskUsageBelow', 'inodeUsageBelow',
+  'httpResponds', 'portState', 'dnsAnswer', 'nginxUpstream', 'pyCheck', 'sudoCan', 'commandResult', 'serviceActive', 'serviceEnabled', 'diskUsageBelow', 'inodeUsageBelow',
 ] as const;
 
 export const DOCKER_CHECK_TYPES = [
@@ -25,13 +25,13 @@ export const CI_CHECK_TYPES = ['ciRun', 'registryImage', 'pullRequest', 'branchP
 
 export const INFRA_CHECK_TYPES = ['packageInstalled', 'ansibleRun', 'awsResource', 'awsHttp', 'tfState', 'tfNoChanges', 'awsRunRate', 'awsBudget', 'awsTagged', 'awsImage', 'awsCan', 'awsReach', 'awsLbHttp'] as const;
 
-export const OPS_CHECK_TYPES = ['promqlMatches', 'logqlMatches', 'traceqlMatches', 'tracesIngested', 'alertState', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile', 'imageSigned', 'crossplaneReady', 'grafanaDatasource', 'grafanaDashboard', 'grafanaPassword', 'grafanaAlertRule', 'grafanaContactPoint', 'grafanaNotification', 'grafanaSilence', 'grafanaRoute'] as const;
+export const OPS_CHECK_TYPES = ['promqlMatches', 'logqlMatches', 'traceqlMatches', 'tracesIngested', 'alertState', 'amRoute', 'amAlert', 'amSilence', 'amNotified', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile', 'certbotCert', 'tlsServed', 'imageSigned', 'crossplaneReady', 'grafanaDatasource', 'grafanaDashboard', 'grafanaPassword', 'grafanaAlertRule', 'grafanaContactPoint', 'grafanaNotification', 'grafanaSilence', 'grafanaRoute'] as const;
 
 export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts', 'modelDrift'] as const;
 
 export const STORAGE_CHECK_TYPES = ['mountedFs', 'bootMount', 'bootClean', 'lvmVolume', 'swapActive', 'fsInfo'] as const;
 
-export const PLATFORM_CHECK_TYPES = ['vaultStatus', 'vaultSecret', 'vaultCan', 'vaultAppRole', 'vaultUser', 'pgQuery', 'pgConnect', 'kafkaTopic', 'kafkaGroup', 'kafkaHealthy', 'kafkaMessages'] as const;
+export const PLATFORM_CHECK_TYPES = ['vaultStatus', 'vaultSecret', 'vaultCan', 'vaultAppRole', 'vaultUser', 'pgQuery', 'pgConnect', 'pgadminServer', 'pgadminPref', 'kafkaTopic', 'kafkaGroup', 'kafkaHealthy', 'kafkaMessages'] as const;
 
 /** Which pack evaluates which check types (CI lives in the kube pack, servers/AWS/Terraform in cloud). */
 export const PACK_CHECK_TYPES: Record<PackId, readonly string[]> = {

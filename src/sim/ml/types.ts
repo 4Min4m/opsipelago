@@ -21,6 +21,8 @@ export interface Run {
   tags: Record<string, string>;
   /** Artifact path → content (model/MLmodel, model/model.pkl...). */
   artifacts: Record<string, string>;
+  /** `runs/delete` moves a run to the trash (deleted); absent = active. */
+  lifecycle?: 'active' | 'deleted';
 }
 
 export interface ModelVersion {
@@ -28,12 +30,17 @@ export interface ModelVersion {
   runId: string;
   source: string;
   created: number;
+  description?: string;
+  tags?: Record<string, string>;
+  /** Who registered it (the UI's "Created by"); absent = the run's user. */
+  user?: string;
 }
 
 export interface RegisteredModel {
   name: string;
   created: number;
   description?: string;
+  tags?: Record<string, string>;
   versions: ModelVersion[];
   /** alias → version (MLflow 2.9+ aliases such as "champion"). */
   aliases: Record<string, number>;

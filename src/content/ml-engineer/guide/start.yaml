@@ -6,8 +6,8 @@ intro: |
   between — statistics, how models learn, evaluation, neural networks, serving, LLM applications — and
   end in a knowledge check.
 
-  Pick a **path** below for your goal. The roadmap is growing: more hands-on notebook missions are
-  coming for the theory lessons.
+  Pick a **path** below for your goal. NumPy, pandas, statistics, scikit-learn models, evaluation and
+  feature engineering have notebook missions too; the other theory lessons end in a knowledge check.
 
   The first notebook lesson downloads a Python runtime (about 30 MB) once; after that it is cached.
 howItWorks: |
@@ -17,8 +17,8 @@ howItWorks: |
      notebook.
   3. **Terminal missions** use the simulated MLOps tools: train with a script, track runs in MLflow,
      version data with DVC, serve a model and watch its drift metrics.
-  4. **Knowledge checks** are short quizzes at the end of the theory lessons; they are open from the
-     start, so you can take them in any order.
+  4. **Knowledge checks** are short quizzes. Theory-only lessons are open from the start; a lesson with
+     notebook missions opens once the lesson before it in the roadmap's chain is done.
   5. **Hints** cost a little XP; three **hearts** per lesson; **Show walkthrough** appears when you are
      stuck. Progress lives in this browser: **Profile → Export** now and then.
 paths:
@@ -48,20 +48,25 @@ paths:
     icon: 🚀
     goal: You (or your team) train models and want them reproducible, deployed and watched.
     summary: |
-      The hands-on MLOps lessons in order: a notebook, experiment tracking and the model registry, data
-      and pipeline versioning, serving, and monitoring a served model for drift. A good path for a DevOps
-      or platform engineer moving towards ML.
+      The hands-on MLOps lessons in order: a notebook, experiment tracking and the model registry (in the
+      terminal, then in MLflow's web UI), data
+      and pipeline versioning, serving, and monitoring a served model for drift — then the MLOps project,
+      the whole loop on one machine. A good path for a DevOps or platform engineer moving towards ML.
     steps:
       - lesson: ml-python-basics
       - lesson: ml-concepts
         note: Enough ML to talk to data scientists.
       - lesson: ml-experiment-tracking
         note: Hands-on — MLflow runs and the model registry.
+      - lesson: mlflow-ui
+        note: Hands-on, in the Browser — the runs table, compare runs and promote a model in MLflow's web UI.
       - lesson: ml-data-versioning
         note: Hands-on — DVC data and pipelines.
       - lesson: ml-model-serving
       - lesson: ml-model-monitoring
         note: Hands-on — drift metrics on a served model.
+      - capstone: mlops
+        note: The project — track, promote, serve, a Prometheus drift alert, retrain and promote again.
   - id: llm-apps
     title: Building with LLMs
     icon: 💬
@@ -72,6 +77,8 @@ paths:
     steps:
       - lesson: ml-python-basics
       - lesson: ml-concepts
+      - lesson: ml-sklearn-models
+        note: Hands-on — the scikit-learn interface; the next lesson builds on it.
       - lesson: ml-model-evaluation
       - lesson: ml-neural-networks
       - lesson: ml-model-serving

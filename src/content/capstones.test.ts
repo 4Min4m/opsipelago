@@ -34,12 +34,12 @@ describe('capstone catalog', () => {
         roadmap: c.roadmap,
         file: expect.stringMatching(new RegExp(`^\\./${c.roadmap}/capstones/.*\\.yaml$`)),
         title: c.title,
-        summary: c.summary,
         stages: c.stages.map((s) => ({ id: s.id, title: s.title, xp: s.xp })),
       })),
     );
     expect(capstonesOf('devops').map((c) => c.id)).toEqual(['build-a-server', 'kube-platform', 'ship-the-shop']);
-    expect(capstonesOf('ml-engineer')).toEqual([]);
+    expect(capstonesOf('ml-engineer').map((c) => c.id)).toEqual(['mlops']);
+    expect(capstonesOf('sre').map((c) => c.id)).toEqual(['incident-week', 'build-a-server', 'kube-platform']);
     expect(new Set(capstones.map((c) => c.id)).size).toBe(capstones.length);
   });
 

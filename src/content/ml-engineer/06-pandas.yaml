@@ -1,7 +1,7 @@
 id: ml-pandas
 title: Tables with pandas
 branch: pandas
-prerequisites: []
+prerequisites: [ml-python-basics]
 sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: 10 minutes to pandas
@@ -24,6 +24,120 @@ theory: |
   - **Vectorise:** column arithmetic (`df.total = df.qty * df.price`) beats `df.apply` with a Python
     function, which beats iterating rows.
 missions:
+  - id: pd-clean
+    title: Clean before you count
+    type: guided
+    prompt: |
+      `/data/orders.csv` came from an export with problems: one order appears twice and two amounts
+      are missing.
+
+      **Make `clean`: the orders without the duplicate row, with each missing `amount` filled with the
+      median amount of the de-duplicated orders.**
+    notebook:
+      packages: [pandas]
+      files:
+        /data/orders.csv: &orders |
+          order_id,customer_id,amount,placed_at
+          1001,c1,120.0,2026-11-02 09:15
+          1002,c2,,2026-11-02 11:40
+          1003,c1,45.5,2026-11-03 18:05
+          1003,c1,45.5,2026-11-03 18:05
+          1004,c3,80.0,2026-11-04 08:30
+          1005,c2,210.0,2026-11-06 20:10
+          1006,c4,,2026-11-07 13:00
+          1007,c3,60.0,2026-11-08 10:45
+          1008,c1,95.0,2026-11-09 16:20
+      cells:
+        - |
+          import pandas as pd
+          df = pd.read_csv('/data/orders.csv')
+          df.info()
+    hints:
+      - text: "`df.duplicated().sum()` finds the copy; `df.drop_duplicates()` removes it."
+        cost: 5
+      - text: "Order matters: take the median *after* dropping the duplicate, then `clean['amount'].fillna(median)`."
+        cost: 10
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "clean.shape == (8, 4) and not clean.duplicated().any()"
+          message: "`clean` should hold the 8 distinct orders."
+        - type: pyCheck
+          expr: "clean['amount'].isna().sum() == 0"
+          message: "No `amount` in `clean` should be missing."
+        - type: pyCheck
+          expr: "set(clean.loc[clean.order_id.isin([1002, 1006]), 'amount']) == {87.5}"
+          message: "Fill the missing amounts with the median of the de-duplicated orders (the duplicate would skew it)."
+    xp: 40
+    par: 3
+    solution:
+      - |
+        import pandas as pd
+        df = pd.read_csv('/data/orders.csv')
+        clean = df.drop_duplicates().copy()
+        clean['amount'] = clean['amount'].fillna(clean['amount'].median())
+        clean
+    explain: |
+      The duplicate counted 45.5 twice and pulled the median down to 80.0; after removing it the median
+      is 87.5. Clean in the right order, and in a real project compute fill values on the training data
+      only.
+
+  - id: pd-merge
+    title: Join two tables
+    type: guided
+    prompt: |
+      `clean` holds the cleaned orders; `/data/customers.csv` maps customers to countries — but one
+      customer is missing from it.
+
+      **Make `merged` (every order, with its country: a left join) and `revenue`, the total amount per
+      country.** How many orders have no country? Put that number in `unknown`.
+    notebook:
+      packages: [pandas]
+      files:
+        /data/orders.csv: *orders
+        /data/customers.csv: |
+          customer_id,country
+          c1,DE
+          c2,FR
+          c3,DE
+          c5,ES
+      setup: |
+        import pandas as pd
+        clean = pd.read_csv('/data/orders.csv').drop_duplicates()
+        clean['amount'] = clean['amount'].fillna(clean['amount'].median())
+      cells:
+        - |
+          customers = pd.read_csv('/data/customers.csv')
+          customers
+    hints:
+      - text: "`clean.merge(customers, on='customer_id', how='left')` keeps every order."
+        cost: 5
+      - text: "`merged.groupby('country')['amount'].sum()`; `merged['country'].isna().sum()` counts the gaps."
+        cost: 10
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "merged.shape == (8, 5)"
+          message: "`merged` should keep all 8 orders and add the `country` column (a left join)."
+        - type: pyCheck
+          expr: "dict(revenue) == {'DE': 400.5, 'FR': 297.5}"
+          message: "`revenue` should be the total amount per country."
+        - type: pyCheck
+          expr: "unknown == 1"
+          message: "`unknown` should count the orders whose customer has no country."
+    xp: 40
+    par: 3
+    solution:
+      - |
+        customers = pd.read_csv('/data/customers.csv')
+        merged = clean.merge(customers, on='customer_id', how='left')
+        revenue = merged.groupby('country')['amount'].sum()
+        unknown = int(merged['country'].isna().sum())
+        revenue, unknown
+    explain: |
+      An inner join (the default) would have dropped customer `c4`'s order silently. A left join keeps
+      it with a missing country, so you can see the gap — and `groupby` leaves it out of the totals.
+
   - id: ml-pandas-check
     title: "Knowledge check: pandas"
     type: quiz
@@ -54,3 +168,37 @@ missions:
         options: ["Every order, with customer data where it exists", "Only orders that have a customer", "Every customer, with their orders", "Every row of both tables"]
         answer: 0
         explain: A left join keeps all rows of the left table and fills missing matches with NaN.
+
+  - id: pd-weekdays
+    title: Features from timestamps
+    type: free
+    prompt: |
+      The shop wants to know on which days people order. `clean` holds the cleaned orders with a
+      `placed_at` timestamp (as text).
+
+      **Make `by_day`: the number of orders per weekday name ("Monday", ...).**
+    notebook:
+      packages: [pandas]
+      files:
+        /data/orders.csv: *orders
+      setup: |
+        import pandas as pd
+        clean = pd.read_csv('/data/orders.csv').drop_duplicates()
+      cells:
+        - |
+          clean.dtypes
+    hints: []
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "{k: int(v) for k, v in dict(by_day).items()} == {'Monday': 3, 'Tuesday': 1, 'Wednesday': 1, 'Friday': 1, 'Saturday': 1, 'Sunday': 1}"
+          message: "`by_day` should count the orders per weekday name."
+    xp: 60
+    par: 2
+    solution:
+      - |
+        by_day = pd.to_datetime(clean['placed_at']).dt.day_name().value_counts()
+        by_day
+    explain: |
+      `pd.to_datetime` turns text into timestamps; `.dt` gives their parts (`day_name()`, `hour`,
+      `dayofweek`). A model can't read a date's meaning — columns like these are how it learns it.

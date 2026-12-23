@@ -9,6 +9,49 @@ Change history and step-by-step history: `docs/HISTORY.md` (the README's "Status
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 16 — 2026-12-23, after step 187 (branch `claude/hopeful-bardeen-m0f199`, the content plan 157–187)
+
+The content round planned on 2026-12-20 and 2026-12-22, done while the launch date is open. Steps in
+`docs/prelaunch/PLAN.md` (157–187); what a learner sees in `docs/HISTORY.md`.
+
+### 1. What exists
+
+- **Merged:** steps up to 166 are on `main` (4Min4m/opsipelago#38). Steps 167–187 are on this branch, every step
+  committed with its documents (the docs guard passes), the unit tests (189 files, 3613 tests), the build, the
+  first-load budget, the licence and contrast checks and the e2e suite (226 passed, 4 skipped) green at step 187.
+- **Content:** 106 lessons in one library across 9 paths (new since Checkpoint 15: Linux System Administrator,
+  DevSecOps Engineer, Database Reliability Engineer, Junior / Career changer); 339 hands-on missions, 85 boss fights,
+  116 knowledge checks; 7 capstones; 9 practice exams (+ SRE, Platform, Observability with multiple-choice questions);
+  6 exam simulators (+ LFCS, Cloud operations, Terraform); 21 authored practice interviews; 11 web UIs (+ Jenkins,
+  MLflow, pgAdmin, Alertmanager since Checkpoint 15).
+- **Simulators grown for them:** Jenkins, Kyverno, traces (Tempo, TraceQL, the OpenTelemetry Collector), `kubectl
+  debug`/`cp`/`diff`/`explain`, systemd timers, PostgreSQL depth (joins, EXPLAIN, locks, replication, real ROLLBACK),
+  pgAdmin, Alertmanager, certbot against a simulated Let's Encrypt, live Prometheus scrapes, Terraform workspaces,
+  `moved`/`import` blocks, `-refresh-only` and `-target`.
+- **First load 298 of 300 kB** (97 kB gzip): summaries and the interview list moved off it (steps 164, 185) and the
+  lesson index shrank (step 187) to make room.
+
+### 2. Known gaps
+
+- ✅ (step 188: 9 kB of room, 291 kB) The first-load headroom is about 2 kB: the next path or a large group of lessons needs something moved off the
+  first load first (candidates: track and roadmap descriptions in `roadmaps.ts`, mission titles in the lesson index).
+- The Junior path follows Base Camp, which has no Git lesson (Git is on two paths only); its guide sends learners to a
+  path after the first 90 days.
+- Open content rows in `docs/CONTENT_ROADMAP.md`: Redis, NFS/RAID/LUKS, the placeholder theory of lessons 50–53, a
+  second cloud, a Kafka UI, a GitLab-like pipelines view.
+- `npm run similarity` and `npm run check:links` need the internet and were not run in the cloud session for the new
+  lesson text and links; the links reuse addresses already checked elsewhere in the content.
+- Unchanged: the owner's launch steps in `LAUNCH-READINESS.md`; the friend test has not come back.
+
+### 3. Must-haves before going public
+
+As in Checkpoint 14: the owner's steps up to the friend test, its blocking fixes, `v1.0.0`.
+
+### 4. Direction
+
+1. **Next:** merge this branch (steps 167–187); then the friend-test results when they come back.
+2. Then the launch-day step in `PLAN.md`, the launch, and the open rows of `docs/CONTENT_ROADMAP.md`.
+
 ## Checkpoint 15 — 2026-12-19, after step 156 (branch `claude/hopeful-bardeen-m0f199`, status sync, headroom, docs guard)
 
 A short body of work while the friend test is out. Steps in `docs/prelaunch/PLAN.md` (155–156).
@@ -38,7 +81,7 @@ As in Checkpoint 14: the owner's steps up to the friend test, its blocking fixes
 ### 4. Direction
 
 1. ✅ (merged 2026-12-19, 4Min4m/opsipelago#34) **Next:** merge this branch; then the friend-test results in a new session (`docs/NEXT_SESSION_PROMPT.md`; removed in step 157, the prompt now comes in the chat).
-2. Then launch, then `docs/CONTENT_ROADMAP.md` "Recommended order after launch" (SRE + Platform practice exams and
+2. ✅ (content part done before launch, steps 162–187; Checkpoint 16) Then launch, then `docs/CONTENT_ROADMAP.md` "Recommended order after launch" (SRE + Platform practice exams and
    the Linux admin roadmap first, then authored interview scenarios).
 
 ## Checkpoint 14 — 2026-12-16, after step 149 (branch `claude/practical-ritchie-bom7vx`, rename and public repository)

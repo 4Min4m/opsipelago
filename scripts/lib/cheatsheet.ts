@@ -15,7 +15,7 @@ const KEYWORDS = ['if', 'for', 'while', 'until', 'case', '((', '[[', 'function',
 /** Terraform/Packer HCL block and argument names that begin snippets. */
 const HCL = ['variable', 'module', 'backend', 'moved', 'import', 'provisioner', 'count', 'for_each', 'each.key', 'var.env', 'ami_name', 'resource', 'output', 'locals', 'data'];
 /** Dockerfile instructions (upper case), PromQL/LogQL functions and words of prose formulas. */
-const SNIPPET_WORDS = /^(FROM|COPY|RUN|CMD|ENTRYPOINT|USER|WORKDIR|ENV|ARG|EXPOSE|HEALTHCHECK|CREATE|ALTER|GRANT|SELECT|sum|rate|up|histogram_quantile|error|burn|www|cdn|upstream|location)$/;
+const SNIPPET_WORDS = /^(FROM|COPY|RUN|CMD|ENTRYPOINT|USER|WORKDIR|ENV|ARG|EXPOSE|HEALTHCHECK|CREATE|ALTER|GRANT|SELECT|SET|DROP|EXPLAIN|UPDATE|INSERT|DELETE|sum|rate|up|histogram_quantile|error|burn|www|cdn|upstream|location)$/;
 
 let known: Set<string> | undefined;
 function knownCommands(): Set<string> {

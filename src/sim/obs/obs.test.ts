@@ -85,3 +85,44 @@ describe('logcli', () => {
     expect(t.run('logcli query \'{app=~".*"}\'').err).toContain('queries require at least one regexp');
   });
 });
+
+describe('history and live state', () => {
+  it('an instant query is evaluated at its time parameter (Unix seconds or RFC 3339)', () => {
+    const t = lab();
+    const now = Math.floor(t.state.clock / 1000);
+    const at = (time: string) => JSON.parse(t.run(`curl -s -G localhost:9090/api/v1/query --data-urlencode 'query=up{instance="payments:8080"}' --data-urlencode time=${time}`).out);
+    expect(at(String(now - 1800)).data.result[0].value).toEqual([now - 1800, '1']);
+    expect(at(String(now)).data.result[0].value).toEqual([now, '0']);
+    expect(at(new Date((now - 1800) * 1000).toISOString()).data.result[0].value[1]).toBe('1');
+    expect(at('yesterday')).toMatchObject({ status: 'error', errorType: 'bad_data', error: 'invalid parameter "time": cannot parse "yesterday" to a valid timestamp' });
+  });
+
+  it('a rollout during a long sleep changes the metrics from when it happened', () => {
+    const t = makeShell();
+    t.run('kubectl create deployment web --image=nginx:1.27 --replicas=1');
+    installStack(t.state, {
+      series: [
+        { name: 'http_requests_total', labels: { service: 'web', status: '500' }, type: 'counter', rate: 0, phases: [{ when: { deploymentImage: { name: 'web', image: 'nginx:1.26' } }, rate: 10 }] },
+        { name: 'web_replicas_ok', type: 'gauge', value: 0, noise: 0, phases: [{ when: { deploymentScaled: { name: 'web', min: 3 } }, value: 1 }] },
+      ],
+    });
+    t.run('sleep 600');
+    expect(t.run("promtool query instant http://localhost:9090 'sum(rate(http_requests_total[5m]))'").out).toContain('=> 0 @');
+    t.run('kubectl set image deployment/web nginx=nginx:1.26');
+    const changed = Math.floor(t.state.clock / 1000);
+    t.run('sleep 1200');
+    // Nothing looked at the metrics during the sleep: the change is still dated when the cluster made it.
+    const rate = (at: number) => {
+      const v = query(t.state, 'sum(rate(http_requests_total{status="500"}[5m]))', at);
+      return v.type === 'vector' ? Math.round(v.v[0].value) : NaN;
+    };
+    expect(rate(changed - 60)).toBe(0);
+    expect(rate(changed + 600)).toBe(10);
+    // deploymentScaled with min: true only from 3 replicas.
+    t.run('kubectl scale deployment/web --replicas=2');
+    expect(t.run("promtool query instant http://localhost:9090 'web_replicas_ok'").out).toContain('=> 0 @');
+    t.run('kubectl scale deployment/web --replicas=3');
+    expect(t.run("promtool query instant http://localhost:9090 'web_replicas_ok'").out).toContain('=> 1 @');
+  });
+});
+

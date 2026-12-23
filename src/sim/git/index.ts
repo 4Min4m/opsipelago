@@ -3,7 +3,7 @@ import { resolvePath } from '../vfs/path';
 import { gitAdd, gitCommit, gitConfig, gitInit, gitMv, gitReset, gitRestore, gitRm, gitStatus } from './cli/basic';
 import { gitBranch, gitCheckout, gitCherryPick, gitMerge, gitRebase, gitRevert, gitStash, gitSwitch } from './cli/branch';
 import type { GitCtx } from './cli/common';
-import { gitCatFile, gitClean, gitDiff, gitHashObject, gitLog, gitLsFiles, gitReflog, gitRevParse, gitShow, gitTag } from './cli/history';
+import { gitCatFile, gitCheckIgnore, gitClean, gitDiff, gitHashObject, gitLog, gitLsFiles, gitReflog, gitRevParse, gitShow, gitTag } from './cli/history';
 import { gitClone, gitFetch, gitPull, gitPush, gitRemote } from './cli/remote';
 import { isVfsError } from '../vfs/types';
 import { findRepo, GitError, setConfigOverrides, syncGitDir } from './repo';
@@ -44,6 +44,7 @@ const COMMANDS: Record<string, (g: GitCtx) => number> = {
   'hash-object': gitHashObject,
   'rev-parse': gitRevParse,
   'ls-files': gitLsFiles,
+  'check-ignore': gitCheckIgnore,
 };
 
 const NOT_SIMULATED = new Set([

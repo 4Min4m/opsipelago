@@ -17,8 +17,8 @@ const roadmap: Roadmap = {
   icon: '',
   description: '',
   tracks: [
-    { id: 't1', title: 'Linux', description: '' },
-    { id: 't2', title: 'Containers', description: '' },
+    { id: 't1', title: 'Linux' },
+    { id: 't2', title: 'Containers' },
   ],
   branches: [
     { id: 'b1', title: 'B1', icon: '', track: 't1' },

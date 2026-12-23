@@ -93,6 +93,8 @@ export interface SimState {
   browser?: import('./browser').BrowserState;
   /** Grafana's database on this machine (users, data sources, dashboards), created at its first start. */
   grafana?: import('./grafana/types').GrafanaState;
+  /** pgAdmin 4's configuration database on this machine (users, registered servers, open connections), from setup-web.sh. */
+  pgadmin?: import('./pgadmin/types').PgAdminState;
   /** The mock AWS account (aws CLI, Terraform's aws provider). */
   aws?: import('./aws/types').AwsState;
   /** Ansible runs from this workstation (newest last), for validators. */

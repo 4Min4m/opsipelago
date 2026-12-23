@@ -4,7 +4,9 @@ import { PG_VERSION } from './server';
 import { copyIn, execute, Result, Session } from './engine';
 import { Grid, render } from './format';
 import { connect, Connected, reloadCluster } from './server';
-import { parse, splitStatements, SqlError } from './sql';
+import { attach, detach, statementEnd, statementStart } from './locks';
+import { parse, splitStatements, SqlError, type Stmt } from './sql';
+import { endTransaction } from './txn';
 import type { Value } from './types';
 
 export interface ConnOpts {
@@ -67,8 +69,49 @@ export function open(ctx: CommandContext, o: ConnOpts): Connected {
   return connect(ctx.state, { host: o.host, port: o.port, user: o.user, db: o.db, password: o.password, osUser: ctx.state.user });
 }
 
-export function sessionOf(ctx: CommandContext, c: Extract<Connected, { ok: true }>): Session {
-  return { cluster: c.cluster, role: c.cluster.roles[c.user], db: c.db, now: ctx.state.clock, reload: () => reloadCluster(c.machine) };
+export function sessionOf(ctx: CommandContext, c: Extract<Connected, { ok: true }>, app = 'psql'): Session {
+  const s: Session = {
+    cluster: c.cluster,
+    role: c.cluster.roles[c.user],
+    db: c.db,
+    now: ctx.state.clock,
+    reload: () => reloadCluster(c.machine),
+    machine: c.machine,
+    settings: app === 'psql' ? {} : { application_name: app },
+    wait: (ms) => {
+      ctx.state.clock += ms;
+      s.now = ctx.state.clock;
+    },
+    notice: (m) => ctx.err(m + '\n'),
+  };
+  attach(s, { app, client: c.client });
+  openSessions.push(s);
+  return s;
+}
+
+/** Sessions this command opened: they disconnect when it exits. */
+const openSessions: Session[] = [];
+export function closeSessions(): void {
+  for (const s of openSessions.splice(0)) detach(s);
+}
+
+/** One statement as a client runs it: pg_stat_activity shows it, its locks end with the transaction. */
+export function runStatement(s: Session, sql: string, stmt: Stmt): Result {
+  if (s.aborted && !(stmt.kind === 'txn' && stmt.tag !== 'BEGIN' && stmt.tag !== 'START TRANSACTION')) {
+    throw new SqlError('current transaction is aborted, commands ignored until end of transaction block');
+  }
+  statementStart(s, sql.trim());
+  let failed = true;
+  try {
+    const r = execute(s, stmt);
+    failed = false;
+    return r;
+  } catch (e) {
+    if (s.inTxn === 'explicit') s.aborted = true;
+    throw e;
+  } finally {
+    statementEnd(s, failed);
+  }
 }
 
 const flagWithValue = new Set(['h', 'p', 'U', 'd', 'c', 'f', 'v', 'F', 'o']);
@@ -78,7 +121,7 @@ export function parseFlags(args: string[]): { flags: Record<string, string>; com
   const commands: string[] = [];
   const positional: string[] = [];
   const bools = new Set<string>();
-  const long: Record<string, string> = { host: 'h', port: 'p', username: 'U', dbname: 'd', command: 'c', file: 'f', 'tuples-only': 't', 'no-align': 'A', quiet: 'q', 'no-psqlrc': 'X', list: 'l', variable: 'v', 'field-separator': 'F', 'format': 'F' };
+  const long: Record<string, string> = { host: 'h', port: 'p', username: 'U', dbname: 'd', command: 'c', file: 'f', 'tuples-only': 't', 'no-align': 'A', quiet: 'q', 'no-psqlrc': 'X', list: 'l', variable: 'v', 'field-separator': 'F', 'format': 'F', expanded: 'x' };
   for (let i = 0; i < args.length; i++) {
     let a = args[i];
     const lm = /^--([\w-]+)(?:=(.*))?$/.exec(a);
@@ -107,6 +150,8 @@ export function parseFlags(args: string[]): { flags: Record<string, string>; com
 
 interface RunOpts {
   tuplesOnly: boolean;
+  /** -x / \\x: one "-[ RECORD n ]" block per row. */
+  expanded?: boolean;
   unaligned: boolean;
   sep: string;
   quiet: boolean;
@@ -120,14 +165,16 @@ function errorText(e: SqlError, prefix: string): string {
 }
 
 function show(ctx: CommandContext, r: Result | Grid, o: RunOpts): void {
+  if ((r as Result).warning) ctx.err(`WARNING:  ${(r as Result).warning}\n`);
+  if ((r as Result).notice && !o.quiet) ctx.err(`NOTICE:  ${(r as Result).notice}\n`);
   if ('columns' in r && r.columns) {
     const g: Grid = { columns: r.columns, rows: r.rows ?? [], numeric: r.numeric, scale: (r as Result).scale, title: (r as Grid).title, footer: (r as Grid).footer };
-    ctx.out(render(g, { tuplesOnly: o.tuplesOnly, unaligned: o.unaligned, sep: o.sep }));
+    ctx.out(render(g, { tuplesOnly: o.tuplesOnly, unaligned: o.unaligned, sep: o.sep, expanded: o.expanded && !(r as Grid).title }));
   } else if ((r as Result).tag && !o.quiet) ctx.out((r as Result).tag + '\n');
 }
 
-const ATTRS = (r: { superuser: boolean; createrole: boolean; createdb: boolean; login: boolean }) =>
-  [r.superuser && 'Superuser', r.createrole && 'Create role', r.createdb && 'Create DB', !r.login && 'Cannot login', r.superuser && 'Replication', r.superuser && 'Bypass RLS'].filter(Boolean).join(', ');
+const ATTRS = (r: { superuser: boolean; createrole: boolean; createdb: boolean; login: boolean; replication?: boolean }) =>
+  [r.superuser && 'Superuser', r.createrole && 'Create role', r.createdb && 'Create DB', !r.login && 'Cannot login', (r.superuser || r.replication) && 'Replication', r.superuser && 'Bypass RLS'].filter(Boolean).join(', ');
 
 /** Backslash commands. Returns false to stop (\q). */
 function meta(ctx: CommandContext, s: Session, cmd: string, o: RunOpts, conn: { reconnect(db: string): Session | null }): Session | false | null {
@@ -165,7 +212,8 @@ function meta(ctx: CommandContext, s: Session, cmd: string, o: RunOpts, conn: { 
         const rows = t.columns.map((col) => [col.name, col.type === 'int' ? 'integer' : col.type, '', col.notNull ? 'not null' : '', col.sequence ? `nextval('${col.sequence}'::regclass)` : col.defaultValue === undefined ? '' : String(col.defaultValue)] as Value[]);
         let out = render({ title: `Table "public.${t.name}"`, columns: ['Column', 'Type', 'Collation', 'Nullable', 'Default'], rows, footer: false }, {});
         const pk = t.columns.filter((x) => x.primaryKey).map((x) => x.name);
-        if (pk.length) out = out.replace(/\n$/, '') + `Indexes:\n    "${t.name}_pkey" PRIMARY KEY, btree (${pk.join(', ')})\n\n`;
+        const idx = [...(pk.length ? [`    "${t.name}_pkey" PRIMARY KEY, btree (${pk.join(', ')})`] : []), ...[...(t.indexes ?? [])].sort((a, b) => (a.name < b.name ? -1 : 1)).map((i) => `    "${i.name}" ${i.constraint ? 'UNIQUE CONSTRAINT, ' : i.unique ? 'UNIQUE, ' : ''}btree (${i.columns.join(', ')})${i.valid ? '' : ' INVALID'}`)];
+        if (idx.length) out = out.replace(/\n$/, '') + `Indexes:\n${idx.join('\n')}\n\n`;
         ctx.out(out);
         return s;
       }
@@ -174,6 +222,21 @@ function meta(ctx: CommandContext, s: Session, cmd: string, o: RunOpts, conn: { 
         .map((t) => ['public', t.name, 'table', t.owner] as Value[]);
       if (!rows.length) ctx.err('Did not find any relations.\n');
       else show(ctx, { title: 'List of relations', columns: ['Schema', 'Name', 'Type', 'Owner'], rows }, o);
+      return s;
+    }
+    case '\\di':
+    case '\\di+': {
+      const rows = Object.values(s.db.tables)
+        .flatMap((t) => [...(t.columns.some((x) => x.primaryKey) ? [`${t.name}_pkey`] : []), ...(t.indexes ?? []).map((i) => i.name)].map((n) => ['public', n, 'index', t.owner, t.name] as Value[]))
+        .sort((a, b) => (String(a[1]) < String(b[1]) ? -1 : 1));
+      if (!rows.length) ctx.err('Did not find any relations.\n');
+      else show(ctx, { title: 'List of relations', columns: ['Schema', 'Name', 'Type', 'Owner', 'Table'], rows }, o);
+      return s;
+    }
+    case '\\x': {
+      const v = (args[0] ?? '').toLowerCase();
+      o.expanded = v === 'on' || v === 'auto' ? true : v === 'off' ? false : !o.expanded;
+      if (!o.quiet) ctx.out(`Expanded display is ${v === 'auto' ? 'used automatically' : o.expanded ? 'on' : 'off'}.\n`);
       return s;
     }
     case '\\conninfo':
@@ -220,7 +283,7 @@ export function runScript(ctx: CommandContext, start: Session, text: string, o: 
           const data: string[] = [];
           while (++i < lines.length && lines[i] !== '\\.') data.push(lines[i]);
           show(ctx, copyIn(s, st.table, st.cols, data), o);
-        } else show(ctx, execute(s, st), o);
+        } else show(ctx, runStatement(s, sql, st), o);
       } catch (e) {
         if (!(e instanceof SqlError)) throw e;
         failed = true;
@@ -233,7 +296,7 @@ export function runScript(ctx: CommandContext, start: Session, text: string, o: 
   if (buf.replace(/--.*$/gm, '').trim()) {
     // A last statement without a semicolon still runs at end of input.
     try {
-      show(ctx, execute(s, parse(buf)), o);
+      show(ctx, runStatement(s, buf, parse(buf)), o);
     } catch (e) {
       if (!(e instanceof SqlError)) throw e;
       failed = true;
@@ -248,6 +311,16 @@ export const psql: CommandDef = {
   name: 'psql',
   summary: 'PostgreSQL interactive terminal (scripts, -c, -f)',
   run(ctx) {
+    try {
+      return psqlRun(ctx);
+    } finally {
+      closeSessions();
+    }
+  },
+};
+
+function psqlRun(ctx: CommandContext): number {
+  {
     if (ctx.args[0] === '--version' || ctx.args[0] === '-V') {
       ctx.out(`psql (PostgreSQL) ${PG_VERSION} (Ubuntu ${PG_VERSION}-0ubuntu0.24.04.1)\n`);
       return 0;
@@ -274,6 +347,7 @@ export const psql: CommandDef = {
     let s = sessionOf(ctx, c);
     const run: RunOpts = {
       tuplesOnly: bools.has('t'),
+      expanded: bools.has('x'),
       unaligned: bools.has('A'),
       sep: flags.F ?? '|',
       quiet: bools.has('q'),
@@ -303,9 +377,13 @@ export const psql: CommandDef = {
         let code = 0;
         // -c sends one query string: only the last statement's result is printed.
         const stmts = splitStatements(cmd);
+        // Several statements in one -c string run as one transaction (unless they BEGIN their own).
+        if (stmts.length > 1) s.inTxn = 'implicit';
         for (const [n, sql] of stmts.entries()) {
           try {
-            const r = execute(s, parse(sql));
+            const st = parse(sql);
+            if (st.kind === 'txn' && s.inTxn === 'implicit') s.inTxn = undefined;
+            const r = runStatement(s, sql, st);
             if (n === stmts.length - 1) show(ctx, r, run);
           } catch (e) {
             if (!(e instanceof SqlError)) throw e;
@@ -314,6 +392,8 @@ export const psql: CommandDef = {
             break;
           }
         }
+        if (s.inTxn === 'implicit') s.inTxn = undefined;
+        endTransaction(s);
         if (code) return 1;
       }
       return 0;
@@ -331,5 +411,5 @@ export const psql: CommandDef = {
     if (ctx.stdin) return runScript(ctx, s, ctx.stdin, run, reconnect);
     ctx.err('opsipelago: interactive psql is not simulated here; run SQL with -c "...", -f file.sql or a here-document (psql <<\'EOF\' ... EOF)\n');
     return 1;
-  },
-};
+  }
+}

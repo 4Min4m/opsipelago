@@ -1,3 +1,4 @@
+import { TRACK_DESCRIPTIONS } from './trackTexts';
 import { describe, expect, it } from 'vitest';
 import { capstones, examSims, lessons } from '../content';
 import { capstonesOf, examSimsOf } from '../content/catalog';
@@ -15,7 +16,7 @@ const ROLE: Roadmap = {
   title: 'Test role',
   icon: '🧪',
   description: 'borrows lessons',
-  tracks: [{ id: 't', title: 'T', description: '' }],
+  tracks: [{ id: 't', title: 'T' }],
   branches: [
     { id: 'shell', title: 'Shell', icon: '🐧', track: 't', lessons: ['linux-basics', 'files-permissions'] },
     { id: 'theory', title: 'SRE', icon: '📈', track: 't', lessons: ['sre'] },
@@ -34,9 +35,17 @@ describe('lesson library', () => {
     for (const r of ROADMAPS) expect(roadmapProblems(r, lessons), r.id).toEqual([]);
   });
 
+  it('every track has its description in trackTexts.ts, and nothing else is there (step 188)', () => {
+    const ids = ROADMAPS.flatMap((r) => r.tracks.map((t) => t.id));
+    expect(new Set(ids).size, 'track ids are unique across roadmaps').toBe(ids.length);
+    expect(Object.keys(TRACK_DESCRIPTIONS).sort()).toEqual([...ids].sort());
+    for (const id of ids) expect(TRACK_DESCRIPTIONS[id].length, id).toBeGreaterThan(5);
+  });
+
   it('keeps the course order of a folder roadmap', () => {
     const devops = ROADMAPS.find((r) => r.id === 'devops')!;
-    expect(lessonsOfRoadmap(devops, lessons).map((l) => l.id)).toEqual(lessons.filter((l) => l.roadmap === 'devops').map((l) => l.id));
+    // Step 187: DevOps also shows the Junior folder's first-job, listed in its own branch.
+    expect(lessonsOfRoadmap(devops, lessons).filter((l) => l.roadmap === 'devops').map((l) => l.id)).toEqual(lessons.filter((l) => l.roadmap === 'devops').map((l) => l.id));
   });
 
   it('lets a role borrow lessons from another folder, in branch order', () => {
@@ -62,14 +71,14 @@ describe('lesson library', () => {
 
   it('roadmaps borrow capstones, exams and exam simulators that exist', () => {
     for (const r of ROADMAPS) expect(roadmapExtrasProblems(r, { capstones, exams: EXAMS, examSims }), r.id).toEqual([]);
-    expect(capstonesOf('sre').map((c) => c.id)).toEqual(['build-a-server', 'kube-platform']);
-    expect(examsOf('sre').map((e) => e.id)).toEqual(['sre-practice', 'lfcs', 'cka']);
+    expect(capstonesOf('sre').map((c) => c.id)).toEqual(['incident-week', 'build-a-server', 'kube-platform']);
+    expect(examsOf('sre').map((e) => e.id)).toEqual(['sre-practice', 'observability', 'lfcs', 'cka']);
     expect(examSimsOf('sre').map((e) => e.id)).toEqual(['cka-sim']);
     expect(capstonesOf('platform').map((c) => c.id)).toEqual(['kube-platform', 'ship-the-shop']);
     expect(examsOf('platform').map((e) => e.id)).toEqual(['platform-practice', 'cka', 'terraform']);
     expect(examsOf('cloud').map((e) => e.id)).toEqual(['aws', 'terraform', 'lfcs']);
     expect(capstonesOf('cloud').map((c) => c.id)).toEqual(['landing-zone', 'three-tier', 'build-a-server']);
-    expect(examsOf('devops').map((e) => e.id)).toEqual(['lfcs', 'cka', 'ckad', 'cks', 'terraform', 'aws']);
+    expect(examsOf('devops').map((e) => e.id)).toEqual(['lfcs', 'cka', 'ckad', 'cks', 'terraform', 'aws', 'observability']);
     const bad: Roadmap = { ...ROLE, id: 'sre', capstones: ['nope', 'build-a-server', 'build-a-server'], exams: ['lfcs'], examSims: ['nope'] };
     expect(roadmapExtrasProblems(bad, { capstones, exams: EXAMS, examSims })).toEqual([
       "unknown capstone 'nope'",

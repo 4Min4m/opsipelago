@@ -45,34 +45,36 @@ Counted from the content when the README is generated (`npm run readme`), never 
 <!-- generated:numbers -->
 | | |
 |---|---|
-| Career paths | 7 |
-| Lessons (one shared library) | 98 |
-| Hands-on missions | 295 |
-| Boss fights (a broken system, no hints) | 78 |
-| Knowledge checks | 104 |
-| Capstone projects | 5 |
-| Practice exams | 8 |
-| Exam simulators | 3 |
-| Simulated commands | 240 |
-| Simulated web consoles | 8 |
+| Career paths | 9 |
+| Lessons (one shared library) | 106 |
+| Hands-on missions | 339 |
+| Boss fights (a broken system, no hints) | 85 |
+| Knowledge checks | 116 |
+| Capstone projects | 7 |
+| Practice exams | 9 |
+| Exam simulators | 6 |
+| Simulated commands | 246 |
+| Simulated web consoles | 11 |
 <!-- /generated:numbers -->
 
 Paths share one library of lessons, so a lesson can belong to more than one path:
 
 <!-- generated:paths -->
-- **DevOps Engineer**: 72 lessons
-- **Site Reliability Engineer**: 30 lessons
-- **Platform Engineer**: 39 lessons
-- **Cloud Engineer**: 26 lessons
-- **Linux System Administrator**: 19 lessons
-- **DevSecOps Engineer**: 33 lessons
-- **ML Engineer**: 14 lessons
+- **DevOps Engineer**: 76 lessons
+- **Site Reliability Engineer**: 33 lessons
+- **Platform Engineer**: 41 lessons
+- **Cloud Engineer**: 27 lessons
+- **Linux System Administrator**: 21 lessons
+- **DevSecOps Engineer**: 34 lessons
+- **Database Reliability Engineer**: 38 lessons
+- **ML Engineer**: 15 lessons
+- **Junior / Career changer**: 25 lessons
 <!-- /generated:paths -->
 
 Every console is labelled as a simulation:
 
 <!-- generated:consoles -->
-- In the Browser: Metrics Console (simulated Prometheus), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Automation Server Console (simulated Jenkins).
+- In the Browser: Metrics Console (simulated Prometheus), Alert Routing Console (simulated Alertmanager), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Automation Server Console (simulated Jenkins), Database Console (simulated pgAdmin 4), Experiment Tracking Console (simulated MLflow).
 - Beside the terminal: Containers Console (simulated Docker), Cluster Console (simulated Kubernetes), Cloud Network Console (simulated AWS), Chart Console (simulated Prometheus queries).
 <!-- /generated:consoles -->
 

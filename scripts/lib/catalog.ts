@@ -3,6 +3,7 @@
  * go stale. `npm run catalog` writes it; `src/catalog.test.ts` fails when the file is out of date.
  * Authoring tool only: never imported by the app.
  */
+import { TRACK_DESCRIPTIONS } from '../../src/game/trackTexts';
 import { lessons, capstones, examSims, interviews } from '../../src/content/index';
 import { ROADMAPS, type Roadmap } from '../../src/game/roadmaps';
 import { lessonsOfRoadmap, branchLessons } from '../../src/game/library';
@@ -61,7 +62,7 @@ function roadmapSection(r: Roadmap): string[] {
   for (const t of r.tracks) {
     const branches = r.branches.filter((b) => b.track === t.id);
     if (!branches.length) continue;
-    out.push(`**${t.title}** — ${t.description}`, '', '| Lesson | Id | Missions |', '|---|---|---|');
+    out.push(`**${t.title}** — ${TRACK_DESCRIPTIONS[t.id]}`, '', '| Lesson | Id | Missions |', '|---|---|---|');
     for (const b of branches) for (const l of branchLessons(r, b, lessons)) out.push(`| ${b.icon} ${cell(l.title)} | ${code(l.id)} | ${missionSummary(l)} |`);
     out.push('');
   }

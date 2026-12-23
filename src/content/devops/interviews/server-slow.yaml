@@ -1,0 +1,137 @@
+id: server-slow
+title: The server is slow
+role: Junior DevOps engineer
+roadmaps: [linux, devops, sre, dbre, junior]
+minutes: 20
+xp: 150
+summary: The shop's server has been getting slower for days and nobody changed the code. Read the load, find what eats the machine, stop it safely, and make sure it doesn't start again tomorrow.
+opening: |
+  "Customers say the shop has been slow for a few days, and this morning it crawls. The code
+  hasn't changed in a week. This terminal is on the server. How do you find out what's wrong, without
+  making it worse?"
+prompt: |
+  **Make the server responsive again and stop it happening tomorrow.** The shop (nginx and the
+  `shop` app) and its database must keep running.
+
+  The nightly backup (`/usr/local/bin/backup-shop`, see `/etc/cron.d/backup-shop`) is meant to run once
+  a night at 01:30, one copy at a time. Backups that are running now can be stopped: tonight's run makes
+  a new one.
+initialState:
+  perf:
+    load: [9.84, 8.91, 6.02]
+    memUsedKb: 3712000
+    memBuffCacheKb: 210000
+    swapUsedKb: 1310000
+    cpu: { us: 31.2, sy: 14.8, id: 2.1, wa: 51.9 }
+  processes:
+    - { pid: 712, user: postgres, command: "postgres: 16/main", cpu: 4.1, mem: 9.6, rss: 386000, vsz: 220000, stat: Ss }
+    - { pid: 801, user: root, command: "nginx: master process /usr/sbin/nginx", cpu: 0.0, mem: 0.2, rss: 9000, vsz: 55000, stat: Ss }
+    - { pid: 802, user: www-data, command: "nginx: worker process", cpu: 1.2, mem: 0.3, rss: 12000, vsz: 56000, stat: S }
+    - { pid: 950, user: shop, command: "/opt/shop/shop --listen :8080", cpu: 6.3, mem: 5.2, rss: 210000, vsz: 950000, stat: Sl }
+    - { pid: 4102, user: root, command: "/bin/bash /usr/local/bin/backup-shop", cpu: 0.0, mem: 0.1, rss: 3400, vsz: 9800, stat: S, start: "07:30" }
+    - { pid: 4110, user: root, command: "tar czf /var/backups/shop/shop-0730.tar.gz /srv/shop /var/lib/postgresql", cpu: 38.2, mem: 19.4, rss: 780000, vsz: 900000, stat: D, start: "07:30", time: "41:02" }
+    - { pid: 4388, user: root, command: "/bin/bash /usr/local/bin/backup-shop", cpu: 0.0, mem: 0.1, rss: 3400, vsz: 9800, stat: S, start: "08:00" }
+    - { pid: 4391, user: root, command: "tar czf /var/backups/shop/shop-0800.tar.gz /srv/shop /var/lib/postgresql", cpu: 36.9, mem: 19.1, rss: 768000, vsz: 900000, stat: D, start: "08:00", time: "22:47" }
+    - { pid: 4702, user: root, command: "/bin/bash /usr/local/bin/backup-shop", cpu: 0.0, mem: 0.1, rss: 3400, vsz: 9800, stat: S, start: "08:30" }
+    - { pid: 4705, user: root, command: "tar czf /var/backups/shop/shop-0830.tar.gz /srv/shop /var/lib/postgresql", cpu: 35.4, mem: 18.8, rss: 754000, vsz: 900000, stat: D, start: "08:30", time: "06:31" }
+  files:
+    /etc/cron.d/backup-shop: |
+      # Nightly backup of the shop (OPS-377). Runs at 01:30, takes about 45 minutes.
+      # m h dom mon dow user command
+      */30 * * * * root /usr/local/bin/backup-shop
+    /usr/local/bin/backup-shop:
+      mode: "755"
+      content: |
+        #!/bin/bash
+        # Back up the shop's files and database directory.
+        set -euo pipefail
+        tar czf "/var/backups/shop/shop-$(date +%H%M).tar.gz" /srv/shop /var/lib/postgresql
+    /home/student/notes/OPS-377.txt: |
+      OPS-377 Backups
+      2026-10-30 Testing the new backup script: temporarily running it every 30 minutes
+      to check it works. Remember to set it back to nightly (30 1 * * *)!
+validator:
+  checks:
+    - type: processAbsent
+      match: "tar czf"
+      message: The backup copies that are piling up are still running.
+    - type: fileContains
+      path: /etc/cron.d/backup-shop
+      regex: "(^|\\n)30 1 \\* \\* \\* root [^\\n]*backup-shop"
+      message: The cron entry should run the backup once a night at 01:30.
+    - type: fileContains
+      path: /etc/cron.d/backup-shop
+      regex: "(^|\\n)30 1 \\* \\* \\* root [^\\n]*flock -n"
+      message: Overlapping runs piled up. Make cron skip a run while the previous one still holds a lock (`flock -n`).
+    - type: anyOf
+      checks:
+        - { type: commandUsed, command: top }
+        - { type: commandUsed, command: ps }
+        - { type: commandUsed, command: uptime }
+        - { type: commandUsed, command: vmstat }
+      message: Look at the load before you change anything.
+  guards:
+    - type: processRunning
+      match: postgres
+      message: The database must keep running.
+    - type: processRunning
+      match: "/opt/shop/shop"
+      message: The shop app must keep running.
+    - type: processRunning
+      match: "nginx: master"
+      message: nginx must keep running.
+par: 9
+solution:
+  - uptime
+  - top -b -n 1 | head -n 15
+  - ps aux | grep [b]ackup
+  - cat /etc/cron.d/backup-shop
+  - cat notes/OPS-377.txt
+  - "sudo sed -i 's|^\\*/30 \\* \\* \\* \\* root /usr/local/bin/backup-shop|30 1 * * * root flock -n /run/backup-shop.lock /usr/local/bin/backup-shop|' /etc/cron.d/backup-shop"
+  - sudo pkill -f backup-shop
+  - sudo pkill -f 'tar czf /var/backups/shop'
+  - ps aux | grep -c '[t]ar czf' || true
+followUps:
+  - kind: single
+    prompt: "The load average is 9.8 on a 2-CPU machine, but `top` shows only about 30% user CPU. How can both be true?"
+    options:
+      - "On Linux the load counts processes waiting for disk (state D) too; here `wa` is over 50%: the tar processes keep the disk busy"
+      - "The load average is in percent"
+      - "top is wrong when the machine is busy"
+      - "The load counts every process that exists, even sleeping ones"
+    answer: 0
+    explain: "Load = runnable + uninterruptible (usually I/O) tasks. High load with high `wa` and processes in state `D` points at the disk, not the CPU; `iostat -x` or `vmstat 1` would confirm it."
+  - kind: single
+    prompt: What does `flock -n /run/backup-shop.lock` add to the cron line?
+    options:
+      - "A run that starts while the previous one still holds the lock exits at once instead of running in parallel"
+      - "It makes the backup run faster"
+      - "It locks the files being backed up"
+      - "It stops cron from running the job at all"
+    answer: 0
+    explain: "A 45-minute job started every 30 minutes piles up: each copy slows the others, so they take even longer. Even at the right schedule, a slow night should not start a second copy on top of the first."
+  - kind: single
+    prompt: "Why stop the backups with a normal `kill` (SIGTERM) rather than `kill -9` first?"
+    options:
+      - "SIGTERM lets a process clean up (close files, remove temp files); SIGKILL can't be caught and leaves half-written state. Use -9 only if TERM doesn't work"
+      - "SIGTERM is faster"
+      - "kill -9 needs root"
+      - "There is no difference"
+    answer: 0
+    explain: "Here the half-written archives would be useless either way, but the habit matters for databases and anything holding locks."
+rubric:
+  - "Measured before acting: load, CPU split (`wa`), the processes and their state."
+  - "Found the piled-up backup copies and their start times, and read the cron entry and its history."
+  - "Stopped only the backups, gently, and kept the shop, nginx and the database running."
+  - "Put the schedule back to nightly and prevented overlaps with a lock."
+  - "Explained load average and I/O wait correctly."
+debrief: |
+  A test of the new backup script ran it every 30 minutes and was never set back to nightly. Each run
+  takes about 45 minutes, longer while others run, so copies piled up around the clock: three `tar`
+  processes compressing the database directory at once kept the disk at over 50% I/O wait and pushed the
+  machine into swap.
+
+  "The server is slow" is a method question. Interviewers listen for an order like: `uptime` (how bad,
+  getting better or worse), `top`/`vmstat` (CPU, I/O wait or memory?), which processes and since when,
+  then what started them. Stopping the symptom is half the answer; the cron entry and the lock are the
+  half that stops tomorrow's page.

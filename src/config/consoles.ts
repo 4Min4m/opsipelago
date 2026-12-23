@@ -20,6 +20,7 @@ const CNCF = 'the Cloud Native Computing Foundation';
 export const CONSOLES: Record<string, ConsoleLabel> = {
   // Web apps in the 🌐 Browser
   prometheus: { name: 'Metrics', simulates: 'Prometheus', owner: `the Prometheus project or ${CNCF}` },
+  alertmanager: { name: 'Alert Routing', simulates: 'Alertmanager', owner: `the Prometheus project or ${CNCF}` },
   grafana: { name: 'Dashboards', simulates: 'Grafana', owner: 'Grafana Labs' },
   'aws-console': { name: 'Cloud', simulates: 'AWS Management Console', owner: 'Amazon Web Services' },
   argocd: { name: 'GitOps', simulates: 'Argo CD', owner: `the Argo project or ${CNCF}` },
@@ -27,6 +28,8 @@ export const CONSOLES: Record<string, ConsoleLabel> = {
   vault: { name: 'Secrets', simulates: 'Vault', owner: 'HashiCorp' },
   forge: { name: 'Code Hosting', simulates: 'GitHub', owner: 'GitHub' },
   jenkins: { name: 'Automation Server', simulates: 'Jenkins', owner: 'the Jenkins project or the Continuous Delivery Foundation' },
+  pgadmin: { name: 'Database', simulates: 'pgAdmin 4', owner: 'the pgAdmin Development Team or the PostgreSQL Community Association' },
+  mlflow: { name: 'Experiment Tracking', simulates: 'MLflow', owner: 'the MLflow project, a Series of LF Projects, LLC' },
   // Views above the terminal
   docker: { name: 'Containers', simulates: 'Docker', owner: 'Docker, Inc.' },
   kube: { name: 'Cluster', simulates: 'Kubernetes', owner: `the Kubernetes project or ${CNCF}` },

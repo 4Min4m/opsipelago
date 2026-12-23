@@ -12,8 +12,8 @@ import { fires, parseSchedule, Schedule } from './expr';
 
 export const SPOOL = '/var/spool/cron/crontabs';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** Minutes cron will replay after a long jump of the clock (two days). */
-const MAX_CATCH_UP = 2880;
+/** Minutes cron will replay after a long jump of the clock (a week, so weekly jobs show up after `sleep 7d`). */
+const MAX_CATCH_UP = 10080;
 
 export interface CronJob {
   user: string;

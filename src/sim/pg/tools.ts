@@ -48,6 +48,15 @@ export function dumpSql(db: Database): string {
   for (const t of tables) {
     const pk = t.columns.filter((c) => c.primaryKey).map((c) => c.name);
     if (pk.length) parts.push(`--\n-- Name: ${t.name} ${t.name}_pkey; Type: CONSTRAINT; Schema: public; Owner: ${t.owner}\n--\n\nALTER TABLE ONLY public.${t.name}\n    ADD CONSTRAINT ${t.name}_pkey PRIMARY KEY (${pk.join(', ')});\n\n\n`);
+    for (const i of (t.indexes ?? []).filter((x) => x.constraint)) {
+      parts.push(`--\n-- Name: ${t.name} ${i.name}; Type: CONSTRAINT; Schema: public; Owner: ${t.owner}\n--\n\nALTER TABLE ONLY public.${t.name}\n    ADD CONSTRAINT ${i.name} UNIQUE (${i.columns.join(', ')});\n\n\n`);
+    }
+  }
+  // Indexes (pg_dump leaves out invalid ones).
+  for (const t of tables) {
+    for (const i of [...(t.indexes ?? [])].filter((x) => !x.constraint && x.valid).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      parts.push(`--\n-- Name: ${i.name}; Type: INDEX; Schema: public; Owner: ${t.owner}\n--\n\nCREATE ${i.unique ? 'UNIQUE ' : ''}INDEX ${i.name} ON public.${t.name} USING btree (${i.columns.join(', ')});\n\n\n`);
+    }
   }
   for (const t of tables) {
     for (const [role, privs] of Object.entries(t.grants)) {

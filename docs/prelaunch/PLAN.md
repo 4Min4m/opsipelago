@@ -1012,6 +1012,388 @@ set. Numbers in posts come from STATUS.md / the README's generated blocks at tha
   the collector and traces. The similarity check also compares with `grafana/tempo` and
   `open-telemetry/opentelemetry.io` (no overlap); accuracy report regenerated. L.
 
+### Content plan, steps 172–187 (planned 2026-12-22)
+
+Planned with the owner after step 171: more lessons, roadmaps, web UIs, exams and interview scenarios, ordered by
+value ÷ effort (job relevance and the thinnest roadmaps first, then cheap reuse, then new simulators). Sizes: S ≈ one
+session, M ≈ one long session, L = split if it grows. **Ask first** marks a step that needs an owner decision before it
+starts (the session rules: rewriting lesson content, a design token, a progress-format change). Items not planned
+here are parked in `docs/CONTENT_ROADMAP.md`, "Parked".
+
+- [x] **172 · `kubectl debug`, `explain`, `diff`, `cp` (2026-12-22).** CONTENT_ROADMAP 2.2 + §6. Kube core:
+  `cli/debug.ts` (ephemeral containers: `--target` shares the target's processes, PID 1 = its process line, its root
+  at `/proc/1/root`; a command's output becomes the container's log, `ephemeralContainerStatuses`; `--copy-to` with
+  `--container … -- CMD`, `--set-image`, `--share-processes`, `--same-node`, `--replace`, probes and labels dropped
+  unless `--keep-*`; `debug node/NAME` = host namespaces, tolerations, the node at `/host`, its processes), `nodefs.ts`
+  (a kubeadm node's machine files, or a synthesized kind node kept in `ks.nodeFs`: hosts, kubelet config, CRI logs
+  under `/var/log/pods`; `registryHosts` = registries resolved only through a node's `/etc/hosts`, "no such host" pulls),
+  `cli/cp.ts` (tar in the container, distroless refused), `cli/diff.ts` (dry-run admit, `diff -u -N` with
+  LIVE/MERGED paths, exit 1 on changes), `explain.ts` + `cli/explaincmd.ts` (fields, types, `-required-` and own short
+  descriptions for 10 kinds and ~60 types, `--recursive`). Images: `noShell` (distroless), `files`, `process`.
+  initialState `kubeRegistries`, `kubeNodeFiles`. Lesson 73 `k8s-debugging` (DevOps Kubernetes track, also SRE and
+  Platform; guided: no shell in the box, crashing before you can look (`--copy-to` + `kubectl cp`), know before you
+  apply (`explain` + `diff`); free: only on one node; quiz; boss "the pod that won't talk"). CKA simulator task
+  `cka-sim-debug` (19 tasks), CKAD `ckad-sim-debug-copy` (18). Tests: `kube/debug.test.ts`.
+- [x] **173 · Interview scenarios, round 3** (CONTENT_ROADMAP §5; 2026-12-22). The three still open + one per path
+  or tool added since step 165, + a third DevSecOps one (the six planned left DevSecOps at two): **21 scenarios**,
+  every role and every path at least three (`interviews.test.ts`). New in `src/content/devops/interviews/`:
+  `postmortem-timeline` (SRE: evidence in UTC and CET, a decoy deploy, time to detect and duration of impact),
+  `noisy-neighbour` (Platform: an autoscaler with no ceiling starves another namespace; quota + HPA max),
+  `bill-tripled` (Cloud: an untagged m5.4xlarge hides from the tag report; stop not terminate, orphaned volumes and
+  Elastic IPs, a budget), `server-slow` (Junior DevOps, also Linux: load and I/O wait from overlapping backups, cron
+  back to nightly + `flock -n`), `jenkins-only` "Green on my laptop, red on Jenkins" (Platform: a `*.json` ignore rule
+  hides the lock file and a fixture), `p99-doubled` (SRE: a trace shows a refused cache call; a cost-saver scaled
+  redis to zero through a copied `tier=dev` label), `privileged-pod` (DevSecOps: enforce restricted on prod, move a
+  privileged log shipper to its own namespace). Simulator: `git status --ignored`, `git check-ignore [-v -n -q
+  --no-index]` (rules keep their file and line); `kubectl label --dry-run=server|client` and the API server's
+  warnings when a namespace gets a stricter `enforce` level (existing pods grouped by violations); the HPA applies a
+  lowered `maxReplicas` at its next sync (the scale-down window no longer holds it above the maximum). Tests in
+  `git.test.ts`, `cks.test.ts`.
+- [x] **174 · LFCS-style exam simulator** (CONTENT_ROADMAP 3.2; 2026-12-22). `src/content/linux/exams/lfcs-sim.yaml`,
+  "Linux system administrator — exam simulator": 120 minutes, pass at 67 %, **18 tasks** on the workstation (two empty
+  disks) and four servers `web1`, `app1`, `ns1`, `mon1` (`ssh NAME` as `student`), five domains: Essential Commands 20
+  (`find -perm`, tar archives, a script with exit codes, a log count), Users and Groups 15 (a team with a setgid share,
+  command-limited sudo, offboarding), Operations Deployment 22 (a systemd timer, a failing service, `/etc/cron.d`,
+  `sysctl.d`), Networking 23 (nginx site + `/api/` proxy, iptables with a source-limited port saved to `rules.v4`, BIND
+  A + CNAME, sshd hardening), Storage 20 (a GPT partition mounted by UUID, LVM grown with `lvextend -r`, swap).
+  Home roadmap Linux (its "Start here" lists it after DNS); DevOps (its LFCS path, after the practice exam) and Cloud
+  (optional, after the LFCS practice exam) borrow it. Engine: an exam task may name a `host` instead of a `context`
+  (its setup runs there as root; the task shows "on `web1`" with a copy-ssh button, the report the host, the banner the
+  servers when there are no clusters). New check `commandResult` (runs a command line on a copy of the machine as a
+  user: exit code, stdout and stderr regexes; nothing is kept). Simulator: **systemd timers** (`[Timer]` with
+  `OnCalendar=` (`calendar.ts`: systemd's calendar events, normalized like `systemd-analyze`), `OnBootSec=`/
+  `OnStartupSec=`, `OnActiveSec=`, `OnUnitActiveSec=`, `OnUnitInactiveSec=`, `Persistent=`, `Unit=`; a tick starts the
+  unit at each elapse, catching up after a `sleep`), oneshot services that run a script (output in the journal,
+  `RemainAfterExit=`), `systemctl list-timers [--all]`, `list-units --type=`, timer and oneshot status (`Trigger:`,
+  `TriggeredBy:`), `systemd-analyze calendar [--iterations=N]`; `find -perm` (octal or symbolic, exact, `-` and `/`)
+  and `-group`; `passwd -S`; cron replays up to a week after a long `sleep` (was two days). The exam wording test
+  allows the LFCS's full name. Tests: `systemd/timers.test.ts`, `examSim.test.ts`, `text.test.ts`, `users.test.ts`;
+  `examsims.test.ts` plays all 18 solutions and restores a machine exam. Known gaps: `chgrp`, `tar -j`, `chpasswd`,
+  `/etc/shadow` are not simulated.
+- [x] **175 · MLflow UI** (CONTENT_ROADMAP 4.1; 2026-12-22). The ninth console, "Experiment Tracking Console
+  (simulated MLflow)" (`config/consoles.ts` id `mlflow`), served by every tracking server at `http://host:port/`.
+  Routing: the real UI is a single-page app routed on the fragment (`/#/experiments/1`), so `browse()` now sends a
+  page-model request's `#/…` route in the header `x-opsipelago-route` (`ROUTE_HEADER`); the server answers `/` with a
+  page model (`sim/ml/web.ts`: experiment runs table with a metric and a param column each, search filter in MLflow's
+  syntax with its error, sort by any column, Active/Deleted, Table/Chart; a run's Overview (details, description,
+  params, metrics, tags, registered versions) and Artifacts (tree, preview, none for a pickle, *Register model* on a
+  folder with an `MLmodel`); compare runs (params/metrics/tags side by side, *Show diff only*, a bar per run for each
+  metric: runs log one value per metric, so no history line; parallel coordinates not simulated); the registry: models
+  (search, latest version, aliases, tags), a model (description, tags, versions), a version (aliases with the "also used
+  by version N" warning, tags, description, source run)); home = the experiment with the newest run. Buttons call
+  `/ajax-api/2.0/mlflow/...` (the same handlers as `/api/...`). REST additions in `server.ts`: `experiments/create`,
+  `runs/update`, `runs/set-tag`/`delete-tag`, `runs/delete`/`restore` (+ `run_view_type`), `registered-models/create`,
+  `set-tag`/`delete-tag`, `model-versions/create` (source `runs:/…` or the artifact URI; refuses a folder with no
+  `MLmodel`), `model-versions/set-tag`/`delete-tag`/`update`, `/get-artifact`; deleted runs leave `mlflow runs list`
+  and the checks. Checks: `mlRun` + `tags`, `best` (holds the experiment's highest/lowest metric), `maxRuns`;
+  `mlModel` + `description`, `modelTags`, `versionTags`, `fromRunParams`. Renderer `src/ui/browser/apps/mlflow/`
+  (`mlflow.css` on tokens, sidebar behind a menu below 760 px). Lesson 15 `mlflow-ui` "MLflow in the browser" (branch
+  `experiment-tracking-ui`, ML roadmap, prerequisite `ml-experiment-tracking`, listed in the ML "Start here" MLOps
+  path and in `WEB_UI_LESSONS`): tag the best run, delete the typo runs by search, register + `@champion`, why
+  tonight's run scored lower (compare), quiz, boss "the champion nobody validated" (register the never-registered best
+  run as version 4, move the alias, approve/reject tags). Sandbox preset `mlflow`. Tests: `ml/web.test.ts`, the preset,
+  e2e `lessons.e2e.ts` (first mission + boss). The light catalog budget in `catalog.test.ts` is now 60 000 characters.
+- [x] **176 · ML Engineer part 2, notebook missions** (CONTENT_ROADMAP 1.5, first half; 2026-12-22; the owner said
+  start after the ask). 18 notebook missions with `pyCheck` checks, three per lesson (two guided before the existing
+  knowledge check, one free after it); theory text and quizzes unchanged. NumPy: standardise columns by broadcasting,
+  boolean masks, a linear model's predictions and MSE by hand. pandas: de-duplicate then fill with the median (the
+  order changes the median), a left join with an unmatched customer, weekday features from timestamps. Statistics:
+  mean vs median with an outlier, a two-proportion z-test (`math.erfc`, no SciPy import), Bayes' rule for a "95 %"
+  fraud screen checked by simulation. scikit-learn models (breast cancer, stratified split): a DummyClassifier
+  baseline vs a scaled LogisticRegression Pipeline, a deep vs a depth-4 tree, a random forest and its top feature.
+  Evaluation: a confusion matrix by hand, 5-fold cross-validation then one test score, the highest threshold with
+  recall ≥ 0.9. Feature engineering: one-hot vs ordinal, a median imputer fitted on the training data only, a
+  ColumnTransformer pipeline with missing values and an unseen category. Prerequisites form a tree (fewest new locks):
+  NumPy, pandas and scikit-learn models ← `ml-python-basics`; statistics ← NumPy; evaluation and feature engineering ←
+  scikit-learn models. The ML "Start here": the LLM path adds `ml-sklearn-models` before evaluation; the intro and
+  "how it works" say which lessons have notebooks and that their quizzes open with the lesson. Every expected value
+  was computed with the self-hosted Pyodide; `notebooks.test.ts` plays all 18. The light catalog budget is 63 000.
+- [x] **177 · MLOps capstone** (CONTENT_ROADMAP 1.5, second half; 2026-12-22): train → track in MLflow → register →
+  serve in a container → a drift alert in Prometheus → retrain and promote, on one machine. The capstone `mlops`
+  ("Train, ship and watch a model", `src/content/ml-engineer/capstones/mlops.yaml`, the ML roadmap's first project, at
+  the end of the ML "Start here" MLOps path): two tracked runs (C 1.0 and 0.1) → the `champion` alias on the better
+  one → `mlflow models build-docker` from `@champion`, the container `churn` on 5001 scoring last week → a
+  `churn-model` scrape job and a `ModelFeatureDrift` rule (`for: 2m`) that fires after the price change's traffic →
+  retrain on the labelled week, champion v3, rebuild, replace, replay: the alert resolves. Simulator: Prometheus
+  now **really scrapes** a target no metric model describes (`src/sim/obs/scrape.ts`: over the curl HTTP stack, at
+  most once per scrape interval when Prometheus is consulted, each scrape's values holding until the next, kept in
+  `state.obs.scrapes`; `up`, the Target health page and `/api/v1/targets` follow it, with Prometheus' own
+  connection-refused error; remote names that never answered stay "unknown" as before); `observability.config`
+  replaces the default prometheus.yml. Tests: `scrape.test.ts` (exposition parsing, a drift alert pending → firing
+  from a real model server, DOWN and resolved when it goes away, range history) and `capstones.test.ts`.
+- [x] **178 · PostgreSQL depth** (2026-12-22; simulator only; CONTENT_ROADMAP §7.2). `JOIN`, `GROUP BY`/`HAVING`, aliases,
+  `EXPLAIN` with sequential vs index scans, `CREATE INDEX CONCURRENTLY`, `pg_stat_activity`/`pg_locks`, a lock wait
+  that blocks, then streaming replication between two machines (`pg_basebackup`, `standby.signal`,
+  `primary_conninfo`, replication slots, `pg_stat_replication` lag, `pg_ctl promote`). Existing missions must play
+  unchanged. L. **Done:** new modules in `src/sim/pg/`: `expr.ts` (expressions, scopes and PostgreSQL's column errors:
+  ambiguous, missing FROM-clause entry, the alias hint, GROUP BY; aggregates, CASE, casts, date/size functions),
+  `select.ts` (inner/left/right/full/cross joins, `USING`, `generate_series`, GROUP BY/HAVING, DISTINCT, ORDER BY by
+  alias or position, OFFSET/LIMIT; `INSERT ... SELECT`; system views registry), `plan.ts` (`EXPLAIN [ANALYZE]` with
+  PostgreSQL's cost model: Seq/Index/Bitmap scans, Hash Join, Nested Loop with an inner index scan, HashAggregate,
+  Sort, Limit; scan counters), `indexes.ts` (CREATE [UNIQUE] INDEX [CONCURRENTLY] [IF NOT EXISTS], DROP INDEX, UNIQUE
+  constraints, an INVALID index after a failed concurrent build, `pg_indexes`, `pg_stat_user_indexes/tables`, size
+  functions, `\d`/`\di`, pg_dump), `locks.ts` (backends, the lock conflict matrix, a queue of waiters, `LOCK TABLE`,
+  `lock_timeout`/`statement_timeout`, `pg_stat_activity`, `pg_locks`, `pg_blocking_pids`,
+  `pg_terminate_backend`/`pg_cancel_backend`; seeded sessions `postgres[].sessions` that hold or wait for locks and
+  run their statement once granted), `txn.ts` (BEGIN/COMMIT/ROLLBACK, aborted transactions), `replication.ts`
+  (`pg_basebackup -R -C -S`, `standby.signal`, `primary_conninfo` in postgresql.auto.conf, `replication` lines in
+  pg_hba.conf and `REPLICATION` roles, a read-only standby that streams from its primary, slots that keep WAL,
+  `pg_stat_replication` with replay lag, `pg_stat_wal_receiver`, `pg_wal_replay_pause/resume`, promotion by
+  `pg_ctl promote` (by its full path, not as root), `pg_ctlcluster 16 main promote` or `pg_promote()`, a new
+  timeline). The data directory `/var/lib/postgresql/16/main` is real files whose ownership and mode the server
+  checks at start; `psql -x`/`\x`; programs outside `$PATH` run by their full path (`CommandDef.path`). Tests:
+  `src/sim/pg/depth.test.ts`; every existing PostgreSQL mission, capstone and exam task plays unchanged.
+- [x] **179 · Database Reliability Engineer roadmap** (2026-12-22; CONTENT_ROADMAP 1.3). Two own lessons: *replication and
+  failover* (a replica, a broken primary, promote, point the app at the new primary) and *migrations without
+  downtime* (expand/contract, a migration that locks a table, `CONCURRENTLY`, a backfill in batches), borrowing
+  PostgreSQL, Kafka, RDS, storage/LVM, backups, observability, on-call. **Ask first:** its island colour is a new
+  design token. M. **Done:** the owner chose **Orchid** (`--dq-island-dbre` `#e48ae0` on `#351a34` dark, `#9c2f97` on
+  `#f3dcf2` light; contrast 407/407 pairs pass). Roadmap `dbre` (36 lessons, 34 borrowed: the Linux track to
+  firewalls, `storage-lvm`, `database-ops`, `kafka`, AWS fundamentals + `cl-vpc` + `cl-rds`, Docker basics, three
+  Kubernetes lessons + `k8s-storage`, observability + `grafana-dashboards`, `sre-slos`, `sre-oncall`, security,
+  incident response, five theory lessons; the build-a-server and three-tier capstones, the LFCS and AWS practice
+  exams, the LFCS simulator), island **Database Isle** in the middle of the right edge of the sea map, its own
+  "Start here" (`src/content/dbre/guide/start.yaml`), three interviews (`disk-full`, `server-slow`,
+  `postmortem-timeline`) list it; it made `incident-response` a Base Camp lesson. Lessons in `src/content/dbre/`:
+  `dbre-replication` (a standby with `pg_basebackup` and a slot, an abandoned slot holding 1.9 GB of WAL +
+  `max_slot_wal_keep_size`, failover when the primary is down: promote, listen/pg_hba on the new primary, the app's
+  env file, quiz, boss "the replica nobody watched": a rotated replicator password and a wrong pg_hba address after a
+  re-IP, fixed with reloads) and `dbre-migrations` (the lock queue behind a forgotten `idle in transaction`
+  report, `CREATE INDEX CONCURRENTLY` with `EXPLAIN` before/after, expand for a rename, a 100k-row backfill under
+  `statement_timeout = 1s` in batches, quiz, boss "the constraint that half-failed": an INVALID unique index, a
+  two-hour-old psql session blocking `DROP INDEX CONCURRENTLY`, duplicates to resolve by their orders). Simulator:
+  writes reach standbys at once (`walHooks` in `pg/txn.ts`); a reload re-reads postgresql.conf and
+  postgresql.auto.conf (changed, restart-only and removed settings logged as PostgreSQL does; `pgReloadHooks`), and a
+  standby's walreceiver restarts on a changed `primary_conninfo`/`primary_slot_name`, logging each failed retry;
+  `statement_timeout` also cancels large `UPDATE`/`DELETE` (0.02 ms per row) and rolls them back; `pg_index`
+  (`indisvalid`, `indisunique`, ...), `'index'::regclass` and `'x'::regclass::oid`; `DROP INDEX CONCURRENTLY` waits
+  for open transactions on the table; checks connect after a standby has synced; `machines[].downAfterSetup` (a
+  machine is prepared by the setup, then down when the mission starts). Path share card: the headline "Database
+  Reliability" (`PATH_HEADLINES` in `scripts/lib/og.ts`: the full title takes three lines at any size). SQL
+  keywords `SET`/`DROP`/`EXPLAIN`/`UPDATE`/`INSERT`/`DELETE` count as cheatsheet snippets. Tests:
+  `src/sim/pg/depth.test.ts` (reload, statement_timeout, invalid indexes, walreceiver retries, `downAfterSetup`);
+  every mission is played by `content.test.ts`; the migrations boss was also played in the browser.
+- [x] **180 · Database console** (2026-12-22; CONTENT_ROADMAP 4.6), "Database Console (simulated PostgreSQL)": a query editor
+  with results, `EXPLAIN` as a plan tree, roles and grants, active sessions with "cancel"/"terminate". Web-UI lesson
+  on the DBRE path, its boss "the query that locks checkout". M. **Done:** the console simulates **pgAdmin 4** (8.14,
+  server mode), the tool teams run for this, so the label is "Database Console (simulated pgAdmin 4)", footer "Not
+  affiliated with the pgAdmin Development Team or the PostgreSQL Community Association." Simulator `src/sim/pgadmin/`:
+  apt package `pgadmin4-web` (needs apache2), `/usr/pgadmin4/bin/setup-web.sh` (root; `PGADMIN_SETUP_EMAIL`/
+  `PGADMIN_SETUP_PASSWORD` + `--yes`, pgAdmin's own validation messages; creates the config database, enables the
+  Apache conf, restarts Apache), then `http://localhost/pgadmin4` through Apache (`appHandlers` may now decline a
+  request so Apache still serves its own files). Sign-in with a pgAdmin account, servers registered with saved
+  passwords, every action a real libpq connection from the workstation (`pg_hba.conf` and privileges apply;
+  `application_name` `pgAdmin 4 - DB:<db>` / `pgAdmin 4 - CONN:<n>`): Object Explorer (databases, tables with
+  Properties/SQL/Statistics, roles), the server Dashboard (sessions with Cancel and Terminate through
+  `pg_cancel_backend`/`pg_terminate_backend`, locks), the Query Tool (Data Output, Messages in pgAdmin's wording,
+  Explain/Explain Analyze as a plan tree, Query History, Auto commit and Auto rollback, Commit/Rollback, closing an
+  open transaction asks), Create Login/Group Role and the Grant Wizard with their SQL previews, Preferences (the Query
+  Tool defaults). PostgreSQL: **ROLLBACK really undoes** an explicit transaction (`Backend.undo` snapshots in
+  `pg/txn.ts`), and so do terminate and disconnect; a failing statement outside a transaction leaves nothing behind;
+  `has_table_privilege`, `pg_roles`; `CREATE ROLE` takes `BYPASSRLS`, `CONNECTION LIMIT`, `VALID UNTIL`. Checks
+  `pgadminServer`, `pgadminPref`; `initialState.pgadmin` (installs and sets up pgAdmin, servers, preferences);
+  sandbox preset `pgadmin`. Lesson `pgadmin-ui` (DBRE branch `dbre-console`, after `dbre-migrations`; a web-UI lesson,
+  so not in practice exams): install + register a server, Explain → the missing index, a read-only `reporting` login
+  through the Grant Wizard (a guard fails it on any write privilege), cancel (not terminate) a BI tool's runaway report,
+  quiz, boss "the query that locks checkout": a colleague's Query Tool with auto-commit off left `ALTER TABLE orders
+  ADD COLUMN gift_note` uncommitted through lunch; terminate it (its column goes too), add the column again, set the
+  Preferences default back on. Renderer `src/ui/browser/apps/pgadmin/` (tokens only, phone layout with an Object
+  Explorer drawer). Tests: `src/sim/pgadmin/web.test.ts`, three new tests in `pg/depth.test.ts`, e2e
+  `e2e/pgadmin.e2e.ts` (desktop + phone) and the boss in `lessons.e2e.ts`; screens checked at phone and desktop width
+  in both themes.
+- [x] **181 · SRE "incident week" capstone** (2026-12-22; CONTENT_ROADMAP §7.1 #3; SRE has no capstone of its own). Five days on
+  one platform: a noisy alert to tune, a slow endpoint found in traces, a bad deploy rolled back, an SLO burn-rate
+  page, the postmortem. Uses metrics, logs, traces, Grafana Alerting and Argo CD together. L. **Done:** project
+  `incident-week`, "A week on call" (`src/content/sre/capstones/incident-week.yaml`, the SRE roadmap's own, in its
+  "Start here" after `sre-oncall`). One machine: a kind cluster where Argo CD deploys `shop` (checkout, catalog,
+  reviews) from `acme/shop-deploy` with auto-sync, prune and self-heal; Prometheus, Loki, Tempo; Grafana with the
+  three data sources, the `oncall` email contact point and two rules evaluated over the previous 6 hours.
+  *Monday*: `Checkout latency` paged ten times overnight on 90-second blips; give it a 10-minute pending period
+  without pausing it. *Tuesday*: product pages slow (p99 2.6 s); a TraceQL query for the slow `reviews` span
+  saved to a file (`traceqlMatches`), and 3 replicas through Git, since self-heal undoes `kubectl scale`.
+  *Wednesday*: the release bot ships catalog 2.4.0 through Git; `Catalog errors` pages; the logs show a missing
+  column; `git pull` + `git revert` + push, Argo CD syncs, the alert resolves (guards: auto-sync and self-heal stay
+  on). *Thursday*: 5 % of checkouts fail (an upstream timing out, named in the logs) and nothing pages; a
+  multi-window burn-rate rule (1 h and 5 m burn over 14.4, Math `$A > 14.4 && $B > 14.4`) that fires and mails
+  `oncall`. *Friday*: the postmortem of Wednesday (impact %, detection, three times, root cause 2.4.0, two action
+  items). Each day starts from a hidden setup (marker files in `/var/lib/lab/` that the models' `fileContains`
+  predicates read, a release commit, `sleep`). Simulator fixes found on the way: Prometheus's `/api/v1/query` now
+  evaluates at its `time` parameter (Grafana's replayed rule history had evaluated every past minute at
+  "now"); model predicates are recorded on every cluster controller step (`observePreds`), so a rollout during a
+  `sleep` changes metrics, logs and traces from when it happened, not from the next query; Grafana's emails carry
+  the time the Alertmanager sent them; `deploymentScaled` takes `min`. Tests: `capstones.test.ts` plays all five
+  days with a save and restore after each; `obs.test.ts` (instant `time`, a rollout during a sleep, `min`),
+  `alerting.test.ts` (mail dates); e2e: Monday played in Grafana's rule editor (`grafana-alerting.e2e.ts`). The
+  SRE path gains no lesson: Wednesday's hints give the GitOps commands, and the guide points to the DevOps lesson
+  *GitOps with Argo CD* (shared progress).
+- [x] **182 · Observability practice exam** (2026-12-22; CONTENT_ROADMAP 3.4). PromQL, LogQL, TraceQL, alert rules and
+  recording rules, multiple choice + hands-on tasks drawn from the observability lessons; on SRE and DevOps. S.
+  **Done:** practice exam `observability` (home SRE, borrowed by DevOps; 45 minutes, pass 66 %, 200 XP): 5 hands-on
+  tasks from the domains Observability, SLOs & Error Budgets and Distributed Tracing, then 10 multiple-choice
+  questions. Practice exams can now ask questions: `ExamDef.questions` draws `single` and `multi` questions from the
+  knowledge checks of the exam's branches (web-UI lessons included: a question needs no machine), spread over the
+  domains with the sitting's seed (`quizPool`, `pickQuestions`); a question weighs `QUESTION_WEIGHT` (12) against a
+  task's mission XP, and counts only with every right option and no other (`scoreQuestion`). `ExamDef.webMissions`
+  lets terminal-playable missions of a web-UI lesson into the pool (`tr-traceql`, `tr-collector`, `tr-logs` from
+  the tracing lesson). The sitting shows questions as dashed numbered buttons with radio buttons or checkboxes and no
+  machine; the finish dialog counts unanswered questions; the report says "tasks and questions". In both paths'
+  "Start here" (SRE after the SLO lesson; DevOps after Grafana dashboards, noting that some tasks come from SRE
+  lessons). Tests: `exams.test.ts` (pool, questions per seed and domain, scoring), e2e `exams.e2e.ts` (a sitting with
+  questions, desktop and phone).
+- [x] **183 · Alertmanager UI** (2026-12-22; CONTENT_ROADMAP 4.2) on the existing Prometheus alerting: alerts grouped by
+  receiver, silences (new, expire, matchers preview), status and config. A Prometheus-stack lesson to go with it
+  (routing tree, inhibition, a silence that matched too much). S–M.
+  **Done:** Alertmanager is a real engine now (`sim/obs/alertmanager/`, it replaced the silence stub in
+  `prometheus.ts`): `config.ts` parses `alertmanager.yml` with Alertmanager's own errors (unknown fields, undefined
+  receivers, missing SMTP settings, bad durations and URLs), the routing tree (first matching child, `continue`,
+  inherited `group_by`/timings) and `amtool`'s tree drawing; `engine.ts` receives what Prometheus sends every 15 s
+  (only when the `alerting:` targets Prometheus last loaded point at :9093; `FiredAt` as the start), groups alerts per
+  route, flushes after `group_wait`/`group_interval`/`repeat_interval`, mutes silenced and inhibited alerts (`equal`
+  labels), and notifies by email (the local MTA; `smtp_require_tls` defaults to true and fails against it) and webhook
+  (version-4 payload), failures in the journal (`Notify for alerts failed`); a reload rebuilds the groups and keeps
+  the old config when the file is bad, a restart forgets alerts but not silences. `api.ts` = API v2 (alerts with
+  filters, groups, silences with their validation, receivers, status, `/-/reload`); `amtool.ts` = `check-config`,
+  `config show`, `config routes show/test`, `alert query/add`, `silence add/query/expire`. The web UI
+  (`web.ts`, renderer `ui/browser/apps/alertmanager/`, "Alert Routing Console"): Alerts (filter, receiver, Silenced and
+  Inhibited, groups, Silence button), Silences (Active/Pending/Expired, Edit/Recreate, Expire), New Silence with
+  Preview Alerts, a silence's page with its affected alerts, Status with the running config. Starting state
+  `observability.alertmanager` and `webhookReceiver`; checks `amRoute`, `amAlert`, `amSilence`, `amNotified`. Lesson
+  74 `alertmanager-ui` (DevOps branch `alertmanager-ui`, SRE Observability branch; a web-UI lesson): a team route
+  for the DBAs, an inhibit rule with `equal`, a maintenance silence made in the browser with Preview Alerts, the
+  over-broad silence narrowed with Edit, a quiz, and the boss "the night the DBAs slept" (Prometheus sending to the
+  wrong port, a route without `continue`, an inhibit rule without `equal`). In both "Start here" guides. Tests:
+  `alertmanager.test.ts`, e2e `lessons.e2e.ts` (the two browser missions); the similarity check now also compares with
+  Alertmanager's own docs. Also: the "How a lesson works" toggle of the "Start here" pages is 44 px tall on phones
+  (it was 28 px; the a11y e2e test caught it).
+- [x] **184 · certbot for nginx** (2026-12-23; CONTENT_ROADMAP 2.4): `certbot --nginx`, `certonly --webroot`, `renew
+  --dry-run`, the systemd timer, rate limits on the simulated Let's Encrypt; missions added to `https-nginx` or a
+  short lesson after it. S.
+  **Done:** a short lesson after `https-nginx`, so that lesson's mission numbers stay as they are. The simulated
+  Let's Encrypt moved to `sim/security/acmeca.ts` (production and staging CAs, ISRG Root X1, an intermediate), shared
+  by cert-manager and certbot. `sim/certbot/` (ops pack; apt packages `certbot`, `python3-certbot`,
+  `python3-certbot-nginx`, certbot 2.9.0): `challenge.ts` validates HTTP-01 the way the CA does, from the internet
+  (public DNS only, the server's public address from the new `initialState.publicIp` or a machine's, ufw and iptables
+  for port 80 from `198.51.100.7`, redirects followed to HTTPS, Boulder's `Type: dns/connection/unauthorized`
+  details) and keeps the rate limits (5 failed validations per name per hour, 5 duplicate certificates per week; far
+  higher on staging); `lineage.ts` = accounts, `archive/` versions with `live/` symlinks, `renewal/<name>.conf`
+  re-read on each renewal; `nginx.ts` = the nginx authenticator (answers the token through a hook in nginx's handler)
+  and installer (finds the block by `server_name`, adds the `# managed by Certbot` lines and the redirect block with
+  `if ($host = …)`, which nginx's parser now accepts, tests and reloads, restores the files on failure); `cli.ts` =
+  `run`/`certonly`/`renew`/`certificates`/`delete`/`install`, webroot/nginx/standalone, `--dry-run`/`--staging`,
+  deploy/pre/post hooks and `renewal-hooks/deploy/`, the log in `/var/log/letsencrypt/`. `certbot.timer` (twice a
+  day) runs `certbot -q renew` into the journal. `openssl s_client` now picks the certificate by SNI and prints it.
+  Checks `certbotCert` (names, days left, staging, renewals that reload nginx) and `tlsServed` (the certificate nginx
+  presents matches a file). Lesson 75 `letsencrypt` (DevOps branch `letsencrypt`, Linux roadmap `lx-web`, both
+  "Start here" guides): a webroot certificate after a dry run, `certbot --nginx` after fixing `server_name` (then
+  `certbot install`), a renewal that never reached nginx (deploy hook), a quiz, and the boss "expired on a Sunday"
+  (port 80 closed by ufw, a moved webroot, no reload). Tests: `certbot.test.ts`; the similarity check also compares
+  with certbot's and Let's Encrypt's docs.
+- [x] **185 · Cloud ops exam simulator** (2026-12-23; CONTENT_ROADMAP 3.5; the Cloud path had no simulator): IAM, VPC and
+  routing, ALB + Auto Scaling, RDS, alarms and Lambda, cost, in the CLI and the console. M.
+  **Done:** `src/content/cloud/exams/cloud-ops-sim.yaml` ("Cloud operations — exam simulator", modelled on AWS SysOps
+  Administrator, 2 h, pass 70 %, 12 weighted tasks in one mock account from the workstation: a `DeployArtifacts` policy
+  for a CI user, a console login with a reset plus an `auditor` role, a NAT gateway for a private subnet, a database tier
+  by source security group, an ALB with two faults (health path, security group), target tracking on an Auto Scaling
+  group, a production RDS instance (private, Multi-AZ, backups, deletion protection), a snapshot restore, an SNS email
+  alarm, an EventBridge schedule for a Lambda, legacy volumes and Elastic IPs plus a budget, a public bucket closed with
+  Block Public Access). Every task names its resources, so solutions find IDs by name or tag. The sitting's banner says
+  the AWS Console is in the 🌐 Browser, and mentions `~/answers/` only when a task uses it. The Cloud roadmap
+  shows it first (its own folder), and the Cloud "Start here" puts it after the AWS practice exam. To keep the first-load
+  budget, capstone and exam-simulator summaries moved to `virtual:extras-summaries` (`src/content/summaries.ts`): first
+  load 300 → 297 kB. Tests: `examsims.test.ts` (solutions in order; a saved sitting of an AWS-only exam keeps the
+  account), `examWording.test.ts` (simulators may be modelled on AWS), e2e `examsim.e2e.ts` (the AWS Console signs in
+  during a sitting, desktop and phone).
+- [x] **186 · Terraform exam simulator** (CONTENT_ROADMAP 3.3): state moves and imports, modules, workspaces,
+  `-replace`, drift, a broken backend. On DevOps, Cloud, Platform. M.
+  **Done:** the Terraform simulator gained workspaces (`terraform workspace show/list/new/select/delete`, `TF_WORKSPACE`,
+  `terraform.workspace`; local states in `terraform.tfstate.d/<ws>/`, S3 under `env:/<ws>/`, `sim/terraform/workspace.ts`),
+  `moved` and `import` blocks (applied to a copy of the prior state before planning, "has moved to" / "will be imported"
+  in the plan, "N imported" after an apply, `sim/terraform/refactor.ts`), `-refresh-only`, `-target` (with its
+  dependencies; outputs kept, Terraform's warnings), `state mv` of whole modules and resources, and `lifecycle`
+  arguments no longer read as references; checks `tfState`/`tfNoChanges` take `workspace`. `terraform-sim`
+  (`src/content/devops/exams/terraform-sim.yaml`, modelled on Terraform Associate, HashiCorp trademark line): 12 tasks,
+  2 h, pass 70 %, each in its own directory under `~/exam/`: tfvars + validation + a splat output, a configuration that
+  fails `fmt -check`/`validate`, a backend with a wrong bucket and a local → S3 migration, a stale S3 lock
+  (`force-unlock`), two buckets moved into a module with `moved` blocks, an import of a hand-made bucket and security
+  group, drift (keep a console tag, recreate a deleted bucket), `-replace`, a `staging` workspace, `for_each` + a `for`
+  output, `prevent_destroy` + `ignore_changes`, data sources. Home DevOps, borrowed by Cloud and Platform, in all three
+  "Start here" guides; the sitting's terminal greeting names the `~/exam/` directories; e2e in `examsim.e2e.ts`;
+  `refactor.test.ts` (simulator) and `examsims.test.ts` (the solutions in order, no task undoing another).
+- [x] **187 · Junior / career-changer roadmap** (CONTENT_ROADMAP 1.4): Base Camp lessons in a gentler order + one
+  orientation lesson (how a team ships software, tickets, on-call etiquette, asking for help), quiz-heavy.
+  **Ask first:** island colour (a design token). S.
+  **Done:** the owner chose no new island and no new token: Base Camp is the Junior path's island. Roadmap `junior`
+  ("Junior / Career changer", 🌱, `island: false`: no island on the sea, not counted by `baseCampIds`, `ISLAND_NAMES`
+  "Base Camp", tone `basecamp`; the map's path chip reads "Junior" and Base Camp's "Open the full trail" opens
+  `/map/junior` while it is active) with four tracks (Week 1: Orientation, Month 1: The server, Month 2: Containers &
+  cloud, Month 3: On call), 22 lessons: its own `first-job` (`src/content/junior/01-first-job.yaml`, theory-only, 5 quizzes
+  with order/multi/text questions: how a change ships, tickets and asking for help, on-call etiquette, working near
+  production and blameless postmortems, the first 90 days) + the 21 Base Camp lessons, theory before the hands-on
+  lessons that use it and the deeper Kubernetes lessons last; the build-a-server capstone and the LFCS practice exam;
+  the disk-full, server-slow and website-down interviews; its "Start here" (`src/content/junior/guide/start.yaml`).
+  `first-job` is also on DevOps (branch `first-job`), SRE, Platform, Cloud, Linux, DevSecOps and Database Reliability
+  (their concepts branches and guides; on DevOps after the shell lessons, which the landing's "first 30 minutes"
+  shows), so it is the first Base Camp lesson. The lesson index groups rows by folder and sends `NN-<id>.yaml` file
+  names as NN (−2 kB on the first load: 298 kB). Issue form, share image `paths-junior.png`, e2e in `map.e2e.ts`.
+
+Recommended order: as numbered. 172–174 finish the gaps a job interview asks about first (debugging pods, the
+interview scenarios, the LFCS simulator); 175–177 lift the thinnest path (ML); 178–180 add a new role on the
+deepest new simulator; 181–187 fill exams and smaller lessons.
+
+### Content plan, steps 188–197 (planned 2026-12-23)
+
+Planned after step 187 (Checkpoint 16) from the open rows of `docs/CONTENT_ROADMAP.md`, in the same order of value ÷
+effort. **Friend-test fixes come first** whenever the results arrive: they take the next step number and push the
+rest down. Sizes and **Ask first** as above.
+
+- [x] **188 · First-load headroom** (S): the first load is 298 of 300 kB, so the next path or group of lessons would
+  break the budget. Move what the first render doesn't need off it: track and roadmap descriptions (only the skill tree,
+  the path pages and Start here show them) into a chunk of their own, and mission titles out of the lesson index if
+  the shell doesn't draw them. Target: at least 8 kB of room, nothing a learner sees changes; `check:bundle`, the e2e
+  suite and `npm run bundle-report` before and after.
+  **Done:** 298 → 291 kB (97 → 96 kB gzip), 9 kB of room; nothing a learner sees changed (`docs/CATALOG.md` is
+  byte-for-byte the same). `roadmaps.ts` writes its 47 tracks and 180 branches with two helpers, `t(id, title)` and
+  `b(id, title, icon, track, lessons?)`, instead of object literals (the repeated keys were ~5 kB of the first load),
+  and the track descriptions moved to `src/game/trackTexts.ts`, which only the skill tree (a page loaded on demand)
+  and the catalog script import (~2 kB); `library.test.ts` checks that every track has exactly one description and
+  that track ids are unique. Mission titles stay in the lesson index: the target was met without touching it.
+- [x] **189 · Git on the Junior path** (S): the three Git lessons (`git-basics`, `git-branching`, `git-remotes`) in
+  the Junior path's Month 1, after the shell, with a guide note on pull requests (the orientation lesson's loop).
+  Checks that Base Camp doesn't change (the Junior path doesn't count) and that the guide still unlocks in order.
+  **Done:** a branch `jr-git` (Git, Month 1) right after The Shell holds `git-basics`, `git-branching` and
+  `git-remotes`, so the Junior path has 25 lessons. The Junior guide takes them after `text-processing`, with a note on
+  `git-basics` and one on `git-remotes` (a pushed branch reviewed as a pull request: the first lesson's loop by hand);
+  Month 1's reading adds Pro Git and its track text names Git. `archipelago.test.ts` checks the Junior path is Base
+  Camp plus the Git lessons and that none of them became a Base Camp lesson; `guide.test.ts` keeps the order.
+- [ ] **190 · "The slow database" capstone** (CONTENT_ROADMAP 1.3, still open): a DBRE project on one machine across
+  stages: find the slow query with `pg_stat_activity` and `EXPLAIN ANALYZE`, an index built `CONCURRENTLY`, a lock queue
+  behind a migration, a standby that fell behind, a postmortem. On DBRE, borrowed by SRE. M.
+- [ ] **191 · Redis** (CONTENT_ROADMAP 2.5): a small server in `sim/redis/` like `pg/` (`redis-server` with
+  `redis.conf` at start, `redis-cli`: strings, TTLs, lists, hashes, `INFO`, `CONFIG`, RDB/AOF persistence, `maxmemory`
+  and eviction policies, a replica); lesson `redis` (cache with TTLs, a full cache evicting the wrong keys, persistence
+  after a restart, quiz, the-cache-that-ate-the-RAM boss). On DevOps and DBRE. M.
+- [ ] **192 · NFS, RAID and LUKS** (CONTENT_ROADMAP 2.6): extend `sim/storage/` (`mdadm` RAID 1/5 with a failed disk
+  and a rebuild, `cryptsetup` LUKS with `/etc/crypttab`, an NFS server and client with `/etc/exports` and fstab); lesson
+  on the Linux path (`lx-storage`), one new task in the LFCS simulator. M.
+- [ ] **193 · Kafka UI** (CONTENT_ROADMAP 4.4): a web console on `sim/kafka/` (brokers, topics with partitions and ISR,
+  consumer groups and lag, messages), its console label, a web-UI lesson on DBRE (`dbre-streaming`) and DevOps: a
+  consumer group falling behind, an under-replicated partition after a broker stops, a topic with too few partitions.
+  M.
+- [ ] **194 · GitLab-like pipelines view** (CONTENT_ROADMAP 4.5): pipelines, jobs and their logs, merge requests with
+  their pipeline, retry and manual jobs, on `sim/ci/` GitLab CI, reusing the forge renderer's pieces; a web-UI lesson on
+  the CI/CD branch next to `pipeline-design-gitlab`. M.
+- [ ] **195 · AWS, part 3** (parked "Cloud part 3"): Route 53 hosted zones and records, ACM certificates on an HTTPS
+  ALB listener, KMS keys for S3 and RDS encryption, VPC endpoints for S3; the CLI, Terraform resources and checks; a
+  Cloud lesson (a domain for the shop, HTTPS on the load balancer, encryption at rest, quiz, boss). M–L: split into
+  simulator + lesson if it grows.
+- [ ] **196 · Maintenance pass** (CONTENT_ROADMAP §6): Node.js 20 → 22 in the CI lessons and the offline image
+  catalog (expected outputs regenerated), quoting in the Learn examples ShellCheck flags, `npm run accuracy` after. S.
+- [ ] **197 · Placeholder theory of lessons 50–53** (CONTENT_ROADMAP 2.7). **Ask first:** it rewrites lesson content,
+  from the owner's notes; the owner shares them (or says which vault chapters) before the step starts. S.
+
+Recommended order: as numbered. 188 first, because every later step adds to the first load; 189–190 finish the two
+newest paths; 191–195 are new simulators by job relevance; 196–197 whenever convenient (197 waits for the notes).
+
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in
 `netlify.toml`, `package.json` 1.0.0, LAUNCH-READINESS "Launch day, in order"), then the owner publishes `v1.0.0`,
 runs the BCP drill with its zip (line 5) and the campaign.

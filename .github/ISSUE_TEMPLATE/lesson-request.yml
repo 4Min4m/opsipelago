@@ -21,7 +21,9 @@ body:
         - Cloud Engineer
         - Linux System Administrator
         - DevSecOps Engineer
+        - Database Reliability Engineer
         - ML Engineer
+        - Junior / Career changer
         - Another role
   - type: textarea
     id: why

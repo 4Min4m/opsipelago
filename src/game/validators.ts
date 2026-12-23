@@ -5,6 +5,9 @@ import type { SimState } from '../sim/state';
 import { diskUsage, mountFor } from '../sim/disk';
 import { unitName } from '../sim/systemd/unitfile';
 import { sudoDecision } from '../sim/users/sudoers';
+import { createShell } from '../sim/core';
+import { asUser } from '../sim/commands/linux/sudo';
+import { decodeSnapshot, encodeSnapshot } from '../sim/snapshot';
 import { findMachine, reach } from '../sim/machines';
 import { askDnsServer, dnsLookup } from '../sim/netsim/resolve';
 import type { RecordType } from '../sim/netsim/types';
@@ -113,6 +116,8 @@ export function describe(check: Check): string {
       return check.none ? `\`dig @${check.server} ${check.name}\` should find no ${check.recordType ?? 'A'} record` : `\`dig @${check.server} ${check.name} ${check.recordType ?? 'A'}\` should answer${check.value ? ` \`${check.value}\`` : ''}`;
     case 'sudoCan':
       return `\`${check.user}\` should ${check.allowed === false ? 'not ' : ''}be allowed to run \`sudo ${check.runAs ? `-u ${check.runAs} ` : ''}${check.command}\``;
+    case 'commandResult':
+      return `\`${check.command}\` should ${check.exitCode !== undefined ? `exit with ${check.exitCode}` : 'work'}${check.stdout !== undefined ? ` and print what the task asks for` : ''}`;
     case 'serviceActive':
       return `\`${unitName(check.unit)}\` should be ${check.state ?? 'active'}`;
     case 'serviceEnabled':
@@ -221,6 +226,20 @@ function evaluate(check: Check, ctx: ValidationContext): boolean {
     case 'sudoCan': {
       if (!state.users.some((u) => u.name === check.user)) return false;
       return sudoDecision(state, check.user, check.runAs ?? 'root', check.command.split(/\s+/)).allowed === (check.allowed ?? true);
+    }
+    case 'commandResult': {
+      const user = check.user ?? state.user;
+      if (!state.users.some((u) => u.name === user)) return false;
+      // A copy: the command runs for real (scripts, sudo, services) but nothing it changes is kept.
+      const copy = decodeSnapshot<SimState>(encodeSnapshot(state));
+      const as = user === copy.user ? copy : asUser(copy, user);
+      as.cwd = copy.users.find((u) => u.name === user)!.home;
+      const r = createShell(copy).spawn(as).run(check.command);
+      const out = (stream: 'stdout' | 'stderr') => r.output.filter((c) => c.stream === stream && !c.note).map((c) => c.text).join('');
+      if (check.exitCode !== undefined && r.exitCode !== check.exitCode) return false;
+      if (check.stdout !== undefined && !new RegExp(check.stdout).test(out('stdout'))) return false;
+      if (check.stderr !== undefined && !new RegExp(check.stderr).test(out('stderr'))) return false;
+      return true;
     }
     case 'serviceActive': {
       const rt = state.systemd?.units[unitName(check.unit)];

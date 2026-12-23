@@ -30,6 +30,8 @@ paths:
       disks — then one server for a project and a practice exam, then the network services: web servers
       and HTTPS, routing, firewalls and DNS. Ansible closes the path.
     steps:
+      - lesson: first-job
+        note: "How a team ships software, tickets, asking for help and on-call etiquette: a few quizzes before the tools."
       - lesson: linux-basics
       - lesson: files-permissions
       - lesson: processes
@@ -52,9 +54,13 @@ paths:
         note: The command-line half of the role, timed and without hints.
       - lesson: web-servers
       - lesson: https-nginx
+      - lesson: letsencrypt
+        note: Certificates from Let's Encrypt with certbot, and renewals that reach nginx.
       - lesson: linux-networking
       - lesson: firewalls
       - lesson: dns-servers
+      - examSim: lfcs-sim
+        note: Two hours, 18 tasks on a workstation and four servers, no hints. The dress rehearsal for the LFCS.
       - lesson: ansible
         note: The same server again, described as code so the next one takes minutes.
 reading:

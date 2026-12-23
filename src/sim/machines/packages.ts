@@ -1,6 +1,8 @@
 /** The packages `apt install` knows (Ubuntu 24.04 names and versions) and what installing them does. */
 import type { BinarySpec } from '../systemd/types';
 import { GRAFANA_FILES, GRAFANA_POSTINST, GRAFANA_UNIT } from '../grafana/package';
+import { PGADMIN_FILES, SETUP_WEB } from '../pgadmin/package';
+import { CERTBOT_CRON, CERTBOT_SERVICE, CERTBOT_TIMER } from '../certbot/package';
 import { FALCO_LOCAL, FALCO_RULES, FALCO_VERSION, FALCO_YAML } from '../falco/defaults';
 
 export interface PackageSpec {
@@ -47,6 +49,17 @@ WantedBy=multi-user.target
 `;
 
 export const PACKAGES: Record<string, PackageSpec> = {
+  certbot: {
+    version: '2.9.0-1',
+    size: 62,
+    deps: ['python3-certbot'],
+    summary: "automatically configure HTTPS using Let's Encrypt",
+    files: { '/etc/cron.d/certbot': CERTBOT_CRON, '/etc/letsencrypt/.keep': '' },
+    units: { 'certbot.service': CERTBOT_SERVICE, 'certbot.timer': CERTBOT_TIMER },
+    start: ['certbot.timer'],
+  },
+  'python3-certbot': { version: '2.9.0-1', size: 1_484, summary: "main library for certbot" },
+  'python3-certbot-nginx': { version: '2.9.0-1', size: 262, deps: ['certbot'], summary: 'Nginx plugin for Certbot' },
   nginx: {
     version: '1.24.0-2ubuntu7.1',
     size: 552,
@@ -84,7 +97,7 @@ export const PACKAGES: Record<string, PackageSpec> = {
     size: 90,
     summary: 'Apache HTTP Server',
     files: { '/var/www/html/index.html': '<!DOCTYPE html>\n<html><head><title>Apache2 Ubuntu Default Page: It works</title></head><body><h1>It works!</h1></body></html>\n', '/etc/apache2/apache2.conf': 'ServerRoot "/etc/apache2"\nListen 80\n' },
-    binaries: { '/usr/sbin/apache2': { name: 'apache2', listen: 80, staticRoot: '/var/www/html', server: 'Apache/2.4.58 (Ubuntu)' } },
+    binaries: { '/usr/sbin/apache2': { name: 'apache2', listen: 80, app: 'apache2', staticRoot: '/var/www/html', server: 'Apache/2.4.58 (Ubuntu)' } },
     units: { 'apache2.service': unit('The Apache HTTP Server', '/usr/sbin/apache2 -DFOREGROUND') },
     start: ['apache2.service'],
   },
@@ -101,7 +114,7 @@ export const PACKAGES: Record<string, PackageSpec> = {
     version: '16+257build1.1',
     size: 4,
     summary: 'object-relational SQL database (supported version)',
-    binaries: { '/usr/lib/postgresql/16/bin/postgres': { name: 'postgres', app: 'postgres', listen: 5432, startLog: ['database system is ready to accept connections'] } },
+    binaries: { '/usr/lib/postgresql/16/bin/postgres': { name: 'postgres', app: 'postgres', listen: 5432, startLog: ['database system is ready to accept connections'] }, '/usr/lib/postgresql/16/bin/pg_ctl': { name: 'pg_ctl' } },
     units: { 'postgresql.service': unit('PostgreSQL RDBMS', '/usr/lib/postgresql/16/bin/postgres -D /var/lib/postgresql/16/main -c config_file=/etc/postgresql/16/main/postgresql.conf', 'User=postgres\nExecReload=/bin/kill -HUP $MAINPID\n') },
     start: ['postgresql.service'],
     users: [{ name: 'postgres', system: true, home: '/var/lib/postgresql', shell: '/bin/bash', comment: 'PostgreSQL administrator,,,', createHome: true }],
@@ -136,6 +149,15 @@ export const PACKAGES: Record<string, PackageSpec> = {
     units: { 'grafana-server.service': GRAFANA_UNIT },
     users: [{ name: 'grafana', system: true, home: '/usr/share/grafana', shell: '/bin/false', comment: '' }],
     postinst: GRAFANA_POSTINST,
+  },
+  'pgadmin4-web': {
+    version: '8.14',
+    size: 182_400,
+    deps: ['apache2'],
+    summary: 'pgAdmin 4 in web (server) mode, from the pgAdmin APT repository: a web UI for PostgreSQL',
+    files: PGADMIN_FILES,
+    binaries: { [SETUP_WEB]: { name: 'setup-web.sh' } },
+    postinst: ['You can now configure pgAdmin 4 in web mode by running /usr/pgadmin4/bin/setup-web.sh'],
   },
   'postgresql-client': { version: '16+257build1.1', size: 70, summary: 'front-end programs for PostgreSQL (supported version)' },
   htop: { version: '3.3.0-4build1', size: 171, summary: 'interactive processes viewer' },

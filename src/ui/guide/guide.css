@@ -24,6 +24,7 @@
   padding: var(--dq-space-4) var(--dq-space-5); color: var(--dq-text-2); line-height: 1.55;
 }
 .sh-how summary { cursor: pointer; font-weight: 700; color: var(--dq-text); min-height: 28px; }
+@media (max-width: 1023px) { .sh-how summary { min-height: var(--dq-touch-min); line-height: var(--dq-touch-min); } }
 .sh-how[open] summary { margin-bottom: var(--dq-space-3); }
 .sh-how ol { padding-left: 1.4em; margin: 0 0 var(--dq-space-3); display: grid; gap: var(--dq-space-2); max-width: 80ch; }
 .sh-how strong { color: var(--dq-text); }

@@ -93,6 +93,25 @@ export interface ModuleCfg {
   required: Record<string, { source: string; version?: string }>;
   requiredVersion?: string;
   backend?: { type: string; block: Block; file: string };
+  /** `moved` blocks (step 186): resource addresses this module's state is renamed from and to. */
+  moved: { from: string; to: string; block: Block; file: string }[];
+  /** `import` blocks (step 186): an existing object adopted at `to` on the next apply. */
+  imports: { to: string; id: Attr; block: Block; file: string }[];
+}
+
+/** The address a traversal expression names: aws_s3_bucket.logs, module.net, aws_instance.web[0], aws_x.y["a"]. */
+export function traversalAddr(e: Expr | undefined): string | null {
+  if (!e) return null;
+  if (e.t === 'var') return e.name;
+  if (e.t === 'get') {
+    const o = traversalAddr(e.obj);
+    return o === null ? null : `${o}.${e.key}`;
+  }
+  if (e.t === 'index' && e.idx.t === 'lit') {
+    const o = traversalAddr(e.obj);
+    return o === null ? null : `${o}[${typeof e.idx.v === 'number' ? e.idx.v : JSON.stringify(e.idx.v)}]`;
+  }
+  return null;
 }
 
 const attr = (b: Body, name: string) => b.attrs.find((a) => a.name === name);
@@ -120,7 +139,7 @@ export function loadModule(vfs: Vfs, dir: string): ModuleCfg {
   } catch {
     throw new TfError([{ summary: 'Unreadable module directory', detail: `Unable to evaluate directory symlink: lstat ${dir}: no such file or directory` }]);
   }
-  const m: ModuleCfg = { dir, files: {}, variables: {}, locals: {}, outputs: {}, resources: [], modules: {}, providers: {}, required: {} };
+  const m: ModuleCfg = { dir, files: {}, variables: {}, locals: {}, outputs: {}, resources: [], modules: {}, providers: {}, required: {}, moved: [], imports: [] };
   const diags: Diag[] = [];
   for (const f of names) {
     const text = vfs.readFile(`${dir}/${f}`);
@@ -232,8 +251,23 @@ export function loadModule(vfs: Vfs, dir: string): ModuleCfg {
           m.modules[b.labels[0]] = { name: b.labels[0], source: src, block: b, file: f, args: b.body.attrs.filter((a) => !['source', 'version', 'count', 'for_each', 'depends_on', 'providers'].includes(a.name)) };
           break;
         }
-        case 'moved':
-        case 'import':
+        case 'moved': {
+          const from = traversalAddr(attr(b.body, 'from')?.expr);
+          const to = traversalAddr(attr(b.body, 'to')?.expr);
+          for (const [k, v] of [['from', from], ['to', to]] as const) {
+            if (v === null) diags.push({ ...where, summary: attr(b.body, k) ? 'Invalid address' : 'Missing required argument', detail: attr(b.body, k) ? `A single static variable reference is required: only attribute access and indexing with constant keys. No calculations, function calls, template expressions, etc are allowed here.` : `The argument "${k}" is required, but no definition was found.` });
+          }
+          if (from !== null && to !== null) m.moved.push({ from, to, block: b, file: f });
+          break;
+        }
+        case 'import': {
+          const to = traversalAddr(attr(b.body, 'to')?.expr);
+          const id = attr(b.body, 'id');
+          if (to === null) diags.push({ ...where, summary: 'Missing required argument', detail: 'The argument "to" is required, but no definition was found.' });
+          if (!id) diags.push({ ...where, summary: 'Missing required argument', detail: 'The argument "id" is required, but no definition was found.' });
+          if (to !== null && id) m.imports.push({ to, id, block: b, file: f });
+          break;
+        }
         case 'check':
           break;
         default:

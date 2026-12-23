@@ -3,7 +3,8 @@ import { Button, WaypointItem, WaypointTrail } from '../components';
 import { routePath } from '../router';
 
 export const lessonHref = (w: Waypoint) => routePath({ view: 'lesson', lessonId: w.lessonId, mission: w.next });
-export const shortName = (id: keyof typeof ISLAND_NAMES) => ISLAND_NAMES[id].replace(/ Isle$/, '');
+/** A path's or island's short name; the Junior path (step 187) is named, though Base Camp is its island. */
+export const shortName = (id: keyof typeof ISLAND_NAMES) => (id === 'junior' ? 'Junior' : ISLAND_NAMES[id].replace(/ Isle$/, ''));
 export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 const toItem = (w: Waypoint): WaypointItem => ({ id: w.lessonId, title: w.title, state: w.state, opensAfter: w.opensAfter?.title });

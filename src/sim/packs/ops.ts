@@ -8,10 +8,13 @@ import './kube';
 import { promChart } from '../obs/view';
 import { registerView } from '../views';
 import { wirePrometheusWeb } from '../obs/web';
+import { wireAlertmanagerWeb } from '../obs/alertmanager/web';
 import { grafanaCommands, wireGrafana } from '../grafana';
+import { certbot } from '../certbot';
 
 wireCrossplane();
-registerPack('ops', [...obsCommands, ...securityCommands, crossplaneCli, ...grafanaCommands]);
+registerPack('ops', [...obsCommands, ...securityCommands, crossplaneCli, ...grafanaCommands, certbot]);
 registerView('ops', promChart);
 wirePrometheusWeb();
+wireAlertmanagerWeb();
 wireGrafana();

@@ -2,7 +2,7 @@ id: cka-sim
 title: Kubernetes administrator — exam simulator
 modelledOn: CKA
 summary: >-
-  A full two-hour sitting on one machine with three kubeadm clusters: 18 weighted tasks across
+  A full two-hour sitting on one machine with three kubeadm clusters: 19 weighted tasks across
   cluster architecture (an upgrade included), workloads, networking, storage and troubleshooting, scored at the end with the
   reference solution of every task.
 minutes: 120
@@ -147,6 +147,15 @@ initialState:
           template:
             metadata: {labels: {app: dashboard}}
             spec: {containers: [{name: nginx, image: "nginx:1.27"}]}
+        ---
+        apiVersion: v1
+        kind: Namespace
+        metadata: {name: payments}
+        ---
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: ledger, namespace: payments, labels: {app: ledger}}
+        spec: {containers: [{name: ledger, image: "registry.internal/ledger:3.2"}]}
     - context: cluster2
       workers: 2
       manifests: |
@@ -195,6 +204,15 @@ initialState:
         metadata: {name: web, namespace: shop}
         spec: {selector: {app: web}, ports: [{port: 80, targetPort: 80}]}
   kubeImages:
+    registry.internal/ledger:3.2:
+      listen: [8080]
+      noShell: true
+      process: /app/ledger --config /etc/ledger/ledger.conf
+      files:
+        /etc/ledger/ledger.conf: |
+          region = "eu-central"
+          settlement_bucket = "ledger-settlements-eu"
+      memMi: 20
     registry.internal/queue-worker:2.1:
       requireEnv: [QUEUE_PASSWORD]
       requireEnvMessage: "FATAL: QUEUE_PASSWORD is not set; cannot connect to queue.internal:5672"
@@ -299,7 +317,7 @@ tasks:
   - id: cka-sim-etcd-backup
     title: Back up etcd
     context: cluster1
-    weight: 7
+    weight: 5
     domain: Cluster Architecture
     prompt: |
       Use context `cluster1`.
@@ -712,6 +730,32 @@ tasks:
       `kubectl top pod --sort-by=memory` (or `cpu`) uses the metrics-server. `--no-headers`, `head` and
       `awk` turn the table into just the name.
 
+  - id: cka-sim-debug
+    title: A pod without a shell
+    context: cluster1
+    weight: 4
+    domain: Troubleshooting
+    prompt: |
+      Use context `cluster1`.
+
+      Pod `ledger` in namespace `payments` runs a distroless image. Without restarting or replacing the
+      pod, find the `settlement_bucket` set in its `/etc/ledger/ledger.conf` and write the value (just
+      the bucket name) to `~/answers/ledger-bucket`. Use an ephemeral container that targets `ledger`.
+    validator:
+      checks:
+        - {type: kubeResource, kind: Pod, namespace: payments, name: ledger, path: spec.ephemeralContainers.0.targetContainerName, equals: ledger}
+        - {type: fileContains, path: /home/student/answers/ledger-bucket, regex: '^ledger-settlements-eu\s*$'}
+    solution:
+      - kubectl config use-context cluster1
+      - kubectl -n payments debug -it ledger --image=busybox:1.37 --target=ledger
+      - cat /proc/1/root/etc/ledger/ledger.conf
+      - exit
+      - echo ledger-settlements-eu > ~/answers/ledger-bucket
+    explain: |
+      `kubectl exec` needs a shell or `cat` in the image. An ephemeral container brings its own tools;
+      `--target` shares the `ledger` container's process namespace, so its root filesystem is at
+      `/proc/1/root/`. The pod is not restarted.
+
   - id: cka-sim-join
     title: A join command
     context: cluster3
@@ -736,7 +780,7 @@ tasks:
   - id: cka-sim-upgrade
     title: Upgrade a cluster
     context: cluster3
-    weight: 8
+    weight: 6
     domain: Cluster Architecture
     prompt: |
       Use context `cluster3`.

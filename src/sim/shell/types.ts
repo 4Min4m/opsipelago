@@ -70,6 +70,8 @@ export interface CommandDef {
   /** One-line description shown by `help`. */
   summary: string;
   run(ctx: CommandContext): number;
+  /** Only reachable by this full path (a program outside $PATH, like /usr/lib/postgresql/16/bin/pg_ctl). */
+  path?: string;
 }
 
 export interface RunResult {

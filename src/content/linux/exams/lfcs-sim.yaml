@@ -1,0 +1,811 @@
+id: lfcs-sim
+title: Linux system administrator — exam simulator
+modelledOn: LFCS
+summary: >-
+  A two-hour sitting on a workstation and four servers: 18 weighted tasks on finding files, archives,
+  a script, text processing, users and groups, sudo, offboarding, systemd services and timers, cron,
+  kernel parameters, nginx, iptables, BIND, sshd, partitions, LVM and swap, scored at the end with every
+  reference solution.
+minutes: 120
+passPercent: 67
+xp: 450
+intro: |
+  This is an exam-style practice sitting modelled on the
+  **Linux Foundation Certified System Administrator** exam. No hints, no checks while the clock runs,
+  and the tasks are new (not lesson missions).
+
+  **Your environment**
+
+  - One terminal on an Ubuntu 24.04 workstation (you are `student`, with `sudo`), and four servers on
+    the same network: `web1`, `app1`, `ns1` and `mon1`.
+  - **Every task says where it runs.** A task on a server starts with `ssh <server>` (you are
+    `student` there too, with `sudo` and no password); `exit` brings you back. Everything else happens
+    on the workstation.
+  - The workstation has two empty disks, `/dev/sdb` and `/dev/sdc` (`lsblk`).
+  - Write answers to `~/answers/` when a task asks for it (create the directory).
+  - `man` is not available; `--help` works for most commands.
+
+  **Scoring**
+
+  Each task shows its weight; every requirement you meet earns its share. You pass at **67%**. Your
+  sitting is saved in this browser. Storage and boot tasks are checked as the next boot would see
+  them, so test `/etc/fstab` with `sudo findmnt --verify` and `sudo mount -a`.
+initialState:
+  storage:
+    disks: { sdb: 4G, sdc: 3G }
+  files:
+    /etc/cron.d/.placeholder: "# DO NOT EDIT OR REMOVE\n# This file is a simple placeholder to keep dpkg from removing this directory\n"
+    /var/log/app/access.log: |
+      10.1.0.4 - - [03/Nov/2026:07:58:02 +0000] "GET / HTTP/1.1" 200 5120 "-" "Mozilla/5.0"
+      10.1.0.7 - - [03/Nov/2026:07:58:05 +0000] "POST /api/cart HTTP/1.1" 502 157 "-" "Mozilla/5.0"
+      10.1.0.4 - - [03/Nov/2026:07:58:09 +0000] "GET /static/app.js HTTP/1.1" 200 88310 "-" "Mozilla/5.0"
+      10.1.0.3 - - [03/Nov/2026:07:58:11 +0000] "GET /api/stock HTTP/1.1" 503 98 "-" "curl/8.5.0"
+      10.1.0.7 - - [03/Nov/2026:07:58:14 +0000] "POST /api/cart HTTP/1.1" 502 157 "-" "Mozilla/5.0"
+      10.1.0.4 - - [03/Nov/2026:07:58:20 +0000] "GET /static/app.css HTTP/1.1" 200 12044 "-" "Mozilla/5.0"
+      10.1.0.9 - - [03/Nov/2026:07:58:22 +0000] "GET /api/orders HTTP/1.1" 500 211 "-" "python-requests/2.31"
+      10.1.0.4 - - [03/Nov/2026:07:58:30 +0000] "GET /api/stock HTTP/1.1" 200 340 "-" "Mozilla/5.0"
+      10.1.0.7 - - [03/Nov/2026:07:58:31 +0000] "POST /api/cart HTTP/1.1" 504 0 "-" "Mozilla/5.0"
+      10.1.0.12 - - [03/Nov/2026:07:58:33 +0000] "GET / HTTP/1.1" 200 5120 "-" "Mozilla/5.0"
+      10.1.0.3 - - [03/Nov/2026:07:58:40 +0000] "GET /api/stock HTTP/1.1" 503 98 "-" "curl/8.5.0"
+      10.1.0.4 - - [03/Nov/2026:07:58:41 +0000] "GET /favicon.ico HTTP/1.1" 404 0 "-" "Mozilla/5.0"
+      10.1.0.7 - - [03/Nov/2026:07:58:47 +0000] "GET /api/cart HTTP/1.1" 500 211 "-" "Mozilla/5.0"
+      10.1.0.4 - - [03/Nov/2026:07:58:50 +0000] "GET /api/orders HTTP/1.1" 500 211 "-" "Mozilla/5.0"
+      10.1.0.9 - - [03/Nov/2026:07:58:52 +0000] "GET /api/orders HTTP/1.1" 502 157 "-" "python-requests/2.31"
+      10.1.0.4 - - [03/Nov/2026:07:58:55 +0000] "GET / HTTP/1.1" 200 5120 "-" "Mozilla/5.0"
+      10.1.0.3 - - [03/Nov/2026:07:59:01 +0000] "GET /api/stock HTTP/1.1" 503 98 "-" "curl/8.5.0"
+      10.1.0.7 - - [03/Nov/2026:07:59:03 +0000] "POST /api/cart HTTP/1.1" 502 157 "-" "Mozilla/5.0"
+      10.1.0.12 - - [03/Nov/2026:07:59:04 +0000] "GET /static/app.js HTTP/1.1" 200 88310 "-" "Mozilla/5.0"
+      10.1.0.4 - - [03/Nov/2026:07:59:10 +0000] "GET /api/stock HTTP/1.1" 200 340 "-" "Mozilla/5.0"
+      10.1.0.4 - - [03/Nov/2026:07:59:12 +0000] "GET / HTTP/1.1" 200 5120 "-" "Mozilla/5.0"
+    /etc/app/app.conf: |
+      listen = 0.0.0.0:8080
+      workers = 4
+    /etc/app/logging.conf: |
+      level = info
+    /etc/app/certs/README: |
+      Certificates are managed by the platform team.
+    /usr/local/bin/report.sh:
+      content: |
+        #!/bin/bash
+        # Daily disk report for the operations channel.
+        mkdir -p /var/reports
+        df -h / > "/var/reports/disk-$(date +%F).txt"
+        echo "disk report written"
+      mode: "755"
+    /usr/local/bin/cleanup.sh:
+      content: |
+        #!/bin/bash
+        find /tmp -maxdepth 1 -name 'build-*' -delete
+        echo "cleanup done"
+      mode: "755"
+    /opt/inventory/bin/inventory-server:
+      content: "\x7fELF (compiled program)\n"
+      mode: "755"
+    /etc/inventory/inventory.env:
+      content: |
+        INVENTORY_DB=postgres://inventory@10.0.3.30:5432/inventory
+        LOG_LEVEL=info
+      mode: "640"
+    /etc/systemd/system/inventory.service: |
+      [Unit]
+      Description=Inventory API
+      After=network.target
+
+      [Service]
+      ExecStart=/opt/inventory/inventory-server --listen :8080
+      Restart=on-failure
+
+      [Install]
+      WantedBy=multi-user.target
+  binaries:
+    /opt/inventory/bin/inventory-server:
+      name: inventory-server
+      listen: 8080
+      requireEnv: [INVENTORY_DB]
+      startLog: ["connected to 10.0.3.30:5432/inventory", "inventory API listening on :{port}"]
+      http:
+        /health: { body: "ok\n" }
+  machines:
+    - hostname: web1
+      ip: 10.0.3.10
+      user: student
+      packages: [nginx, prometheus-node-exporter]
+      files:
+        /var/www/shop/index.html: "<h1>Shop front</h1>\n"
+        /etc/ssh/sshd_config: |
+          Include /etc/ssh/sshd_config.d/*.conf
+          PermitRootLogin yes
+          PasswordAuthentication yes
+          KbdInteractiveAuthentication no
+          UsePAM yes
+          X11Forwarding yes
+          PrintMotd no
+          AcceptEnv LANG LC_*
+          Subsystem sftp /usr/lib/openssh/sftp-server
+    - hostname: app1
+      ip: 10.0.3.11
+      user: student
+      packages: [nginx]
+      files:
+        /etc/nginx/sites-enabled/default: |
+          server {
+              listen 8080 default_server;
+              root /var/www/html;
+          }
+        /var/www/html/api/stock: "{\"sku\": \"A-100\", \"stock\": 42}\n"
+    - hostname: ns1
+      ip: 10.0.3.53
+      user: student
+      packages: [bind9]
+      files:
+        /etc/bind/named.conf.local: |
+          zone "lab.internal" {
+              type master;
+              file "/etc/bind/db.lab.internal";
+          };
+        /etc/bind/db.lab.internal: |
+          $TTL 3600
+          @     IN SOA ns1.lab.internal. admin.lab.internal. (
+                      2026110301 3600 900 604800 300 )
+                IN NS  ns1
+          ns1   IN A   10.0.3.53
+          web1  IN A   10.0.3.10
+          mon1  IN A   10.0.3.40
+    - hostname: mon1
+      ip: 10.0.3.40
+      user: student
+tasks:
+  - id: find-perms
+    title: Permissions nobody meant to give
+    weight: 5
+    domain: Essential Commands
+    setup:
+      - sudo mkdir -p /srv/shared/reports /srv/shared/tmp /opt/tools/bin
+      - sudo touch /srv/shared/reports/q2.csv /srv/shared/reports/q3.csv /srv/shared/tmp/notes.txt
+      - sudo chmod 644 /srv/shared/reports/q2.csv
+      - sudo chmod 666 /srv/shared/reports/q3.csv
+      - sudo chmod 646 /srv/shared/tmp/notes.txt
+      - sudo chmod 1777 /srv/shared/tmp
+      - sudo touch /opt/tools/bin/netcheck /opt/tools/bin/backupctl /opt/tools/bin/report
+      - sudo chmod 4755 /opt/tools/bin/netcheck
+      - sudo chmod 4750 /opt/tools/bin/backupctl
+      - sudo chmod 755 /opt/tools/bin/report
+    prompt: |
+      1. Some **regular files** under `/srv/shared` can be written by any user. Take away the write
+         permission for others from exactly those files, and change nothing else (directories keep
+         their modes).
+      2. Write the absolute paths of every file under `/opt/tools` that has the **set-user-ID** bit to
+         `~/answers/suid.txt`, one per line.
+    validator:
+      checks:
+        - { type: fileMode, path: /srv/shared/reports/q3.csv, mode: '664' }
+        - { type: fileMode, path: /srv/shared/tmp/notes.txt, mode: '644' }
+        - { type: fileMode, path: /srv/shared/reports/q2.csv, mode: '644', message: "`q2.csv` was already safe: its mode should still be 644." }
+        - { type: fileMode, path: /srv/shared/tmp, mode: '1777', message: "`/srv/shared/tmp` is a directory: it should keep mode 1777." }
+        - { type: fileContains, path: /home/student/answers/suid.txt, regex: "(^|\\n)/opt/tools/bin/netcheck(\\n|$)" }
+        - { type: fileContains, path: /home/student/answers/suid.txt, regex: "(^|\\n)/opt/tools/bin/backupctl(\\n|$)" }
+        - type: not
+          check: { type: fileContains, path: /home/student/answers/suid.txt, text: report }
+          message: "`~/answers/suid.txt` should list only the set-user-ID files."
+    solution:
+      - find /srv/shared -type f -perm -o+w
+      - find /srv/shared -type f -perm -o+w | xargs sudo chmod o-w
+      - mkdir -p ~/answers
+      - find /opt/tools -type f -perm -u+s > ~/answers/suid.txt
+      - cat ~/answers/suid.txt
+    explain: |
+      `-perm -o+w` matches files that have *at least* that bit (`-perm -002` in octal); `-type f`
+      leaves the sticky world-writable `/tmp`-style directory alone. `find ... | xargs chmod` (or
+      `find ... -exec chmod o-w {} +` on a real system) changes exactly the files found. Set-user-ID
+      is `-perm -4000` or `-perm -u+s`.
+
+  - id: archive
+    title: Archive a configuration directory
+    weight: 5
+    domain: Essential Commands
+    prompt: |
+      1. Create a gzip-compressed tar archive `/backup/etc-app.tar.gz` of the directory `/etc/app`.
+         Inside the archive, paths must start with `etc/app/` (no leading `/`).
+      2. Extract **only** `etc/app/app.conf` from that archive into `/tmp/restore` (so the file ends up
+         at `/tmp/restore/etc/app/app.conf`), without extracting the other files.
+    validator:
+      checks:
+        - type: commandResult
+          command: tar tzf /backup/etc-app.tar.gz
+          exitCode: 0
+          stdout: "(^|\\n)etc/app/app\\.conf\\n"
+          message: "`/backup/etc-app.tar.gz` should be a gzip tar archive holding `etc/app/app.conf`."
+        - type: commandResult
+          command: tar tzf /backup/etc-app.tar.gz
+          stdout: "(^|\\n)etc/app/certs/README\\n"
+          message: The archive should hold the whole directory, subdirectories included.
+        - { type: fileContains, path: /tmp/restore/etc/app/app.conf, text: "workers = 4" }
+        - { type: fileMissing, path: /tmp/restore/etc/app/logging.conf, message: Extract only `etc/app/app.conf`. }
+    solution:
+      - sudo mkdir -p /backup
+      - sudo tar czf /backup/etc-app.tar.gz -C / etc/app
+      - tar tzf /backup/etc-app.tar.gz
+      - mkdir -p /tmp/restore
+      - tar xzf /backup/etc-app.tar.gz -C /tmp/restore etc/app/app.conf
+      - ls -R /tmp/restore
+    explain: |
+      `-C /` changes directory before archiving, so the names are relative (`etc/app/...`). Naming a
+      member after the archive extracts only that member; `-C` again picks where it lands.
+
+  - id: script
+    title: A backup script with an exit code
+    weight: 6
+    domain: Essential Commands
+    setup:
+      - sudo useradd -m -s /bin/bash dev1
+      - echo 'notes' | sudo tee /home/dev1/notes.txt > /dev/null
+    prompt: |
+      Write an executable script `/usr/local/bin/backup-home.sh` (bash) that takes one argument, a user
+      name:
+
+      - with no argument, or more than one, it prints `usage: backup-home.sh USER` on **standard error**
+        and exits with status **1**;
+      - when the user does not exist, it prints `no such user: NAME` on standard error and exits with
+        status **2**;
+      - otherwise it creates `/backup` if needed, writes a gzip tar archive of the user's home directory
+        to `/backup/home-NAME.tar.gz`, prints that path on standard output and exits with status 0.
+
+      It will be run as root (`sudo /usr/local/bin/backup-home.sh dev1`).
+    validator:
+      checks:
+        - { type: fileMode, path: /usr/local/bin/backup-home.sh, mode: '755' }
+        - type: commandResult
+          command: /usr/local/bin/backup-home.sh
+          exitCode: 1
+          stderr: "usage: backup-home.sh USER"
+          message: With no argument the script should print the usage line on stderr and exit 1.
+        - type: commandResult
+          command: sudo /usr/local/bin/backup-home.sh nobody-here
+          exitCode: 2
+          stderr: "no such user: nobody-here"
+          message: For a user that does not exist it should say `no such user` on stderr and exit 2.
+        - type: commandResult
+          command: sudo /usr/local/bin/backup-home.sh dev1
+          exitCode: 0
+          stdout: "^/backup/home-dev1\\.tar\\.gz\\n$"
+          message: "`sudo backup-home.sh dev1` should exit 0 and print `/backup/home-dev1.tar.gz`."
+        - type: commandResult
+          command: sudo /usr/local/bin/backup-home.sh dev1 > /dev/null && tar tzf /backup/home-dev1.tar.gz
+          stdout: "notes\\.txt"
+          message: The archive should hold the user's home directory.
+    solution:
+      - |
+        sudo tee /usr/local/bin/backup-home.sh > /dev/null <<'EOF'
+        #!/bin/bash
+        if [ $# -ne 1 ]; then
+          echo "usage: backup-home.sh USER" >&2
+          exit 1
+        fi
+        if ! id "$1" > /dev/null 2>&1; then
+          echo "no such user: $1" >&2
+          exit 2
+        fi
+        mkdir -p /backup
+        tar czf "/backup/home-$1.tar.gz" -C /home "$1"
+        echo "/backup/home-$1.tar.gz"
+        EOF
+      - sudo chmod 755 /usr/local/bin/backup-home.sh
+      - /usr/local/bin/backup-home.sh || true
+      - sudo /usr/local/bin/backup-home.sh dev1
+    explain: |
+      `$#` is the number of arguments; messages for people go to stderr (`>&2`) so that standard output
+      stays clean for whatever reads it. `id USER` fails for unknown users, which makes a cheap
+      existence test. Distinct exit codes let a caller tell the failures apart.
+
+  - id: text
+    title: Who is getting the errors?
+    weight: 4
+    domain: Essential Commands
+    prompt: |
+      `/var/log/app/access.log` is in the combined log format (the status code is the 9th field).
+
+      Write the IP addresses of the **three clients that received the most 5xx responses**, the one
+      with the most first, one address per line and nothing else, to `~/answers/top-5xx.txt`.
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/answers/top-5xx.txt
+          equals: "10.1.0.7\n10.1.0.3\n10.1.0.9\n"
+          message: "`~/answers/top-5xx.txt` should hold the three addresses with the most 5xx responses, most first (one per line, nothing else)."
+    solution:
+      - mkdir -p ~/answers
+      - awk '$9 ~ /^5/ {print $1}' /var/log/app/access.log | sort | uniq -c | sort -rn | head -3
+      - awk '$9 ~ /^5/ {print $1}' /var/log/app/access.log | sort | uniq -c | sort -rn | head -3 | awk '{print $2}' > ~/answers/top-5xx.txt
+      - cat ~/answers/top-5xx.txt
+    explain: |
+      Filter first, then count: `10.1.0.4` sends the most requests overall but only one of them failed.
+      `sort | uniq -c | sort -rn` is the counting idiom; the last `awk` keeps only the address.
+
+  - id: users
+    title: A team and its shared directory
+    weight: 5
+    domain: Users and Groups
+    prompt: |
+      1. Create the group `developers`.
+      2. Create the users `ana` and `ben`, each with a home directory under `/home`, the login shell
+         `/bin/bash` and `developers` as a supplementary group.
+      3. Create `/srv/devshare`, owned by user `root` and group `developers`, where members of
+         `developers` can read, write and enter, others have no access at all, and new files
+         automatically belong to the group `developers`.
+    validator:
+      checks:
+        - type: commandResult
+          command: id -nG ana
+          stdout: "(^| )developers( |\\n)"
+          message: "`ana` should be a member of `developers`."
+        - type: commandResult
+          command: id -nG ben
+          stdout: "(^| )developers( |\\n)"
+          message: "`ben` should be a member of `developers`."
+        - { type: fileContains, path: /etc/passwd, regex: "(^|\\n)ana:[^\\n]*:/home/ana:/bin/bash\\n" }
+        - { type: fileContains, path: /etc/passwd, regex: "(^|\\n)ben:[^\\n]*:/home/ben:/bin/bash\\n" }
+        - { type: fileExists, path: /home/ana, message: "`ana` should have a home directory (created with `useradd -m`)." }
+        - { type: fileOwner, path: /srv/devshare, owner: root, group: developers }
+        - { type: fileMode, path: /srv/devshare, mode: '2770', message: "`/srv/devshare` should be 2770: rwx for owner and group, nothing for others, and the set-group-ID bit." }
+    solution:
+      - sudo groupadd developers
+      - sudo useradd -m -s /bin/bash -G developers ana
+      - sudo useradd -m -s /bin/bash -G developers ben
+      - sudo mkdir /srv/devshare
+      - sudo chown root:developers /srv/devshare
+      - sudo chmod 2770 /srv/devshare
+      - id ana
+      - ls -ld /srv/devshare
+    explain: |
+      The set-group-ID bit on a directory (the `2` in `2770`, `s` in `drwxrws---`) makes new files
+      inherit the directory's group, so the whole team can work on them.
+
+  - id: sudo
+    title: Just enough sudo
+    weight: 5
+    domain: Users and Groups
+    setup:
+      - sudo groupadd ops
+      - sudo useradd -m -s /bin/bash -G ops oncall
+    prompt: |
+      Members of the existing group `ops` (for example `oncall`) must be able to run exactly these two
+      commands as root **without a password**, and nothing else with `sudo`:
+
+      - `/usr/bin/systemctl restart nginx`
+      - `/usr/bin/journalctl -u nginx`
+
+      Put the rule in `/etc/sudoers.d/ops`, with the mode sudo expects, and make sure the sudoers
+      configuration is valid.
+    validator:
+      checks:
+        - { type: sudoCan, user: oncall, command: systemctl restart nginx }
+        - { type: sudoCan, user: oncall, command: journalctl -u nginx }
+        - { type: sudoCan, user: oncall, command: systemctl stop nginx, allowed: false }
+        - { type: sudoCan, user: oncall, command: bash, allowed: false }
+        - { type: fileMode, path: /etc/sudoers.d/ops, mode: '440' }
+        - type: commandResult
+          command: sudo visudo -c
+          exitCode: 0
+          message: "`sudo visudo -c` should report every sudoers file as parsed OK."
+    solution:
+      - "echo '%ops ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx, /usr/bin/journalctl -u nginx' | sudo tee /etc/sudoers.d/ops > /dev/null"
+      - sudo chmod 440 /etc/sudoers.d/ops
+      - sudo visudo -c
+      - sudo -l -U oncall
+    explain: |
+      `%ops` names a group. Listing full paths with their arguments allows exactly those command lines;
+      `systemctl stop nginx` is a different command line and is refused. Files in `/etc/sudoers.d`
+      should be `0440`, and `visudo -c` catches a syntax error before it locks everyone out of sudo.
+
+  - id: offboard
+    title: Offboard a contractor
+    weight: 5
+    domain: Users and Groups
+    setup:
+      - sudo useradd -m -s /bin/bash -G sudo contractor
+      - echo 'handover notes' | sudo tee /home/contractor/handover.txt > /dev/null
+    prompt: |
+      The contract of `contractor` ended today. Their files must stay for the handover.
+
+      **Lock the account's password, set its login shell to `/usr/sbin/nologin` and remove it from the
+      `sudo` group.** Do not delete the user or the home directory.
+    validator:
+      checks:
+        - type: commandResult
+          command: sudo passwd -S contractor
+          stdout: "^contractor L "
+          message: The account's password should be locked (`passwd -S contractor` shows `L`).
+        - { type: fileContains, path: /etc/passwd, regex: "(^|\\n)contractor:[^\\n]*:/usr/sbin/nologin\\n" }
+        - type: not
+          check: { type: fileContains, path: /etc/group, regex: "(^|\\n)sudo:[^\\n]*\\bcontractor\\b" }
+          message: "`contractor` should no longer be in the `sudo` group."
+        - { type: fileContains, path: /home/contractor/handover.txt, text: handover notes }
+    solution:
+      - sudo usermod -L -s /usr/sbin/nologin contractor
+      - sudo gpasswd -d contractor sudo
+      - sudo passwd -S contractor
+      - id contractor
+    explain: |
+      Locking the password and taking away the shell stops logins; removing the group membership takes
+      away sudo even if a key or session were still around. `userdel -r` later, once the handover is
+      done, removes the account and its files.
+
+  - id: timer
+    title: A timer instead of cron
+    weight: 7
+    domain: Operations Deployment
+    prompt: |
+      `/usr/local/bin/report.sh` writes a disk report. Run it with systemd:
+
+      - a service `report.service` that runs the script once each time it is started (root is fine);
+      - a timer `report.timer` that starts it **Monday to Friday at 06:30** (UTC) and, if the machine
+        was off at that time, runs it as soon as it is back;
+      - the timer starts at boot and is running now.
+    validator:
+      checks:
+        - { type: fileContains, path: /etc/systemd/system/report.service, regex: "(^|\\n)Type=oneshot", message: "`report.service` should be a oneshot service (Type=oneshot)." }
+        - { type: fileContains, path: /etc/systemd/system/report.timer, regex: "(^|\\n)Persistent=(true|yes|1|on)", message: "The timer should catch up on runs it missed (Persistent=true)." }
+        - { type: serviceEnabled, unit: report.timer }
+        - { type: serviceActive, unit: report.timer }
+        - type: commandResult
+          command: systemctl status report.timer
+          stdout: "Trigger: (Mon|Tue|Wed|Thu|Fri) \\S+ 06:30:00 UTC"
+          message: The timer's next run should be a weekday at 06:30 UTC.
+        - type: commandResult
+          command: sudo systemctl start report.service
+          exitCode: 0
+          message: "`report.service` should start (and run the script) without an error."
+    solution:
+      - |
+        sudo tee /etc/systemd/system/report.service > /dev/null <<'EOF'
+        [Unit]
+        Description=Disk report
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/bin/report.sh
+        EOF
+      - |
+        sudo tee /etc/systemd/system/report.timer > /dev/null <<'EOF'
+        [Unit]
+        Description=Disk report on weekday mornings
+
+        [Timer]
+        OnCalendar=Mon..Fri 06:30
+        Persistent=true
+
+        [Install]
+        WantedBy=timers.target
+        EOF
+      - systemd-analyze calendar 'Mon..Fri 06:30'
+      - sudo systemctl daemon-reload
+      - sudo systemctl enable --now report.timer
+      - systemctl list-timers
+    explain: |
+      The service says *what* runs, the timer says *when*; only the timer is enabled (`WantedBy=
+      timers.target`). `systemd-analyze calendar` checks an `OnCalendar=` expression before you rely on
+      it, and `Persistent=true` is what makes a missed run happen after the machine comes back.
+
+  - id: service
+    title: The service that won't start
+    weight: 6
+    domain: Operations Deployment
+    setup:
+      - sudo systemctl start inventory || true
+    prompt: |
+      `inventory.service` fails to start. The program is `/opt/inventory/bin/inventory-server` and reads
+      its settings from the environment; they are in `/etc/inventory/inventory.env`. **Don't change the
+      program or that file.**
+
+      **Make the service run, answer `http://localhost:8080/health`, and start at boot.**
+    validator:
+      checks:
+        - { type: serviceActive, unit: inventory }
+        - { type: serviceEnabled, unit: inventory }
+        - { type: httpResponds, url: "http://localhost:8080/health", contains: ok }
+        - { type: fileContains, path: /etc/inventory/inventory.env, text: "INVENTORY_DB=postgres://inventory@10.0.3.30:5432/inventory", message: "Don't change `/etc/inventory/inventory.env`." }
+    solution:
+      - systemctl status inventory || true
+      - journalctl -u inventory -n 5 --no-pager
+      - sudo sed -i 's|^ExecStart=/opt/inventory/inventory-server|ExecStart=/opt/inventory/bin/inventory-server|' /etc/systemd/system/inventory.service
+      - sudo sed -i '/^\[Service\]/a EnvironmentFile=/etc/inventory/inventory.env' /etc/systemd/system/inventory.service
+      - sudo systemctl daemon-reload
+      - sudo systemctl enable --now inventory
+      - curl -s localhost:8080/health
+    explain: |
+      The journal names both problems in turn: the wrong `ExecStart=` path (status 203/EXEC), then the
+      missing `INVENTORY_DB` once the path is right. `EnvironmentFile=` reads the file at start;
+      `daemon-reload` makes systemd read the changed unit.
+
+  - id: cron
+    title: A weekly clean-up
+    weight: 4
+    domain: Operations Deployment
+    prompt: |
+      Run `/usr/local/bin/cleanup.sh` **as root every Sunday at 02:15**, from a new file
+      `/etc/cron.d/cleanup`. Append everything it prints, standard output and standard error, to
+      `/var/log/cleanup.log`.
+    validator:
+      checks:
+        - type: fileContains
+          path: /etc/cron.d/cleanup
+          regex: "(^|\\n)15\\s+0?2\\s+\\*\\s+\\*\\s+(0|7|[Ss]un)\\s+root\\s+/usr/local/bin/cleanup\\.sh\\s*>>\\s*/var/log/cleanup\\.log\\s+2>&1"
+          message: "`/etc/cron.d/cleanup` should run the script as root at 02:15 on Sundays, appending stdout and stderr to `/var/log/cleanup.log`."
+        - type: commandResult
+          command: sleep 7d; cat /var/log/cleanup.log
+          stdout: cleanup done
+          message: After a week, `/var/log/cleanup.log` should hold the script's output.
+    solution:
+      - echo '15 2 * * 0 root /usr/local/bin/cleanup.sh >> /var/log/cleanup.log 2>&1' | sudo tee /etc/cron.d/cleanup > /dev/null
+      - cat /etc/cron.d/cleanup
+    explain: |
+      Files in `/etc/cron.d` have a user field after the five time fields (a user's own `crontab -e`
+      does not). `>> file 2>&1` appends both streams: the order matters, `2>&1` copies stdout's target
+      as it is at that point.
+
+  - id: kernel
+    title: Kernel parameters that survive a reboot
+    weight: 5
+    domain: Operations Deployment
+    prompt: |
+      This workstation will route traffic for a lab network.
+
+      **Turn on IPv4 forwarding and set `vm.swappiness` to `10`, now and at every boot**, in the file
+      `/etc/sysctl.d/90-lab.conf`.
+    validator:
+      checks:
+        - type: commandResult
+          command: sysctl -n net.ipv4.ip_forward
+          stdout: "^1\\n"
+          message: IPv4 forwarding should be on now.
+        - type: commandResult
+          command: sysctl -n vm.swappiness
+          stdout: "^10\\n"
+          message: "`vm.swappiness` should be 10 now."
+        - { type: fileContains, path: /etc/sysctl.d/90-lab.conf, regex: "(^|\\n)\\s*net\\.ipv4\\.ip_forward\\s*=\\s*1" }
+        - { type: fileContains, path: /etc/sysctl.d/90-lab.conf, regex: "(^|\\n)\\s*vm\\.swappiness\\s*=\\s*10" }
+    solution:
+      - printf 'net.ipv4.ip_forward = 1\nvm.swappiness = 10\n' | sudo tee /etc/sysctl.d/90-lab.conf > /dev/null
+      - sudo sysctl -p /etc/sysctl.d/90-lab.conf
+      - sysctl net.ipv4.ip_forward vm.swappiness
+    explain: |
+      `sysctl -w` changes the running kernel only; files in `/etc/sysctl.d` are read at boot.
+      `sysctl -p FILE` (or `sysctl --system`) applies the file now, so you test exactly what the next
+      boot will do.
+
+  - id: nginx
+    title: A site and an API behind nginx
+    host: web1
+    weight: 6
+    domain: Networking
+    prompt: |
+      `web1` runs nginx with the packaged default site. `app1` serves an API on port 8080.
+
+      **On `web1`, replace the default site with one that answers every request on port 80: files from
+      `/var/www/shop`, except requests under `/api/`, which go to `app1` on port 8080 (path unchanged).**
+      Check the configuration before you reload it. From the workstation, `curl web1` and
+      `curl web1/api/stock` should then work.
+    validator:
+      checks:
+        - { type: httpResponds, url: "http://web1/", contains: Shop front }
+        - { type: httpResponds, url: "http://web1/api/stock", contains: "\"stock\": 42" }
+        - type: onHost
+          host: web1
+          check: { type: fileMissing, path: /etc/nginx/sites-enabled/default }
+          message: The default site should be gone from `/etc/nginx/sites-enabled`.
+    solution:
+      - ssh web1
+      - sudo rm /etc/nginx/sites-enabled/default
+      - |
+        sudo tee /etc/nginx/sites-enabled/shop > /dev/null <<'EOF'
+        server {
+            listen 80 default_server;
+            root /var/www/shop;
+            index index.html;
+            location /api/ {
+                proxy_pass http://app1:8080;
+            }
+        }
+        EOF
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - exit
+      - curl -s web1
+      - curl -s web1/api/stock
+    explain: |
+      `proxy_pass` without a path keeps the request's path (`/api/stock` reaches app1 as `/api/stock`);
+      with a path (`http://app1:8080/`) nginx would replace the matched `/api/` prefix. `nginx -t`
+      before every reload keeps a typo from taking the site down.
+
+  - id: firewall
+    title: The metrics port is open to everyone
+    host: web1
+    weight: 6
+    domain: Networking
+    prompt: |
+      `web1` has no firewall; its node exporter (port 9100) answers anyone.
+
+      **Give `web1` an iptables INPUT chain that drops everything except: loopback, replies to
+      connections web1 started, ssh (22) and http (80) from anywhere, and port 9100 from `mon1`
+      (`10.0.3.40`) only.** Save the rules to `/etc/iptables/rules.v4` so they are restored at boot.
+      Don't lock yourself out.
+    validator:
+      checks:
+        - { type: portState, host: web1, port: 80, state: ok }
+        - { type: portState, host: web1, port: 22, state: ok, message: ssh (22) must stay open. }
+        - { type: portState, host: web1, port: 9100, state: timeout, message: "Port 9100 should be dropped for everyone but mon1." }
+        - { type: portState, host: web1, port: 9100, from: mon1, state: ok, message: mon1 should still reach port 9100. }
+        - type: onHost
+          host: web1
+          check: { type: fileContains, path: /etc/iptables/rules.v4, regex: "\\*filter\\n:INPUT DROP" }
+          message: "`/etc/iptables/rules.v4` on web1 should hold the saved rules (policy DROP)."
+        - type: onHost
+          host: web1
+          check: { type: fileContains, path: /etc/iptables/rules.v4, regex: "-A INPUT -s 10\\.0\\.3\\.40(/32)? -p tcp -m tcp --dport 9100 -j ACCEPT" }
+    solution:
+      - ssh web1
+      - sudo iptables -A INPUT -i lo -j ACCEPT
+      - sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+      - sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT
+      - sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT
+      - sudo iptables -A INPUT -p tcp -s 10.0.3.40 --dport 9100 -j ACCEPT
+      - sudo iptables -P INPUT DROP
+      - sudo mkdir -p /etc/iptables
+      - sudo iptables-save | sudo tee /etc/iptables/rules.v4 > /dev/null
+      - sudo iptables -L INPUT -n --line-numbers
+      - exit
+    explain: |
+      Allow first, set the DROP policy last: in the other order the next packet of your own ssh
+      session is dropped. `-s` limits a rule to a source address. `iptables-save` writes the format
+      `iptables-restore` (and the `iptables-persistent` package at boot) reads.
+
+  - id: dns
+    title: Two new names
+    host: ns1
+    weight: 6
+    domain: Networking
+    prompt: |
+      `ns1` is authoritative for `lab.internal`.
+
+      **Add an A record `app1.lab.internal` → `10.0.3.11` and make `shop.lab.internal` an alias
+      (CNAME) of `web1.lab.internal`.** Increase the zone's serial, check the zone and reload it so
+      that `dig @ns1 shop.lab.internal` answers from the workstation.
+    validator:
+      checks:
+        - { type: dnsAnswer, server: ns1, name: app1.lab.internal, value: 10.0.3.11 }
+        - { type: dnsAnswer, server: ns1, name: shop.lab.internal, recordType: CNAME, value: web1.lab.internal }
+        - { type: dnsAnswer, server: ns1, name: shop.lab.internal, value: 10.0.3.10 }
+        - type: onHost
+          host: ns1
+          check: { type: fileContains, path: /etc/bind/db.lab.internal, regex: "20261103(0[2-9]|[1-9][0-9])|2026110[4-9][0-9]{2}|202611[1-3][0-9]{3}" }
+          message: Increase the serial (2026110301) so secondary servers pick up the change.
+    solution:
+      - ssh ns1
+      - sudo sed -i 's/2026110301/2026110302/' /etc/bind/db.lab.internal
+      - |
+        sudo tee -a /etc/bind/db.lab.internal > /dev/null <<'EOF'
+        app1  IN A     10.0.3.11
+        shop  IN CNAME web1
+        EOF
+      - named-checkzone lab.internal /etc/bind/db.lab.internal
+      - sudo rndc reload
+      - exit
+      - dig +short @ns1 shop.lab.internal
+    explain: |
+      A CNAME points at a name, not an address; the resolver then follows it to `web1`'s A record.
+      `named-checkzone` before `rndc reload` catches a broken zone file while the old zone still serves.
+
+  - id: sshd
+    title: Keys only, no root
+    host: web1
+    weight: 5
+    domain: Networking
+    prompt: |
+      **On `web1`, make sshd refuse logins as root and refuse password authentication.** Apply the
+      change (it must be in effect, not only in the file) without breaking sshd's configuration.
+    validator:
+      checks:
+        - type: onHost
+          host: web1
+          check: { type: sshdSetting, key: PermitRootLogin, value: "no" }
+          message: sshd on web1 should refuse root logins (and be reloaded).
+        - type: onHost
+          host: web1
+          check: { type: sshdSetting, key: PasswordAuthentication, value: "no" }
+          message: sshd on web1 should refuse passwords (and be reloaded).
+        - { type: portState, host: web1, port: 22, state: ok, message: sshd must still answer on port 22. }
+    solution:
+      - ssh web1
+      - sudo sed -i 's/^PermitRootLogin yes/PermitRootLogin no/' /etc/ssh/sshd_config
+      - sudo sed -i 's/^PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
+      - sudo sshd -t
+      - sudo systemctl reload ssh
+      - sudo sshd -T | grep -E 'permitrootlogin|passwordauthentication'
+      - exit
+    explain: |
+      `sshd -t` tests the file; `sshd -T` prints the settings sshd would use, after `Include` files.
+      A reload keeps your current session; a broken file with a restart is how people lose a server.
+
+  - id: partition
+    title: A new disk, mounted by UUID
+    weight: 7
+    domain: Storage
+    prompt: |
+      **On `/dev/sdb`, create a GPT partition table and one partition of 2 GiB. Put an ext4 filesystem
+      with the label `archive` on it and mount it on `/srv/archive`, now and at every boot.** In
+      `/etc/fstab`, refer to the filesystem by its **UUID**.
+    validator:
+      checks:
+        - { type: fsInfo, device: /dev/sdb1, fstype: ext4, label: archive }
+        - { type: mountedFs, target: /srv/archive, source: /dev/sdb1, fstype: ext4, minSizeMiB: 1800 }
+        - { type: bootMount, target: /srv/archive, source: /dev/sdb1, fstype: ext4 }
+        - { type: fileContains, path: /etc/fstab, regex: "(^|\\n)UUID=[0-9a-f-]+\\s+/srv/archive\\s+ext4\\s", message: "The fstab line should start with `UUID=...`." }
+        - { type: bootClean }
+    solution:
+      - lsblk
+      - sudo parted -s /dev/sdb mklabel gpt mkpart archive ext4 1MiB 2049MiB
+      - sudo mkfs.ext4 -L archive /dev/sdb1
+      - sudo mkdir -p /srv/archive
+      - echo "UUID=$(sudo blkid -s UUID -o value /dev/sdb1) /srv/archive ext4 defaults 0 2" | sudo tee -a /etc/fstab > /dev/null
+      - sudo findmnt --verify
+      - sudo mount -a
+      - df -h /srv/archive
+    explain: |
+      Device names can change between boots (add a disk and `sdb` may become `sdc`); a UUID belongs to
+      the filesystem. `findmnt --verify` and `mount -a` test the fstab line now instead of at the next
+      reboot.
+
+  - id: lvm
+    title: A logical volume that grows
+    weight: 7
+    domain: Storage
+    prompt: |
+      1. Make `/dev/sdc` an LVM physical volume in a new volume group `vgdata`, and create a logical
+         volume `lvlogs` of **1 GiB** in it, with an **xfs** filesystem, mounted on `/srv/logs` now and
+         at every boot.
+      2. The logs are growing: **extend `lvlogs` to 1.5 GiB, filesystem included, without unmounting
+         it.**
+    validator:
+      checks:
+        - { type: lvmVolume, vg: vgdata, pvs: [/dev/sdc] }
+        - { type: lvmVolume, vg: vgdata, lv: lvlogs, minSizeMiB: 1536 }
+        - { type: mountedFs, target: /srv/logs, source: /dev/vgdata/lvlogs, fstype: xfs, minSizeMiB: 1450 }
+        - { type: bootMount, target: /srv/logs, source: /dev/vgdata/lvlogs, fstype: xfs }
+        - { type: bootClean }
+    solution:
+      - sudo pvcreate /dev/sdc
+      - sudo vgcreate vgdata /dev/sdc
+      - sudo lvcreate -n lvlogs -L 1G vgdata
+      - sudo mkfs.xfs /dev/vgdata/lvlogs
+      - sudo mkdir -p /srv/logs
+      - echo '/dev/vgdata/lvlogs /srv/logs xfs defaults 0 0' | sudo tee -a /etc/fstab > /dev/null
+      - sudo mount -a
+      - sudo lvextend -r -L 1.5G /dev/vgdata/lvlogs
+      - df -h /srv/logs
+    explain: |
+      `lvextend -r` grows the volume and then the filesystem (`xfs_growfs` for xfs, which can only
+      grow, and only while mounted). Without `-r` the volume is bigger but `df` shows the old size.
+
+  - id: swap
+    title: More swap
+    weight: 6
+    domain: Storage
+    prompt: |
+      **Add a 1 GiB swap file `/swapfile`, readable and writable by root only, turn it on now and make
+      sure it is on after every boot.**
+    validator:
+      checks:
+        - { type: swapActive, device: /swapfile, minSizeMiB: 1000 }
+        - { type: fileMode, path: /swapfile, mode: '600' }
+        - { type: fileContains, path: /etc/fstab, regex: "(^|\\n)/swapfile\\s+(none|swap)\\s+swap\\s" }
+        - { type: bootClean }
+    solution:
+      - sudo fallocate -l 1G /swapfile
+      - sudo chmod 600 /swapfile
+      - sudo mkswap /swapfile
+      - sudo swapon /swapfile
+      - echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab > /dev/null
+      - swapon --show
+    explain: |
+      `mkswap` writes the swap signature, `swapon` uses it now, the fstab line uses it at boot.
+      `chmod 600` first: swap may hold copies of any process's memory.

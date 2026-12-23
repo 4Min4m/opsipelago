@@ -1,4 +1,5 @@
 /** Kubernetes pack: kubectl, Helm, Argo CD and CI (gh, glab, npm), their checks and the starting cluster. */
+import { seedNodeFiles } from '../../sim/kube/nodefs';
 import './docker';
 import '../../sim/packs/kube';
 import { parseAllDocuments } from 'yaml';
@@ -57,6 +58,11 @@ registerSeeder('kube', {
       // Let every cluster run for a while (settle the workloads) before the candidate arrives.
       state.clock += 300_000;
       for (const c of spec.kubeClusters) withContext(state, c.context, () => reconcile(state));
+    }
+    if (spec.kubeRegistries || spec.kubeNodeFiles) {
+      const ks = clusterOf(state);
+      if (spec.kubeRegistries) ks.registryHosts = { ...(ks.registryHosts ?? {}), ...spec.kubeRegistries };
+      if (spec.kubeNodeFiles) seedNodeFiles(state, ks, spec.kubeNodeFiles, state.clock);
     }
     if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi || spec.kyverno) {
       const ks = clusterOf(state);

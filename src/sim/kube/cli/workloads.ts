@@ -10,6 +10,7 @@ import type { J, KObj } from '../types';
 import { createExtra, CREATE_EXTRA_FLAGS, setCreator } from './admin';
 import { kubectlSetSelector } from './patch';
 import { runAdmission } from '../extensions';
+import { violations } from '../podsecurity';
 import { createToken, DEFAULT_TOKEN_SECONDS, parseGoDuration, TokenError } from '../tokens';
 import { KustomizeError, kustomizeBuild, kustomizeYaml } from '../kustomize';
 import { authorize, findOne, Flags, groupResource, KCtx, KubectlError, listFor, namespaceOf, parseFlags, resolveResource, targets } from './common';
@@ -18,12 +19,12 @@ import { authorize, findOne, Flags, groupResource, KCtx, KubectlError, listFor, 
 
 // ------------------------------------------------------------------ reading manifests
 
-interface Doc {
+export interface Doc {
   source: string;
   doc: J;
 }
 
-function readManifests(k: KCtx, files: string[], recursive: boolean): Doc[] {
+export function readManifests(k: KCtx, files: string[], recursive: boolean): Doc[] {
   const out: Doc[] = [];
   const vfs = k.ctx.vfs;
   const parse = (source: string, text: string) => {
@@ -72,7 +73,7 @@ function readManifests(k: KCtx, files: string[], recursive: boolean): Doc[] {
 }
 
 /** The resources a kustomization directory builds (kubectl kustomize / apply -k / delete -k). */
-function kustomizeDocs(k: KCtx, dir: string): Doc[] {
+export function kustomizeDocs(k: KCtx, dir: string): Doc[] {
   try {
     const docs = kustomizeBuild(k.ctx.vfs, resolvePath(k.ctx.state.cwd, dir));
     if (!docs.length) throw new KubectlError('error: no objects passed to apply');
@@ -767,7 +768,9 @@ export function kubectlSet(k: KCtx, argv: string[]): number {
 
 export function kubectlLabel(k: KCtx, argv: string[], annotate = false): number {
   const verb = annotate ? 'annotate' : 'label';
-  const f = parseFlags(verb, argv, { bool: ['overwrite', 'all', 'list'], value: ['l', 'selector'], alias: { l: 'selector' } });
+  const f = parseFlags(verb, argv, { bool: ['overwrite', 'all', 'list'], value: ['l', 'selector', 'dry-run'], alias: { l: 'selector' } });
+  const dry = f.flags['dry-run'];
+  if (dry !== undefined && !['server', 'client', 'none'].includes(String(dry))) throw new KubectlError(`error: Invalid dry-run value (${dry}). Must be "none", "server", or "client".`);
   const changes = f.args.filter((a) => /^[\w./-]+=|^[\w./-]+-$/.test(a));
   f.args = f.args.filter((a) => !changes.includes(a));
   if (!changes.length && !f.flags.list) throw new KubectlError(`error: at least one ${verb} update is required`);
@@ -787,11 +790,37 @@ export function kubectlLabel(k: KCtx, argv: string[], annotate = false): number 
       if (cur[key] !== val) did = true;
       cur[key] = val;
     }
-    o.metadata[field] = cur;
-    if (!Object.keys(cur).length) delete o.metadata[field];
-    k.out(`${qualified(o.kind, o.metadata.name)} ${did ? (annotate ? 'annotated' : 'labeled') : 'not ' + (annotate ? 'annotated' : 'labeled')}\n`);
+    const ENFORCE = 'pod-security.kubernetes.io/enforce';
+    if (!annotate && o.kind === 'Namespace' && dry !== 'client' && cur[ENFORCE] && cur[ENFORCE] !== o.metadata.labels?.[ENFORCE]) podSecurityLabelWarnings(k, o.metadata.name, cur[ENFORCE]);
+    const suffix = dry === 'server' || dry === 'client' ? ` (${dry} dry run)` : '';
+    if (!suffix) {
+      o.metadata[field] = cur;
+      if (!Object.keys(cur).length) delete o.metadata[field];
+    }
+    k.out(`${qualified(o.kind, o.metadata.name)} ${did ? (annotate ? 'annotated' : 'labeled') : 'not ' + (annotate ? 'annotated' : 'labeled')}${suffix}\n`);
   }
   return 0;
+}
+
+/**
+ * The API server's warnings when a namespace gets a stricter `enforce` level: existing pods are not evicted, but
+ * the ones that would now be refused are listed, grouped by the same violations (short form, as the server does).
+ */
+function podSecurityLabelWarnings(k: KCtx, ns: string, level: string): void {
+  if (!['baseline', 'restricted'].includes(level)) return;
+  const groups = new Map<string, string[]>();
+  for (const p of listObjs(k.ks, 'Pod', ns).filter((x) => !isTerminating(x))) {
+    const v = violations(p.spec, level as 'baseline' | 'restricted').map((s) => s.replace(/ \(.*$/, ''));
+    if (!v.length) continue;
+    const key = v.join(', ');
+    groups.set(key, [...(groups.get(key) ?? []), p.metadata.name]);
+  }
+  if (!groups.size) return;
+  k.note(`Warning: existing pods in namespace "${ns}" violate the new PodSecurity enforce level "${level}:latest"\n`);
+  for (const [v, pods] of groups) {
+    const others = pods.length - 1;
+    k.note(`Warning: ${pods[0]}${others ? ` (and ${others} other pod${others === 1 ? '' : 's'})` : ''}: ${v}\n`);
+  }
 }
 
 // ------------------------------------------------------------------ rollout

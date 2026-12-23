@@ -3,6 +3,7 @@ import type { CommandContext, CommandDef } from '../shell/types';
 import { LoadedUnit, Systemd, waitsForStart } from './manager';
 import type { JournalEntry } from './types';
 import { unitName } from './unitfile';
+import { calendarStamp } from './calendar';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -67,6 +68,17 @@ function statusBlock(ctx: CommandContext, sd: Systemd, u: LoadedUnit): void {
   ctx.out(`     Loaded: ${u.config.badSetting ? 'bad-setting' : 'loaded'} (${u.path}; ${enabled}; preset: enabled)\n`);
   if (u.config.badSetting) {
     ctx.out(`     Active: inactive (dead)\n\n`);
+  } else if (u.config.timer) {
+    const t = u.config.timer;
+    ctx.out(rt.active === 'active' ? `     Active: active (waiting) since ${stamp(rt.since)}; ${relative(now - rt.since)} ago\n` : `     Active: inactive (dead)${rt.activatedAt !== undefined ? ` since ${stamp(rt.since)}; ${relative(now - rt.since)} ago` : ''}\n`);
+    ctx.out(rt.active === 'active' && rt.nextElapse != null ? `    Trigger: ${calendarStamp(rt.nextElapse)}; ${relative(rt.nextElapse - now)} left\n` : `    Trigger: n/a\n`);
+    const svc = sd.load(t.unit);
+    const svcDot = !svc ? '○' : svc.runtime.active === 'failed' ? '×' : svc.runtime.active === 'active' ? '●' : '○';
+    ctx.out(`   Triggers: ${svcDot} ${t.unit}\n`);
+  } else if (rt.active === 'active' && rt.sub === 'exited') {
+    ctx.out(`     Active: active (exited) since ${stamp(rt.since)}; ${relative(now - rt.since)} ago\n`);
+    triggeredBy(ctx, sd, u.name);
+    ctx.out(`    Process: ${rt.mainPid} ExecStart=${u.config.execStart} (code=exited, status=0/SUCCESS)\n   Main PID: ${rt.mainPid} (code=exited, status=0/SUCCESS)\n`);
   } else if (rt.active === 'active') {
     ctx.out(`     Active: active (running) since ${stamp(rt.since)}; ${relative(now - rt.since)} ago\n`);
     const p = sd.mainProcess(u);
@@ -91,12 +103,48 @@ function statusBlock(ctx: CommandContext, sd: Systemd, u: LoadedUnit): void {
     ctx.out(`        CPU: 12ms\n`);
   } else {
     ctx.out(`     Active: inactive (dead)${rt.restarts || rt.mainPid ? ` since ${stamp(rt.since)}; ${relative(now - rt.since)} ago` : ''}\n`);
+    triggeredBy(ctx, sd, u.name);
+    if (u.config.type === 'oneshot' && rt.mainPid && rt.exitStatus === 0) {
+      ctx.out(`    Process: ${rt.mainPid} ExecStart=${u.config.execStart} (code=exited, status=0/SUCCESS)\n   Main PID: ${rt.mainPid} (code=exited, status=0/SUCCESS)\n`);
+    }
   }
   const lines = sd.journal([u.name]).slice(-10);
   if (lines.length) {
     ctx.out('\n');
     for (const e of lines) ctx.out(journalLine(e, ctx.state.hostname) + '\n');
   }
+}
+
+/** "TriggeredBy: ● backup.timer" for a service a timer activates. */
+function triggeredBy(ctx: CommandContext, sd: Systemd, service: string): void {
+  for (const n of sd.allUnits().filter((x) => x.endsWith('.timer'))) {
+    const t = sd.load(n);
+    if (t?.config.timer?.unit === service) ctx.out(`TriggeredBy: ${t.runtime.active === 'active' ? '●' : '○'} ${n}\n`);
+  }
+}
+
+/** `systemctl list-timers [--all]`. */
+function listTimers(ctx: CommandContext, sd: Systemd, all: boolean): number {
+  const now = ctx.state.clock;
+  const rows = sd
+    .allUnits()
+    .filter((n) => n.endsWith('.timer'))
+    .map((n) => sd.load(n)!)
+    .filter((u) => u?.config.timer && (all || u.runtime.active === 'active'))
+    .map((u) => {
+      const next = u.runtime.active === 'active' ? u.runtime.nextElapse : null;
+      const last = u.runtime.lastTrigger;
+      return [next != null ? calendarStamp(next) : '-', next != null ? `${relative(next - now)} left` : '-', last !== undefined ? calendarStamp(last) : '-', last !== undefined ? `${relative(now - last)} ago` : '-', u.name, u.config.timer!.unit, next ?? Infinity] as const;
+    })
+    .sort((a, b) => (a[6] as number) - (b[6] as number));
+  const head = ['NEXT', 'LEFT', 'LAST', 'PASSED', 'UNIT', 'ACTIVATES'];
+  const w = head.map((h, i) => Math.max(h.length, ...rows.map((r) => String(r[i]).length)));
+  const line = (cells: readonly (string | number)[]) => cells.slice(0, 6).map((c, i) => (i === 5 ? String(c) : String(c).padEnd(w[i]))).join(' ').trimEnd() + '\n';
+  ctx.out(line(head));
+  for (const r of rows) ctx.out(line(r));
+  ctx.out(`\n${rows.length} timers listed.\n`);
+  if (!all) ctx.out('Pass --all to see loaded but inactive timers, too.\n');
+  return 0;
 }
 
 function lifecycle(ctx: CommandContext, sd: Systemd, verb: 'start' | 'stop' | 'restart', units: string[]): number {
@@ -114,6 +162,11 @@ function lifecycle(ctx: CommandContext, sd: Systemd, verb: 'start' | 'stop' | 'r
     }
     const before = sd.load(name)!;
     staleWarning(ctx, before);
+    if (verb !== 'stop' && before.config.timer && !before.config.badSetting && !sd.unitPath(before.config.timer.unit)) {
+      ctx.err(`Failed to ${verb} ${name}: Unit ${before.config.timer.unit} not found.\n`);
+      code = 5;
+      continue;
+    }
     if (before.config.badSetting && verb !== 'stop') {
       ctx.err(`Failed to ${verb} ${name}: Unit ${name} has a bad unit file setting.\nSee system logs and 'systemctl status ${name}' for details.\n`);
       sd.log('systemd', 1, name, before.config.badSetting, 3);
@@ -146,8 +199,10 @@ export const systemctl: CommandDef = {
       case undefined:
       case 'list-units': {
         const failedOnly = flags.includes('--failed') || flags.includes('--state=failed');
+        const type = flags.find((f) => f.startsWith('--type='))?.slice(7) ?? (ctx.args.includes('-t') ? ctx.args[ctx.args.indexOf('-t') + 1] : undefined);
         const rows = sd
           .allUnits()
+          .filter((n) => !type || n.endsWith(`.${type}`))
           .map((n) => sd.load(n)!)
           .filter((u) => u && (all || u.runtime.active !== 'inactive'))
           .filter((u) => !failedOnly || u.runtime.active === 'failed');
@@ -163,6 +218,8 @@ export const systemctl: CommandDef = {
         ctx.out(`${rows.length} loaded units listed.${all ? '' : ' Pass --all to see loaded but inactive units, too.'}\n`);
         return 0;
       }
+      case 'list-timers':
+        return listTimers(ctx, sd, all);
       case 'status': {
         if (!units.length) {
           const failed = sd.allUnits().filter((n) => sd.load(n)?.runtime.active === 'failed').length;
@@ -301,7 +358,7 @@ export const systemctl: CommandDef = {
         }
         return 0;
       default:
-        ctx.err(`Unknown command verb '${verb}'.\n(opsipelago supports: status, start, stop, restart, reload, enable, disable, is-active, is-enabled, is-failed, cat, daemon-reload, list-units, reset-failed)\n`);
+        ctx.err(`Unknown command verb '${verb}'.\n(opsipelago supports: status, start, stop, restart, reload, enable, disable, is-active, is-enabled, is-failed, cat, daemon-reload, list-units, list-timers, reset-failed)\n`);
         return 1;
     }
   },

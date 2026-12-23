@@ -1,0 +1,523 @@
+id: letsencrypt
+title: "Let's Encrypt with certbot"
+branch: letsencrypt
+prerequisites: [https-nginx]
+sources:
+  - 05-Networking/06-TLS-and-HTTPS
+  - written for Opsipelago (certbot 2.9 from Ubuntu 24.04's apt, against a simulated Let's Encrypt)
+reading:
+  - title: "Let's Encrypt — how it works"
+    url: https://letsencrypt.org/how-it-works/
+  - title: "Let's Encrypt — challenge types"
+    url: https://letsencrypt.org/docs/challenge-types/
+  - title: "Let's Encrypt — rate limits"
+    url: https://letsencrypt.org/docs/rate-limits/
+  - title: "Let's Encrypt — staging environment"
+    url: https://letsencrypt.org/docs/staging-environment/
+  - title: Certbot user guide
+    url: https://eff-certbot.readthedocs.io/en/stable/using.html
+theory: |
+  A public website needs a certificate that every browser already trusts. **Let's Encrypt** issues them for
+  free, for 90 days, to anyone who can prove they control the name. The proof and the paperwork use a protocol
+  called **ACME**, and **certbot** is the ACME client most servers run.
+
+  **The HTTP-01 challenge.** certbot asks for a certificate for `shop.kettlewood.dev`. The CA answers with a
+  random **token** and says: put a file named after the token, holding a **key authorization**, at
+  `http://shop.kettlewood.dev/.well-known/acme-challenge/<token>`. Then the CA itself looks the name up in
+  **public DNS** (your `/etc/hosts` means nothing to it), connects to **port 80** of that address from the
+  internet, and fetches the file. If it gets the right content, the name is proven and the certificate is
+  issued. So three things must hold: a public DNS record pointing at the server, port 80 open from the
+  internet (even if the site itself is HTTPS-only: the CA follows a redirect to HTTPS), and a web server that
+  serves the file. When validation fails, certbot prints the CA's verdict per name: `Type: dns` (no record),
+  `Type: connection` (a timeout usually means a firewall), `Type: unauthorized` (it connected but got a 404 or
+  the wrong content).
+
+  **Ways to answer the challenge** (certbot calls them *authenticators*):
+
+  - `--webroot -w /var/www/shop`: certbot writes the file into the site's document root and the running
+    web server serves it. Nothing else changes; you configure nginx yourself.
+  - `--nginx`: certbot adds the answer to nginx's configuration for a moment, then **installs** the
+    certificate in the matching `server` block (found by `server_name`) and adds the HTTP → HTTPS redirect.
+  - `--standalone`: certbot runs its own little web server on port 80, so nothing else may be listening there.
+
+  **What certbot leaves behind.** Every certificate is a **lineage** under `/etc/letsencrypt`:
+  `archive/<name>/cert1.pem, chain1.pem, fullchain1.pem, privkey1.pem` (each renewal adds a new number),
+  `live/<name>/*.pem` (symlinks to the newest versions: point nginx at `fullchain.pem` and `privkey.pem`), and
+  `renewal/<name>.conf`, which records how it was obtained so it can be renewed the same way.
+
+  **Renewal.** The apt package installs `certbot.timer`, which runs `certbot -q renew` twice a day. A
+  certificate is renewed when fewer than 30 days are left, using the settings in its renewal file. Renewing
+  writes new files, but **nginx keeps serving the certificate it loaded** at its last start or reload. With the
+  nginx installer certbot reloads nginx itself; with webroot you add a **deploy hook**: a command run after
+  each successful renewal (`--deploy-hook "systemctl reload nginx"`, or an executable script in
+  `/etc/letsencrypt/renewal-hooks/deploy/`). `certbot renew --dry-run` tests the whole renewal against the
+  staging CA without saving anything (deploy hooks are skipped).
+
+  **Rate limits and staging.** The production CA limits how often you may fail and repeat: five failed
+  validations per name per hour, and five certificates for the same set of names per week. Debugging against
+  production locks you out for a while. Use `--dry-run` (or `--staging`) while you experiment: the staging CA
+  has much higher limits, and its certificates are not trusted by browsers.
+learn:
+  concept: |
+    **ACME** is the protocol between a client like **certbot** and a certificate authority like **Let's
+    Encrypt**. The CA does not take your word that you own `shop.kettlewood.dev`: it gives certbot a token and
+    then checks, from the internet, that `http://shop.kettlewood.dev/.well-known/acme-challenge/<token>`
+    answers with the right content. Only then does it sign a 90-day certificate.
+
+    Because the CA checks from the outside, the parts that matter are outside your terminal: the **public DNS**
+    record for the name, **port 80** open in every firewall on the way, and the web server that answers it. Your
+    own `curl` working proves little: it uses `/etc/hosts` and the local network.
+
+    certbot saves each certificate as a **lineage**: numbered files in `archive/`, symlinks in `live/` that
+    always point at the newest version, and a `renewal/<name>.conf` file with the way it was obtained. A
+    systemd timer runs `certbot renew` twice a day; renewal happens in the last 30 days. Renewing replaces the
+    files, so the web server must be **reloaded** to use them, which is what deploy hooks are for.
+
+    The production CA rate-limits failures and repeats, so test with `--dry-run`, which uses the staging CA
+    and saves nothing.
+  example:
+    intro: Look at the shop before asking Let's Encrypt for anything, then rehearse the request against staging.
+    from: le-webroot
+    steps:
+      - cmd: dig +short shop.kettlewood.dev
+        output: |-
+          203.0.113.20
+        note: The public DNS record points at this server's public address, which is what the CA will use.
+      - cmd: grep -E 'listen|root' /etc/nginx/sites-enabled/shop
+        output: |2-
+              listen 80;
+              root /var/www/shop;
+        note: nginx serves the shop over HTTP from /var/www/shop, the webroot certbot will write into.
+      - cmd: sudo certbot certonly --webroot -w /var/www/shop -d shop.kettlewood.dev --dry-run -m ops@kettlewood.dev --agree-tos
+        output: |-
+          Saving debug log to /var/log/letsencrypt/letsencrypt.log
+          Account registered.
+          Simulating a certificate request for shop.kettlewood.dev
+          The dry run was successful.
+        note: A staging account, a staging order, a real validation from the internet, and nothing saved.
+      - cmd: sudo certbot certificates
+        output: |-
+          Saving debug log to /var/log/letsencrypt/letsencrypt.log
+
+          - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+          No certificates found.
+          - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+        note: The dry run kept nothing. Now the real request is safe to make.
+  cheatsheet:
+    - cmd: sudo certbot certonly --webroot -w /var/www/site -d example.org --dry-run
+      does: rehearse a request against the staging CA, saving nothing
+    - cmd: sudo certbot certonly --webroot -w /var/www/site -d example.org -m you@example.org --agree-tos
+      does: get a certificate with the webroot plugin (you configure the web server)
+    - cmd: sudo certbot --nginx -d example.org
+      does: get a certificate and install it in nginx, with the HTTP → HTTPS redirect
+    - cmd: sudo certbot install --nginx --cert-name example.org
+      does: install a certificate certbot already has
+    - cmd: sudo certbot certificates
+      does: every lineage, its names, expiry date and paths
+    - cmd: sudo certbot renew --dry-run
+      does: test renewing everything against staging
+    - cmd: sudo certbot renew --force-renewal --cert-name example.org
+      does: renew one certificate now, even if it is not due (counts against the rate limit)
+    - cmd: systemctl list-timers certbot.timer
+      does: when the next automatic renewal runs
+    - cmd: journalctl -u certbot
+      does: what the background renewals printed
+    - cmd: /etc/letsencrypt/renewal-hooks/deploy/
+      does: executable scripts run after every successful renewal (reload the web server here)
+    - cmd: /etc/letsencrypt/renewal/<name>.conf
+      does: how a lineage renews (authenticator, webroot_map, renew_hook)
+  mistakes:
+    - mistake: '"Timeout during connect (likely firewall problem)" although the site works in your browser.'
+      fix: The CA connects to port 80 from the internet. Open 80 in ufw, iptables and any cloud firewall, even for an HTTPS-only site.
+    - mistake: The certificate renewed, but the site still shows the old one and then expires.
+      fix: nginx only reads certificates at start and reload. Add a deploy hook that reloads nginx (or use the nginx installer).
+    - mistake: '"Invalid response ... 404" with the webroot plugin.'
+      fix: The -w path is not the directory nginx serves for that name. Check `root` in the server block (and renewal/<name>.conf after moving a site).
+    - mistake: '"too many failed authorizations" after debugging against production.'
+      fix: Wait for the limit to pass, and use --dry-run or --staging while you debug.
+    - mistake: Pointing nginx at archive/<name>/fullchain1.pem.
+      fix: Use live/<name>/fullchain.pem and privkey.pem. Those symlinks follow every renewal; archive files never change.
+missions:
+  - id: le-webroot
+    title: A certificate the whole internet trusts
+    type: guided
+    prompt: |
+      The shop `shop.kettlewood.dev` runs on this server, served by nginx over plain HTTP from `/var/www/shop`
+      (`/etc/nginx/sites-enabled/shop`). The public DNS record points at this server's public address,
+      `203.0.113.20`, and `certbot` is installed.
+
+      **Get a production certificate from Let's Encrypt with the webroot plugin and serve
+      `https://shop.kettlewood.dev` with it.** Rehearse the request with `--dry-run` first: the production CA
+      does not forgive many mistakes. Register with the email `ops@kettlewood.dev`.
+    initialState:
+      publicIp: 203.0.113.20
+      dns:
+        - { name: shop.kettlewood.dev, type: A, value: 203.0.113.20, ttl: 300 }
+      files:
+        /var/www/shop/index.html: "Kettlewood shop\n"
+      setup:
+        - sudo apt-get update -qq
+        - sudo apt-get install -y -qq nginx certbot python3-certbot-nginx > /dev/null
+        - echo '127.0.0.1 shop.kettlewood.dev' | sudo tee -a /etc/hosts > /dev/null
+        - |
+          sudo tee /etc/nginx/sites-available/shop > /dev/null <<'EOF'
+          server {
+              listen 80;
+              server_name shop.kettlewood.dev;
+              root /var/www/shop;
+          }
+          EOF
+        - sudo ln -s /etc/nginx/sites-available/shop /etc/nginx/sites-enabled/shop
+        - sudo systemctl reload nginx
+    hints:
+      - text: "`sudo certbot certonly --webroot -w /var/www/shop -d shop.kettlewood.dev --dry-run -m ops@kettlewood.dev --agree-tos`, then the same without `--dry-run`."
+        cost: 10
+      - text: "Add a `server` block with `listen 443 ssl;`, the same `server_name` and `root`, and `ssl_certificate` / `ssl_certificate_key` pointing at `/etc/letsencrypt/live/shop.kettlewood.dev/fullchain.pem` and `privkey.pem`. Then `sudo nginx -t` and `sudo systemctl reload nginx`."
+        cost: 10
+    validator:
+      checks:
+        - type: certbotCert
+          name: shop.kettlewood.dev
+          domains: [shop.kettlewood.dev]
+          minDays: 60
+          message: certbot holds no production certificate for shop.kettlewood.dev yet.
+        - type: httpResponds
+          url: https://shop.kettlewood.dev
+          contains: Kettlewood shop
+          message: https://shop.kettlewood.dev doesn't answer with the shop yet.
+        - type: tlsServed
+          host: shop.kettlewood.dev
+          matchesFile: /etc/letsencrypt/live/shop.kettlewood.dev/cert.pem
+          message: nginx doesn't present the Let's Encrypt certificate for the shop.
+    xp: 60
+    par: 6
+    solution:
+      - sudo certbot certonly --webroot -w /var/www/shop -d shop.kettlewood.dev --dry-run -m ops@kettlewood.dev --agree-tos
+      - sudo certbot certonly --webroot -w /var/www/shop -d shop.kettlewood.dev -m ops@kettlewood.dev --agree-tos -n
+      - |
+        sudo tee -a /etc/nginx/sites-available/shop > /dev/null <<'EOF'
+
+        server {
+            listen 443 ssl;
+            server_name shop.kettlewood.dev;
+            ssl_certificate     /etc/letsencrypt/live/shop.kettlewood.dev/fullchain.pem;
+            ssl_certificate_key /etc/letsencrypt/live/shop.kettlewood.dev/privkey.pem;
+            root /var/www/shop;
+        }
+        EOF
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - curl -s https://shop.kettlewood.dev
+    explain: |
+      The dry run proved the whole path from the outside (DNS, port 80, the webroot) against the staging CA,
+      so the production request could not waste a try. certbot wrote the token into
+      `/var/www/shop/.well-known/acme-challenge/`, the CA fetched it through nginx, and the lineage landed in
+      `/etc/letsencrypt`. nginx points at the `live/` symlinks, which follow every renewal. curl trusts the
+      result without `--cacert` because ISRG Root X1 is in the system trust store, as in every browser.
+
+  - id: le-nginx
+    title: Let certbot configure nginx
+    type: guided
+    prompt: |
+      The team's blog runs next to the shop: `/etc/nginx/sites-available/blog` (enabled), content in `/var/www/blog`,
+      public DNS for `blog.kettlewood.dev` pointing at this server. The shop already has its certificate.
+
+      **Serve `https://blog.kettlewood.dev` with a Let's Encrypt certificate and send plain HTTP visitors to
+      HTTPS** with a 301. Let certbot's nginx plugin do the editing.
+    initialState:
+      publicIp: 203.0.113.20
+      dns:
+        - { name: shop.kettlewood.dev, type: A, value: 203.0.113.20, ttl: 300 }
+        - { name: blog.kettlewood.dev, type: A, value: 203.0.113.20, ttl: 300 }
+      files:
+        /var/www/shop/index.html: "Kettlewood shop\n"
+        /var/www/blog/index.html: "Kettlewood blog\n"
+      setup:
+        - sudo apt-get update -qq
+        - sudo apt-get install -y -qq nginx certbot python3-certbot-nginx > /dev/null
+        - echo '127.0.0.1 shop.kettlewood.dev blog.kettlewood.dev' | sudo tee -a /etc/hosts > /dev/null
+        - |
+          sudo tee /etc/nginx/sites-available/shop > /dev/null <<'EOF'
+          server {
+              listen 80;
+              server_name shop.kettlewood.dev;
+              root /var/www/shop;
+          }
+          EOF
+        - |
+          sudo tee /etc/nginx/sites-available/blog > /dev/null <<'EOF'
+          server {
+              listen 80;
+              server_name blog;
+              root /var/www/blog;
+          }
+          EOF
+        - sudo ln -s /etc/nginx/sites-available/shop /etc/nginx/sites-enabled/shop
+        - sudo ln -s /etc/nginx/sites-available/blog /etc/nginx/sites-enabled/blog
+        - sudo systemctl reload nginx
+        - sudo certbot --nginx -d shop.kettlewood.dev -m ops@kettlewood.dev --agree-tos -n -q
+    hints:
+      - text: "`sudo certbot --nginx -d blog.kettlewood.dev`. Read what it says about the server block."
+        cost: 10
+      - text: "The installer finds the block by `server_name`. Fix it in `/etc/nginx/sites-available/blog`, then `sudo certbot install --nginx --cert-name blog.kettlewood.dev`: the certificate is already saved."
+        cost: 10
+    validator:
+      checks:
+        - type: certbotCert
+          name: blog.kettlewood.dev
+          domains: [blog.kettlewood.dev]
+          minDays: 60
+          message: certbot holds no certificate for blog.kettlewood.dev yet.
+        - type: httpResponds
+          url: https://blog.kettlewood.dev
+          contains: Kettlewood blog
+          message: https://blog.kettlewood.dev doesn't answer with the blog yet.
+        - type: httpResponds
+          url: http://blog.kettlewood.dev
+          status: 301
+          headers: { Location: "https://blog.kettlewood.dev/" }
+          message: Plain HTTP to the blog should answer 301 to https://blog.kettlewood.dev/.
+      guards:
+        - type: httpResponds
+          url: https://shop.kettlewood.dev
+          contains: Kettlewood shop
+          message: The shop stopped answering over HTTPS. Keep it working.
+    xp: 60
+    par: 5
+    solution:
+      - sudo certbot --nginx -d blog.kettlewood.dev -n || true
+      - sudo sed -i 's/server_name blog;/server_name blog.kettlewood.dev;/' /etc/nginx/sites-available/blog
+      - sudo certbot install --nginx --cert-name blog.kettlewood.dev
+      - curl -sI http://blog.kettlewood.dev
+      - curl -s https://blog.kettlewood.dev
+    explain: |
+      Validation never needed the `server_name`: the nginx authenticator answers the token on port 80 whatever
+      block catches the request, so the certificate was issued and saved. Installing is a separate step, and the
+      installer edits only the block whose `server_name` is the requested name. `certbot install` reused the saved
+      lineage instead of asking the CA again. Look at the file now: the HTTPS lines carry `# managed by Certbot`,
+      and a new block on port 80 answers `301` for the blog's name (and `404` for any other name that reaches it).
+
+  - id: le-renewal
+    title: Renewed, and still expiring
+    type: free
+    prompt: |
+      Monitoring warns that the certificate on `https://shop.kettlewood.dev` expires in 20 days. But
+      `certbot certificates` says it is valid for almost 90 days, and the renewal timer ran fine.
+
+      **Make nginx serve the current certificate now, and make every future renewal reach nginx by itself.**
+    initialState:
+      publicIp: 203.0.113.20
+      dns:
+        - { name: shop.kettlewood.dev, type: A, value: 203.0.113.20, ttl: 300 }
+      files:
+        /var/www/shop/index.html: "Kettlewood shop\n"
+      setup:
+        - sudo apt-get update -qq
+        - sudo apt-get install -y -qq nginx certbot python3-certbot-nginx > /dev/null
+        - echo '127.0.0.1 shop.kettlewood.dev' | sudo tee -a /etc/hosts > /dev/null
+        - |
+          sudo tee /etc/nginx/sites-available/shop > /dev/null <<'EOF'
+          server {
+              listen 80;
+              server_name shop.kettlewood.dev;
+              root /var/www/shop;
+          }
+          EOF
+        - sudo ln -s /etc/nginx/sites-available/shop /etc/nginx/sites-enabled/shop
+        - sudo systemctl reload nginx
+        - sudo certbot certonly --webroot -w /var/www/shop -d shop.kettlewood.dev -m ops@kettlewood.dev --agree-tos -n -q
+        - |
+          sudo tee -a /etc/nginx/sites-available/shop > /dev/null <<'EOF'
+
+          server {
+              listen 443 ssl;
+              server_name shop.kettlewood.dev;
+              ssl_certificate     /etc/letsencrypt/live/shop.kettlewood.dev/fullchain.pem;
+              ssl_certificate_key /etc/letsencrypt/live/shop.kettlewood.dev/privkey.pem;
+              root /var/www/shop;
+          }
+          EOF
+        - sudo systemctl reload nginx
+        - sleep 70d
+    hints: []
+    validator:
+      checks:
+        - type: tlsServed
+          host: shop.kettlewood.dev
+          matchesFile: /etc/letsencrypt/live/shop.kettlewood.dev/cert.pem
+          message: nginx still presents an older certificate than the one in live/.
+        - type: certbotCert
+          name: shop.kettlewood.dev
+          minDays: 60
+          reloadsNginx: true
+          message: A renewal still wouldn't reach nginx. Add a deploy hook that reloads it.
+      guards:
+        - type: serviceActive
+          unit: certbot.timer
+          message: The renewal timer must keep running.
+    xp: 80
+    par: 5
+    solution:
+      - sudo certbot certificates
+      - echo | openssl s_client -connect shop.kettlewood.dev:443 -servername shop.kettlewood.dev 2>/dev/null | openssl x509 -noout -enddate
+      - printf '#!/bin/sh\nsystemctl reload nginx\n' | sudo tee /etc/letsencrypt/renewal-hooks/deploy/reload-nginx > /dev/null
+      - sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+      - sudo systemctl reload nginx
+    explain: |
+      `certbot.timer` renewed the lineage at day 60: `live/` points at `cert2.pem` now. But nginx read the
+      certificate when it last reloaded, 70 days ago, and keeps presenting that one until it reloads again. A
+      script in `renewal-hooks/deploy/` runs after every successful renewal of any lineage, so each renewal now
+      reloads nginx. (`--deploy-hook "systemctl reload nginx"` on a certonly or renew run would have written the
+      same thing into this lineage's renewal file as `renew_hook`.) The certificate is checked on the server, as
+      the browser sees it: `openssl s_client` shows what is served, not what is on disk.
+
+  - id: le-quiz
+    title: "Knowledge check: Let's Encrypt"
+    type: quiz
+    prompt: Five questions on how Let's Encrypt checks a name and how certbot renews.
+    xp: 30
+    questions:
+      - prompt: "certbot's webroot challenge fails with `Timeout during connect (likely firewall problem)`, but `curl http://shop.kettlewood.dev` works on the server. Why can both be true?"
+        kind: single
+        options:
+          - "The CA connects from the internet to the address in public DNS; your curl uses /etc/hosts and never crosses the firewall."
+          - "curl ignores firewalls when it runs as root."
+          - "Let's Encrypt only validates over HTTPS on port 443."
+          - "The webroot plugin needs nginx to be stopped."
+        answer: 0
+        explain: The CA's request goes through public DNS and every firewall in front of the server. A local request proves nothing about either.
+      - prompt: "Which file should nginx's `ssl_certificate` point at?"
+        kind: single
+        options:
+          - /etc/letsencrypt/archive/shop.kettlewood.dev/cert1.pem
+          - /etc/letsencrypt/live/shop.kettlewood.dev/fullchain.pem
+          - /etc/letsencrypt/live/shop.kettlewood.dev/cert.pem
+          - /etc/letsencrypt/renewal/shop.kettlewood.dev.conf
+        answer: 1
+        explain: live/ holds symlinks to the newest version, and fullchain.pem includes the intermediate that clients need. archive files never change; cert.pem alone lacks the chain.
+      - prompt: "A certificate was renewed last week, yet the site now shows an expired one. What is the most likely cause?"
+        kind: single
+        options:
+          - Let's Encrypt revoked the new certificate.
+          - The renewal used the staging CA.
+          - nginx was not reloaded after the renewal, so it still serves the certificate it loaded earlier.
+          - The timer renews only in the last day.
+        answer: 2
+        explain: Web servers read certificates at start and reload. A deploy hook (or the nginx installer) does the reload after each renewal.
+      - prompt: "You are debugging a failing renewal and want to try again and again. What should you run?"
+        kind: single
+        options:
+          - "`certbot renew --force-renewal`, as often as needed"
+          - "`certbot renew --dry-run`"
+          - "`certbot delete` and request a new certificate each time"
+          - "`certbot certonly --break-my-certs`"
+        answer: 1
+        explain: A dry run tests the whole renewal against the staging CA, whose limits are far higher, and saves nothing. Repeated production attempts run into the failed-validation and duplicate-certificate limits.
+      - prompt: "Which of these does the HTTP-01 challenge need? Select all that apply."
+        kind: multi
+        options:
+          - A public DNS record for the name pointing at the server
+          - Port 80 reachable from the internet
+          - Port 22 reachable from the internet
+          - Something on port 80 that serves the token's file (the web server, or certbot's standalone server)
+        answers: [0, 1, 3]
+        explain: The CA resolves the name publicly, connects to port 80 and fetches the token. SSH has nothing to do with it.
+
+  - id: boss-le-expired
+    title: "Boss: expired on a Sunday"
+    type: boss
+    prompt: |
+      Sunday morning, and customers see a certificate warning on `https://shop.kettlewood.dev`. The certificate
+      came from Let's Encrypt three months ago, and the renewal timer has been running all along. Since then the
+      team moved the shop's files to `/var/www/kettlewood` and someone "hardened" the firewall.
+
+      **Bring HTTPS back with a fresh production certificate, and make sure this cannot happen again: renewals
+      must succeed on their own and reach nginx.** Keep the firewall on. The production CA counts your failures.
+    initialState:
+      publicIp: 203.0.113.20
+      dns:
+        - { name: shop.kettlewood.dev, type: A, value: 203.0.113.20, ttl: 300 }
+      files:
+        /var/www/shop/index.html: "Kettlewood shop\n"
+      setup:
+        - sudo apt-get update -qq
+        - sudo apt-get install -y -qq nginx certbot python3-certbot-nginx > /dev/null
+        - echo '127.0.0.1 shop.kettlewood.dev' | sudo tee -a /etc/hosts > /dev/null
+        - |
+          sudo tee /etc/nginx/sites-available/shop > /dev/null <<'EOF'
+          server {
+              listen 80;
+              server_name shop.kettlewood.dev;
+              root /var/www/shop;
+          }
+          EOF
+        - sudo ln -s /etc/nginx/sites-available/shop /etc/nginx/sites-enabled/shop
+        - sudo systemctl reload nginx
+        - sudo certbot certonly --webroot -w /var/www/shop -d shop.kettlewood.dev -m ops@kettlewood.dev --agree-tos -n -q
+        - sudo mv /var/www/shop /var/www/kettlewood
+        - |
+          sudo tee /etc/nginx/sites-available/shop > /dev/null <<'EOF'
+          server {
+              listen 80;
+              server_name shop.kettlewood.dev;
+              return 301 https://$host$request_uri;
+          }
+
+          server {
+              listen 443 ssl;
+              server_name shop.kettlewood.dev;
+              ssl_certificate     /etc/letsencrypt/live/shop.kettlewood.dev/fullchain.pem;
+              ssl_certificate_key /etc/letsencrypt/live/shop.kettlewood.dev/privkey.pem;
+              root /var/www/kettlewood;
+          }
+          EOF
+        - sudo systemctl reload nginx
+        - sudo ufw allow 22/tcp > /dev/null
+        - sudo ufw allow 443/tcp > /dev/null
+        - sudo ufw --force enable > /dev/null
+        - sleep 91d
+    hints: []
+    validator:
+      checks:
+        - type: httpResponds
+          url: https://shop.kettlewood.dev
+          contains: Kettlewood shop
+          message: https://shop.kettlewood.dev doesn't answer with a valid certificate yet.
+        - type: certbotCert
+          name: shop.kettlewood.dev
+          minDays: 80
+          reloadsNginx: true
+          message: The lineage needs a fresh production certificate and renewals that reload nginx.
+        - type: commandResult
+          command: certbot renew --dry-run
+          user: root
+          exitCode: 0
+          message: A renewal would still fail. Test it with `certbot renew --dry-run`.
+      guards:
+        - type: commandResult
+          command: ufw status
+          user: root
+          stdout: "Status: active"
+          message: The firewall must stay on. Open what Let's Encrypt needs instead.
+        - type: serviceActive
+          unit: certbot.timer
+          message: The renewal timer must keep running.
+    xp: 150
+    par: 9
+    solution:
+      - curl -sS https://shop.kettlewood.dev || true
+      - sudo journalctl -u certbot --no-pager | tail -n 4
+      - sudo ufw allow 80/tcp
+      - sudo sed -i 's|/var/www/shop|/var/www/kettlewood|g' /etc/letsencrypt/renewal/shop.kettlewood.dev.conf
+      - sudo certbot renew --dry-run
+      - printf '#!/bin/sh\nsystemctl reload nginx\n' | sudo tee /etc/letsencrypt/renewal-hooks/deploy/reload-nginx > /dev/null
+      - sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+      - sudo certbot renew
+      - curl -s https://shop.kettlewood.dev
+    explain: |
+      Three faults, each enough on its own. The firewall allowed 22 and 443 but not 80, so every validation timed
+      out: an HTTPS-only site still needs port 80 open, because the CA starts on port 80 and follows the redirect.
+      The renewal file still sent the token to `/var/www/shop`, a directory nginx no longer serves (a 404 once the
+      firewall was open). And even a successful renewal would not have reached nginx without a reload. The journal
+      showed the timer failing twice a day for a month. The dry run tested the fixes against staging before any
+      production attempt; the deploy hook reloaded nginx after the real renewal.

@@ -6,6 +6,109 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Git on the Junior path**: the Junior / Career changer path now teaches Git in Month 1, right
+  after the shell (basics, branching, remotes), and its Start here explains how a pushed branch becomes a pull request
+  your team reviews. 25 lessons now.
+- **2026-12-23** · [post] **A path for juniors and career changers**: "Junior / Career changer" walks your first 90 days.
+  It starts with a new lesson, *Your first job on an ops team*: how a change gets from a ticket to production, writing
+  tickets and asking questions people can answer, on-call etiquette, working near production and blameless postmortems,
+  in five short quizzes. Then come the lessons every path shares, in a gentler order: one Linux server first, then
+  containers, Kubernetes and AWS, then monitoring, security and incidents. On the map, Base Camp is its island. The new
+  lesson is also the first step on every other infrastructure path.
+- **2026-12-23** · [post] **Terraform exam simulator**: a two-hour sitting of 12 hands-on Terraform tasks against
+  the simulated AWS account, each in its own working directory: production values in a tfvars file, a configuration
+  that fails CI, a broken S3 backend and a state migration, a stale lock left by a crashed pipeline, buckets moved into
+  modules without being recreated, importing what someone made by hand, drift from the console, a forced replacement,
+  a staging workspace, one bucket per team with `for_each`, lifecycle guardrails and data sources. On the DevOps, Cloud
+  and Platform paths. The simulated Terraform also learned workspaces, `moved` and `import` blocks, `-refresh-only` and
+  `-target`.
+- **2026-12-23** · [post] **Cloud operations exam simulator**: the Cloud Engineer path gets its own two-hour
+  simulator, 12 AWS-style tasks in one shared account: least-privilege IAM, a console user with a read-only role, a
+  private subnet's way out, security groups as tiers, a load balancer answering 504, Auto Scaling on CPU, a
+  production-ready RDS database and a snapshot restore, an alarm that pages, a nightly Lambda schedule, the month's
+  waste and a public bucket. Work in the terminal or in the AWS Console in the 🌐 Browser; scored at the end with every
+  reference solution. *Exams → Simulators* on the Cloud path, and in its "Start here".
+
+- **2026-12-23** · [post] **Let's Encrypt with certbot**: a new lesson after "HTTPS & TLS (nginx)" on the DevOps and
+  Linux System Administrator paths. `certbot` now runs against a simulated Let's Encrypt that checks your server
+  the way the real one does, from the internet: public DNS, port 80 through your firewall, the file in the webroot.
+  Get a certificate with the webroot plugin (after a dry run), let `certbot --nginx` set up HTTPS and the redirect,
+  find out why a renewed certificate still expired, and in the boss bring back a shop whose certificate expired on a
+  Sunday. Renewals run from `certbot.timer`, failures land in the journal, and the rate limits are there if you
+  debug against production. `openssl s_client` now shows the certificate a server sends for the name you ask for.
+
+- **2026-12-22** · [post] **Alertmanager, for real, with its web UI** (the Alert Routing Console, simulated, in the
+  🌐 Browser): routing trees, grouping, inhibition, silences and notifications to email and webhooks now behave like
+  Alertmanager's, `amtool` checks configs and tests routes, and the web UI lists alerts by receiver, makes silences
+  with a preview of what they will mute, and shows the running config. A new lesson on the DevOps and Site
+  Reliability paths, *Alertmanager: routing, inhibition and silences*: a pager of its own for the database team, one
+  node down without a dozen pages, a maintenance silence, a silence that muted every critical alert, and the boss
+  "the night the DBAs slept".
+- **2026-12-22** · [post] **Observability practice exam**, on the Site Reliability and DevOps paths: 45 minutes, five
+  hands-on tasks (PromQL, LogQL, alerting and recording rules, burn-rate alerts, TraceQL, the OpenTelemetry
+  Collector) and ten multiple-choice questions. Practice exams can now mix questions with tasks: the questions have
+  no machine, and the report scores both by area.
+- **2026-12-22** · [post] **A week on call**, the Site Reliability path's own project: five days carrying the pager
+  on one platform. Monday, an alert that pages ten times a night for nothing gets a pending period; Tuesday, a slow
+  product page is traced to one service in Tempo and fixed in Git; Wednesday, a bad release is rolled back with
+  `git revert` through Argo CD; Thursday, the error budget burns and nothing pages, so you write the multi-window
+  burn-rate alert in Grafana; Friday, the postmortem. Also fixed on the way: Grafana's replayed alert history and
+  Prometheus instant queries for a past moment now see that moment (they saw "now"), alert emails carry the time they
+  were sent, and a rollout that happens while you `sleep` shows in the graphs from when it happened.
+- **2026-12-22** · [post] **A database console**: pgAdmin 4, simulated, in the 🌐 Browser. Install it on a server
+  with `setup-web.sh`, sign in, register a PostgreSQL server, browse its tables and roles, run queries in the Query
+  Tool and read `EXPLAIN` as a plan tree, create a read-only login through the Grant Wizard, and cancel or terminate
+  sessions from the Dashboard. A new lesson on the Database Reliability path, *pgAdmin in the browser*, ends with the
+  boss "the query that locks checkout": a colleague's Query Tool with auto-commit off held a lock through lunch.
+  Also new: `ROLLBACK` in the simulated PostgreSQL now really undoes the transaction (and so does terminating a
+  session), and a `pgadmin` sandbox preset.
+- **2026-12-22** · [post] **A Database Reliability Engineer path**: an eighth island, Database Isle, for keeping
+  databases up. It borrows the Linux server, PostgreSQL, Kafka, RDS, Kubernetes storage, observability and on-call
+  lessons, and adds two of its own. *Replication and failover*: build a standby that streams, find the slot that is
+  filling the primary's disk, promote the standby when the primary dies and point the app at it, then the boss: a
+  replica that quietly stopped streaming after a password rotation and a re-IP. *Migrations without downtime*: a
+  one-line migration that froze checkout behind a forgotten transaction, an index built without blocking writes,
+  renaming a column across two deploys, a 100 000-row backfill in batches under `statement_timeout`, and the boss: a
+  unique index that half-failed on Friday. The path has its own "Start here" and three practice interviews.
+- **2026-12-22** · [post] **A deeper PostgreSQL**: the simulated database now joins tables, groups with `GROUP BY`
+  and `HAVING`, and explains its plans with `EXPLAIN` (sequential, index and bitmap scans, hash joins, nested
+  loops), so you can watch a query change plan after `CREATE INDEX CONCURRENTLY`. You can see who holds a lock in
+  `pg_stat_activity` and `pg_locks`, watch a statement wait behind a migration, and end the blocker with
+  `pg_terminate_backend`. Two servers can replicate: `pg_basebackup` makes a standby, `pg_stat_replication` shows
+  its lag, a replication slot keeps WAL while it is down, and `pg_ctl promote` turns it into the new primary.
+- **2026-12-22** · [post] **An MLOps project**: the ML Engineer roadmap has its first project, "Train, ship and watch a
+  model": track two experiments in MLflow, promote the better one, serve it in a container, make Prometheus scrape
+  the model server and page when its inputs drift after a price change, then retrain on the new data and promote
+  again until the alert resolves. Prometheus in the simulator now really scrapes any target you add that the lab
+  did not script, such as a model server or an exporter you started.
+- **2026-12-22** · [post] **Hands-on machine learning**: six ML Engineer lessons that were reading and a quiz now
+  have notebook missions in real Python: NumPy (broadcasting, masks, a linear model by hand), pandas (cleaning,
+  joins, date features), statistics (mean vs median, an A/B test, why a "95 % accurate" fraud check is mostly wrong),
+  scikit-learn models (baselines, overfitting trees, a random forest), evaluation (precision and recall, cross-
+  validation, picking a threshold) and feature engineering (encoding, leak-free imputing, one pipeline for mixed
+  columns). 18 new missions; these lessons now open after "Python and data, a first taste".
+- **2026-12-22** · [post] **MLflow in the browser**: the ninth simulated console, Experiment Tracking (simulated
+  MLflow), opens from the 🌐 Browser wherever a tracking server runs. Sort and filter an experiment's runs, open a
+  run's parameters, metrics and artifacts, compare runs side by side, register a model and move its `@champion` alias,
+  tag a version as approved. A new ML Engineer lesson is played there, ending with the boss "the champion nobody
+  validated", and the Sandbox has an MLflow preset.
+- **2026-12-22** · [post] **A Linux administrator exam simulator** (LFCS-style practice): two hours, 18 tasks on a
+  workstation and four servers, from finding risky permissions and writing a backup script to sudo rules, a systemd
+  timer, nginx, iptables, BIND, a partition mounted by UUID, LVM and swap, scored by domain at the end. It is on the
+  Linux System Administrator path, and the DevOps and Cloud paths list it too. The terminal now runs **systemd
+  timers** (`OnCalendar=`, `Persistent=`, `systemctl list-timers`, `systemd-analyze calendar`), oneshot services that
+  run your script, `find -perm` and `passwd -S`.
+- **2026-12-22** · [post] **Seven new practice interviews**, 21 in all, and every path now has at least three: write
+  the postmortem timeline (with a decoy deploy and two time zones), a noisy neighbour on a shared cluster, the AWS
+  bill that tripled, the server that is slow every day, green on my laptop but red on Jenkins, p99 doubled overnight
+  (follow the trace), and lock down a namespace with Pod Security. The terminal also learned `git check-ignore`,
+  `git status --ignored`, and `kubectl label --dry-run=server`, which warns which running pods a stricter Pod
+  Security level would refuse.
+- **2026-12-22** · [post] New lesson: **Debugging pods and nodes**, on the DevOps, SRE and Platform Engineer paths.
+  `kubectl debug`, `kubectl cp`, `kubectl explain` and `kubectl diff` now work in the terminal. Read the config of a
+  distroless pod that has no shell, look inside a pod that crashes too fast to exec into, fix a node that can't reach
+  the team's registry, and check what an apply will change before you run it. Its boss is "the pod that won't talk".
+  The CKA and CKAD exam simulators each have a new task that needs it.
 - **2026-12-21** · [post] New lesson on the SRE path: **Distributed tracing with Tempo**. Find the span that makes
   checkout slow in Grafana's trace view, write a TraceQL query for failing fraud checks, fix an OpenTelemetry
   Collector that silently drops every trace, and jump from a log line to its trace. Its boss is "the slowdown nobody

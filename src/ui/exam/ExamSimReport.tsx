@@ -111,7 +111,7 @@ export function ExamSimReport({ exam, result, xp, badges, onRetry }: Props) {
                       </span>
                       <strong>{task.title}</strong>
                       <span className="xs-review__meta">
-                        {task.context ?? 'workstation'} · {s.points}/{s.weight} points · {s.passed}/{s.total} requirements
+                        {task.context ?? task.host ?? 'workstation'} · {s.points}/{s.weight} points · {s.passed}/{s.total} requirements
                         {s.guardsBroken > 0 && ' · broke something it had to keep (half credit)'}
                       </span>
                     </summary>

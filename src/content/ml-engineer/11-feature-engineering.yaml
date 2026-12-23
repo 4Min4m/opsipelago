@@ -1,7 +1,7 @@
 id: ml-feature-engineering
 title: Feature engineering
 branch: feature-engineering
-prerequisites: []
+prerequisites: [ml-sklearn-models]
 sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: scikit-learn — preprocessing
@@ -30,6 +30,103 @@ theory: |
   Use `ColumnTransformer` to apply the right transformation per column inside a Pipeline, so training and
   serving transform data exactly the same way (avoiding **training/serving skew**).
 missions:
+  - id: fe-encode
+    title: Categories into numbers
+    type: guided
+    prompt: |
+      `df` describes six customers: their `plan` (basic, pro, team — no order between them) and their
+      company `size` (S < M < L — a real order).
+
+      **Make `X_enc`: `plan` one-hot encoded into columns `plan_basic`, `plan_pro`, `plan_team`, and `size`
+      replaced by its order (S → 0, M → 1, L → 2).** Keep `seats` as it is.
+    notebook:
+      packages: [pandas]
+      setup: |
+        import pandas as pd
+        df = pd.DataFrame({
+            'plan': ['basic', 'pro', 'team', 'pro', 'basic', 'team'],
+            'size': ['S', 'M', 'L', 'S', 'M', 'L'],
+            'seats': [3, 12, 40, 8, 5, 65],
+        })
+      cells:
+        - |
+          df
+    hints:
+      - text: "`pd.get_dummies(df, columns=['plan'])` adds one 0/1 column per plan."
+        cost: 5
+      - text: "`df['size'].map({'S': 0, 'M': 1, 'L': 2})` encodes the order."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "sorted(X_enc.columns) == ['plan_basic', 'plan_pro', 'plan_team', 'seats', 'size']"
+          message: "`X_enc` should have `plan_basic`, `plan_pro`, `plan_team`, `size` and `seats` (and no `plan` text column)."
+        - type: pyCheck
+          expr: "list(X_enc['size']) == [0, 1, 2, 0, 1, 2] and list(X_enc['plan_team'].astype(int)) == [0, 0, 1, 0, 0, 1]"
+          message: "`size` should be 0/1/2 for S/M/L, and each plan column 1 where the customer has that plan."
+    xp: 35
+    par: 2
+    solution:
+      - |
+        X_enc = pd.get_dummies(df, columns=['plan'])
+        X_enc['size'] = X_enc['size'].map({'S': 0, 'M': 1, 'L': 2})
+        X_enc
+    explain: |
+      Numbering the plans 0, 1, 2 would tell a linear model that "team" is twice "pro"; one-hot columns
+      carry no such order. Sizes do have an order, so one ordinal column keeps it. In a Pipeline,
+      `OneHotEncoder` and `OrdinalEncoder` do the same and remember the categories they saw.
+
+  - id: fe-no-leak
+    title: Fill gaps without peeking
+    type: guided
+    prompt: |
+      `X_train` and `X_test` have missing values (NaN). Filling them with statistics from *all* the data
+      would leak the test set into training.
+
+      **Fit `imputer`, a `SimpleImputer(strategy="median")`, on the training data only, and make
+      `X_train_filled` and `X_test_filled` with it.**
+    notebook:
+      packages: [scikit-learn]
+      setup: |
+        import numpy as np
+        rng = np.random.default_rng(3)
+        data = rng.normal([50, 3], [10, 1], size=(40, 2))
+        data[rng.random((40, 2)) < 0.15] = np.nan
+        X_train, X_test = data[:30], data[30:]
+      cells:
+        - |
+          from sklearn.impute import SimpleImputer
+          np.isnan(X_train).sum(), np.isnan(X_test).sum()
+    hints:
+      - text: "`SimpleImputer(strategy='median').fit(X_train)` learns one median per column."
+        cost: 5
+      - text: "Then `imputer.transform(X_train)` and `imputer.transform(X_test)` — never `fit` on the test set."
+        cost: 10
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "np.allclose(imputer.statistics_, np.nanmedian(X_train, axis=0))"
+          message: "`imputer` should be fitted on `X_train` only (its medians are the training medians)."
+        - type: pyCheck
+          expr: "not np.isnan(X_train_filled).any() and not np.isnan(X_test_filled).any() and X_test_filled.shape == X_test.shape"
+          message: "`X_train_filled` and `X_test_filled` should have no NaN left."
+        - type: pyCheck
+          expr: "np.allclose(X_test_filled[np.isnan(X_test)], np.take(imputer.statistics_, np.where(np.isnan(X_test))[1]))"
+          message: "The test set's gaps should be filled with the *training* medians."
+    xp: 40
+    par: 3
+    solution:
+      - |
+        from sklearn.impute import SimpleImputer
+        imputer = SimpleImputer(strategy='median').fit(X_train)
+        X_train_filled = imputer.transform(X_train)
+        X_test_filled = imputer.transform(X_test)
+        imputer.statistics_
+    explain: |
+      At prediction time there is no "whole dataset", only the training statistics. Fitting on the
+      training rows and transforming both sets is the honest setup — and a Pipeline does exactly this,
+      also inside each cross-validation fold.
+
   - id: ml-features-check
     title: "Knowledge check: feature engineering"
     type: quiz
@@ -58,3 +155,72 @@ missions:
         prompt: Useful features from a purchase timestamp?
         options: ["Day of week", "Hour of day", "Is a public holiday", "The raw Unix seconds as one number"]
         answers: [0, 1, 2]
+
+  - id: fe-column-transformer
+    title: One pipeline for mixed columns
+    type: free
+    prompt: |
+      Churn data with numeric columns (`tenure`, `monthly_charges` — some missing —, `support_calls`) and
+      a categorical one (`contract`). The test set has a contract type the training data never saw.
+
+      **Build `model`: a Pipeline with a `ColumnTransformer` (impute and scale the numeric columns,
+      one-hot encode `contract` so that unknown categories are ignored) and a `LogisticRegression`. Fit it
+      on the training set; its test accuracy `accuracy` must be above 0.8.**
+    notebook:
+      packages: [scikit-learn, pandas]
+      setup: |
+        import numpy as np
+        import pandas as pd
+        rng = np.random.default_rng(11)
+        n = 600
+        contract = rng.choice(['monthly', 'yearly', 'two-year'], size=n, p=[0.5, 0.3, 0.2])
+        tenure = rng.integers(1, 72, size=n).astype(float)
+        monthly = rng.normal(70, 25, size=n).round(2)
+        calls = rng.poisson(2, size=n).astype(float)
+        logit = -1.0 + 1.6 * (contract == 'monthly') - 0.05 * tenure + 0.02 * (monthly - 70) + 0.5 * calls
+        churned = (rng.random(n) < 1 / (1 + np.exp(-logit))).astype(int)
+        monthly[rng.random(n) < 0.08] = np.nan
+        df = pd.DataFrame({'tenure': tenure, 'monthly_charges': monthly, 'support_calls': calls, 'contract': contract, 'churned': churned})
+        train, test = df.iloc[:450].copy(), df.iloc[450:].copy()
+        test.loc[test.index[:15], 'contract'] = 'quarterly'
+        X_train, y_train = train.drop(columns='churned'), train['churned']
+        X_test, y_test = test.drop(columns='churned'), test['churned']
+        del rng, n, contract, tenure, monthly, calls, logit, churned
+      cells:
+        - |
+          from sklearn.compose import ColumnTransformer
+          from sklearn.pipeline import make_pipeline
+          from sklearn.impute import SimpleImputer
+          from sklearn.preprocessing import StandardScaler, OneHotEncoder
+          from sklearn.linear_model import LogisticRegression
+          X_train.head()
+    hints: []
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "any(type(s).__name__ == 'ColumnTransformer' for _, s in model.steps)"
+          message: "`model` should be a Pipeline with a ColumnTransformer step."
+        - type: pyCheck
+          expr: "accuracy > 0.8 and abs(accuracy - model.score(X_test, y_test)) < 1e-9"
+          message: "`accuracy` should be the fitted model's test accuracy, above 0.8 (missing values and the unseen contract type must not break it)."
+    xp: 80
+    par: 3
+    solution:
+      - |
+        from sklearn.compose import ColumnTransformer
+        from sklearn.pipeline import make_pipeline
+        from sklearn.impute import SimpleImputer
+        from sklearn.preprocessing import StandardScaler, OneHotEncoder
+        from sklearn.linear_model import LogisticRegression
+        numeric = ['tenure', 'monthly_charges', 'support_calls']
+        prep = ColumnTransformer([
+            ('num', make_pipeline(SimpleImputer(strategy='median'), StandardScaler()), numeric),
+            ('cat', OneHotEncoder(handle_unknown='ignore'), ['contract']),
+        ])
+        model = make_pipeline(prep, LogisticRegression()).fit(X_train, y_train)
+        accuracy = model.score(X_test, y_test)
+        accuracy
+    explain: |
+      Without the imputer `LogisticRegression` refuses NaN; without `handle_unknown="ignore"` the encoder
+      fails on "quarterly". In one Pipeline, every step is fitted on the training rows only and the whole
+      thing can be saved and served as one object — the model a serving container loads.

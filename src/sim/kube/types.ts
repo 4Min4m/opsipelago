@@ -74,6 +74,12 @@ export interface AppSpec {
   shellImage?: boolean;
   /** Static web server log line per request (nginx access log). */
   accessLog?: boolean;
+  /** A distroless image: no shell and no tools; `kubectl exec` can only start the app binary. */
+  noShell?: boolean;
+  /** Files baked into the image (path → content), e.g. the app's own config. */
+  files?: Record<string, string>;
+  /** The app's process as `ps` shows it (default: the entrypoint + cmd, else `/app/server`). */
+  process?: string;
 }
 
 export interface LogLine {
@@ -132,6 +138,8 @@ export interface PodRuntime {
   emptyDirs?: Record<string, DirNode>;
   /** Init containers, by name, run in order before the app containers. */
   init?: Record<string, InitRun>;
+  /** Ephemeral containers added by `kubectl debug`, by name (they never restart). */
+  ephemeral?: Record<string, { state: 'running' | 'terminated'; startedAt: number; finishedAt?: number; exitCode?: number; logs: LogLine[] }>;
   /** All init containers completed successfully. */
   initDone?: boolean;
 }
@@ -234,4 +242,8 @@ export interface KubeState {
   xpSync?: Record<string, { at: number; spec: string }>;
   /** Connections tried through NetworkChaos loss so far (a deterministic stand-in for random drops). */
   chaosSeq?: number;
+  /** kind nodes' own filesystems (kubeadm nodes are machines), as `kubectl debug node/…` mounts them at /host. */
+  nodeFs?: Record<string, DirNode>;
+  /** Private registries that resolve only through each node's /etc/hosts: host → IP. */
+  registryHosts?: Record<string, string>;
 }

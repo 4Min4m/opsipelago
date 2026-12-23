@@ -1,4 +1,5 @@
 import { capstonesOf } from '../../content/catalog';
+import { extraSummary } from '../../content/summaries';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { navigate } from '../router';
@@ -31,7 +32,7 @@ export function CapstoneList() {
                 {finished ? 'Completed' : done ? `${done}/${c.stages.length} stages done` : 'Not started'} · {c.stages.reduce((sum, s) => sum + s.xp, 0)} XP
               </p>
               <h2 className="ex-card__title">{c.title}</h2>
-              <p className="ex-card__text">{c.summary}</p>
+              <p className="ex-card__text">{extraSummary(c.id)}</p>
               <StageList titles={c.stages.map((s) => s.title)} done={done} />
               <Button variant={finished ? 'secondary' : 'primary'} className="ex-card__go" onClick={() => navigate({ view: 'projects', projectId: c.id })}>
                 {finished ? 'Open again' : done ? 'Continue' : 'Start'}

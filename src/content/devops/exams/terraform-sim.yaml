@@ -1,0 +1,716 @@
+id: terraform-sim
+title: Terraform — exam simulator
+modelledOn: Terraform Associate
+summary: >-
+  A two-hour sitting on one workstation and one AWS account: 12 weighted tasks in 12 Terraform working directories:
+  variables and tfvars, a configuration that won't validate, a broken S3 backend and a state migration, a stale lock,
+  resources refactored into modules, an import, drift, a forced replacement, workspaces, for_each, lifecycle rules and
+  data sources, scored at the end with every reference solution.
+minutes: 120
+passPercent: 70
+xp: 450
+intro: |
+  This is an exam-style practice sitting modelled on **Terraform** certification topics, done hands-on. No hints, no
+  checks while the clock runs, and the tasks are new (not lesson missions).
+
+  **Your environment**
+
+  - One terminal on a workstation with Terraform 1.9 and the `aws` CLI configured for a simulated AWS account
+    (`us-east-1`). Providers come from the local mirror, so `terraform init` works offline.
+  - Every task has its own working directory under `~/exam/` (`~/exam/web`, `~/exam/network`...). `cd` into it, or use
+    `terraform -chdir=exam/<dir>`. Leave the other directories alone.
+  - The S3 bucket `kw-tfstate` holds the team's remote state.
+  - Simulated time: each command takes a second; `sleep` moves the clock.
+
+  **Scoring**
+
+  Each task shows its weight; every requirement you meet earns its share. You pass at **70%**. Your sitting is saved in
+  this browser. Most tasks are checked by running `terraform plan` in their directory: finish with a clean plan.
+initialState:
+  aws:
+    buckets:
+      - name: kw-tfstate
+        daysAgo: 200
+  files:
+    /home/student/exam/web/main.tf: |
+      provider "aws" {
+        region = "us-east-1"
+      }
+
+      variable "env" {
+        type = string
+
+        validation {
+          condition     = contains(["dev", "prod"], var.env)
+          error_message = "env must be dev or prod."
+        }
+      }
+
+      variable "instance_count" {
+        type    = number
+        default = 1
+      }
+
+      resource "aws_instance" "web" {
+        count         = var.instance_count
+        ami           = "ami-04b70fa74e45c3917"
+        instance_type = "t3.micro"
+
+        tags = {
+          Name = "web-${var.env}-${count.index}"
+        }
+      }
+    /home/student/exam/network/main.tf: |
+      provider "aws" {
+      region = "us-east-1"
+      }
+
+      resource "aws_vpc" "main" {
+          cidr_block = "10.60.0.0/16"
+        tags = {
+          Name = "kw-network"
+        }
+      }
+
+      resource "aws_subnet" "app" {
+        vpc_id            = aws_vpc.core.id
+        cidr_block = "10.60.1.0/24"
+        availability_zone = "us-east-1a"
+      }
+    /home/student/exam/platform/main.tf: |
+      provider "aws" {
+        region = "us-east-1"
+      }
+
+      resource "aws_s3_bucket" "assets" {
+        bucket = "kw-platform-assets"
+      }
+    /home/student/exam/dns/main.tf: |
+      terraform {
+        backend "s3" {
+          bucket       = "kw-tfstate"
+          key          = "dns/terraform.tfstate"
+          region       = "us-east-1"
+          use_lockfile = true
+        }
+      }
+
+      provider "aws" {
+        region = "us-east-1"
+      }
+
+      resource "aws_s3_bucket" "zone_exports" {
+        bucket = "kw-zone-exports"
+
+        tags = {
+          Owner = "network"
+        }
+      }
+    /home/student/exam/storage/main.tf: |
+      provider "aws" {
+        region = "us-east-1"
+      }
+
+      resource "aws_s3_bucket" "raw" {
+        bucket = "kw-raw-data"
+      }
+
+      resource "aws_s3_bucket" "clean" {
+        bucket = "kw-clean-data"
+      }
+    /home/student/exam/storage/modules/bucket/main.tf: |
+      variable "name" {
+        type = string
+      }
+
+      resource "aws_s3_bucket" "this" {
+        bucket = var.name
+      }
+
+      output "arn" {
+        value = aws_s3_bucket.this.arn
+      }
+    /home/student/exam/storage/sample.csv: "id,value\n1,42\n"
+    /home/student/exam/legacy/main.tf: |
+      provider "aws" {
+        region = "us-east-1"
+      }
+    /home/student/exam/batch/main.tf: |
+      provider "aws" {
+        region = "us-east-1"
+      }
+
+      resource "aws_instance" "batch" {
+        ami           = "ami-04b70fa74e45c3917"
+        instance_type = "t3.micro"
+
+        tags = {
+          Name = "batch-1"
+          Team = "data"
+        }
+      }
+
+      resource "aws_s3_bucket" "output" {
+        bucket = "kw-batch-output"
+      }
+    /home/student/exam/app/main.tf: |
+      provider "aws" {
+        region = "us-east-1"
+      }
+
+      resource "aws_instance" "app" {
+        ami           = "ami-04b70fa74e45c3917"
+        instance_type = "t3.micro"
+
+        tags = {
+          Name = "app-1"
+        }
+      }
+    /home/student/exam/site/main.tf: |
+      provider "aws" {
+        region = "us-east-1"
+      }
+
+      resource "aws_s3_bucket" "site" {
+        bucket = "kw-site-${terraform.workspace}"
+
+        tags = {
+          Environment = terraform.workspace
+        }
+      }
+
+      output "bucket" {
+        value = aws_s3_bucket.site.bucket
+      }
+    /home/student/exam/teams/main.tf: |
+      provider "aws" {
+        region = "us-east-1"
+      }
+
+      variable "teams" {
+        type = map(string)
+        default = {
+          data     = "dana"
+          payments = "priya"
+          search   = "sam"
+        }
+      }
+    /home/student/exam/ledger/main.tf: |
+      provider "aws" {
+        region = "us-east-1"
+      }
+
+      resource "aws_s3_bucket" "ledger" {
+        bucket = "kw-ledger"
+      }
+
+      resource "aws_instance" "worker" {
+        ami           = "ami-04b70fa74e45c3917"
+        instance_type = "t3.micro"
+
+        tags = {
+          Name = "ledger-worker"
+        }
+      }
+    /home/student/exam/lookup/main.tf: |
+      provider "aws" {
+        region = "us-east-1"
+      }
+tasks:
+  - id: web-tfvars
+    title: Production values in a tfvars file
+    weight: 9
+    domain: Variables and outputs
+    prompt: |
+      `~/exam/web` deploys web servers for an environment given by `var.env`.
+
+      **Create `~/exam/web/prod.tfvars`** setting `env` to `prod` and `instance_count` to `2`, **add an output `web_ids`**
+      with the IDs of all web instances, and **apply the configuration with the production values**.
+    validator:
+      checks:
+        - { type: fileContains, path: /home/student/exam/web/prod.tfvars, regex: 'env\s*=\s*"prod"', message: "prod.tfvars should set env to \"prod\"." }
+        - { type: fileContains, path: /home/student/exam/web/prod.tfvars, regex: 'instance_count\s*=\s*2', message: "prod.tfvars should set instance_count to 2." }
+        - { type: tfState, dir: /home/student/exam/web, address: 'aws_instance.web[1]', attr: tags.Name, equals: web-prod-1, message: "Two instances, web-prod-0 and web-prod-1." }
+        - { type: tfState, dir: /home/student/exam/web, output: web_ids, message: "An output `web_ids` in the state." }
+        - { type: commandResult, command: "terraform -chdir=exam/web output -json web_ids", stdout: '^\[\s*"i-[0-9a-f]+",\s*"i-[0-9a-f]+"\s*\]', message: "`web_ids` should list both instance IDs." }
+    solution:
+      - cd ~/exam/web
+      - |
+        cat > prod.tfvars <<'EOF'
+        env            = "prod"
+        instance_count = 2
+        EOF
+      - |
+        cat >> main.tf <<'EOF'
+
+        output "web_ids" {
+          value = aws_instance.web[*].id
+        }
+        EOF
+      - terraform init -input=false > /dev/null
+      - terraform apply -auto-approve -var-file=prod.tfvars | tail -n 8
+      - cd ~
+    explain: |
+      Only `terraform.tfvars` and `*.auto.tfvars` are read automatically; a file named `prod.tfvars` is passed with
+      `-var-file`. The variable's `validation` block rejects any other environment before anything is planned. The splat
+      `aws_instance.web[*].id` turns the counted instances into a list, whatever `instance_count` is.
+
+  - id: network-validate
+    title: The configuration that won't validate
+    weight: 7
+    domain: Terraform workflow
+    prompt: |
+      A colleague's change in `~/exam/network` never made it past CI: the pipeline runs `terraform fmt -check` and
+      `terraform validate`, and both fail.
+
+      **Fix the configuration so that both pass, then apply it.** The subnet belongs in the VPC declared in the same file.
+    validator:
+      checks:
+        - { type: commandResult, command: "terraform -chdir=exam/network validate", stdout: 'Success! The configuration is valid.', message: "`terraform validate` should succeed." }
+        - { type: commandResult, command: "terraform -chdir=exam/network fmt -check", exitCode: 0, message: "`terraform fmt -check` should find nothing to format." }
+        - { type: tfState, dir: /home/student/exam/network, address: aws_subnet.app, message: "The subnet should be applied." }
+        - { type: tfNoChanges, dir: /home/student/exam/network }
+    solution:
+      - cd ~/exam/network
+      - terraform init -input=false > /dev/null
+      - terraform validate || true
+      - sed -i 's/aws_vpc.core.id/aws_vpc.main.id/' main.tf
+      - terraform fmt
+      - terraform validate
+      - terraform apply -auto-approve | tail -n 1
+      - cd ~
+    explain: |
+      `validate` names the problem and its line: a reference to `aws_vpc.core`, which is declared as `aws_vpc.main`.
+      `terraform fmt` rewrites the files in the canonical style (indentation, aligned `=`) and prints the names of the
+      files it changed; `fmt -check` exits with 3 while anything would change, which is what failed the pipeline.
+
+  - id: platform-backend
+    title: The backend nobody could initialise
+    weight: 10
+    domain: State and backends
+    prompt: |
+      `~/exam/platform` manages the bucket `kw-platform-assets`; its state is still a local `terraform.tfstate`. Someone
+      added a backend block to move it to S3, and since then every command in the directory fails.
+
+      **Store this configuration's state in the bucket `kw-tfstate` under the key `platform/terraform.tfstate`, keeping
+      the existing resources** (nothing may be recreated). Finish with a clean plan.
+    setup:
+      - terraform -chdir=exam/platform init -input=false > /dev/null
+      - terraform -chdir=exam/platform apply -auto-approve > /dev/null
+      - aws s3 cp exam/storage/sample.csv s3://kw-platform-assets/keep/sample.csv > /dev/null
+      - |
+        cat > exam/platform/backend.tf <<'EOF'
+        terraform {
+          backend "s3" {
+            bucket = "kw-tf-state"
+            key    = "platform/terraform.tfstate"
+            region = "us-east-1"
+          }
+        }
+        EOF
+    validator:
+      checks:
+        - { type: commandResult, command: "aws s3api head-object --bucket kw-tfstate --key platform/terraform.tfstate --query ContentType --output text", stdout: 'json', message: "The state should be in s3://kw-tfstate/platform/terraform.tfstate." }
+        - { type: tfState, dir: /home/student/exam/platform, address: aws_s3_bucket.assets, message: "The remote state should hold `aws_s3_bucket.assets`." }
+        - { type: tfNoChanges, dir: /home/student/exam/platform }
+      guards:
+        - { type: awsResource, kind: bucket, where: { name: kw-platform-assets, objectCount: 1 }, message: "`kw-platform-assets` was recreated or emptied. Move the state; don't rebuild the bucket." }
+    solution:
+      - cd ~/exam/platform
+      - terraform plan || true
+      - sed -i 's/kw-tf-state/kw-tfstate/' backend.tf
+      - terraform init -input=false -migrate-state -force-copy | grep -i backend
+      - terraform plan | tail -n 2
+      - cd ~
+    explain: |
+      Until `terraform init` succeeds with a backend block, every other command stops at "Backend initialization
+      required". `init` failed because the bucket name had a typo. With the right bucket, `-migrate-state` copies the
+      existing local state into S3 (`-force-copy` answers "yes" to the copy). Starting with an empty remote state instead
+      would plan to create `kw-platform-assets` again, which already exists.
+
+  - id: dns-lock
+    title: The lock a crashed pipeline left behind
+    weight: 7
+    domain: State and backends
+    prompt: |
+      In `~/exam/dns` the state lives in S3 with locking (`use_lockfile`). The bucket's `Owner` tag must become
+      `platform`, but last night's CI job was killed in the middle of an apply and every run since says the state is
+      locked. Nobody else is running Terraform on it.
+
+      **Change the tag to `Owner = "platform"` and apply it.**
+    setup:
+      - terraform -chdir=exam/dns init -input=false > /dev/null
+      - terraform -chdir=exam/dns apply -auto-approve > /dev/null
+      - |
+        cat > /tmp/lock.json <<'EOF'
+        {"ID":"3f2c8a1e-6b7d-4e9f-a0c1-d2e3f4a5b6c7","Operation":"OperationTypeApply","Info":"","Who":"runner@ci-7","Version":"1.9.8","Created":"2026-12-22T02:14:09Z","Path":"kw-tfstate/dns/terraform.tfstate"}
+        EOF
+      - aws s3 cp /tmp/lock.json s3://kw-tfstate/dns/terraform.tfstate.tflock > /dev/null
+      - rm /tmp/lock.json
+    validator:
+      checks:
+        - { type: tfState, dir: /home/student/exam/dns, address: aws_s3_bucket.zone_exports, attr: tags.Owner, equals: platform, message: "The bucket's Owner tag should be `platform`, applied." }
+        - { type: commandResult, command: "aws s3 ls s3://kw-tfstate/dns/", stdout: '^(?![\s\S]*tflock)', message: "The stale lock should be released." }
+        - { type: tfNoChanges, dir: /home/student/exam/dns }
+    solution:
+      - cd ~/exam/dns
+      - sed -i 's/Owner = "network"/Owner = "platform"/' main.tf
+      - terraform plan -input=false || true
+      - terraform force-unlock -force 3f2c8a1e-6b7d-4e9f-a0c1-d2e3f4a5b6c7
+      - terraform apply -auto-approve | tail -n 1
+      - cd ~
+    explain: |
+      The error shows the lock's ID, who held it and when. A lock left by a process that died never goes away by itself;
+      `terraform force-unlock <ID>` removes it. It is safe only when you know nothing else is running, which the task
+      told you: unlocking under a live apply lets two runs write the state at once.
+
+  - id: storage-modules
+    title: Refactored into modules, without recreating anything
+    weight: 10
+    domain: Modules
+    prompt: |
+      `~/exam/storage` manages two buckets, `kw-raw-data` and `kw-clean-data`, which hold data. The team wants them built
+      by the local module `./modules/bucket`, as `module "raw"` and `module "clean"`.
+
+      **Replace the two resources with the two module calls, without destroying or recreating either bucket.** Finish
+      with a clean plan.
+    setup:
+      - terraform -chdir=exam/storage init -input=false > /dev/null
+      - terraform -chdir=exam/storage apply -auto-approve > /dev/null
+      - aws s3 cp exam/storage/sample.csv s3://kw-raw-data/sample.csv > /dev/null
+      - aws s3 cp exam/storage/sample.csv s3://kw-clean-data/sample.csv > /dev/null
+    validator:
+      checks:
+        - { type: tfState, dir: /home/student/exam/storage, address: module.raw.aws_s3_bucket.this, attr: bucket, equals: kw-raw-data, message: "`kw-raw-data` should be managed as module.raw." }
+        - { type: tfState, dir: /home/student/exam/storage, address: module.clean.aws_s3_bucket.this, attr: bucket, equals: kw-clean-data, message: "`kw-clean-data` should be managed as module.clean." }
+        - { type: tfState, dir: /home/student/exam/storage, address: aws_s3_bucket.raw, exists: false, message: "The old resource addresses should be gone from the state." }
+        - { type: tfNoChanges, dir: /home/student/exam/storage }
+      guards:
+        - { type: awsResource, kind: bucket, where: { name: kw-raw-data, objectCount: 1 }, message: "`kw-raw-data` was recreated: its data is gone." }
+        - { type: awsResource, kind: bucket, where: { name: kw-clean-data, objectCount: 1 }, message: "`kw-clean-data` was recreated: its data is gone." }
+    solution:
+      - cd ~/exam/storage
+      - |
+        cat > main.tf <<'EOF'
+        provider "aws" {
+          region = "us-east-1"
+        }
+
+        module "raw" {
+          source = "./modules/bucket"
+          name   = "kw-raw-data"
+        }
+
+        module "clean" {
+          source = "./modules/bucket"
+          name   = "kw-clean-data"
+        }
+
+        moved {
+          from = aws_s3_bucket.raw
+          to   = module.raw.aws_s3_bucket.this
+        }
+
+        moved {
+          from = aws_s3_bucket.clean
+          to   = module.clean.aws_s3_bucket.this
+        }
+        EOF
+      - terraform init -input=false > /dev/null
+      - terraform plan | grep -E 'moved|Plan:'
+      - terraform apply -auto-approve | tail -n 1
+      - cd ~
+    explain: |
+      To Terraform a new address is a new object: without help it plans to destroy `aws_s3_bucket.raw` and create
+      `module.raw.aws_s3_bucket.this`, and the data goes with the old bucket. A `moved` block records the rename in the
+      configuration, so the plan says "has moved to" and the apply only rewrites the state (and every teammate's run does
+      the same). `terraform state mv aws_s3_bucket.raw module.raw.aws_s3_bucket.this` does it once, by hand.
+
+  - id: legacy-import
+    title: The bucket someone made by hand
+    weight: 9
+    domain: State and backends
+    prompt: |
+      Years ago someone created the bucket `kw-legacy-reports` and the security group `legacy-reports` (in the default
+      VPC, description `reports server`, no rules) by hand. They should be managed from `~/exam/legacy`.
+
+      **Write configuration for both as `aws_s3_bucket.reports` and `aws_security_group.reports`, bring the existing
+      objects under Terraform's management, and finish with a clean plan.** Nothing may be recreated.
+    setup:
+      - aws s3 mb s3://kw-legacy-reports > /dev/null
+      - aws s3 cp exam/storage/sample.csv s3://kw-legacy-reports/2019/q4.csv > /dev/null
+      - aws ec2 create-security-group --group-name legacy-reports --description 'reports server' > /dev/null
+    validator:
+      checks:
+        - { type: tfState, dir: /home/student/exam/legacy, address: aws_s3_bucket.reports, attr: bucket, equals: kw-legacy-reports, message: "`kw-legacy-reports` should be in the state as aws_s3_bucket.reports." }
+        - { type: tfState, dir: /home/student/exam/legacy, address: aws_security_group.reports, attr: name, equals: legacy-reports, message: "`legacy-reports` should be in the state as aws_security_group.reports." }
+        - { type: tfNoChanges, dir: /home/student/exam/legacy }
+      guards:
+        - { type: awsResource, kind: bucket, where: { name: kw-legacy-reports, objectCount: 1 }, message: "`kw-legacy-reports` was recreated: its reports are gone." }
+        - { type: awsResource, kind: securityGroup, where: { name: legacy-reports }, count: 1, message: "There should be exactly one security group `legacy-reports`." }
+    solution:
+      - cd ~/exam/legacy
+      - SG=$(aws ec2 describe-security-groups --group-names legacy-reports --query 'SecurityGroups[0].GroupId' --output text)
+      - |
+        cat >> main.tf <<EOF
+
+        resource "aws_s3_bucket" "reports" {
+          bucket = "kw-legacy-reports"
+        }
+
+        resource "aws_security_group" "reports" {
+          name        = "legacy-reports"
+          description = "reports server"
+        }
+
+        import {
+          to = aws_s3_bucket.reports
+          id = "kw-legacy-reports"
+        }
+
+        import {
+          to = aws_security_group.reports
+          id = "$SG"
+        }
+        EOF
+      - terraform init -input=false > /dev/null
+      - terraform plan | grep -E 'imported|Plan:'
+      - terraform apply -auto-approve | tail -n 1
+      - unset SG
+      - cd ~
+    explain: |
+      Import adopts an existing object: an `import` block (or `terraform import ADDR ID`) records it in the state under an
+      address that has configuration. The ID is what the provider looks the object up by: a bucket's name, a security
+      group's `sg-` ID. The plan must then show no changes; if it shows updates, the configuration doesn't yet describe
+      the object as it is, and applying would change it.
+
+  - id: batch-drift
+    title: Changes made in the console
+    weight: 8
+    domain: Terraform workflow
+    prompt: |
+      `~/exam/batch` manages the instance `batch-1` and the bucket `kw-batch-output`. Over the weekend someone used the
+      console: they added the tag `CostCenter = 4411` to `batch-1`, which finance needs and **must stay**, and deleted
+      the bucket `kw-batch-output`, which the batch job writes to and **must exist**.
+
+      **Bring the configuration, the state and the account back into agreement.** Finish with a clean plan.
+    setup:
+      - terraform -chdir=exam/batch init -input=false > /dev/null
+      - terraform -chdir=exam/batch apply -auto-approve > /dev/null
+      - aws ec2 create-tags --resources $(aws ec2 describe-instances --filters Name=tag:Name,Values=batch-1 --query 'Reservations[0].Instances[0].InstanceId' --output text) --tags Key=CostCenter,Value=4411
+      - aws s3 rb s3://kw-batch-output > /dev/null
+    validator:
+      checks:
+        - { type: awsResource, kind: instance, where: { tags.Name: batch-1, tags.CostCenter: '4411', state: running }, message: "`batch-1` should keep its CostCenter tag." }
+        - { type: awsResource, kind: bucket, where: { name: kw-batch-output }, message: "`kw-batch-output` should exist again." }
+        - { type: tfNoChanges, dir: /home/student/exam/batch }
+    solution:
+      - cd ~/exam/batch
+      - terraform plan | grep -E '#|Plan:'
+      - sed -i 's/^    Team = "data"/    Team       = "data"\n    CostCenter = "4411"/' main.tf
+      - terraform apply -auto-approve | tail -n 1
+      - cd ~
+    explain: |
+      `terraform plan` refreshes first and reports what changed outside Terraform: a new tag, a deleted bucket. A plain
+      apply would remove the tag (the configuration doesn't have it) and recreate the bucket. Putting the tag into the
+      configuration keeps it; the apply then only recreates the bucket, and the next plan is clean.
+
+  - id: app-replace
+    title: A server that needs a fresh start
+    weight: 7
+    domain: Terraform workflow
+    prompt: |
+      The instance `app-1`, managed in `~/exam/app`, was patched by hand until nothing on it can be trusted. Its
+      configuration is fine.
+
+      **Replace `app-1` with a new instance through Terraform, without changing the configuration.**
+    setup:
+      - terraform -chdir=exam/app init -input=false > /dev/null
+      - terraform -chdir=exam/app apply -auto-approve > /dev/null
+    validator:
+      checks:
+        - { type: awsResource, kind: instance, where: { tags.Name: app-1, state: terminated }, min: 1, message: "The old `app-1` should be terminated." }
+        - { type: awsResource, kind: instance, where: { tags.Name: app-1, state: running }, count: 1, message: "One new `app-1` should be running." }
+        - { type: tfNoChanges, dir: /home/student/exam/app }
+    solution:
+      - cd ~/exam/app
+      - terraform apply -auto-approve -replace=aws_instance.app | grep -E 'replaced|Apply complete'
+      - cd ~
+    explain: |
+      `-replace=ADDRESS` plans to destroy and recreate one object even though its configuration hasn't changed ("will be
+      replaced, as requested"). It replaced `terraform taint`, which marks the object in the state first and can surprise
+      a teammate's next run; `-replace` shows the replacement in the plan you approve.
+
+  - id: site-workspaces
+    title: A staging copy of the site
+    weight: 10
+    domain: State and backends
+    prompt: |
+      `~/exam/site` builds the bucket `kw-site-<workspace>`; the default workspace already has `kw-site-default`.
+
+      **Create a workspace `staging` and deploy the site there**, so that `kw-site-staging` exists with its own state.
+      The default workspace's site must stay as it is.
+    setup:
+      - terraform -chdir=exam/site init -input=false > /dev/null
+      - terraform -chdir=exam/site apply -auto-approve > /dev/null
+    validator:
+      checks:
+        - { type: tfState, dir: /home/student/exam/site, workspace: staging, address: aws_s3_bucket.site, attr: bucket, equals: kw-site-staging, message: "The staging workspace's state should hold `kw-site-staging`." }
+        - { type: tfNoChanges, dir: /home/student/exam/site, workspace: staging }
+        - { type: commandResult, command: "terraform -chdir=exam/site workspace list", stdout: 'staging', message: "A workspace `staging`." }
+      guards:
+        - { type: tfState, dir: /home/student/exam/site, address: aws_s3_bucket.site, attr: bucket, equals: kw-site-default, message: "The default workspace should still manage `kw-site-default`." }
+    solution:
+      - cd ~/exam/site
+      - terraform workspace new staging
+      - terraform apply -auto-approve | tail -n 3
+      - terraform workspace select default
+      - cd ~
+    explain: |
+      Each workspace has its own state, so the same configuration builds a separate copy; `terraform.workspace` keeps the
+      names apart. Locally the states live in `terraform.tfstate.d/<name>/`, in S3 under `env:/<name>/`. Switching
+      back to `default` before you leave avoids the next person applying to staging by surprise.
+
+  - id: team-buckets
+    title: One bucket per team
+    weight: 9
+    domain: Configuration
+    prompt: |
+      `~/exam/teams` has a variable `teams`: team name → owner.
+
+      **Create one bucket per team with a single resource `aws_s3_bucket.team` and `for_each`**, named `kw-team-<team>`
+      and tagged `Owner = <owner>`, and **an output `team_buckets`** mapping each team to its bucket's ARN. Apply it.
+    validator:
+      checks:
+        - { type: tfState, dir: /home/student/exam/teams, address: 'aws_s3_bucket.team["payments"]', attr: tags.Owner, equals: priya, message: "`aws_s3_bucket.team[\"payments\"]` should exist, tagged Owner = priya." }
+        - { type: tfState, dir: /home/student/exam/teams, count: 3, message: "Three buckets, one per team." }
+        - { type: awsResource, kind: bucket, where: { name: kw-team-search }, message: "`kw-team-search` should exist." }
+        - { type: commandResult, command: "terraform -chdir=exam/teams output -json team_buckets", stdout: '"search":\s*"arn:aws:s3:::kw-team-search"', message: "`team_buckets` should map each team to its bucket ARN." }
+    solution:
+      - cd ~/exam/teams
+      - |
+        cat >> main.tf <<'EOF'
+
+        resource "aws_s3_bucket" "team" {
+          for_each = var.teams
+          bucket   = "kw-team-${each.key}"
+
+          tags = {
+            Owner = each.value
+          }
+        }
+
+        output "team_buckets" {
+          value = { for team, b in aws_s3_bucket.team : team => b.arn }
+        }
+        EOF
+      - terraform init -input=false > /dev/null
+      - terraform apply -auto-approve | tail -n 6
+      - cd ~
+    explain: |
+      `for_each` over a map makes one instance per key, addressed by the key (`aws_s3_bucket.team["data"]`), so adding
+      or removing a team touches only that team's bucket. With `count` over a list, removing the first team would shift
+      every index and replace the others. A `for` expression turns the instances into the map the output needs.
+
+  - id: ledger-lifecycle
+    title: Guardrails on the ledger
+    weight: 7
+    domain: Configuration
+    prompt: |
+      In `~/exam/ledger`, the bucket `kw-ledger` holds the company's accounting exports and must never be destroyed by
+      Terraform. The instance `ledger-worker` is tagged by the patching system, which adds its own tags, and every plan
+      wants to remove them.
+
+      **Make Terraform refuse any plan that would destroy `aws_s3_bucket.ledger`, and stop it from managing the
+      instance's tags**, so the plan is clean.
+    setup:
+      - terraform -chdir=exam/ledger init -input=false > /dev/null
+      - terraform -chdir=exam/ledger apply -auto-approve > /dev/null
+      - aws ec2 create-tags --resources $(aws ec2 describe-instances --filters Name=tag:Name,Values=ledger-worker --query 'Reservations[0].Instances[0].InstanceId' --output text) --tags Key=PatchGroup,Value=weekly
+    validator:
+      checks:
+        - { type: commandResult, command: "terraform -chdir=exam/ledger plan -destroy -lock=false", exitCode: 1, stderr: 'Instance cannot be destroyed', message: "A plan that destroys `aws_s3_bucket.ledger` should fail (prevent_destroy)." }
+        - { type: tfNoChanges, dir: /home/student/exam/ledger }
+        - { type: awsResource, kind: instance, where: { tags.Name: ledger-worker, tags.PatchGroup: weekly }, message: "The patching system's tag should stay on `ledger-worker`." }
+    solution:
+      - cd ~/exam/ledger
+      - |
+        cat > main.tf <<'EOF'
+        provider "aws" {
+          region = "us-east-1"
+        }
+
+        resource "aws_s3_bucket" "ledger" {
+          bucket = "kw-ledger"
+
+          lifecycle {
+            prevent_destroy = true
+          }
+        }
+
+        resource "aws_instance" "worker" {
+          ami           = "ami-04b70fa74e45c3917"
+          instance_type = "t3.micro"
+
+          tags = {
+            Name = "ledger-worker"
+          }
+
+          lifecycle {
+            ignore_changes = [tags]
+          }
+        }
+        EOF
+      - terraform plan | tail -n 2
+      - cd ~
+    explain: |
+      `lifecycle` changes how Terraform treats one resource. `prevent_destroy` makes any plan that would destroy it an
+      error (a rename that forces replacement, `terraform destroy`, removing the block): to really delete it, someone has
+      to take the guard out first, on purpose. `ignore_changes` lists attributes Terraform sets at creation and then
+      leaves to others.
+
+  - id: lookup-data
+    title: Facts from the account
+    weight: 7
+    domain: Configuration
+    prompt: |
+      Other configurations need the default VPC's ID and how many subnets it has, without hard-coding them.
+
+      **In `~/exam/lookup`, read the default VPC and its subnets with data sources, and output `default_vpc_id` and
+      `subnet_count`.** Apply it.
+    validator:
+      checks:
+        - { type: tfState, dir: /home/student/exam/lookup, output: default_vpc_id, equals: vpc-0d1e2f3a4b5c6d7e8, message: "`default_vpc_id` should be the default VPC's ID." }
+        - { type: tfState, dir: /home/student/exam/lookup, output: subnet_count, equals: 2, message: "`subnet_count` should be the number of subnets in the default VPC." }
+        - { type: fileContains, path: /home/student/exam/lookup/main.tf, regex: 'data\s+"aws_vpc"', message: "Read the VPC with a data source, not a hard-coded ID." }
+    solution:
+      - cd ~/exam/lookup
+      - |
+        cat >> main.tf <<'EOF'
+
+        data "aws_vpc" "default" {
+          default = true
+        }
+
+        data "aws_subnets" "default" {
+          filter {
+            name   = "vpc-id"
+            values = [data.aws_vpc.default.id]
+          }
+        }
+
+        output "default_vpc_id" {
+          value = data.aws_vpc.default.id
+        }
+
+        output "subnet_count" {
+          value = length(data.aws_subnets.default.ids)
+        }
+        EOF
+      - terraform init -input=false > /dev/null
+      - terraform apply -auto-approve | tail -n 3
+      - cd ~
+    explain: |
+      A data source reads something Terraform doesn't manage, at plan time, and its attributes can be used like a
+      resource's. Outputs are saved in the state at apply, so other configurations (or `terraform output`) can read
+      them.

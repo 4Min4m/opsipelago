@@ -1,7 +1,7 @@
-/** Prometheus (rules, alerts, HTTP API), Alertmanager (silences) and their CLIs: promtool and amtool. */
+/** Prometheus (rules, alerts, HTTP API) and promtool. Alertmanager and amtool: `alertmanager/`. */
 import { parseAllDocuments, parse as parseYaml } from 'yaml';
 import type { CommandContext, CommandDef } from '../shell/types';
-import { ALERTMANAGER_BUILD, buildInfo, PROMETHEUS_BUILD } from './buildinfo';
+import { buildInfo, PROMETHEUS_BUILD } from './buildinfo';
 import type { SimState } from '../state';
 import { appHandlers, reloadHooks } from '../systemd/hooks';
 import { Vfs } from '../vfs/vfs';
@@ -118,7 +118,7 @@ export function loadRules(state: SimState): { msg: string; prio: number }[] {
     groups.push(...r.groups);
   }
   if (errs.length) {
-    obs.loaded = { pid: proc.pid, groups: obs.loaded?.groups ?? [], error: errs.join('\n') };
+    obs.loaded = { pid: proc.pid, groups: obs.loaded?.groups ?? [], error: errs.join('\n'), alertmanagers: obs.loaded?.alertmanagers };
     return [{ msg: `ts=${new Date(state.clock).toISOString()} caller=main.go:1171 level=error msg="Error reloading config" err="one or more errors occurred while applying the new configuration (--config.file=${PROM_CONFIG})" errors="${errs[0].replace(/"/g, '\\"')}"`, prio: 3 }];
   }
   const restarted = obs.loaded?.pid !== proc.pid;
@@ -128,8 +128,18 @@ export function loadRules(state: SimState): { msg: string; prio: number }[] {
     since[k] = !restarted && obs.ruleSince?.[k] !== undefined ? obs.ruleSince[k] : state.clock;
   }
   obs.ruleSince = since;
-  obs.loaded = { pid: proc.pid, groups };
+  obs.loaded = { pid: proc.pid, groups, alertmanagers: alertmanagerTargets(state) };
   return [{ msg: `ts=${new Date(state.clock).toISOString()} caller=main.go:1213 level=info msg="Completed loading of configuration file" filename=${PROM_CONFIG}`, prio: 6 }];
+}
+
+/** prometheus.yml's `alerting.alertmanagers` targets (host:port), as loaded with the rules. */
+function alertmanagerTargets(state: SimState): string[] {
+  try {
+    const d = parseYaml(root(state).readFile(PROM_CONFIG)) as { alerting?: { alertmanagers?: { static_configs?: { targets?: unknown[] }[] }[] } };
+    return (d?.alerting?.alertmanagers ?? []).flatMap((m) => (m?.static_configs ?? []).flatMap((c) => (c?.targets ?? []).map(String)));
+  } catch {
+    return [];
+  }
 }
 
 /** Lazily load rules for a freshly started Prometheus process. */
@@ -185,12 +195,12 @@ function template(s: string, labels: Labels, value: number): string {
 }
 
 /** Active alerts right now: pending until the expression has held for `for`, evaluated since the rules were loaded. */
-export function activeAlerts(state: SimState): AlertInstance[] {
+export function activeAlerts(state: SimState, at?: number): AlertInstance[] {
   observe(state);
   ensureLoaded(state);
   const obs = state.obs;
   if (!obs?.loaded || !promProcess(state)) return [];
-  const t = now(state);
+  const t = at ?? now(state);
   const out: AlertInstance[] = [];
   for (const g of obs.loaded.groups) {
     for (const r of g.rules) {
@@ -217,13 +227,32 @@ export function activeAlerts(state: SimState): AlertInstance[] {
   return out;
 }
 
-function silencedBy(state: SimState, a: AlertInstance) {
-  return state.obs?.silences.find((s) => !s.expired && s.endsAt > state.clock && Object.entries(s.matchers).every(([k, v]) => (v.startsWith('~') ? new RegExp(`^(?:${v.slice(1)})$`).test(a.labels[k] ?? '') : a.labels[k] === v)));
-}
-
-/** Alerts Alertmanager has (firing ones), with silenced ones marked. */
-export function amAlerts(state: SimState): (AlertInstance & { silenced?: string })[] {
-  return activeAlerts(state).filter((a) => a.state === 'firing').map((a) => ({ ...a, silenced: silencedBy(state, a)?.id }));
+/**
+ * What each alerting rule's expression returns at `t` (seconds), with the rule's labels and templated annotations:
+ * the series Prometheus would hold as pending or firing. Alertmanager's engine applies `for` itself, step by step.
+ */
+export function ruleMatchesAt(state: SimState, t: number): { key: string; name: string; forSec: number; labels: Labels; annotations: Record<string, string> }[] {
+  ensureLoaded(state);
+  const out: { key: string; name: string; forSec: number; labels: Labels; annotations: Record<string, string> }[] = [];
+  if (!state.obs?.loaded || !promProcess(state)) return out;
+  for (const g of state.obs.loaded.groups) {
+    for (const r of g.rules) {
+      if (!r.alert) continue;
+      let v: Value;
+      try {
+        v = promQuery(state, r.expr, t);
+      } catch {
+        continue;
+      }
+      if (v.type !== 'vector') continue;
+      const forSec = r.for ? parseDuration(r.for) : 0;
+      for (const s of v.v) {
+        const labels: Labels = { alertname: r.alert, ...Object.fromEntries(Object.entries(s.labels).filter(([k]) => k !== '__name__')), ...(r.labels ?? {}) };
+        out.push({ key: `${r.alert}|${r.expr}|${JSON.stringify(Object.entries(labels).sort())}`, name: r.alert, forSec, labels, annotations: Object.fromEntries(Object.entries(r.annotations ?? {}).map(([k, a]) => [k, template(a, labels, s.value)])) });
+      }
+    }
+  }
+  return out;
 }
 
 const json = (o: unknown, status = 200) => ({ kind: 'response' as const, res: { status, body: JSON.stringify(o) + '\n', headers: { 'Content-Type': 'application/json' } } });
@@ -243,9 +272,14 @@ appHandlers.prometheus = (state, req) => {
   if (p === '/api/v1/query') {
     const q = url.searchParams.get('query') ?? (req.body ? new URLSearchParams(req.body).get('query') : null);
     if (!q) return json({ status: 'error', errorType: 'bad_data', error: 'invalid parameter "query": unknown position: parse error: no expression found in input' }, 400);
+    const form = new URLSearchParams(url.search);
+    if (req.body) for (const [k, val] of new URLSearchParams(req.body)) form.set(k, val);
+    const tp = form.get('time');
+    const at = tp === null ? now(state) : /^-?\d+(\.\d+)?$/.test(tp) ? Number(tp) : Date.parse(tp) / 1000;
+    if (!Number.isFinite(at)) return json({ status: 'error', errorType: 'bad_data', error: `invalid parameter "time": cannot parse "${tp}" to a valid timestamp` }, 400);
     try {
-      const v = promQuery(state, q);
-      const t = now(state);
+      const v = promQuery(state, q, at);
+      const t = at;
       const result = v.type === 'vector' ? v.v.map((s) => ({ metric: s.labels, value: [t, String(s.value)] })) : v.type === 'scalar' ? [t, String(v.v)] : v.type === 'matrix' ? v.v.map((s) => ({ metric: s.labels, values: s.points.map(([x, y]) => [x, String(y)]) })) : [t, v.v];
       return json({ status: 'success', data: { resultType: v.type, result } });
     } catch (e) {
@@ -318,14 +352,6 @@ appHandlers.prometheus = (state, req) => {
     return json({ status: 'success', data: { groups: (state.obs?.loaded?.groups ?? []).map((g) => ({ name: g.name, rules: g.rules.map((r) => (r.alert ? { name: r.alert, query: r.expr, duration: r.for ? parseDuration(r.for) : 0, labels: r.labels ?? {}, annotations: r.annotations ?? {}, state: act.some((a) => a.name === r.alert && a.state === 'firing') ? 'firing' : act.some((a) => a.name === r.alert) ? 'pending' : 'inactive', type: 'alerting' } : { name: r.record, query: r.expr, type: 'recording' })) })) } });
   }
   if (p === '' || p === '/graph') return { kind: 'response', res: { status: 302, body: '<a href="/query">Found</a>.\n', headers: { Location: '/query' } } };
-  return { kind: 'response', res: { status: 404, body: '404 page not found\n' } };
-};
-
-appHandlers.alertmanager = (state, req) => {
-  const p = new URL(req.key.replace(/^https?:\/\/[^/]+/, 'http://x')).pathname.replace(/\/$/, '');
-  if (p === '/-/healthy') return { kind: 'response', res: { status: 200, body: 'OK' } };
-  if (p === '/api/v2/alerts') return json(amAlerts(state).map((a) => ({ labels: a.labels, annotations: a.annotations, startsAt: iso(a.activeAt), status: { state: a.silenced ? 'suppressed' : 'active', silencedBy: a.silenced ? [a.silenced] : [], inhibitedBy: [] } })));
-  if (p === '/api/v2/silences') return json(state.obs?.silences ?? []);
   return { kind: 'response', res: { status: 404, body: '404 page not found\n' } };
 };
 
@@ -459,81 +485,6 @@ export const promtool: CommandDef = {
       return 0;
     }
     ctx.err(`usage: promtool [<flags>] <command> [<args> ...]\n\nTooling for the Prometheus monitoring system.\n\nCommands:\n  check config <config-files>...\n  check rules <rule-files>...\n  query instant <server> <expr>\n  query range [--start=-1h] [--step=1m] <server> <expr>\n`);
-    return 1;
-  },
-};
-
-// ------------------------------------------------------------------ amtool
-
-export const amtool: CommandDef = {
-  name: 'amtool',
-  summary: 'Alertmanager CLI: alert query, silence add/query/expire',
-  run(ctx) {
-    if (ctx.args[0] === '--version') {
-      ctx.out(buildInfo('amtool', ALERTMANAGER_BUILD));
-      return 0;
-    }
-    const args = ctx.args.filter((x) => !x.startsWith('--alertmanager.url') && !x.startsWith('-o'));
-    const flags = Object.fromEntries(args.filter((x) => x.startsWith('--')).map((x) => {
-      const i = x.indexOf('=');
-      return i < 0 ? [x.slice(2), 'true'] : [x.slice(2, i), x.slice(i + 1).replace(/^"|"$/g, '')];
-    }));
-    const pos = args.filter((x) => !x.startsWith('--'));
-    if (!amProcess(ctx.state)) {
-      ctx.err(`amtool: error: Get "http://localhost:9093/api/v2/status": dial tcp 127.0.0.1:9093: connect: connection refused\n`);
-      return 1;
-    }
-    const obs = (ctx.state.obs ??= { epoch: ctx.state.clock, series: [], logs: [], predLog: {}, silences: [] });
-    const matchers = (list: string[]) => Object.fromEntries(list.map((m) => {
-      const mm = /^([\w]+)(=~|=)"?(.*?)"?$/.exec(m);
-      if (!mm) throw new Error(`bad matcher format: ${m}`);
-      return [mm[1], mm[2] === '=~' ? '~' + mm[3] : mm[3]];
-    }));
-    const [cmd, sub, ...more] = pos;
-    try {
-      if (cmd === 'alert' && (!sub || sub === 'query')) {
-        const m = matchers(sub ? more : []);
-        const list = amAlerts(ctx.state).filter((a) => (flags.silenced === 'true' || !a.silenced) && Object.entries(m).every(([k, v]) => (v.startsWith('~') ? new RegExp(`^(?:${v.slice(1)})$`).test(a.labels[k] ?? '') : a.labels[k] === v)));
-        const rows = [['Alertname', 'Starts At', 'Summary', 'State'], ...list.map((a) => [a.name, new Date(a.activeAt * 1000).toISOString().replace('T', ' ').replace(/\.\d+Z/, ' UTC'), a.annotations.summary ?? '', a.silenced ? 'suppressed' : 'active'])];
-        const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
-        ctx.out(rows.map((r) => r.map((c, i) => c.padEnd(w[i])).join('  ').trimEnd()).join('\n') + '\n');
-        return 0;
-      }
-      if (cmd === 'silence' && sub === 'add') {
-        const m = matchers(more);
-        if (!Object.keys(m).length) throw new Error('no matchers specified');
-        if (!flags.comment) {
-          ctx.err('amtool: error: comment required by config\n');
-          return 1;
-        }
-        const id = `${(ctx.state.clock % 1e8).toString(16).padStart(8, '0')}-${Object.keys(m).length}a2f-4c1d-9e3b-${(obs.silences.length + 1).toString(16).padStart(12, '0')}`;
-        const dur = flags.duration ? parseDuration(flags.duration) : 3600;
-        obs.silences.push({ id, matchers: m, comment: flags.comment, createdBy: flags.author ?? ctx.state.user, endsAt: ctx.state.clock + dur * 1000 });
-        ctx.out(id + '\n');
-        return 0;
-      }
-      if (cmd === 'silence' && (sub === 'query' || !sub)) {
-        const rows = [['ID', 'Matchers', 'Ends At', 'Created By', 'Comment'], ...obs.silences.filter((s) => !s.expired && s.endsAt > ctx.state.clock).map((s) => [s.id, Object.entries(s.matchers).map(([k, v]) => (v.startsWith('~') ? `${k}=~"${v.slice(1)}"` : `${k}="${v}"`)).join(' '), new Date(s.endsAt).toISOString().replace('T', ' ').replace(/\.\d+Z/, ' UTC'), s.createdBy, s.comment])];
-        const w = rows[0].map((_, i) => Math.max(...rows.map((r) => r[i].length)));
-        ctx.out(rows.map((r) => r.map((c, i) => c.padEnd(w[i])).join('  ').trimEnd()).join('\n') + '\n');
-        return 0;
-      }
-      if (cmd === 'silence' && sub === 'expire') {
-        for (const id of more) {
-          const s = obs.silences.find((x) => x.id === id);
-          if (!s) {
-            ctx.err(`amtool: error: silence ${id} not found\n`);
-            return 1;
-          }
-          s.expired = true;
-        }
-        return 0;
-      }
-    } catch (e) {
-      ctx.err(`amtool: error: ${(e as Error).message}\n`);
-      return 1;
-    }
-    ctx.err('usage: amtool [<flags>] <command> [<args> ...]\n\nCommands:\n  alert query [<matcher-groups>...]\n  silence add [<flags>] [<matcher-groups>...]\n  silence query\n  silence expire <silence-ids>...\n');
     return 1;
   },
 };

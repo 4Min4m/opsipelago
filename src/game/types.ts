@@ -209,10 +209,10 @@ export type Check = CheckBase &
      * `port`, default 80) answers with a status below 400 (or exactly `status`) and a body containing `contains`.
      */
     | { type: 'awsLbHttp'; name: string; port?: number; path?: string; contains?: string; status?: number }
-    /** Terraform state in `dir`: a resource address (and attribute), an output value, or a resource count. */
-    | { type: 'tfState'; dir: string; address?: string; attr?: string; equals?: unknown; output?: string; count?: number; exists?: boolean }
-    /** `terraform plan` in `dir` reports no changes (config and real infrastructure agree). */
-    | { type: 'tfNoChanges'; dir: string }
+    /** Terraform state in `dir`: a resource address (and attribute), an output value, or a resource count; in `workspace` if given (step 186). */
+    | { type: 'tfState'; dir: string; address?: string; attr?: string; equals?: unknown; output?: string; count?: number; exists?: boolean; workspace?: string }
+    /** `terraform plan` in `dir` reports no changes (config and real infrastructure agree); in `workspace` if given (step 186). */
+    | { type: 'tfNoChanges'; dir: string; workspace?: string }
     /** The PromQL query in `file` returns the same series (labels) and values as `reference`. */
     | { type: 'promqlMatches'; file: string; reference: string; tolerance?: number }
     /**
@@ -275,6 +275,14 @@ export type Check = CheckBase &
     | { type: 'grafanaPassword'; login: string; not?: string; is?: string }
     /** A Prometheus alert's current state (active = pending or firing). */
     | { type: 'alertState'; name: string; state?: 'firing' | 'pending' | 'active' | 'inactive' | 'silenced'; labels?: Record<string, string>; comment?: string }
+    /** Alertmanager's running routing tree sends alerts with these labels to exactly these receivers. */
+    | { type: 'amRoute'; labels: Record<string, string>; receivers: string[] }
+    /** Alertmanager holds an alert by this name (and labels) in this state (`absent`: none; `suppressed`: silenced or inhibited). */
+    | { type: 'amAlert'; name: string; labels?: Record<string, string>; state: 'active' | 'suppressed' | 'silenced' | 'inhibited' | 'absent' }
+    /** An active Alertmanager silence covers alerts with `matches` labels (ending within `maxHours`, its comment containing `comment`), and none covers any of `notMatches`. */
+    | { type: 'amSilence'; matches?: Record<string, string>; notMatches?: Record<string, string>[]; maxHours?: number; comment?: string }
+    /** Alertmanager delivered a notification to this receiver (about `alertname`, with this status). */
+    | { type: 'amNotified'; receiver: string; alertname?: string; status?: 'firing' | 'resolved' }
     /** Prometheus loaded this alerting/recording rule (after a reload). */
     | { type: 'ruleLoaded'; name: string; for?: string; labels?: Record<string, string> }
     /** trivy finds no vulnerabilities of these severities (default HIGH, CRITICAL) in the image. */
@@ -294,11 +302,28 @@ export type Check = CheckBase &
     /** `{sha}` in `ref` = the head commit of `repo` (`branch`, default main), as a pipeline tags its images. */
     | { type: 'imageSigned'; ref: string; publicKey: string; attestation?: string; repo?: string; branch?: string }
     | { type: 'certFile'; path: string; minDays?: number; san?: string }
+    /**
+     * certbot holds lineage `name` (renewal/<name>.conf) whose current certificate covers exactly `domains`, is valid for
+     * at least `minDays` more days, comes from production (or, with `staging: true`, the staging CA), and, with
+     * `reloadsNginx`, has a renewal that reaches nginx: the nginx installer, a deploy hook (`renew_hook`) or an executable
+     * script in renewal-hooks/deploy/ that reloads or restarts nginx.
+     */
+    | { type: 'certbotCert'; name: string; domains?: string[]; minDays?: number; staging?: boolean; reloadsNginx?: boolean }
+    /** The certificate the running web server presents for `host` (SNI) on `port` (443) is the one in file `matchesFile`. */
+    | { type: 'tlsServed'; host: string; port?: number; matchesFile: string }
     // ---- ML (MLflow, DVC, model serving)
-    /** At least `minRuns` (default 1) runs in tracking store `store` ("host:port" of a server, or an mlruns path) match: experiment, a metric within min/max, params. */
-    | { type: 'mlRun'; store: string; experiment?: string; minRuns?: number; metric?: string; min?: number; max?: number; params?: Record<string, string> }
-    /** Registered model `name` exists (with `minVersions`); `alias` points at `version` (if given) and that version's run has `metric` ≥ `min`. */
-    | { type: 'mlModel'; store: string; name: string; minVersions?: number; alias?: string; version?: number; metric?: string; min?: number }
+    /**
+     * At least `minRuns` (default 1) active runs in tracking store `store` ("host:port" of a server, or an mlruns path) match:
+     * experiment, a metric within min/max, params, tags; `best`: the run holds the experiment's highest (or lowest) `metric`.
+     * With `maxRuns`, at most that many match (and `minRuns` defaults to 0): `maxRuns: 0` = none left.
+     */
+    | { type: 'mlRun'; store: string; experiment?: string; minRuns?: number; metric?: string; min?: number; max?: number; params?: Record<string, string>; tags?: Record<string, string>; maxRuns?: number; best?: 'highest' | 'lowest' }
+    /**
+     * Registered model `name` exists (with `minVersions`); `alias` points at `version` (if given) and that version's run has
+     * `metric` ≥ `min`. `description`: the model's description contains it; `modelTags`: the model's tags; `versionTags`:
+     * tags by version number; `fromRunParams`: the version (the alias's, else the newest) came from a run with these params.
+     */
+    | { type: 'mlModel'; store: string; name: string; minVersions?: number; alias?: string; version?: number; metric?: string; min?: number; description?: string; modelTags?: Record<string, string>; versionTags?: Record<string, Record<string, string>>; fromRunParams?: Record<string, string> }
     /** DVC tracks `path` (absolute) and the workspace matches it; `remote`: its data is in the default remote; `committed`: the pointer is committed in Git. */
     | { type: 'dvcTracked'; path: string; remote?: boolean; committed?: boolean }
     /** Stage `stage` of the DVC project at `dir` exists and (upToDate, default true) its lock file matches the workspace. */
@@ -325,6 +350,10 @@ export type Check = CheckBase &
     | { type: 'pgQuery'; host: string; db: string; sql: string; expect: string }
     /** A client (the workstation, or machine `from`: a host name, an address or an EC2 instance's Name tag) can (or, with allowed: false, cannot) connect as `user` (with `password`) to `db` on `host`. */
     | { type: 'pgConnect'; host: string; db: string; user: string; password?: string; from?: string; allowed?: boolean }
+    /** pgAdmin (on the workstation) has a server registered as `name`, optionally for `host` (and `db`, `username`), and with `connected` its Object Explorer connected. */
+    | { type: 'pgadminServer'; name: string; host?: string; db?: string; username?: string; connected?: boolean }
+    /** pgAdmin's Query Tool preferences of `user` (default: its first account): auto-commit and auto-rollback defaults. */
+    | { type: 'pgadminPref'; user?: string; autoCommit?: boolean; autoRollback?: boolean }
     // ---- Kafka (platform pack)
     /** Topic exists, optionally with this many partitions, replication factor and configs. */
     | { type: 'kafkaTopic'; topic: string; partitions?: number; replication?: number; config?: Record<string, string> }
@@ -382,6 +411,11 @@ export type Check = CheckBase &
     | { type: 'pyCheck'; expr: string }
     /** `user` may (or, with `allowed: false`, may not) run `command` through sudo as `runAs` (default root). */
     | { type: 'sudoCan'; user: string; command: string; runAs?: string; allowed?: boolean }
+    /**
+     * Run a command line on a copy of the machine (nothing it does is kept), as `user` (default: the logged-in user)
+     * in their home directory: its exit code and output (regexes) must match. For scripts the learner writes.
+     */
+    | { type: 'commandResult'; command: string; user?: string; exitCode?: number; stdout?: string; stderr?: string }
     /** A systemd unit is in this state (default "active"). */
     | { type: 'serviceActive'; unit: string; state?: 'active' | 'inactive' | 'failed' }
     | { type: 'serviceEnabled'; unit: string; enabled?: boolean }
@@ -554,6 +588,11 @@ export interface InitialStateSpec {
   binaries?: Record<string, BinarySpec>;
   /** Extra DNS records (added to the default zone data). */
   dns?: DnsRecord[];
+  /**
+   * The workstation's public address: what the internet (Let's Encrypt's validation servers) reaches it at.
+   * A public DNS A record pointing here makes `certbot` challenges reach this machine's port 80.
+   */
+  publicIp?: string;
   /** Extra remote hosts reachable over the network. */
   remotes?: RemoteHost[];
   /** Load / memory / CPU figures. */
@@ -636,6 +675,8 @@ export interface InitialStateSpec {
     packages?: string[];
     files?: Record<string, string>;
     up?: boolean;
+    /** The machine goes down once `setup` has run (a server that died: connections time out, ssh too). */
+    downAfterSetup?: boolean;
     hosts?: boolean;
     aptUpdated?: boolean;
     /** Routed networks: the machine's links (name, CIDR addresses, up), routes and IPv4 forwarding. */
@@ -728,6 +769,13 @@ export interface InitialStateSpec {
   kubeClusters?: { context: string; workers?: number; manifests?: string }[];
   /** Extra CPU demand (millicores) on workloads, "namespace/deployment" → m (traffic for HPA missions). */
   kubeLoad?: Record<string, number>;
+  /**
+   * Private registries that nodes resolve only through their own /etc/hosts (host → IP): a node whose
+   * /etc/hosts lacks the line can't pull from it ("no such host"). Set the nodes' files with kubeNodeFiles.
+   */
+  kubeRegistries?: Record<string, string>;
+  /** Files on the cluster's nodes, node name → path → content (what `kubectl debug node/NAME` sees under /host). */
+  kubeNodeFiles?: Record<string, Record<string, string>>;
   /** MLflow tracking servers on the network ("host:port", e.g. "mlflow.internal:5000"), empty at the start. */
   mlflow?: { servers: string[] };
   /** Generated CSV datasets (a customer-churn table): path, rows, seed, rows with a missing value, drift. */
@@ -749,7 +797,15 @@ export interface InitialStateSpec {
     groups?: { name: string; topic: string; at: 'start' | 'end' | number[] }[];
   };
   /** SQL run as the postgres superuser on a machine running PostgreSQL (after machines are created, before setup). */
-  postgres?: { host: string; db?: string; sql: string }[];
+  postgres?: {
+    host: string;
+    db?: string;
+    sql: string;
+    /** Client connections already open (pg_stat_activity), holding or waiting for table locks; see SessionSeed in sim/pg/seed.ts. */
+    sessions?: import('../sim/pg/seed').SessionSeed[];
+  }[];
+  /** pgAdmin 4 in web mode on the workstation: apache2 + pgadmin4-web installed, setup-web.sh run with this account, these servers registered (not connected) and these Query Tool preferences. */
+  pgadmin?: { email: string; password: string; servers?: { name: string; host: string; port?: number; db?: string; username: string; password?: string }[]; prefs?: { autoCommit?: boolean; autoRollback?: boolean } };
   vault?: { servers: { addr: string; dev?: boolean; sealed?: boolean; initialized?: boolean; shares?: number; threshold?: number; tls?: boolean; ip?: string; env?: boolean | 'token'; keysFile?: string }[] };
   /** Simulated seconds that pass after setup (so containers look "Up 5 minutes"). Default 300. */
   setupAge?: number;

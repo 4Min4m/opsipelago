@@ -54,7 +54,6 @@ export interface CapstoneMeta {
   roadmap?: RoadmapId;
   file?: string;
   title: string;
-  summary: string;
   stages: { id: string; title: string; xp: number }[];
 }
 

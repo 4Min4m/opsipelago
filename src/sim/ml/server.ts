@@ -1,7 +1,9 @@
 /** The MLflow tracking server's REST API (/api/2.0/mlflow/...), answered for curl and validators. */
 import type { HttpProvider, HttpResult, Request } from '../net';
-import { findModel, findRun, MLFLOW_VERSION } from './tracking';
+import { createExperiment, experimentByName, findModel, findRun, MLFLOW_VERSION, registerVersion } from './tracking';
 import type { Experiment, ModelVersion, RegisteredModel, Run, TrackingStore } from './types';
+import { wantsPage } from '../browser';
+import { mlflowPage } from './web';
 
 const json = (status: number, body: unknown): HttpResult => ({
   kind: 'response',
@@ -29,7 +31,7 @@ export const runJson = (r: Run) => ({
     start_time: r.start,
     end_time: r.end,
     artifact_uri: `mlflow-artifacts:/${r.experimentId}/${r.id}/artifacts`,
-    lifecycle_stage: 'active',
+    lifecycle_stage: r.lifecycle ?? 'active',
   },
   data: {
     metrics: Object.entries(r.metrics).map(([key, value]) => ({ key, value, timestamp: r.end, step: 0 })),
@@ -45,9 +47,11 @@ export const versionJson = (m: RegisteredModel, v: ModelVersion) => ({
   creation_timestamp: v.created,
   last_updated_timestamp: v.created,
   current_stage: 'None',
+  ...(v.description ? { description: v.description } : {}),
   source: v.source,
   run_id: v.runId,
   status: 'READY',
+  tags: Object.entries(v.tags ?? {}).map(([key, value]) => ({ key, value })),
   aliases: Object.entries(m.aliases).filter(([, n]) => n === v.version).map(([a]) => a),
 });
 
@@ -57,6 +61,7 @@ export const modelJson = (m: RegisteredModel) => ({
   last_updated_timestamp: m.created,
   ...(m.description ? { description: m.description } : {}),
   latest_versions: m.versions.length ? [versionJson(m, m.versions[m.versions.length - 1])] : [],
+  tags: Object.entries(m.tags ?? {}).map(([key, value]) => ({ key, value })),
   aliases: Object.entries(m.aliases).map(([alias, version]) => ({ alias, version: String(version) })),
 });
 
@@ -90,7 +95,7 @@ export function sortRuns(runs: Run[], orderBy: string[]): Run[] {
   return out;
 }
 
-function api(s: TrackingStore, method: string, path: string, q: URLSearchParams, body: Record<string, unknown>): HttpResult {
+export function api(s: TrackingStore, method: string, path: string, q: URLSearchParams, body: Record<string, unknown>, now = 0, user = 'admin'): HttpResult {
   const arg = (k: string) => (body[k] as string | undefined) ?? q.get(k) ?? undefined;
   const route = `${method} ${path}`;
   switch (route) {
@@ -111,7 +116,10 @@ function api(s: TrackingStore, method: string, path: string, q: URLSearchParams,
       if (!ids.length) return err(400, 'INVALID_PARAMETER_VALUE', "Missing value for required parameter 'experiment_ids'.");
       const filter = (arg('filter') as string | undefined) ?? '';
       const matched: Run[] = [];
-      for (const r of s.runs.filter((x) => ids.includes(x.experimentId))) {
+      // run_view_type: ACTIVE_ONLY (default), DELETED_ONLY or ALL.
+      const view = String(arg('run_view_type') ?? 'ACTIVE_ONLY');
+      const inView = (x: Run) => (view === 'ALL' ? true : view === 'DELETED_ONLY' ? x.lifecycle === 'deleted' : x.lifecycle !== 'deleted');
+      for (const r of s.runs.filter((x) => ids.includes(x.experimentId) && inView(x))) {
         const m = runMatches(r, filter);
         if (typeof m === 'object') return err(400, 'INVALID_PARAMETER_VALUE', m.error);
         if (m) matched.push(r);
@@ -173,6 +181,92 @@ function api(s: TrackingStore, method: string, path: string, q: URLSearchParams,
       m.description = arg('description');
       return json(200, { registered_model: modelJson(m) });
     }
+    case 'POST experiments/create': {
+      const name = String(arg('name') ?? '').trim();
+      if (!name) return err(400, 'INVALID_PARAMETER_VALUE', "Missing value for required parameter 'name'.");
+      if (experimentByName(s, name)) return err(400, 'RESOURCE_ALREADY_EXISTS', `Experiment '${name}' already exists.`);
+      return json(200, { experiment_id: createExperiment(s, name, 'mlflow-artifacts:', now).id });
+    }
+    case 'POST runs/update': {
+      const r = findRun(s, arg('run_id') ?? '');
+      if (!r) return err(404, 'RESOURCE_DOES_NOT_EXIST', `Run '${arg('run_id')}' not found`);
+      const name = arg('run_name');
+      if (name !== undefined && String(name).trim()) {
+        r.name = String(name).trim();
+        r.tags['mlflow.runName'] = r.name;
+      }
+      return json(200, { run_info: runJson(r).info });
+    }
+    case 'POST runs/set-tag':
+    case 'POST runs/delete-tag': {
+      const r = findRun(s, arg('run_id') ?? arg('run_uuid') ?? '');
+      if (!r) return err(404, 'RESOURCE_DOES_NOT_EXIST', `Run '${arg('run_id') ?? arg('run_uuid')}' not found`);
+      const key = String(arg('key') ?? '');
+      if (!key) return err(400, 'INVALID_PARAMETER_VALUE', "Missing value for required parameter 'key'.");
+      if (path === 'runs/set-tag') r.tags[key] = String(arg('value') ?? '');
+      else if (!(key in r.tags)) return err(404, 'RESOURCE_DOES_NOT_EXIST', `No tag with name: ${key} in run with id ${r.id}`);
+      else delete r.tags[key];
+      return json(200, {});
+    }
+    case 'POST runs/delete':
+    case 'POST runs/restore': {
+      const r = findRun(s, arg('run_id') ?? '');
+      if (!r) return err(404, 'RESOURCE_DOES_NOT_EXIST', `Run '${arg('run_id')}' not found`);
+      r.lifecycle = path === 'runs/delete' ? 'deleted' : 'active';
+      return json(200, {});
+    }
+    case 'POST registered-models/create': {
+      const name = String(arg('name') ?? '').trim();
+      if (!name) return err(400, 'INVALID_PARAMETER_VALUE', "Missing value for required parameter 'name'.");
+      if (findModel(s, name)) return err(400, 'RESOURCE_ALREADY_EXISTS', `Registered Model (name=${name}) already exists.`);
+      const m: RegisteredModel = { name, created: now, versions: [], aliases: {} };
+      s.models.push(m);
+      return json(200, { registered_model: modelJson(m) });
+    }
+    case 'POST model-versions/create': {
+      const m = findModel(s, arg('name') ?? '');
+      if (!m) return err(404, 'RESOURCE_DOES_NOT_EXIST', `Registered Model with name=${arg('name')} not found`);
+      const run = findRun(s, arg('run_id') ?? '');
+      if (!run) return err(404, 'RESOURCE_DOES_NOT_EXIST', `Run '${arg('run_id')}' not found`);
+      // source: runs:/<id>/<path> or the run's artifact URI; the model is the directory holding an MLmodel file.
+      const src = String(arg('source') ?? '');
+      const artifactPath = /^runs:\/[0-9a-f]{32}\/(.+)$/.exec(src)?.[1] ?? /\/artifacts\/(.+)$/.exec(src)?.[1] ?? '';
+      if (!run.artifacts[`${artifactPath}/MLmodel`]) return err(400, 'INVALID_PARAMETER_VALUE', `Unable to find a logged_model with artifact_path ${artifactPath || '(none)'} under run ${run.id}`);
+      const r = registerVersion(s, m.name, run, artifactPath, now);
+      const v = m.versions[r.version - 1];
+      v.user = user;
+      if (arg('description')) v.description = String(arg('description'));
+      return json(200, { model_version: versionJson(m, v) });
+    }
+    case 'POST registered-models/set-tag':
+    case 'DELETE registered-models/delete-tag': {
+      const m = findModel(s, arg('name') ?? '');
+      if (!m) return err(404, 'RESOURCE_DOES_NOT_EXIST', `Registered Model with name=${arg('name')} not found`);
+      const key = String(arg('key') ?? '');
+      if (!key) return err(400, 'INVALID_PARAMETER_VALUE', "Missing value for required parameter 'key'.");
+      m.tags ??= {};
+      if (path === 'registered-models/set-tag') m.tags[key] = String(arg('value') ?? '');
+      else delete m.tags[key];
+      return json(200, {});
+    }
+    case 'POST model-versions/set-tag':
+    case 'DELETE model-versions/delete-tag':
+    case 'PATCH model-versions/update':
+    case 'POST model-versions/update': {
+      const m = findModel(s, arg('name') ?? '');
+      const v = m?.versions.find((x) => String(x.version) === String(arg('version')));
+      if (!m || !v) return err(404, 'RESOURCE_DOES_NOT_EXIST', `Model Version (name=${arg('name')}, version=${arg('version')}) not found`);
+      if (path === 'model-versions/update') {
+        v.description = String(arg('description') ?? '');
+        return json(200, { model_version: versionJson(m, v) });
+      }
+      const key = String(arg('key') ?? '');
+      if (!key) return err(400, 'INVALID_PARAMETER_VALUE', "Missing value for required parameter 'key'.");
+      v.tags ??= {};
+      if (path === 'model-versions/set-tag') v.tags[key] = String(arg('value') ?? '');
+      else delete v.tags[key];
+      return json(200, {});
+    }
     case 'POST model-versions/transition-stage':
       return err(400, 'INVALID_PARAMETER_VALUE', 'opsipelago: model stages are deprecated since MLflow 2.9 and not simulated; use aliases (registered-models/alias)');
   }
@@ -189,8 +283,19 @@ export const trackingProvider: HttpProvider = (state, req: Request) => {
   const path = req.path.replace(/\/$/, '') || '/';
   if (path === '/health') return { kind: 'response', res: { status: 200, body: 'OK', headers: { Server: 'gunicorn' } } };
   if (path === '/version') return { kind: 'response', res: { status: 200, body: MLFLOW_VERSION, headers: { Server: 'gunicorn' } } };
-  if (path === '/') return { kind: 'response', res: { status: 200, body: '<!doctype html><html><head><title>MLflow</title></head><body><div id="root"></div></body></html>\n', headers: { Server: 'gunicorn', 'Content-Type': 'text/html; charset=utf-8' } } };
-  const m = /^\/api\/2\.0\/mlflow\/(.+)$/.exec(path);
+  if (path === '/' || path === '/index.html') {
+    if (wantsPage(req.headers)) return mlflowPage(store, req, state.clock);
+    return { kind: 'response', res: { status: 200, body: '<!doctype html><html><head><title>MLflow</title></head><body><div id="root"></div></body></html>\n', headers: { Server: 'gunicorn', 'Content-Type': 'text/html; charset=utf-8' } } };
+  }
+  if (path === '/get-artifact') {
+    const q = new URLSearchParams(req.key.includes('?') ? req.key.slice(req.key.indexOf('?') + 1) : '');
+    const r = findRun(store, q.get('run_uuid') ?? q.get('run_id') ?? '');
+    const body = r?.artifacts[q.get('path') ?? ''];
+    if (body === undefined) return err(404, 'RESOURCE_DOES_NOT_EXIST', `Artifact not found: ${q.get('path')}`);
+    return { kind: 'response', res: { status: 200, body, headers: { Server: 'gunicorn', 'Content-Type': 'application/octet-stream' } } };
+  }
+  // The UI calls /ajax-api/..., clients /api/...: the same handlers.
+  const m = /^\/(?:ajax-)?api\/2\.0\/mlflow\/(.+)$/.exec(path);
   if (!m) return api(store, 'GET', '__none__', new URLSearchParams(), {});
   const q = new URLSearchParams(req.key.includes('?') ? req.key.slice(req.key.indexOf('?') + 1) : '');
   let body: Record<string, unknown> = {};
@@ -201,5 +306,5 @@ export const trackingProvider: HttpProvider = (state, req: Request) => {
       return err(400, 'MALFORMED_REQUEST', `Malformed request: ${req.body.slice(0, 60)} is not a valid JSON`);
     }
   }
-  return api(store, req.method, m[1], q, body);
+  return api(store, req.method, m[1], q, body, state.clock, state.user);
 };

@@ -40,6 +40,8 @@ paths:
       - lesson: processes
       - lesson: text-processing
         note: Pipes and filters are used in every later track.
+      - lesson: first-job
+        note: "How a team ships software, tickets, asking for help and on-call etiquette, in five short quizzes."
       - lesson: foundations
         note: What DevOps is about, in a few questions. Open any time.
       - lesson: git-basics
@@ -76,6 +78,10 @@ paths:
       - lesson: observability
       - lesson: grafana-dashboards
         note: The same metrics in Grafana's web UI — data sources, dashboards, variables.
+      - lesson: alertmanager-ui
+        note: Who gets paged — Alertmanager's routes, inhibition and silences, in the terminal and its web UI.
+      - exam: observability
+        note: Queries, rules and alerts, timed — hands-on tasks and multiple-choice questions. Some come from the SRE path's SLO and tracing lessons.
       - lesson: security
       - lesson: incident-response
       - lesson: sre
@@ -103,12 +109,16 @@ paths:
       - lesson: cron-logs
       - lesson: web-servers
       - lesson: https-nginx
+      - lesson: letsencrypt
+        note: The same HTTPS from a public CA, renewed by itself.
       - lesson: firewalls
       - lesson: dns-servers
       - lesson: database-ops
       - capstone: build-a-server
       - exam: lfcs
         note: Timed, no hints. Retake it until you pass comfortably.
+      - examSim: lfcs-sim
+        note: Two hours on a workstation and four servers, scored by domain like the real thing.
   - id: cka
     title: Kubernetes administrator (CKA)
     icon: 🎛️
@@ -127,6 +137,7 @@ paths:
       - lesson: k8s-workloads
       - lesson: k8s-services-config
       - lesson: k8s-troubleshooting
+      - lesson: k8s-debugging
       - lesson: k8s-storage
       - lesson: k8s-scheduling
       - lesson: k8s-quotas
@@ -157,6 +168,7 @@ paths:
       - lesson: k8s-workloads
       - lesson: k8s-services-config
       - lesson: k8s-troubleshooting
+      - lesson: k8s-debugging
       - lesson: k8s-storage
       - lesson: k8s-scheduling
       - lesson: k8s-quotas
@@ -219,6 +231,8 @@ paths:
       - lesson: packer
       - lesson: ansible
       - exam: terraform
+      - examSim: terraform-sim
+        note: "Two hours, 12 tasks in 12 working directories, no hints: tfvars, a broken backend, a stale lock, modules, import, drift, workspaces and lifecycle rules."
       - exam: aws
 reading:
   - track: theory

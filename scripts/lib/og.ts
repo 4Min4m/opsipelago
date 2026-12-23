@@ -32,6 +32,9 @@ export interface OgSpec {
 
 export const KICKER_MAX = 28;
 
+/** A path whose title takes three lines on the card even at the smallest size gets a shorter headline (step 179). */
+const PATH_HEADLINES: Record<string, string> = { dbre: 'Database Reliability' };
+
 function spec(route: Route): Omit<OgSpec, 'path' | 'file' | 'alt'> {
   switch (route.view) {
     case 'home':
@@ -42,7 +45,7 @@ function spec(route: Route): Omit<OgSpec, 'path' | 'file' | 'alt'> {
       return { kicker: 'Lesson index', headline: 'Every lesson' };
     case 'start': {
       const r = findRoadmap(route.roadmap);
-      return { kicker: ISLAND_NAMES[r.id], headline: r.title, tone: ISLAND_TONES[r.id] };
+      return { kicker: ISLAND_NAMES[r.id], headline: PATH_HEADLINES[r.id] ?? r.title, tone: ISLAND_TONES[r.id] };
     }
     case 'achievement': {
       const a = findAchievementPage(route.id)!;

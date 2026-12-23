@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { browser, expect, screen, sh, test } from './fixtures';
 
 /** Step 128a: the exam simulator — the notice and consent, a sitting with flags and a pausable clock, the results. */
 
@@ -35,4 +35,26 @@ test('an exam simulator sitting: consent, flag, pause, finish, results @phone', 
   await expect(page.getByText('Not an official certification.')).toBeVisible();
   await page.getByRole('button', { name: /^Review all \d+ tasks$/ }).click();
   await expect(page.getByRole('region', { name: 'Every task' })).toBeVisible();
+});
+
+test('the cloud operations simulator: the AWS Console works in a sitting, beside the terminal @phone', async ({ page }) => {
+  await page.goto('/exam-sims/cloud-ops-sim');
+  await page.getByLabel('I understand this is practice.').check();
+  await page.getByRole('button', { name: 'Start the timer' }).click();
+  await expect(page.locator('.xs-timer')).toHaveText(/^\d\d:\d\d:\d\d$/);
+  const ui = await browser(page, /AWS Console/);
+  await ui.getByRole('button', { name: 'Fill in' }).click();
+  await ui.getByRole('button', { name: 'Sign in' }).click();
+  await ui.getByRole('button', { name: 'Services' }).click();
+  await ui.getByRole('menuitem', { name: /S3/ }).click();
+  await expect(ui.getByText('kettle-exports')).toBeVisible();
+});
+
+test('the Terraform simulator: a task directory answers terraform in a sitting @phone', async ({ page }) => {
+  await page.goto('/exam-sims/terraform-sim');
+  await page.getByLabel('I understand this is practice.').check();
+  await page.getByRole('button', { name: 'Start the timer' }).click();
+  await expect(page.locator('.xs-timer')).toHaveText(/^\d\d:\d\d:\d\d$/);
+  await sh(page, 'cd exam/network && terraform init > /dev/null; terraform validate');
+  await expect.poll(() => screen(page)).toContain('Reference to undeclared resource');
 });

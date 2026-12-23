@@ -39,7 +39,7 @@ const page = (r: BrowseResult) => {
 describe('Prometheus web UI', () => {
   it('bookmarks the running server and redirects / to the query page', () => {
     const t = lab();
-    expect(bookmarks(t.state)).toEqual([{ app: 'prometheus', title: 'Prometheus', icon: '📈', url: 'http://localhost:9090/query' }]);
+    expect(bookmarks(t.state).filter((b) => b.app === 'prometheus')).toEqual([{ app: 'prometheus', title: 'Prometheus', icon: '📈', url: 'http://localhost:9090/query' }]);
     const r = browse(t.state, 'localhost:9090');
     expect(r.url).toBe('http://localhost:9090/query');
     const p = page(r);
@@ -99,7 +99,7 @@ describe('Prometheus web UI', () => {
     expect(t.run('curl -s localhost:9090/alerts').out).toContain('<title>Prometheus Time Series Collection and Processing Server</title>');
     expect(t.run('curl -s "localhost:9090/api/v1/query?query=up"').out).toContain('"resultType":"vector"');
     t.run('sudo systemctl stop prometheus');
-    expect(bookmarks(t.state)).toEqual([]);
+    expect(bookmarks(t.state).filter((b) => b.app === 'prometheus')).toEqual([]);
     const r = browse(t.state, 'http://localhost:9090/query');
     expect(r.kind === 'error' && r.code).toBe('ERR_CONNECTION_REFUSED');
   });

@@ -30,6 +30,8 @@ paths:
       GitOps, then infrastructure as code, secrets and self-service. Two projects and two practice exams
       check you along the way.
     steps:
+      - lesson: first-job
+        note: "How a team ships software, tickets, asking for help and on-call etiquette: a few quizzes before the tools."
       - lesson: linux-basics
       - lesson: files-permissions
       - lesson: processes
@@ -42,6 +44,7 @@ paths:
       - lesson: k8s-workloads
       - lesson: k8s-services-config
       - lesson: k8s-troubleshooting
+      - lesson: k8s-debugging
       - lesson: k8s-storage
       - lesson: k8s-scheduling
       - lesson: k8s-quotas
@@ -77,6 +80,8 @@ paths:
       - lesson: terraform-basics
       - lesson: terraform-patterns
       - exam: terraform
+      - examSim: terraform-sim
+        note: "Two hours, 12 tasks in 12 working directories, no hints: tfvars, a broken backend, a stale lock, modules, import, drift, workspaces and lifecycle rules."
       - lesson: observability
       - lesson: security
       - lesson: secrets-vault

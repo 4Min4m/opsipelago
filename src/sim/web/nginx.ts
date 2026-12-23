@@ -217,6 +217,12 @@ function proxy(state: SimState, loc: Location, req: Request): HttpResult {
   return timedOut && servers.length === 1 ? page(504, 'Gateway Time-out') : page(502, 'Bad Gateway');
 }
 
+/**
+ * Answers nginx gives while certbot's nginx authenticator has a challenge in place (it adds a location for
+ * the token and reloads, then takes it out again): the key authorization, or undefined.
+ */
+export const nginxChallenges: ((state: SimState, host: string, path: string) => string | undefined)[] = [];
+
 /** Set by the machines module: how a machine answers HTTP on a port (avoids an import cycle with systemd). */
 let answerer: ((m: SimState, port: number, path: string, req: Request) => HttpResult | undefined) | undefined;
 export function setNginxAnswerer(f: typeof answerer): void {
@@ -234,8 +240,14 @@ appHandlers.nginx = (state, req) => {
   if (!cfg) return page(500, 'Internal Server Error');
   const srv = pickServer(cfg, req.port, req.headers?.host ?? req.host);
   if (!srv) return { kind: 'error', code: 52, message: 'Empty reply from server' };
+  const host = (req.headers?.host ?? req.host).split(':')[0];
+  for (const c of nginxChallenges) {
+    const body = c(state, host, req.path);
+    if (body !== undefined) return { kind: 'response', res: { status: 200, body, headers: { Server: SERVER, 'Content-Type': 'text/plain' } } };
+  }
   const loc = pickLocation(srv, req.path);
-  const ret = loc?.ret ?? (loc ? undefined : srv.ret);
+  const hostIf = srv.hostIfs?.find((h) => h.host === host)?.ret;
+  const ret = hostIf ?? loc?.ret ?? (loc ? undefined : srv.ret);
   if (ret) {
     if (ret.code >= 301 && ret.code <= 308 && ret.text) {
       return { kind: 'response', res: { status: ret.code, body: page(ret.code, REASONS[ret.code] ?? '').kind === 'response' ? (page(ret.code, REASONS[ret.code] ?? 'Redirect') as { res: { body: string } }).res.body : '', headers: { Server: SERVER, Location: substitute(ret.text, req), 'Content-Type': 'text/html' } } };

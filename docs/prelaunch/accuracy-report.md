@@ -5,18 +5,18 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## ShellCheck
 
-525 scripts (2699 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
+593 scripts (3103 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
 
 | Level | Findings |
 |---|---|
 | error | 0 |
-| warning | 47 |
-| info | 93 |
+| warning | 51 |
+| info | 136 |
 | style | 0 |
 
 ### warning
 
-**SC2046** (43×): Quote this to prevent word splitting.
+**SC2046** (46×): Quote this to prevent word splitting.
 
 - cl-elb / alb-unhealthy: `curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)`
 - cl-elb / alb-path-routing: `aws elbv2 register-targets --target-group-arn $API --targets Id=$(aws ec2 describe-instances --filters Name=tag:Name,Values=api --query 'Res`
@@ -53,6 +53,9 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - vault-ui / boss-vui-sealed: `for i in 1 2 3; do vault operator unseal $(awk "/Unseal Key $i:/ {print \$NF}" ~/vault-keys.txt) > /dev/null; done`
 - github-ui / boss-ghui-friday: `gh run rerun $(gh run list -b alex/gift-cards -L 1 --json databaseId -q ".[0].databaseId") --failed`
 - grafana-alerting / boss-ga-quiet: `curl -s -u admin:admin -X DELETE localhost:3000/api/alertmanager/grafana/api/v2/silence/$(curl -s -u admin:admin localhost:3000/api/alertman`
+- k8s-debugging / dbg-copy: `kubectl debug $(kubectl get pod -l app=worker -o name) -it --copy-to=worker-debug --container=worker -- sh`
+- k8s-debugging / boss-pod-wont-talk: `kubectl debug -it $(kubectl get pod -l app=checkout -o name | head -n 1) --image=busybox:1.37 --target=checkout`
+- alertmanager-ui / am-silence-too-much: `amtool silence expire $(amtool silence query -q severity=critical)`
 - landing-zone / drift: `aws ec2 replace-route --route-table-id $(aws ec2 describe-route-tables --filters Name=tag:Name,Values=landing-private --query 'RouteTables[0`
 - landing-zone / drift: `aws ec2 replace-route --route-table-id $(aws ec2 describe-route-tables --filters Name=tag:Name,Values=landing-private --query 'RouteTables[0`
 - three-tier / app: `aws elbv2 wait target-in-service --target-group-arn $(aws elbv2 describe-target-groups --names shop --query 'TargetGroups[0].TargetGroupArn'`
@@ -75,28 +78,32 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 - vault-ui / boss-vui-sealed: `export VAULT_TOKEN=$(awk '/Initial Root Token/ {print $NF}' ~/vault-keys.txt)`
 
+**SC2038** (1×): Use 'find .. -print0 | xargs -0 ..' or 'find .. -exec .. +' to allow non-alphanumeric filenames.
+
+- lfcs-sim / find-perms: `find /srv/shared -type f -perm -o+w | xargs sudo chmod o-w`
+
 ### info
 
-**SC2086** (74×): Double quote to prevent globbing and word splitting.
+**SC2086** (91×): Double quote to prevent globbing and word splitting.
 
 - cl-vpc / vpc-public-private: `aws ec2 create-route --route-table-id $PUB_RT --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4`
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PUB_RT --subnet-id subnet-0b52e5b899e262bea`
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PRIV_RT --subnet-id subnet-009c71aefb242dc95`
-- … and 71 more
+- … and 88 more
 
-**SC2317** (10×): Command appears to be unreachable. Check usage (or ignore if invoked indirectly).
+**SC2317** (34×): Command appears to be unreachable. Check usage (or ignore if invoked indirectly).
 
-- web-servers / lb-proxy: `curl -s lb1`
-- web-servers / lb-balance: `curl -s lb1`
-- web-servers / lb-balance: `curl -s lb1`
-- … and 7 more
+- dbre-replication / dbre-standby: `ssh ubuntu@db2`
+- dbre-replication / dbre-standby: `sudo systemctl stop postgresql`
+- dbre-replication / dbre-standby: `sudo rm -rf /var/lib/postgresql/16/main`
+- … and 31 more
 
-**SC2016** (6×): Expressions don't expand in single quotes, use double quotes for that.
+**SC2016** (7×): Expressions don't expand in single quotes, use double quotes for that.
 
 - cl-elb / asg-create: `aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-siz`
 - pipeline-design-gitlab / gl-rules: `sed -i 's/^  environment: staging/  environment: staging\n  rules:\n    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH/' .gitlab-ci.yml`
 - pipeline-design-gitlab / boss-release-day: `sed -i 's/web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA /web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA /' .gitlab-ci.yml`
-- … and 3 more
+- … and 4 more
 
 **SC2009** (2×): Consider using pgrep instead of grepping ps output.
 
@@ -107,20 +114,23 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 - linux-basics / learn example: `cd ..; pwd`
 
+**SC2013** (1×): To read lines rather than words, pipe/redirect to a 'while read' loop.
+
+- mlflow-ui / mlflow-ui-cleanup: `for id in $(cat /tmp/typos); do curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/delete -d "{\"run_id\":\"$id\"}"; done`
+
 ## Cheatsheets
 
-526 entries are shell commands, 174 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
+552 entries are shell commands, 191 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
 
-### Answered with a `opsipelago:` note (9)
+### Answered with a `opsipelago:` note (8)
 
 - processes: `top` — opsipelago: top shows a single snapshot here (like top -bn1); press q is not needed
 - images-dockerfile: `docker history IMAGE` — opsipelago: 'docker history' is a real command, but it needs per-layer build records and is not simulated
 - performance: `top (keys P and M sort by CPU and memory)` — opsipelago: top shows a single snapshot here (like top -bn1); press q is not needed
 - git-basics: `git add -p` — opsipelago: interactive staging (git add -p) is not simulated; stage whole files with git add <file>
-- k8s-troubleshooting: `kubectl debug -it NAME --image=busybox` — opsipelago: 'kubectl debug' is real, but not simulated (see 'kubectl --help' for the simulated commands)
 - aws-fundamentals: `aws configure` — opsipelago: `aws configure` asks four questions; answer them with `aws configure set <name> <value>` (aws_access_key_id, aws_secret_access_key, region, output), or pipe the answers in.
 - terraform-patterns: `terraform workspace new staging` — opsipelago: only the default workspace is simulated (terraform workspace list / show)
-- users-sudo: `sudo passwd alice` — opsipelago: passwords are not simulated (accounts here log in with SSH keys or sudo). passwd supports -l USER and -u USER.
+- users-sudo: `sudo passwd alice` — opsipelago: passwords are not simulated (accounts here log in with SSH keys or sudo). passwd supports -l USER, -u USER and -S [USER].
 - secrets-vault: `vault operator unseal` — opsipelago: `vault operator unseal` cannot prompt for the key here; pass it as an argument: vault operator unseal <key>
 
 ### Starting with a word the simulator does not know (46)
@@ -230,5 +240,6 @@ Versions no command prints there, read from the simulator code:
 | Headlamp | 0.36.0 | `src/sim/headlamp/chart.ts` |
 | Chaos Mesh | v2.7.0 | `src/sim/kube/chaos.ts` |
 | cosign | v2.4.1 | `src/sim/security/cosign.ts` |
+| pgAdmin 4 (server mode) | 8.14 | `src/sim/pgadmin/types.ts` |
 | Amazon RDS for PostgreSQL engines | 17.2, 16.6, 16.4, 16.3, 15.10 | `src/sim/aws/rds.ts` |
 | boto3 (in Lambda functions) | 1.34.145 | `src/sim/aws/lambdart.ts` |
