@@ -26,6 +26,7 @@
 | Loki (logcli) | 3.3.0 |
 | PostgreSQL (psql) | 16.4 |
 | Kafka | 3.6.2 |
+| Redis | 7.0.15 |
 | Trivy | 0.56.2 |
 | Syft | 1.14.0 |
 | Gitleaks | 8.21.2 |

@@ -21,19 +21,19 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 9 |
-| Lessons in the shared library | 106 |
-| Guided missions | 281 |
-| Free missions | 58 |
-| Boss fights | 85 |
-| Knowledge checks (quizzes) | 116 |
+| Lessons in the shared library | 107 |
+| Guided missions | 283 |
+| Free missions | 59 |
+| Boss fights | 86 |
+| Knowledge checks (quizzes) | 117 |
 | Capstone projects | 7 (38 stages) |
 | Practice exams | 9 |
 | Exam simulators | 6 (93 tasks) |
 | Practice interviews | 21 |
-| Terminal commands | 246 |
+| Terminal commands | 248 |
 | Kubernetes kinds | 61 |
 | Terraform resource types | 52 |
-| Installable packages (apt) | 24 |
+| Installable packages (apt) | 25 |
 
 ## 2. Roadmaps and lessons
 
@@ -44,7 +44,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-76 lessons (75 from its own folder, 1 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `terraform-sim`, `lfcs-sim`.
+77 lessons (76 from its own folder, 1 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `terraform-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -79,6 +79,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🧱 Firewalls with iptables | `firewalls` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 📇 Running a DNS server | `dns-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🐘 Running PostgreSQL | `database-ops` | 2 guided, 1 free, 1 boss, 1 quiz |
+| ⚡ Caching with Redis | `redis` | 2 guided, 1 free, 1 boss, 1 quiz |
 
 **Containers** — Docker, images, Compose and boss fights
 
@@ -472,7 +473,7 @@ Security built into delivery: secret and image scanning, secrets management, wor
 
 Databases that stay up: the servers they run on, PostgreSQL operations, replication and failover, migrations without downtime, Kafka, managed databases, monitoring and on-call.
 
-38 lessons (3 from its own folder, 35 borrowed from the shared library). Projects: `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
+39 lessons (3 from its own folder, 36 borrowed from the shared library). Projects: `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on storage, databases and reliability. Open any time.
 
@@ -511,6 +512,7 @@ Databases that stay up: the servers they run on, PostgreSQL operations, replicat
 | 🔁 Replication and failover | `dbre-replication` | 3 guided, 1 boss, 1 quiz |
 | 🧬 Migrations without downtime | `dbre-migrations` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🗄️ pgAdmin in the browser | `pgadmin-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
+| ⚡ Caching with Redis | `redis` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
 
 **Managed databases** — PostgreSQL on Amazon RDS
@@ -946,7 +948,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `mlflow` | MLflow tracking, registry and model tools |
 | `python3` | run a (simulated) Python training script |
 
-### Vault, PostgreSQL, Kafka — pack `platform`
+### Vault, PostgreSQL, Kafka, Redis — pack `platform`
 
 Loaded on demand, the first time a mission or the sandbox needs it.
 
@@ -968,6 +970,8 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `pg_lsclusters` | show information about all PostgreSQL clusters |
 | `pg_restore` | restore a custom-format pg_dump archive |
 | `psql` | PostgreSQL interactive terminal (scripts, -c, -f) |
+| `redis-cli` | talk to a Redis server (redis-cli [-h host] [-a password] command ...) |
+| `redis-server` | the Redis server (systemd runs it: systemctl start redis-server) |
 | `setup-web.sh` | configure pgAdmin 4 in web mode under Apache |
 | `vault` | HashiCorp Vault client (secrets, policies, tokens) |
 
@@ -1161,7 +1165,8 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `python3-certbot` | 2.9.0-1 | main library for certbot |
 | `python3-certbot-nginx` | 2.9.0-1 | Nginx plugin for Certbot |
 | `python3-pip` | 24.0+dfsg-1ubuntu1 | Python package installer |
-| `redis-server` | 5:7.0.15-1build2 | Persistent key-value database with network interface |
+| `redis-server` | 5:7.0.15-1ubuntu0.24.04.6 | Persistent key-value database with network interface |
+| `redis-tools` | 5:7.0.15-1ubuntu0.24.04.6 | Persistent key-value database with network interface (client) |
 | `tree` | 2.1.1-2ubuntu3 | displays an indented directory tree, in color |
 | `ufw` | 0.36.2-6 | program for managing a Netfilter firewall |
 | `unzip` | 6.0-28ubuntu4 | De-archiver for .zip files |
@@ -1209,5 +1214,5 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `certbotCert`, `tlsServed`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |
-| platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `pgadminServer`, `pgadminPref`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages` | `vault`, `postgres`, `kafka`, `pgadmin` |
+| platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `pgadminServer`, `pgadminPref`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages`, `redisKey`, `redisKeys`, `redisConfig` | `vault`, `postgres`, `kafka`, `pgadmin`, `redis` |
 | storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo` | `storage` |

@@ -354,6 +354,13 @@ export type Check = CheckBase &
     | { type: 'pgadminServer'; name: string; host?: string; db?: string; username?: string; connected?: boolean }
     /** pgAdmin's Query Tool preferences of `user` (default: its first account): auto-commit and auto-rollback defaults. */
     | { type: 'pgadminPref'; user?: string; autoCommit?: boolean; autoRollback?: boolean }
+    // ---- Redis (platform pack)
+    /** `key` on the server of `host` (or, with exists: false, no such key), optionally of this kind, with this value (of hash `field`), and an expiry: seconds left between ttlMin and ttlMax, or `ttl: false` = never expires. */
+    | { type: 'redisKey'; host: string; key: string; exists?: boolean; kind?: import('../sim/redis/types').RedisKind; field?: string; value?: string; ttlMin?: number; ttlMax?: number; ttl?: boolean }
+    /** How many keys match the glob `pattern`: only those without an expiry with `withoutTtl`; `onDisk` = those a restart would load now. */
+    | { type: 'redisKeys'; host: string; pattern: string; min?: number; max?: number; withoutTtl?: boolean; onDisk?: boolean }
+    /** Setting `name` is one of `values` both in the running server and in redis.conf (memory sizes compare as bytes: 512mb = 536870912). For a number, `min`/`max` instead. */
+    | { type: 'redisConfig'; host: string; name: string; values?: string[]; min?: string; max?: string }
     // ---- Kafka (platform pack)
     /** Topic exists, optionally with this many partitions, replication factor and configs. */
     | { type: 'kafkaTopic'; topic: string; partitions?: number; replication?: number; config?: Record<string, string> }
@@ -804,6 +811,8 @@ export interface InitialStateSpec {
     /** Client connections already open (pg_stat_activity), holding or waiting for table locks; see SessionSeed in sim/pg/seed.ts. */
     sessions?: import('../sim/pg/seed').SessionSeed[];
   }[];
+  /** Redis servers on machines with the redis-server package: settings, data, application traffic; see RedisSeed in sim/redis/seed.ts. */
+  redis?: import('../sim/redis/seed').RedisSeed[];
   /** pgAdmin 4 in web mode on the workstation: apache2 + pgadmin4-web installed, setup-web.sh run with this account, these servers registered (not connected) and these Query Tool preferences. */
   pgadmin?: { email: string; password: string; servers?: { name: string; host: string; port?: number; db?: string; username: string; password?: string }[]; prefs?: { autoCommit?: boolean; autoRollback?: boolean } };
   vault?: { servers: { addr: string; dev?: boolean; sealed?: boolean; initialized?: boolean; shares?: number; threshold?: number; tls?: boolean; ip?: string; env?: boolean | 'token'; keysFile?: string }[] };

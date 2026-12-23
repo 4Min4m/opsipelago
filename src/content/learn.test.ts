@@ -11,7 +11,7 @@ describe('Learn sections', () => {
   it('every hands-on DevOps lesson has one (theory lessons are knowledge checks only)', () => {
     const missing = lessons.filter((l) => l.roadmap === 'devops' && l.missions.some((m) => m.type !== 'quiz') && !l.learn).map((l) => l.id);
     expect(missing).toEqual([]);
-    expect(withLearn.filter((l) => l.roadmap === 'devops')).toHaveLength(70);
+    expect(withLearn.filter((l) => l.roadmap === 'devops')).toHaveLength(71);
   });
 
   describe.each(withLearn.map((l) => [l.id, l] as const))('%s', (_id, lesson) => {

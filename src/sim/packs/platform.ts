@@ -4,6 +4,8 @@ import { vault } from '../vault/cli';
 import '../pg/server';
 import '../kafka/install';
 import { kafkaCommands } from '../kafka/cli';
+import '../redis/lifecycle';
+import { redisCli, redisServer } from '../redis/cli';
 import { psql } from '../pg/psql';
 import { pgBasebackup, pgCtl, pgCtlcluster } from '../pg/replication';
 import { createdb, createuser, dropdb, pgDump, pgIsready, pgLsclusters, pgRestore } from '../pg/tools';
@@ -12,7 +14,7 @@ import { wireVaultWeb } from '../vault/web';
 import { setupWeb } from '../pgadmin/setup';
 import { wirePgadminWeb } from '../pgadmin/web';
 
-registerPack('platform', [vault, psql, pgDump, pgRestore, createdb, dropdb, createuser, pgLsclusters, pgIsready, pgBasebackup, pgCtl, pgCtlcluster, setupWeb, ...kafkaCommands]);
+registerPack('platform', [vault, psql, pgDump, pgRestore, createdb, dropdb, createuser, pgLsclusters, pgIsready, pgBasebackup, pgCtl, pgCtlcluster, setupWeb, ...kafkaCommands, redisCli, redisServer]);
 registerHttpProvider(vaultProvider, 5);
 wireVaultWeb();
 wirePgadminWeb();

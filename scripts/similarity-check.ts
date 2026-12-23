@@ -222,7 +222,7 @@ function main(): void {
   for (const r of reached) L.push(`| ${r.repo} | ${r.commit} | ${r.files} | ${r.words} | ${r.licence} |`);
   L.push('');
   if (missing.length) L.push(`**Not reached** (run with \`--fetch\`): ${missing.join(', ')}.`, '');
-  L.push('Not compared: AWS documentation (no public source repository of the current guides), PostgreSQL, Kafka, Istio,', 'cert-manager, Vault/Terraform versions other than the newest.', '');
+  L.push('Not compared: AWS documentation (no public source repository of the current guides), PostgreSQL, Kafka, Redis, Istio,', 'cert-manager, Vault/Terraform versions other than the newest.', '');
   L.push('## Summary', '', `- Passages with a run of ${RUN_WORDS}+ shared words: **${hits.length}** (${open.length} open, ${hits.length - open.length} on the allow-list).`, `- Lesson files over ${OVERLAP * 100} % shingle overlap with one page: **${overlaps.length}**.`, '');
   L.push('## Runs of shared words', '');
   if (!hits.length) L.push('None.');

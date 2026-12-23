@@ -114,6 +114,8 @@ paths:
       - lesson: firewalls
       - lesson: dns-servers
       - lesson: database-ops
+      - lesson: redis
+        note: A cache with a limit, a sensible eviction policy and data that survives a restart.
       - capstone: build-a-server
       - exam: lfcs
         note: Timed, no hints. Retake it until you pass comfortably.

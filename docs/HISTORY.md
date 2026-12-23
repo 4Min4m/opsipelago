@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Redis, simulated**: a new lesson, *Caching with Redis*, on the DevOps and Database
+  Reliability paths. Give cached pages a lifetime, find out why a full cache throws away the shop's feature flags, keep
+  shopping carts over a reboot, and in the boss fight stop a cache that has eaten the server's memory twice. It runs on
+  a new simulated Redis 7 server: `redis-cli`, expiry, memory limits and eviction policies, snapshots and the
+  append-only file, replicas, and a kernel that kills Redis when memory runs out. `sudo apt install redis-server` gives
+  you one on any lab server.
 - **2026-12-23** · [post] **Git on the Junior path**: the Junior / Career changer path now teaches Git in Month 1, right
   after the shell (basics, branching, remotes), and its Start here explains how a pushed branch becomes a pull request
   your team reviews. 25 lessons now.

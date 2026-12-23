@@ -63,6 +63,8 @@ paths:
         note: Locks, the lock queue, CONCURRENTLY and backfills in batches.
       - lesson: pgadmin-ui
         note: The web console the rest of the team uses, and a Query Tool that held a lock through lunch.
+      - lesson: redis
+        note: The other place an application keeps its data, with its own ideas about memory and durability.
       - lesson: kafka
       - exam: lfcs
         note: Exam-style practice for the Linux half of the path.
@@ -114,6 +116,8 @@ reading:
         url: https://www.postgresql.org/docs/current/admin.html
       - title: PostgreSQL — high availability, load balancing and replication
         url: https://www.postgresql.org/docs/current/high-availability.html
+      - title: Redis — persistence
+        url: https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
       - title: Apache Kafka — documentation
         url: https://kafka.apache.org/documentation/
   - track: dbre-cloud

@@ -12,6 +12,7 @@ import { registerSeeder } from '../initialState';
 import { SEED_KEYS } from '../packTable';
 import { describePlatform, evaluatePlatform, PlatformCheck } from '../platformChecks';
 import { registerChecks } from '../validators';
+import { seedRedis } from '../../sim/redis/seed';
 import { seedPgadmin } from '../../sim/pgadmin/seed';
 
 registerChecks('platform', { describe: (c) => describePlatform(c as PlatformCheck), evaluate: (c, state) => evaluatePlatform(c as PlatformCheck, state) });
@@ -52,6 +53,7 @@ registerSeeder('platform', {
       if (!m) throw new Error(`postgres seed: no machine "${p.host}"`);
       seedSql(m, p.db ?? 'postgres', p.sql);
     }
+    for (const r of spec.redis ?? []) seedRedis(state, r);
     if (spec.kafka) {
       const k = spec.kafka;
       const id = btoa(md5('kafka-' + k.brokers.join()).slice(0, 16)).replace(/=+$/, '').slice(0, 22);

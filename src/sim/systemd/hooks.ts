@@ -1,6 +1,6 @@
 /** Extension points for programs with their own behaviour (Prometheus, Alertmanager, Loki...). */
 import type { HttpResult, Request } from '../net';
-import type { SimState } from '../state';
+import type { Process, SimState } from '../state';
 
 /** `systemctl reload` / SIGHUP: (state, unit, main pid) → log lines (errors as priority 3). */
 export const reloadHooks: ((state: SimState, unit: string, exe: string) => { msg: string; prio: number }[] | undefined)[] = [];
@@ -22,3 +22,6 @@ export const startHooks: ((state: SimState, unit: string) => void)[] = [];
  * shell): exit code and output lines, which go to the journal.
  */
 export const scriptRunner: { run?: (state: SimState, user: string, line: string, env: Record<string, string>, cwd?: string) => { code: number; lines: string[] } } = {};
+
+/** A process is about to end by a signal (systemctl stop = 15): (state, process, signal). A program that saves on exit does it here. */
+export const exitHooks: ((state: SimState, proc: Process, signal: number) => void)[] = [];

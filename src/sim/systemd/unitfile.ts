@@ -42,7 +42,7 @@ const KNOWN: Record<string, string[]> = {
   Unit: ['Description', 'After', 'Before', 'Requires', 'Wants', 'Documentation'],
   Service: [
     'ExecStart', 'ExecStartPre', 'ExecReload', 'PIDFile', 'ExecStop', 'Type', 'User', 'Group', 'Restart', 'RestartSec', 'Environment',
-    'EnvironmentFile', 'WorkingDirectory', 'LimitNOFILE', 'TimeoutStopSec', 'StandardOutput', 'StandardError', 'RemainAfterExit',
+    'EnvironmentFile', 'WorkingDirectory', 'LimitNOFILE', 'TimeoutStopSec', 'StandardOutput', 'StandardError', 'RemainAfterExit', 'RuntimeDirectory',
   ],
   Timer: ['OnCalendar', 'OnBootSec', 'OnStartupSec', 'OnActiveSec', 'OnUnitActiveSec', 'OnUnitInactiveSec', 'Persistent', 'Unit', 'AccuracySec', 'RandomizedDelaySec', 'WakeSystem', 'FixedRandomDelay'],
   Install: ['WantedBy', 'RequiredBy', 'Alias'],

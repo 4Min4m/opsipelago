@@ -17,6 +17,7 @@ describe('--version of the pack tools', () => {
     ['amtool --version', /^amtool, version 0\.27\.0 \(branch: HEAD/],
     ['logcli --version', /^logcli, version 3\.3\.0 \(branch: HEAD/],
     ['kafka-topics.sh --version', /^3\.6\.2 \(Commit:[0-9a-f]{16}\)\n$/],
+    ['redis-cli --version', /^redis-cli 7\.0\.15\n$/],
   ])('%s', (line, expected) => {
     const r = run(line);
     expect(r.code).toBe(0);
