@@ -52,7 +52,6 @@ export interface OpenShiftState {
   components?: Record<string, string>;
   /** The cluster version operator: the update it is working on. */
   update?: ClusterUpdate;
-  /** Operator Lifecycle Manager: when each cluster service version entered its phase, by `namespace/name`. */
   /** File Integrity Operator: each scan's database per node (path → content hash), by scan name. */
   integrity?: Record<string, { since: number; reinit?: string; nodes: Record<string, { base: Record<string, string>; config: string; last: number }> }>;
 }
