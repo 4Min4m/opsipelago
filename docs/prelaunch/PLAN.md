@@ -1499,8 +1499,11 @@ stays parked until then. If time runs short, 206 moves after the launch first, t
   and hidden until Discussions are on (`COMMUNITY_OPEN`). Campaign tags: counted once, on the right page; they now leave
   the address bar. The walkthrough is offered on every lost boss fight (all hearts gone); finishing with it used to
   look like a win, now it completes the mission with base XP and no win: no flag, share card, `boss-won` or Boss slayer. S–M.
-- [ ] **201 · "Try it on a real system"** (A.3): boxes on path pages and at the end of a stage, one data file, links checked.
-  Official documentation in every lesson's Further reading (A.4, a check). The assessment for Persian (D.1). S–M.
+- [x] **201 · "Try it on a real system"** (2026-12-23; list A.3, A.4, D.1): 13 independent places to practise, on every path page
+  and in the box of a finished stage; data in `src/config/practice.json` (per track), read by `npm run check:links` too,
+  `practice.test.ts` (every hands-on track covered, no parameters in the addresses). Addresses confirmed by web search only: the
+  session's network blocks the sites, so *Actions → Live checks* (`links`) has to open them. `content/reading.test.ts`: every
+  lesson links official documentation (four lessons gained a link). Persian assessed: CONTENT_ROADMAP §9. S–M.
 - [ ] **202 · AWS Console: load balancers, Auto Scaling, RDS.** M.
 - [ ] **203 · AWS Console: Route 53, certificates, KMS.** M.
 - [ ] **204 · AWS Console: Lambda, EventBridge, SNS, CloudWatch Logs**, and one lesson played in the new pages. M–L.

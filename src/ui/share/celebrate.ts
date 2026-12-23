@@ -12,6 +12,7 @@ export interface WinShare {
   label: string;
   /** "Containers" on "DevOps Engineer". */
   stage: string;
+  trackId: string;
   path: string;
   item: ShareItem;
 }
@@ -24,7 +25,7 @@ export function celebrate(list: Achievement[], stats: CardStats): { shares: WinS
     else if (a.kind === 'missions') {
       const item = missionsShare(a.count, stats);
       showToast({ variant: 'share', title: `${a.count} missions done`, body: 'A card for it is ready if you want one.', action: { label: 'Share', onClick: () => shareRequests.open(item) } });
-    } else if (a.kind === 'track') shares.push({ label: `Share the “${a.track}” stage`, stage: a.track, path: a.roadmapTitle, item: trackShare(a) });
+    } else if (a.kind === 'track') shares.push({ label: `Share the “${a.track}” stage`, stage: a.track, trackId: a.trackId, path: a.roadmapTitle, item: trackShare(a) });
     else path = a;
   }
   return { shares, path };

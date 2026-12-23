@@ -7,6 +7,7 @@ import { findRoadmap, Roadmap, RoadmapId } from '../../game/roadmaps';
 import { nextMissionIndex } from '../../game/progress';
 import { Markdown } from '../Markdown';
 import { navigate } from '../router';
+import { PathPractice } from './RealPractice';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import './guide.css';
@@ -117,6 +118,7 @@ function GuidePage({ guide, roadmap }: { guide: Guide; roadmap: Roadmap }) {
           ))}
         </ul>
       </section>
+      <PathPractice roadmap={roadmap} />
     </div>
   );
 }

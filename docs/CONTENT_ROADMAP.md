@@ -242,7 +242,7 @@ Steps 198–206 in [prelaunch/PLAN.md](prelaunch/PLAN.md) hold what is built bef
 | C.1 Optional profiles: the design document (principles, phases, hosting options with cost at 1k/10k/100k users, GDPR, migration by the export format) | Design before launch, 7–12 January | M | — |
 | C.2 Profiles, phase 1: sign-in and sync, export and delete | After launch, once the design is approved | L | C.1; changes the "no backend" promise |
 | C.3 Profiles, phases 2–4: public profile page ("recorded by Opsipelago", never a certification), community, aggregate owner metrics | After launch | L | C.2, B.3 |
-| D.1 Persian: assessment of strings, right-to-left layout and fonts | Before launch (step 201) | S | — |
+| ✅ D.1 Persian: assessment of strings, right-to-left layout and fonts (§9) | Done, step 201 | S | — |
 | D.2 Persian: i18n framework, RTL layout, UI, lesson text, honesty and legal texts; language switch stored locally | After launch | L | D.1 |
 | E.1 Every lesson shows the tool version it follows and when it was last reviewed | After launch, ongoing | M | — |
 | E.2 A review list per tool release, fed by "Report a mistake" issues; similarity check on every changed lesson | Ongoing | S | E.1 |
@@ -251,3 +251,39 @@ Steps 198–206 in [prelaunch/PLAN.md](prelaunch/PLAN.md) hold what is built bef
 | Forward Deployed Engineer path: mostly borrowed lessons + the capstone "First week at the customer" | After launch (AI sprint) | M | AI Engineer path |
 | Cloud exam tasks and an interview on domains, certificates and keys | After launch | S–M | step 203 |
 | A person's review of the Learn text | When content stops growing | M | — |
+
+## 9. Persian: what it would take (assessment, step 201, 2026-12-23)
+
+**Recommendation:** go in two stages after launch. First the interface, the landing page and one path (Junior, 25 lessons),
+then more lessons if people use it. The code is a contained piece of work; the lesson text is most of it, and it needs a
+Persian-speaking engineer to review it.
+
+**How much text** (counted by script; code blocks, commands and outputs left out):
+
+| Text | Words | Note |
+|---|---|---|
+| Lessons | about 154,000, plus 10,000 of check messages | in YAML, separate from the code |
+| Projects, exam simulators, guides, interviews | about 40,000 | in YAML |
+| Interface and game texts | about 8,500 in 1,700 strings | written inside about 120 source files; about 300 are built from parts (counts, names) |
+| Legal and information pages | about 4,200 | Markdown; the legal ones need extra care |
+| Simulated consoles and tool output | 11,000 | **stay English**, like the real tools |
+
+**What has to be built**
+
+1. **Strings:** move the 1,700 interface strings into a dictionary per language, loaded on demand so that the first download
+   barely grows. Plurals and numbers through the browser's own `Intl` (no library needed). The biggest code task.
+2. **Lesson text:** a second file per lesson holding only the translated text, matched by mission id. A missing translation
+   shows the English text. A test reports translations older than their English source, or they will go stale unnoticed.
+3. **Right to left:** `dir="rtl"` on the page. The app's own styles have 82 left/right rules to turn into start/end ones
+   (the consoles' 165 stay: they are English and keep `dir="ltr"`). Terminal, editor, code, addresses and commands inside
+   sentences stay left to right. Arrows and the skill tree's direction flip; the sea map does not.
+4. **Font:** Archivo and Red Hat Mono have no Persian letters. Vazirmatn (SIL Open Font License, variable) fits; self-hosted,
+   as a subset, loaded only for Persian pages.
+5. **Addresses:** `/fa/...` for prerendered pages with their own titles, `hreflang` and share images. This touches routing
+   and the build, so not before launch. The chosen language is one more setting in the browser's storage.
+
+**Order and size:** strings and right to left (M), the lesson format with its staleness test (S), the first path with
+review (M), prerendered `/fa` pages (S–M), the remaining lessons (L).
+
+**For the owner to decide:** who reviews the Persian text; whether technical terms stay English (recommended: yes, with
+a Persian explanation at first use); whether the legal pages are translated, or stay English with a Persian summary.

@@ -1,5 +1,5 @@
 // Authoring-time check of every external link in the content: lessons' "Further reading" and the
-// "Start here" guides' reading lists. Never part of the app (the app makes no network requests).
+// "Start here" guides' reading lists, and the "Try it on a real system" places. Never part of the app (the app makes no network requests).
 // Usage: npm run check:links   (needs internet; exits 1 on a dead link: 404, 410 or an address that no longer exists;
 // links a site refuses or throttles (403, 429, timeouts) are listed to open by hand, without failing)
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -30,6 +30,7 @@ for (const f of files) {
   const doc = parse(readFileSync(f, 'utf8'));
   collect(doc?.reading ?? [], f);
 }
+collect(JSON.parse(readFileSync('src/config/practice.json', 'utf8')), 'src/config/practice.json');
 
 // Step 160: one request at a time per host (hosts in parallel), a longer wait, and only clearly dead links fail.
 async function check(url) {

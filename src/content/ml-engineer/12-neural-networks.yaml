@@ -8,6 +8,8 @@ reading:
     url: https://d2l.ai/
   - title: 3Blue1Brown — neural networks
     url: https://www.3blue1brown.com/topics/neural-networks
+  - title: scikit-learn — neural network models
+    url: https://scikit-learn.org/stable/modules/neural_networks_supervised.html
 theory: |
   A neural network is layers of simple units: each computes a weighted sum of its inputs plus a bias and
   passes it through a non-linear **activation** (ReLU, sigmoid, tanh). Stacking layers lets the network

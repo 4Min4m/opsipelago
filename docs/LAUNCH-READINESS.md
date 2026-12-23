@@ -4,7 +4,7 @@ The brief's checklist (BRIEF §Phase 6, item 3), each line with its evidence. **
 repository and checked by tests or a report. **Owner** means only the owner can do it, because it needs the live
 site, a GitHub or host setting, a decision, or real people. Launch when every line is ticked.
 
-**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-23, after step 200 (steps up to
+**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-23, after step 201 (steps up to
 194 merged by 2026-12-23). Since step 141: the product is renamed Opsipelago
 (step 143), the address is decided (`opsipelago.pages.dev`, mirror `opsipelago.netlify.app`, step 144), the repository
 is public and reports open GitHub issues (step 145). The current facts are in [STATUS.md](STATUS.md).
@@ -110,6 +110,7 @@ The rest of the old after-merge list that still applies. The branch notes and th
 | What | Where | Note |
 |---|---|---|
 | Further reading links (about 200 distinct: 192 in lessons, 52 in the guides) | the `reading:` blocks | Written from memory. **Run *Actions → Live checks → Run workflow*, `links`** (step 158; `npm run check:links` where the network reaches the docs sites) (a default Claude cloud session blocks most of them): it lists every link that doesn't answer, with the file it's in. |
+| "Try it on a real system" places (13) | `src/config/practice.json` | Addresses confirmed by web search, not opened. The same *Live checks* run (`links`) opens them; read once what each says it costs (`needs`). |
 | Reworded quiz prompts | lessons 10–14, 18, 20 | "What do your notes say…" became neutral questions; the answers didn't change. |
 | About page | `src/content/pages/about.md` | The honesty and trademark statements. |
 | SRE roadmap | `src/game/roadmaps.ts` (`SRE`), `src/content/sre/` | Which DevOps lessons it borrows and in what order; the theory and boss fights of the SLO and on-call lessons; the SRE "Start here" path. |

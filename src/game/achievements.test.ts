@@ -48,7 +48,7 @@ describe('achievementsAfter', () => {
     const r = after(['a1', 'a2', 'b1'], 'b2', b);
     expect(r).toEqual([
       { kind: 'lesson', title: 'Lesson b' },
-      { kind: 'track', roadmap: 'devops', roadmapTitle: 'DevOps Engineer', track: 'Linux', counts: { lessons: 2, missions: 4, bosses: 1 } },
+      { kind: 'track', roadmap: 'devops', roadmapTitle: 'DevOps Engineer', trackId: 't1', track: 'Linux', counts: { lessons: 2, missions: 4, bosses: 1 } },
     ]);
   });
 

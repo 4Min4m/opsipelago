@@ -6,6 +6,11 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Try it on a real system**: every path page, and the screen after you finish a stage, now names
+  independent places to repeat the work on real machines (Killercoda, iximiuz Labs, SadServers, the tools' own tutorials),
+  with what each one costs or needs.
+- **2026-12-23** · **Official documentation in every lesson**: four lessons that only linked books or blogs now link the
+  official documentation as well.
 - **2026-12-23** · [post] **What's simulated**: a new page lists every command, web console and service the app simulates,
   what behaves differently from the real thing, and what is missing. The footer, About, `help` and the terminal's "not
   simulated" messages lead to it.

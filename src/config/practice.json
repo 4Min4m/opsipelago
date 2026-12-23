@@ -1,0 +1,247 @@
+{
+  "resources": [
+    {
+      "id": "killercoda",
+      "name": "Killercoda playgrounds",
+      "url": "https://killercoda.com/playgrounds",
+      "what": "A real Ubuntu server or Kubernetes cluster in your browser, for about an hour at a time.",
+      "needs": "Free plan; you may need a free account."
+    },
+    {
+      "id": "iximiuz",
+      "name": "iximiuz Labs playgrounds",
+      "url": "https://labs.iximiuz.com/playgrounds",
+      "what": "Real Linux machines with Docker or Kubernetes, in your browser.",
+      "needs": "Free plan with a daily time limit; needs an account."
+    },
+    {
+      "id": "sadservers",
+      "name": "SadServers",
+      "url": "https://sadservers.com/scenarios",
+      "what": "Real servers that are broken on purpose. Find out why and fix them.",
+      "needs": "Some scenarios are free, others are paid."
+    },
+    {
+      "id": "docker-workshop",
+      "name": "Docker workshop",
+      "url": "https://docs.docker.com/get-started/workshop/",
+      "what": "Docker's own tutorial: build, run and share an app on your computer.",
+      "needs": "Free; needs Docker on your computer."
+    },
+    {
+      "id": "minikube",
+      "name": "Hello Minikube",
+      "url": "https://kubernetes.io/docs/tutorials/hello-minikube/",
+      "what": "The Kubernetes project's first tutorial, on a small cluster on your computer.",
+      "needs": "Free; needs minikube on your computer."
+    },
+    {
+      "id": "github-skills",
+      "name": "GitHub Skills",
+      "url": "https://skills.github.com/",
+      "what": "GitHub's own courses: pull requests and Actions in a repository of yours.",
+      "needs": "Free in public repositories; needs a GitHub account."
+    },
+    {
+      "id": "argocd",
+      "name": "Argo CD: getting started",
+      "url": "https://argo-cd.readthedocs.io/en/stable/getting_started/",
+      "what": "Install Argo CD on a cluster of yours and deploy its example app.",
+      "needs": "Free; needs a Kubernetes cluster, minikube will do."
+    },
+    {
+      "id": "terraform-docker",
+      "name": "Terraform with Docker",
+      "url": "https://developer.hashicorp.com/terraform/tutorials/docker-get-started",
+      "what": "HashiCorp's first tutorial, with Docker on your computer in place of a cloud.",
+      "needs": "Free; needs Terraform and Docker on your computer."
+    },
+    {
+      "id": "aws-free",
+      "name": "AWS Free Tier",
+      "url": "https://aws.amazon.com/free/",
+      "what": "A real AWS account, with credits for new customers.",
+      "needs": "Real resources can cost real money: read the terms, set a budget first and delete what you create."
+    },
+    {
+      "id": "grafana-play",
+      "name": "Grafana Play",
+      "url": "https://play.grafana.org/",
+      "what": "A public Grafana with live dashboards to open, query and take apart.",
+      "needs": "Free; no account needed."
+    },
+    {
+      "id": "pgexercises",
+      "name": "PostgreSQL Exercises",
+      "url": "https://pgexercises.com/",
+      "what": "SQL questions answered on a real PostgreSQL database, in your browser.",
+      "needs": "Free."
+    },
+    {
+      "id": "colab",
+      "name": "Google Colab",
+      "url": "https://colab.research.google.com/",
+      "what": "Python notebooks on a real machine, with your own data and libraries.",
+      "needs": "Free with usage limits; needs a Google account."
+    },
+    {
+      "id": "kaggle",
+      "name": "Kaggle Learn",
+      "url": "https://www.kaggle.com/learn",
+      "what": "Short Python, pandas and machine learning courses on real data sets.",
+      "needs": "Free; needs an account to run the notebooks."
+    }
+  ],
+  "tracks": {
+    "linux": [
+      "killercoda",
+      "sadservers"
+    ],
+    "containers": [
+      "docker-workshop",
+      "iximiuz"
+    ],
+    "git": [
+      "github-skills"
+    ],
+    "kubernetes": [
+      "killercoda",
+      "minikube"
+    ],
+    "delivery": [
+      "github-skills",
+      "argocd"
+    ],
+    "cloud": [
+      "terraform-docker",
+      "aws-free"
+    ],
+    "operations": [
+      "grafana-play",
+      "sadservers"
+    ],
+    "ml-python": [
+      "colab",
+      "kaggle"
+    ],
+    "ml-foundations": [
+      "kaggle",
+      "colab"
+    ],
+    "ml-classical": [
+      "kaggle",
+      "colab"
+    ],
+    "ml-deep": [
+      "colab"
+    ],
+    "ml-ops": [
+      "docker-workshop",
+      "colab"
+    ],
+    "ml-llm": [
+      "colab"
+    ],
+    "sre-linux": [
+      "sadservers",
+      "killercoda"
+    ],
+    "sre-k8s": [
+      "iximiuz",
+      "killercoda"
+    ],
+    "sre-reliability": [
+      "grafana-play",
+      "sadservers"
+    ],
+    "pe-foundations": [
+      "killercoda",
+      "docker-workshop"
+    ],
+    "pe-k8s": [
+      "killercoda",
+      "minikube"
+    ],
+    "pe-delivery": [
+      "github-skills",
+      "argocd"
+    ],
+    "pe-infra": [
+      "terraform-docker",
+      "aws-free"
+    ],
+    "pe-paved": [
+      "iximiuz",
+      "minikube"
+    ],
+    "cl-linux": [
+      "killercoda",
+      "sadservers"
+    ],
+    "cl-aws": [
+      "aws-free"
+    ],
+    "cl-iac": [
+      "terraform-docker",
+      "aws-free"
+    ],
+    "lx-shell": [
+      "killercoda"
+    ],
+    "lx-system": [
+      "sadservers",
+      "killercoda"
+    ],
+    "lx-network": [
+      "iximiuz",
+      "sadservers"
+    ],
+    "lx-automation": [
+      "killercoda"
+    ],
+    "dso-foundations": [
+      "killercoda",
+      "docker-workshop"
+    ],
+    "dso-k8s": [
+      "killercoda",
+      "minikube"
+    ],
+    "dso-security": [
+      "iximiuz",
+      "killercoda"
+    ],
+    "dso-pipeline": [
+      "github-skills"
+    ],
+    "dbre-linux": [
+      "killercoda",
+      "sadservers"
+    ],
+    "dbre-db": [
+      "pgexercises",
+      "sadservers"
+    ],
+    "dbre-cloud": [
+      "aws-free"
+    ],
+    "dbre-ops": [
+      "grafana-play",
+      "sadservers"
+    ],
+    "jr-month1": [
+      "killercoda",
+      "sadservers",
+      "github-skills"
+    ],
+    "jr-month2": [
+      "docker-workshop",
+      "killercoda",
+      "aws-free"
+    ],
+    "jr-month3": [
+      "grafana-play",
+      "sadservers"
+    ]
+  }
+}

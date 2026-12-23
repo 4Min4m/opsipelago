@@ -54,3 +54,11 @@ test('Learn: the worked example is drawn like the terminal in both themes', asyn
   const bg = await term.evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(bg).toBe('rgb(15, 13, 9)');
 });
+
+test('a path page lists real systems to practise on, as plain links (step 201) @phone', async ({ page }) => {
+  await page.goto('/paths/dbre');
+  const real = page.getByRole('region', { name: 'Try it on a real system' });
+  await expect(real.getByRole('link', { name: /PostgreSQL Exercises/ })).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(real).toContainText('Independent resources, not affiliated with Opsipelago.');
+  for (const href of await real.getByRole('link').evaluateAll((ls) => ls.map((l) => l.getAttribute('href')!))) expect(href).toMatch(/^https:\/\/[^?#]+$/);
+});

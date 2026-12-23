@@ -21,7 +21,7 @@ describe('share cards', () => {
   });
 
   it('tier 3: a stage of a path, in its island colours', () => {
-    const s = trackShare({ kind: 'track', roadmap: 'sre', roadmapTitle: 'Site Reliability Engineer', track: 'Observability', counts }, date);
+    const s = trackShare({ kind: 'track', roadmap: 'sre', roadmapTitle: 'Site Reliability Engineer', trackId: 'sre-reliability', track: 'Observability', counts }, date);
     expect(s.card).toMatchObject({ tier: 3, island: 'sre', kicker: 'Stage complete · SRE Isle', title: 'Observability' });
     expect(s.card.stats.map((x) => `${x.value} ${x.label}`)).toEqual(['6 lessons', '30 missions', '1 boss']);
     expect(s.postText).toContain('I finished “Observability”, a stage of the Site Reliability Engineer path on Opsipelago: 6 lessons and 30 missions in simulated labs.');
@@ -45,7 +45,7 @@ describe('share cards', () => {
   it('every post says it is practice, not a certification', () => {
     for (const s of [
       missionsShare(10, stats),
-      trackShare({ kind: 'track', roadmap: 'devops', roadmapTitle: 'DevOps Engineer', track: 'Linux', counts }),
+      trackShare({ kind: 'track', roadmap: 'devops', roadmapTitle: 'DevOps Engineer', trackId: 'linux', track: 'Linux', counts }),
       pathShare({ kind: 'path', roadmap: 'devops', roadmapTitle: 'DevOps Engineer', counts }),
       projectShare({ id: 'p', title: 'P', stages: 1, roadmap: 'devops' }, stats),
     ]) {
