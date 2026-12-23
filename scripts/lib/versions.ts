@@ -69,6 +69,7 @@ export const FROM_CODE: { tool: string; version: string; file: string }[] = [
   { tool: 'Chaos Mesh', version: 'v2.7.0', file: 'src/sim/kube/chaos.ts' },
   { tool: 'cosign', version: 'v2.4.1', file: 'src/sim/security/cosign.ts' },
   { tool: 'pgAdmin 4 (server mode)', version: '8.14', file: 'src/sim/pgadmin/types.ts' },
+  { tool: 'Kafbat UI (Kafka UI)', version: '1.4.2', file: 'src/sim/kafka/ui/service.ts' },
   { tool: 'Amazon RDS for PostgreSQL engines', version: '17.2, 16.6, 16.4, 16.3, 15.10', file: 'src/sim/aws/rds.ts' },
   { tool: 'boto3 (in Lambda functions)', version: '1.34.145', file: 'src/sim/aws/lambdart.ts' },
 ];

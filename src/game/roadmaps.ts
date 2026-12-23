@@ -143,6 +143,7 @@ const DEVOPS: Roadmap = {
     b('grafana-alerting', 'Alerting in Grafana', '🔔', 'operations'),
     b('alertmanager-ui', 'Alertmanager', '🚦', 'operations'),
     b('kafka', 'Event Streaming (Kafka)', '📨', 'operations'),
+    b('kafka-ui', 'Kafka in the Browser', '📬', 'operations', ['dbre-streaming']),
     b('incident-response', 'Incident Response', '🚨', 'operations'),
     b('chaos', 'Chaos Engineering', '🎲', 'operations'),
   ],
@@ -365,7 +366,7 @@ const DEVSECOPS: Roadmap = {
 /**
  * Database Reliability Engineer (step 179, CONTENT_ROADMAP 1.3): the Linux servers PostgreSQL runs on,
  * PostgreSQL itself, Kafka, managed databases on AWS, then observability and on-call, plus its own
- * lessons in `src/content/dbre/` (replication and failover, migrations without downtime).
+ * lessons in `src/content/dbre/` (replication and failover, migrations without downtime, pgAdmin and Kafka in the browser).
  */
 const DBRE: Roadmap = {
   id: 'dbre',
@@ -389,7 +390,7 @@ const DBRE: Roadmap = {
     b('dbre-replication', 'Replication & Failover', '🔁', 'dbre-db', ['dbre-replication']),
     b('dbre-migrations', 'Migrations without Downtime', '🧬', 'dbre-db', ['dbre-migrations']),
     b('dbre-console', 'Database Console', '🗄️', 'dbre-db', ['pgadmin-ui']),
-    b('dbre-streaming', 'Event Streaming', '📨', 'dbre-db', ['kafka']),
+    b('dbre-streaming', 'Event Streaming', '📨', 'dbre-db', ['kafka', 'dbre-streaming']),
     b('dbre-rds', 'Amazon RDS', '☁️', 'dbre-cloud', ['aws-fundamentals', 'cl-vpc', 'cl-rds']),
     b('dbre-containers', 'Containers & Kubernetes', '📦', 'dbre-ops', ['docker-basics', 'k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting', 'k8s-storage']),
     b('dbre-observability', 'Metrics, Logs & Dashboards', '📈', 'dbre-ops', ['observability', 'grafana-dashboards']),

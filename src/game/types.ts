@@ -355,10 +355,13 @@ export type Check = CheckBase &
     /** pgAdmin's Query Tool preferences of `user` (default: its first account): auto-commit and auto-rollback defaults. */
     | { type: 'pgadminPref'; user?: string; autoCommit?: boolean; autoRollback?: boolean }
     // ---- Kafka (platform pack)
-    /** Topic exists, optionally with this many partitions, replication factor and configs. */
-    | { type: 'kafkaTopic'; topic: string; partitions?: number; replication?: number; config?: Record<string, string> }
-    /** Consumer group `group` has committed offsets on `topic`, with total lag within min/max (or exactly `lag`). */
-    | { type: 'kafkaGroup'; group: string; topic: string; lag?: number; minLag?: number; maxLag?: number }
+    /** Topic exists, optionally with this many (or at least `minPartitions`) partitions, replication factor and configs. */
+    | { type: 'kafkaTopic'; topic: string; partitions?: number; minPartitions?: number; replication?: number; config?: Record<string, string> }
+    /**
+     * Consumer group `group` has committed offsets on `topic`, with total lag within min/max (or exactly `lag`), at least
+     * `members` active consumers holding partitions, and at most `maxSkipped` records its applications never processed.
+     */
+    | { type: 'kafkaGroup'; group: string; topic: string; lag?: number; minLag?: number; maxLag?: number; members?: number; maxSkipped?: number }
     /** Every broker is up and no partition is under-replicated or without a leader. */
     | { type: 'kafkaHealthy' }
     /** `topic` holds at least `min` records (default 1), one of them with value containing `contains`. */
@@ -785,16 +788,24 @@ export interface InitialStateSpec {
    * unsealed, kv-v2 at secret/. `env` exports VAULT_ADDR (true) or VAULT_ADDR + the root token
    * ("token"); `keysFile` writes the unseal keys and root token like `vault operator init` printed them.
    */
+  /** Block storage on the workstation: extra empty disks by name and size, e.g. { sdb: 5G, sdc: 5G } (sda holds /). */
+  storage?: { disks: Record<string, string> };
   /**
    * An Apache Kafka cluster (KRaft) on these machines (node ids 1..n), with topics (records as "value"
    * or "key:value" when keyed) and consumer groups positioned at the start, the end or given offsets.
+   * `producers` write to a topic at a steady rate and `apps` are consumer services on machines (one per machine,
+   * `perMinute` records per consumer), both running since `history` minutes ago; `inserted` places single records in
+   * that past (a record its consumers can't read). `ui` installs Kafbat UI (kafka-ui.service, port 8080) on the workstation.
    */
-  /** Block storage on the workstation: extra empty disks by name and size, e.g. { sdb: 5G, sdc: 5G } (sda holds /). */
-  storage?: { disks: Record<string, string> };
   kafka?: {
     brokers: string[];
     topics?: { name: string; partitions: number; replication: number; config?: Record<string, string>; keyed?: boolean; messages?: string[] }[];
     groups?: { name: string; topic: string; at: 'start' | 'end' | number[] }[];
+    history?: number;
+    producers?: { topic: string; perMinute: number; keys?: number | string[]; value: string; first?: number }[];
+    apps?: import('../sim/kafka/traffic').AppSeed[];
+    inserted?: { topic: string; minutesAgo: number; key?: string; value: string }[];
+    ui?: { name: string; readOnly?: boolean };
   };
   /** SQL run as the postgres superuser on a machine running PostgreSQL (after machines are created, before setup). */
   postgres?: {

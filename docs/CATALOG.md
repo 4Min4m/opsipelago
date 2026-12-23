@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 9 |
-| Lessons in the shared library | 106 |
-| Guided missions | 281 |
-| Free missions | 58 |
-| Boss fights | 85 |
-| Knowledge checks (quizzes) | 116 |
+| Lessons in the shared library | 107 |
+| Guided missions | 284 |
+| Free missions | 59 |
+| Boss fights | 86 |
+| Knowledge checks (quizzes) | 117 |
 | Capstone projects | 7 (38 stages) |
 | Practice exams | 9 |
 | Exam simulators | 6 (93 tasks) |
@@ -44,7 +44,7 @@ theory, Further reading and missions; hands-on DevOps lessons also have a Learn 
 
 Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observability and security.
 
-76 lessons (75 from its own folder, 1 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `terraform-sim`, `lfcs-sim`.
+77 lessons (75 from its own folder, 2 borrowed from the shared library). Projects: `build-a-server`, `kube-platform`, `ship-the-shop`. Practice exams: `lfcs`, `cka`, `ckad`, `cks`, `terraform`, `aws`, `observability`. Exam simulators: `cka-sim`, `ckad-sim`, `cks-sim`, `terraform-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind the tools. Open any time.
 
@@ -159,6 +159,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 | 🔔 Alerting in Grafana | `grafana-alerting` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🚦 Alertmanager: routing, inhibition and silences | `alertmanager-ui` | 4 guided, 1 boss, 1 quiz |
 | 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 📬 Kafka in the browser | `dbre-streaming` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
 | 🎲 Chaos engineering | `chaos-engineering` | 3 guided, 1 boss, 1 quiz |
 
@@ -472,7 +473,7 @@ Security built into delivery: secret and image scanning, secrets management, wor
 
 Databases that stay up: the servers they run on, PostgreSQL operations, replication and failover, migrations without downtime, Kafka, managed databases, monitoring and on-call.
 
-38 lessons (3 from its own folder, 35 borrowed from the shared library). Projects: `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
+39 lessons (4 from its own folder, 35 borrowed from the shared library). Projects: `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on storage, databases and reliability. Open any time.
 
@@ -512,6 +513,7 @@ Databases that stay up: the servers they run on, PostgreSQL operations, replicat
 | 🧬 Migrations without downtime | `dbre-migrations` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🗄️ pgAdmin in the browser | `pgadmin-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 📨 Event streaming with Apache Kafka | `kafka` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 📨 Kafka in the browser | `dbre-streaming` | 3 guided, 1 free, 1 boss, 1 quiz |
 
 **Managed databases** — PostgreSQL on Amazon RDS
 
@@ -1194,6 +1196,7 @@ The Browser view opens web UIs over the simulated network: the page only loads w
 | 🧪 MLflow | `mlflow` |
 | 🔐 Vault | `vault` |
 | 🗄️ pgAdmin 4 | `pgadmin` |
+| 📨 Kafka UI | `kafka-ui` |
 
 ## 7. For lesson authors: checks and starting state
 

@@ -43,6 +43,8 @@ export interface KafkaCluster {
   topics: Record<string, Topic>;
   /** group → topic → committed offset per partition. */
   groups: Record<string, Record<string, number[]>>;
+  /** Applications that produce and consume while time passes (`traffic.ts`). */
+  traffic?: import('./traffic').Traffic;
 }
 
 export interface KafkaState {
@@ -155,14 +157,65 @@ export interface Connection {
   cluster: KafkaCluster;
 }
 
+/** Topic settings the simulator knows, with the broker's defaults (the first ones have an effect here). */
+export const TOPIC_DEFAULTS: Record<string, string> = {
+  'retention.ms': '604800000',
+  'min.insync.replicas': '1',
+  'cleanup.policy': 'delete',
+  'retention.bytes': '-1',
+  'segment.ms': '604800000',
+  'max.message.bytes': '1048588',
+  'compression.type': 'producer',
+};
+
+export function checkTopicConfig(config: Record<string, string>): void {
+  for (const [k, v] of Object.entries(config)) {
+    if (!(k in TOPIC_DEFAULTS)) throw new KafkaError(`Unknown topic config name: ${k}`);
+    if (/^-?\d+$/.test(TOPIC_DEFAULTS[k]) && !/^-?\d+$/.test(v)) throw new KafkaError(`Invalid value ${v} for configuration ${k}: Not a number of type ${k === 'min.insync.replicas' || k === 'max.message.bytes' ? 'INT' : 'LONG'}`);
+    if (k === 'min.insync.replicas' && Number(v) < 1) throw new KafkaError(`Invalid value ${v} for configuration ${k}: Value must be at least 1`);
+  }
+}
+
+/** Add partitions up to `n`. Existing records stay where they are; keys may map to other partitions from now on. */
+export function addPartitions(c: KafkaCluster, world: SimState, t: Topic, n: number): void {
+  if (n <= t.partitions.length) throw new KafkaError(`Topic currently has ${t.partitions.length} partitions, which is higher than the requested ${n}.`);
+  const rf = t.partitions[0].replicas.length;
+  const live = liveBrokers(world, c);
+  if (rf > live.length) throw new KafkaError(`Replication factor: ${rf} larger than available brokers: ${live.length}.`);
+  for (let i = t.partitions.length; i < n; i++) t.partitions.push({ replicas: Array.from({ length: rf }, (_, r) => live[(i + r) % live.length]), log: [], start: 0 });
+}
+
+/** Delete a topic with the offsets committed on it. */
+export function dropTopic(c: KafkaCluster, name: string): void {
+  delete c.topics[name];
+  for (const g of Object.values(c.groups)) delete g[name];
+  for (const g of Object.values(c.traffic?.progress ?? {})) delete g[name];
+}
+
+export interface Connection {
+  world: SimState;
+  cluster: KafkaCluster;
+}
+
+type NoConnection = { warn: string } | { usage: string };
+
 /**
- * Reach a cluster through --bootstrap-server host:port from `client`. Returns the WARN line the
- * Java client prints when the bootstrap broker cannot be reached.
+ * Reach a cluster through --bootstrap-server host:port[,host:port...] from `client`: the first server that
+ * answers. Otherwise the WARN line the Java client prints for the first one.
  */
-export function bootstrap(client: SimState, server: string | undefined): Connection | { warn: string } | { usage: string } {
-  if (!server) return { usage: 'Missing required argument "[bootstrap-server]"' };
+export function bootstrap(client: SimState, servers: string | undefined): Connection | NoConnection {
+  if (!servers) return { usage: 'Missing required argument "[bootstrap-server]"' };
+  let first: NoConnection | undefined;
+  for (const server of servers.split(',').map((x) => x.trim()).filter(Boolean)) {
+    const r = bootstrapOne(client, server);
+    if ('cluster' in r) return r;
+    first ??= r;
+  }
+  return first ?? { usage: 'Missing required argument "[bootstrap-server]"' };
+}
+
+function bootstrapOne(client: SimState, first: string): Connection | NoConnection {
   const world = worldFrom(client);
-  const first = server.split(',')[0];
   const [hostRaw, portRaw] = first.split(':');
   const port = Number(portRaw ?? 9092);
   const local = hostRaw === 'localhost' || hostRaw === '127.0.0.1';

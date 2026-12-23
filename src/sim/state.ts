@@ -105,6 +105,8 @@ export interface SimState {
   ml?: import('./ml/types').MlState;
   /** Apache Kafka clusters whose brokers run on the machines. */
   kafka?: import('./kafka/cluster').KafkaState;
+  /** Kafbat UI on this machine: its configuration as read at the last start. */
+  kafkaUi?: import('./kafka/ui/service').KafkaUiState;
   /** A Jenkins controller (`initialState.jenkins`). */
   jenkins?: import('./ci/jenkins/types').JenkinsState;
   /** PostgreSQL cluster on this machine (created when the server first starts). */

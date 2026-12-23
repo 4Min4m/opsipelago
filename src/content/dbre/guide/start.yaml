@@ -64,6 +64,8 @@ paths:
       - lesson: pgadmin-ui
         note: The web console the rest of the team uses, and a Query Tool that held a lock through lunch.
       - lesson: kafka
+      - lesson: dbre-streaming
+        note: "The same cluster in a web console: a missing broker, a group falling behind, and a record nobody can read."
       - exam: lfcs
         note: Exam-style practice for the Linux half of the path.
       - lesson: sre

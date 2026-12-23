@@ -1,7 +1,8 @@
 /** kafka-topics.sh, kafka-console-producer.sh, kafka-console-consumer.sh, kafka-consumer-groups.sh, kafka-configs.sh. */
 import type { CommandContext, CommandDef } from '../shell/types';
 import { KAFKA_VERSION } from './cluster';
-import { applyRetention, bootstrap, Connection, endOffset, isr, KafkaError, leader, liveBrokers, newTopic, partitionFor, Topic } from './cluster';
+import { addPartitions, applyRetention, bootstrap, checkTopicConfig, Connection, dropTopic, endOffset, isr, KafkaError, leader, liveBrokers, newTopic, partitionFor, Topic } from './cluster';
+import { advance, coordinator, membersOf } from './traffic';
 
 type Args = { opts: Record<string, string[]>; flags: Set<string> };
 
@@ -40,6 +41,7 @@ function connect(ctx: CommandContext, a: Args, prog: string): Connection | numbe
     ctx.err(prog === 'topics' ? 'Error while executing topic command : Timed out waiting for a node assignment. Call: listTopics\n' : `${stamp(ctx)} ERROR org.apache.kafka.common.errors.TimeoutException: Timed out waiting for a node assignment.\n`);
     return 1;
   }
+  advance(r.world);
   return r;
 }
 
@@ -60,8 +62,6 @@ function topicOf(ctx: CommandContext, c: Connection, name: string | undefined, p
 function configs(list: string[] | undefined): Record<string, string> {
   return Object.fromEntries((list ?? []).flatMap((c) => c.split(',')).map((kv) => [kv.slice(0, kv.indexOf('=')), kv.slice(kv.indexOf('=') + 1)]));
 }
-
-const KNOWN_CONFIGS = ['retention.ms', 'retention.bytes', 'cleanup.policy', 'min.insync.replicas', 'segment.ms', 'max.message.bytes', 'compression.type'];
 
 function describeTopic(c: Connection, name: string, t: Topic, filter?: 'under' | 'unavailable'): string {
   const lines: string[] = [];
@@ -109,8 +109,7 @@ export const kafkaTopics: CommandDef = {
             return 1;
           }
           const cfg = configs(a.opts.config);
-          const bad = Object.keys(cfg).find((k) => !KNOWN_CONFIGS.includes(k));
-          if (bad) throw new KafkaError(`Unknown topic config name: ${bad}`);
+          checkTopicConfig(cfg);
           if (c.cluster.topics[name] && a.flags.has('if-not-exists')) return 0;
           newTopic(c.cluster, c.world, name, Number(one(a, 'partitions') ?? 1), Number(one(a, 'replication-factor') ?? Math.min(1, liveBrokers(c.world, c.cluster).length)), cfg);
           ctx.out(`Created topic ${name}.\n`);
@@ -133,16 +132,12 @@ export const kafkaTopics: CommandDef = {
           if (!t) return 1;
           const n = Number(one(a, 'partitions'));
           if (!n) throw new KafkaError('--partitions is required to alter a topic (use kafka-configs.sh for configs)');
-          if (n <= t.partitions.length) throw new KafkaError(`Topic currently has ${t.partitions.length} partitions, which is higher than the requested ${n}.`);
-          const rf = t.partitions[0].replicas.length;
-          const live = liveBrokers(c.world, c.cluster);
-          for (let i = t.partitions.length; i < n; i++) t.partitions.push({ replicas: Array.from({ length: rf }, (_, r) => live[(i + r) % live.length]), log: [], start: 0 });
+          addPartitions(c.cluster, c.world, t, n);
           return 0;
         }
         case 'delete': {
           if (!topicOf(ctx, c, name)) return 1;
-          delete c.cluster.topics[name!];
-          for (const g of Object.values(c.cluster.groups)) delete g[name!];
+          dropTopic(c.cluster, name!);
           return 0;
         }
       }
@@ -287,9 +282,9 @@ export const kafkaConsumer: CommandDef = {
   },
 };
 
-function groupTable(rows: string[][]): string {
-  const head = ['GROUP', 'TOPIC', 'PARTITION', 'NEW-OFFSET', 'CURRENT-OFFSET', 'LOG-END-OFFSET', 'LAG', 'CONSUMER-ID', 'HOST', 'CLIENT-ID'];
-  const cols = rows[0].length === 4 ? [head[0], head[1], head[2], head[3]] : [head[0], head[1], head[2], ...head.slice(4)];
+const OFFSETS = ['GROUP', 'TOPIC', 'PARTITION', 'CURRENT-OFFSET', 'LOG-END-OFFSET', 'LAG', 'CONSUMER-ID', 'HOST', 'CLIENT-ID'];
+
+function groupTable(cols: string[], rows: string[][]): string {
   const all = [cols, ...rows];
   const w = cols.map((_, i) => Math.max(...all.map((r) => r[i].length)) + 1);
   return all.map((r) => r.map((x, i) => (i === r.length - 1 ? x : x.padEnd(w[i]))).join(' ').trimEnd() + '\n').join('');
@@ -321,7 +316,12 @@ export const kafkaGroups: CommandDef = {
         ctx.err(`Error: Deletion of some consumer groups failed:\n* Group '${group}' could not be deleted due to: org.apache.kafka.common.errors.GroupIdNotFoundException: The group id does not exist.\n`);
         return 1;
       }
+      if (membersOf(c.world, c.cluster, group).length) {
+        ctx.err(`Error: Deletion of some consumer groups failed:\n* Group '${group}' could not be deleted due to: org.apache.kafka.common.errors.GroupNotEmptyException: The group is not empty.\n`);
+        return 1;
+      }
       delete groups[group];
+      delete c.cluster.traffic?.progress[group];
       ctx.out(`Deletion of requested consumer groups ('${group}') was successful.\n`);
       return 0;
     }
@@ -331,23 +331,42 @@ export const kafkaGroups: CommandDef = {
         ctx.err(`\nConsumer group '${group}' does not exist.\n`);
         return 0;
       }
+      const members = membersOf(c.world, c.cluster, group);
+      if (a.flags.has('state')) {
+        const id = coordinator(c.world, c.cluster, group)!;
+        const b = c.cluster.brokers.find((x) => x.id === id)!;
+        ctx.out(`\n${members.length ? '' : `Consumer group '${group}' has no active members.\n\n`}${groupTable(['GROUP', 'COORDINATOR (ID)', 'ASSIGNMENT-STRATEGY', 'STATE', '#MEMBERS'], [[group, `${b.host}:${b.port} (${id})`, members.length ? 'range' : '', members.length ? 'Stable' : 'Empty', String(members.length)]])}`);
+        return 0;
+      }
+      if (a.flags.has('members')) {
+        ctx.out(members.length ? `\n${groupTable(['GROUP', 'CONSUMER-ID', 'HOST', 'CLIENT-ID', '#PARTITIONS'], members.map((m) => [group, m.id, m.host, m.clientId, String(m.partitions.length)]))}` : `\nConsumer group '${group}' has no active members.\n`);
+        return 0;
+      }
       const rows: string[][] = [];
       for (const [topic, offsets] of Object.entries(g).sort(([x], [y]) => (x < y ? -1 : 1))) {
         const t = c.cluster.topics[topic];
         if (!t) continue;
         applyRetention(t, ctx.state.clock);
-        offsets.forEach((o, i) => {
-          const end = endOffset(t.partitions[i]);
-          rows.push([group, topic, String(i), String(o), String(end), String(end - o), '-', '-', '-']);
+        t.partitions.forEach((p, i) => {
+          const m = members.find((x) => x.topic === topic && x.partitions.includes(i));
+          const o = offsets[i];
+          if (o === undefined && !m) return;
+          const end = endOffset(p);
+          rows.push([group, topic, String(i), o === undefined ? '-' : String(o), String(end), o === undefined ? '-' : String(end - o), m?.id ?? '-', m?.host ?? '-', m?.clientId ?? '-']);
         });
       }
-      ctx.out(`\nConsumer group '${group}' has no active members.\n\n${rows.length ? groupTable(rows) : ''}`);
+      ctx.out(`\n${members.length ? '' : `Consumer group '${group}' has no active members.\n\n`}${rows.length ? groupTable(OFFSETS, rows) : ''}`);
       return 0;
     }
     if (a.flags.has('reset-offsets')) {
       const topic = one(a, 'topic');
       if (!topic && !a.flags.has('all-topics')) {
         ctx.err('Option [reset-offsets] takes one of these options: [all-topics], [topic]\n');
+        return 1;
+      }
+      if (membersOf(c.world, c.cluster, group).length) {
+        ctx.err(`\nError: Assignments can only be reset if the group '${group}' is inactive, but the current state is Stable.\n`);
+        ctx.out(`\n${groupTable(['GROUP', 'TOPIC', 'PARTITION', 'NEW-OFFSET'], [])}`);
         return 1;
       }
       const g = (groups[group] ??= {});
@@ -361,8 +380,16 @@ export const kafkaGroups: CommandDef = {
           return 1;
         }
         applyRetention(t, ctx.state.clock);
-        const cur = g[n] ?? t.partitions.map((p) => endOffset(p));
+        // --topic orders:1,2 resets only those partitions.
+        const only = topic?.includes(':') ? topic.split(':')[1].split(',').map(Number) : undefined;
+        const bad = only?.find((i) => !t.partitions[i]);
+        if (bad !== undefined) {
+          ctx.err(`Error: Executing consumer group command failed due to org.apache.kafka.common.errors.UnknownTopicOrPartitionException: This server does not host this topic-partition.\n`);
+          return 1;
+        }
+        const cur = t.partitions.map((p, i) => g[n]?.[i] ?? endOffset(p));
         const next = t.partitions.map((p, i) => {
+          if (only && !only.includes(i)) return cur[i];
           const lo = p.start;
           const hi = endOffset(p);
           let v: number;
@@ -373,12 +400,14 @@ export const kafkaGroups: CommandDef = {
           else v = cur[i];
           return Math.min(hi, Math.max(lo, v));
         });
-        next.forEach((v, i) => rows.push([group, n, String(i), String(v)]));
+        next.forEach((v, i) => {
+          if (!only || only.includes(i)) rows.push([group, n, String(i), String(v)]);
+        });
         updates.push([n, next]);
       }
       if (a.flags.has('execute')) for (const [n, next] of updates) g[n] = next;
       else if (!a.flags.has('dry-run')) ctx.err(`WARN: No action will be performed as the --execute option is missing.In a future major release, the default behavior of this command will be to prompt the user before executing the reset rather than doing a dry run. You should add the --dry-run option explicitly if you are scripting this command and want to keep the current default behavior without prompting.\n`);
-      ctx.out(`\n${groupTable(rows)}`);
+      ctx.out(`\n${groupTable(['GROUP', 'TOPIC', 'PARTITION', 'NEW-OFFSET'], rows)}`);
       return 0;
     }
     ctx.err('Command must include exactly one action: --list, --describe, --delete, --reset-offsets, --delete-offsets\n');
@@ -413,9 +442,11 @@ export const kafkaConfigs: CommandDef = {
     }
     if (a.flags.has('alter')) {
       const add = configs(a.opts['add-config']);
-      const bad = Object.keys(add).find((k) => !KNOWN_CONFIGS.includes(k));
-      if (bad) {
-        ctx.err(`Error while executing config command with args '${ctx.args.join(' ')}'\njava.util.concurrent.ExecutionException: org.apache.kafka.common.errors.InvalidConfigurationException: Unknown topic config name: ${bad}\n`);
+      try {
+        checkTopicConfig(add);
+      } catch (e) {
+        if (!(e instanceof KafkaError)) throw e;
+        ctx.err(`Error while executing config command with args '${ctx.args.join(' ')}'\njava.util.concurrent.ExecutionException: org.apache.kafka.common.errors.InvalidConfigurationException: ${e.message}\n`);
         return 1;
       }
       Object.assign(t.config, add);

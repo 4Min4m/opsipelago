@@ -20,7 +20,7 @@ describe('light catalog', () => {
   });
 
   it('finds lessons by id, roadmap and mission', () => {
-    expect(catalogOf('devops')).toHaveLength(76); // 75 of its folder + first-job (step 187)
+    expect(catalogOf('devops')).toHaveLength(77); // 75 of its folder + first-job (step 187) + dbre-streaming (step 193)
     expect(findLessonMeta('docker-basics')?.branch).toBe('docker-basics');
     expect(lessonOfMission('crashloop')?.id).toBe('troubleshooting');
     expect(findLessonMeta('nope')).toBeUndefined();

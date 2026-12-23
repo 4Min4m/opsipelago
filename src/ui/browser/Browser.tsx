@@ -35,6 +35,7 @@ const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
   mlflow: lazyChunk(() => import('./apps/mlflow')),
   alertmanager: lazyChunk(() => import('./apps/alertmanager')),
   pgadmin: lazyChunk(() => import('./apps/pgadmin')),
+  'kafka-ui': lazyChunk(() => import('./apps/kafka-ui')),
 };
 
 interface Props {
