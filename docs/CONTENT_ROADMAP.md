@@ -7,8 +7,8 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-110 lessons in one library across 9 roadmaps (DevOps 79, SRE 33, Platform 42, Cloud 27, Linux 22, DevSecOps 34, Database Reliability 40, ML 15,
-Junior 25); 352 hands-on missions, 89 boss fights, 120 knowledge checks; 8 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
+111 lessons in one library across 9 roadmaps (DevOps 79, SRE 33, Platform 42, Cloud 28, Linux 22, DevSecOps 34, Database Reliability 40, ML 15,
+Junior 25); 362 hands-on missions, 90 boss fights, 121 knowledge checks; 8 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
 style and Cloud operations, AWS-style); 13 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
@@ -183,7 +183,7 @@ mission and its boss) so the playthroughs stop being manual.
 (never required to play): sign in with GitHub or Google through Supabase, one `progress` row per learner
 holding the existing save, the Supabase client loaded only on demand, export and account deletion copied
 from WatchClock — the full shape is in `docs/CHECKPOINT.md`, Checkpoint 8 §4. Otherwise: **SRE and Platform depth** — an "incident week" capstone and
-a practice exam drawn from their lessons. Cloud part 3 (Route 53 + HTTPS with ACM, KMS, VPC endpoints) after
+a practice exam drawn from their lessons. Cloud part 3 (Route 53 + HTTPS with ACM, KMS, VPC endpoints; ✅ step 195) after
 that.
 
 ### 7.5 Risks and constraints to keep in mind
@@ -209,7 +209,7 @@ Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learner
 
 - **Needs the owner first:** 2.7 the placeholder theory of lessons 50–53 (from the owner's notes); a review of the
   Learn prose (the examples are tested, the explanations are not).
-- **Lessons:** ~~2.5 Redis~~ (✅ step 191), ~~2.6 NFS / RAID / LUKS~~ (✅ step 192), Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints: simulator ✅ step 195a, lesson 195b next),
+- **Lessons:** ~~2.5 Redis~~ (✅ step 191), ~~2.6 NFS / RAID / LUKS~~ (✅ step 192), ~~Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints)~~ (✅ step 195, lesson `cl-domain`),
   MongoDB, Pulumi.
 - **Web UIs:** the AWS Console pages for RDS, Lambda, ELB/ASG, SNS,
   Logs; Argo CD settings and ApplicationSets; Grafana users and teams.

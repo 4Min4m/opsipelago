@@ -3,8 +3,9 @@ intro: |
   Cloud engineers build and run the accounts other teams deploy into: who may do what (IAM), how traffic
   flows (VPCs, subnets, gateways), everything as code (Terraform, golden images), and what it all costs.
   This roadmap takes the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap in a cloud
-  order, and adds five cloud lessons of its own — IAM least privilege, VPC design, load balancing and Auto
-  Scaling, managed databases (RDS), and alarms and automation (CloudWatch, Lambda) — on a mock AWS account
+  order, and adds six cloud lessons of its own — IAM least privilege, VPC design, load balancing and Auto
+  Scaling, managed databases (RDS), domains with
+  HTTPS and encryption (Route 53, ACM, KMS), and alarms and automation (CloudWatch, Lambda) — on a mock AWS account
   that evaluates IAM policies, routes traffic and bills like the real one. Two projects put it all
   together in Terraform: a landing zone, then a three-tier shop on top of it.
 
@@ -64,6 +65,8 @@ paths:
         note: A load balancer in front of a self-healing Auto Scaling group; scale on CPU, roll out with instance refresh.
       - lesson: cl-rds
         note: A private PostgreSQL database on RDS — reach it from the app tier, restore a snapshot, fail over.
+      - lesson: cl-domain
+        note: "A domain for the shop, a certificate on the load balancer, your own encryption keys, and S3 without the internet."
       - lesson: cl-monitoring
         note: CloudWatch alarms that page someone, and Lambda functions that do the night shift on a schedule.
       - lesson: finops
@@ -122,6 +125,8 @@ reading:
         url: https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html
       - title: Amazon RDS user guide
         url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html
+      - title: Amazon Route 53 developer guide
+        url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/Welcome.html
       - title: Amazon CloudWatch alarms
         url: https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/AlarmThatSendsEmail.html
       - title: AWS Lambda developer guide

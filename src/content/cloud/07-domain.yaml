@@ -1,0 +1,715 @@
+id: cl-domain
+title: A domain, HTTPS and encryption
+branch: cl-domain
+prerequisites: [cl-rds]
+reading:
+  - title: What is Amazon Route 53?
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/Welcome.html
+  - title: Choosing between alias and non-alias records
+    url: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html
+  - title: AWS Certificate Manager DNS validation
+    url: https://docs.aws.amazon.com/acm/latest/userguide/dns-validation.html
+  - title: Create an HTTPS listener for your Application Load Balancer
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html
+  - title: AWS KMS concepts
+    url: https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html
+  - title: Encrypting Amazon RDS resources
+    url: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html
+  - title: Gateway endpoints for Amazon S3
+    url: https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html
+theory: |
+  So far the shop lives at an address like `shop-1234567890.us-east-1.elb.amazonaws.com`, over plain HTTP. Before
+  customers type a card number into it, it needs a **name**, a **padlock**, and **encrypted storage**.
+
+  **Route 53: the name.** A **hosted zone** holds the DNS records of one domain. Creating it gives you four
+  nameservers, but the internet doesn't know about them yet. The **registrar** (where the domain was bought)
+  tells the world which nameservers to ask. That pointer is the **delegation**. A zone with perfect records and
+  no delegation answers nobody. A zone you delete and create again gets four *different* nameservers.
+
+  | Record | Use |
+  |---|---|
+  | `A` | a name → an IPv4 address |
+  | `CNAME` | a name → another name; not allowed at the domain itself (`brightmugs.example`) |
+  | **alias** `A` | Route 53's own kind: a name → an AWS resource such as a load balancer. Works at the domain itself, follows the load balancer's changing addresses, and queries are free |
+  | `TXT`, `MX` | text (proofs, SPF) and mail servers |
+
+  **ACM: the padlock.** AWS Certificate Manager issues free TLS certificates for load balancers. You prove you
+  control the name by publishing a `CNAME` that ACM chooses. ACM looks for it **in public DNS**, so validation
+  needs a working delegation. Leave the record in place: ACM uses it again to renew. You never see the private
+  key. A certificate belongs to one Region and lists exact names: `brightmugs.example` does not cover
+  `www.brightmugs.example`.
+
+  On the load balancer, an **HTTPS listener** on port 443 holds the certificate and forwards plain HTTP to the
+  servers. The listener on port 80 stays, with a **redirect** to HTTPS. And the security group must let 443 in.
+
+  **KMS: the keys.** Encryption at rest is a choice of *whose key*. Every S3 object is encrypted anyway, with a key
+  S3 manages (`AES256`, SSE-S3). With **your own KMS key** (`aws:kms`), reading needs two permissions:
+  `s3:GetObject` on the object **and** `kms:Decrypt` on the key. Every use of the key can be audited, and
+  disabling it locks the data for everyone. An **alias** (`alias/reports`) is a readable name for a key.
+
+  - A bucket's **default encryption** applies to objects written from then on. Older objects keep what they had
+    until they are copied.
+  - An **RDS** instance is encrypted when it's created, or never. To encrypt one later: snapshot → **copy the
+    snapshot with a key** → restore the copy as a new instance.
+  - Deleting a key is final, so KMS makes you wait 7–30 days. Whatever it encrypted is gone after that.
+
+  **VPC endpoints: S3 without the internet.** A server in a private subnet reaches S3 through a NAT gateway,
+  billed per hour and per GB, or through an S3 **gateway endpoint**, which is free. The endpoint is an entry in
+  the subnet's *route table*. A bucket policy can then allow only requests with that endpoint's id
+  (`aws:SourceVpce`).
+
+  | Cost (us-east-1) | |
+  |---|---|
+  | Hosted zone | $0.50 a month |
+  | ACM certificate on a load balancer | free |
+  | Your own KMS key | $1 a month, plus a little per 10,000 requests |
+  | S3 gateway endpoint | free (a NAT gateway is about $33 a month) |
+
+  **In Terraform** the validation dance is three resources, and `aws_acm_certificate_validation` waits for the
+  result:
+
+  ```hcl
+  resource "aws_acm_certificate" "shop" {
+    domain_name       = "brightmugs.example"
+    validation_method = "DNS"
+  }
+
+  resource "aws_route53_record" "validation" {
+    for_each = {
+      for o in aws_acm_certificate.shop.domain_validation_options : o.domain_name => o
+    }
+    zone_id = aws_route53_zone.shop.zone_id
+    name    = each.value.resource_record_name
+    type    = each.value.resource_record_type
+    records = [each.value.resource_record_value]
+    ttl     = 300
+  }
+
+  resource "aws_acm_certificate_validation" "shop" {
+    certificate_arn         = aws_acm_certificate.shop.arn
+    validation_record_fqdns = [for r in aws_route53_record.validation : r.fqdn]
+  }
+  ```
+
+  Give the HTTPS listener `aws_acm_certificate_validation.shop.certificate_arn`, so it isn't created before the
+  certificate is issued.
+learn:
+  concept: |
+    A visitor's browser goes through a chain, and each link can break on its own:
+
+    1. **Delegation:** which nameservers does the registrar name?
+    2. **Record:** do those nameservers have the name, and where does it point?
+    3. **Port:** does anything let 443 in and listen there?
+    4. **Certificate:** is it valid, and does it list *this* name?
+
+    The error tells you the link. `Could not resolve host` is 1 or 2. A timeout or a refused connection is 3. A
+    certificate error from `curl` is 4. Test from the start of the chain, because ACM depends on it too: a
+    certificate that stays `PENDING_VALIDATION` is usually a DNS problem.
+
+    To tell link 1 from link 2, ask twice. `dig NAME` asks the way the world does. `dig NAME @NAMESERVER` asks the
+    zone's own nameserver directly. If only the second one answers, your records are fine and the delegation is
+    wrong.
+
+    Encryption at rest has a chain too: permission on the data, then permission on the key. When someone who "has
+    access to the bucket" gets `AccessDenied`, read the message to the end. It names the action that was refused.
+  example:
+    intro: |
+      The shop's domain is registered but parked at another DNS provider. Create the zone, add a record, and see
+      why nobody gets an answer until the nameservers are changed.
+    from: domain-name
+    steps:
+      - cmd: ZONE=$(aws route53 create-hosted-zone --name brightmugs.example --caller-reference first --query HostedZone.Id --output text)
+        output: ''
+      - cmd: aws route53domains get-domain-detail --domain-name brightmugs.example --query 'Nameservers[].Name' --output text
+        output: |-
+          ns1.parked-dns.example	ns2.parked-dns.example
+        note: The registrar still names the old provider's nameservers.
+      - cmd: NS=$(aws route53 get-hosted-zone --id $ZONE --query 'DelegationSet.NameServers' --output text)
+        output: ''
+      - cmd: dig +short SOA brightmugs.example @$(echo $NS | cut -d' ' -f1)
+        output: |-
+          ns-236.awsdns-24.com. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 86400
+        note: The new zone answers when you ask its own nameserver...
+      - cmd: dig +short SOA brightmugs.example
+        output: ''
+        note: ...but the rest of the world gets nothing.
+      - cmd: aws route53domains update-domain-nameservers --domain-name brightmugs.example --nameservers $(for ns in $NS; do echo "Name=$ns"; done) --query OperationId --output text
+        output: |-
+          656a55bb-538e-4efa-a7ae-90d41adfe2a5
+      - cmd: dig +short SOA brightmugs.example
+        output: |-
+          ns-236.awsdns-24.com. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 86400
+        note: Now the delegation points at the zone.
+  cheatsheet:
+    - cmd: aws route53 create-hosted-zone --name NAME --caller-reference UNIQUE
+      does: a zone for the domain; prints its four nameservers
+    - cmd: aws route53domains update-domain-nameservers --domain-name NAME --nameservers Name=NS1 Name=NS2 Name=NS3 Name=NS4
+      does: point a domain registered in the account at them
+    - cmd: aws route53 change-resource-record-sets --hosted-zone-id ZONE --change-batch file://change.json
+      does: create, update (`UPSERT`) or delete records
+    - cmd: aws acm request-certificate --domain-name NAME --subject-alternative-names www.NAME --validation-method DNS
+      does: ask for a certificate
+    - cmd: aws acm wait certificate-validated --certificate-arn ARN
+      does: block until ACM has issued it
+    - cmd: aws elbv2 create-listener --load-balancer-arn LB --protocol HTTPS --port 443 --certificates CertificateArn=ARN --default-actions Type=forward,TargetGroupArn=TG
+      does: serve HTTPS
+    - cmd: aws elbv2 modify-listener --listener-arn HTTP_LISTENER --default-actions 'Type=redirect,RedirectConfig={Protocol=HTTPS,Port=443,StatusCode=HTTP_301}'
+      does: send HTTP visitors to HTTPS
+    - cmd: openssl s_client -connect NAME:443 -servername NAME < /dev/null
+      does: show the certificate a server presents
+    - cmd: aws kms create-alias --alias-name alias/reports --target-key-id KEY_ID
+      does: name a key
+    - cmd: aws s3 cp s3://BUCKET/ s3://BUCKET/ --recursive
+      does: rewrite every object with the bucket's current default encryption
+    - cmd: aws rds copy-db-snapshot --source-db-snapshot-identifier PLAIN --target-db-snapshot-identifier ENCRYPTED --kms-key-id alias/KEY
+      does: an encrypted copy to restore from
+    - cmd: aws ec2 create-vpc-endpoint --vpc-id VPC --service-name com.amazonaws.us-east-1.s3 --route-table-ids RTB
+      does: a free private route to S3
+  mistakes:
+    - mistake: Creating records in the new zone and wondering why the name doesn't resolve.
+      fix: Compare `get-hosted-zone` with `route53domains get-domain-detail`. The domain must name the zone's own four nameservers.
+    - mistake: Deleting a hosted zone and creating it again to "start clean".
+      fix: The new zone has other nameservers, so the domain now points at nothing. Update the delegation, or don't delete the zone.
+    - mistake: A `CNAME` at the domain itself.
+      fix: DNS forbids it. Use an alias `A` record to the load balancer.
+    - mistake: Turning on default encryption with your key and assuming old objects are covered.
+      fix: Check one with `aws s3api head-object`. Copy the objects over themselves to re-encrypt them.
+    - mistake: Giving a reader `kms:*` because `kms:Decrypt` was missing.
+      fix: Reading needs `kms:Decrypt` on that one key. `kms:*` includes scheduling its deletion.
+missions:
+  - id: domain-name
+    title: The shop gets a name
+    type: guided
+    prompt: |
+      The shop runs behind the load balancer `shop`, and customers still use its long AWS address. The company
+      registered **`brightmugs.example`** in this account, but the domain is parked at another DNS provider.
+
+      **Make `http://brightmugs.example` and `http://www.brightmugs.example` show the shop.** Create a Route 53 zone,
+      point the domain at the zone's nameservers, and add an alias record for each name. `alias.json` is a
+      change batch with two placeholders to fill in: the load balancer's DNS name and its hosted zone id.
+    initialState:
+      aws:
+        domains:
+          - { name: brightmugs.example }
+      files:
+        /home/student/web.sh: |
+          #!/bin/bash
+          apt-get update
+          apt-get install -y nginx
+          echo "<h1>Bright Mugs</h1> served by $(hostname)" > /var/www/html/index.html
+        /home/student/alias.json: |
+          {
+            "Changes": [
+              {
+                "Action": "UPSERT",
+                "ResourceRecordSet": {
+                  "Name": "brightmugs.example",
+                  "Type": "A",
+                  "AliasTarget": { "HostedZoneId": "LB_ZONE_ID", "DNSName": "LB_DNS_NAME", "EvaluateTargetHealth": false }
+                }
+              },
+              {
+                "Action": "UPSERT",
+                "ResourceRecordSet": {
+                  "Name": "www.brightmugs.example",
+                  "Type": "A",
+                  "AliasTarget": { "HostedZoneId": "LB_ZONE_ID", "DNSName": "LB_DNS_NAME", "EvaluateTargetHealth": false }
+                }
+              }
+            ]
+          }
+      setup:
+        - aws ec2 create-security-group --group-name alb --description 'load balancer'
+        - aws ec2 create-security-group --group-name web --description 'web servers'
+        - aws ec2 authorize-security-group-ingress --group-name alb --protocol tcp --port 80 --cidr 0.0.0.0/0
+        - ALB_SG=$(aws ec2 describe-security-groups --group-names alb --query 'SecurityGroups[0].GroupId' --output text)
+        - WEB_SG=$(aws ec2 describe-security-groups --group-names web --query 'SecurityGroups[0].GroupId' --output text)
+        - aws ec2 authorize-security-group-ingress --group-name web --protocol tcp --port 80 --source-group $ALB_SG
+        - "WEB=$(aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids $WEB_SG --user-data file://web.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1}]' --query 'Instances[0].InstanceId' --output text)"
+        - rm web.sh
+        - TG=$(aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --query 'TargetGroups[0].TargetGroupArn' --output text)
+        - LB=$(aws elbv2 create-load-balancer --name shop --subnets subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --security-groups $ALB_SG --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+        - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=$TG > /dev/null
+        - aws elbv2 register-targets --target-group-arn $TG --targets Id=$WEB
+        - sleep 300
+        - unset ALB_SG WEB_SG WEB TG LB
+    hints:
+      - text: "`aws route53 create-hosted-zone --name brightmugs.example --caller-reference shop-1` prints the zone's id and, under `DelegationSet`, its four nameservers."
+        cost: 5
+      - text: "`aws route53domains update-domain-nameservers --domain-name brightmugs.example --nameservers Name=ns-1... Name=ns-2... Name=ns-3... Name=ns-4...`"
+        cost: 10
+      - text: "`aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].[DNSName,CanonicalHostedZoneId]' --output text` gives both values. Put them in `alias.json` (`nano alias.json` or `sed -i`), then `aws route53 change-resource-record-sets --hosted-zone-id ZONE --change-batch file://alias.json`."
+        cost: 10
+    validator:
+      checks:
+        - { type: awsResource, kind: hostedZone, where: { name: brightmugs.example, delegated: true }, message: "The domain should name the nameservers of your `brightmugs.example` zone." }
+        - { type: commandResult, command: "curl -s http://brightmugs.example", stdout: served by, message: "`http://brightmugs.example` should show the shop." }
+        - { type: commandResult, command: "curl -s http://www.brightmugs.example", stdout: served by, message: "`http://www.brightmugs.example` should show the shop." }
+      guards:
+        - { type: awsResource, kind: loadBalancer, where: { name: shop }, message: "Keep the load balancer `shop`." }
+    xp: 70
+    par: 9
+    solution:
+      - ZONE=$(aws route53 create-hosted-zone --name brightmugs.example --caller-reference shop-1 --query HostedZone.Id --output text)
+      - NS=$(aws route53 get-hosted-zone --id $ZONE --query 'DelegationSet.NameServers' --output text)
+      - aws route53domains update-domain-nameservers --domain-name brightmugs.example --nameservers $(for ns in $NS; do echo "Name=$ns"; done) --query OperationId --output text
+      - LB_DNS=$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)
+      - LB_ZONE=$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].CanonicalHostedZoneId' --output text)
+      - sed -i "s/LB_DNS_NAME/$LB_DNS/; s/LB_ZONE_ID/$LB_ZONE/" alias.json
+      - aws route53 change-resource-record-sets --hosted-zone-id $ZONE --change-batch file://alias.json --query ChangeInfo.Status --output text
+      - dig +short brightmugs.example
+      - curl -s http://brightmugs.example
+    explain: |
+      Two separate places had to agree. The **zone** holds the records, and the **registrar** tells the world to ask
+      that zone. The alias records follow the load balancer: its addresses change over time, and Route 53 looks
+      them up for every query. A plain `A` record with today's addresses would work until the first change. The
+      `HostedZoneId` inside `AliasTarget` is the load balancer's zone, not yours, which is a common mix-up. In real
+      life, a nameserver change can take up to two days to reach every resolver, because they cache the old answer.
+
+  - id: domain-https
+    title: The padlock
+    type: guided
+    prompt: |
+      `http://brightmugs.example` works, and browsers mark it "Not secure". The zone is delegated and both names
+      (`brightmugs.example`, `www.brightmugs.example`) point at the load balancer `shop`.
+
+      **Serve both names over HTTPS, with one valid certificate, and redirect HTTP to HTTPS (301).** Keep the servers
+      behind the load balancer closed to the internet.
+    initialState:
+      aws:
+        domains:
+          - { name: brightmugs.example }
+        zones:
+          - { name: brightmugs.example, delegated: true }
+      files:
+        /home/student/web.sh: |
+          #!/bin/bash
+          apt-get update
+          apt-get install -y nginx
+          echo "<h1>Bright Mugs</h1> served by $(hostname)" > /var/www/html/index.html
+        /home/student/alias.json: |
+          {
+            "Changes": [
+              {
+                "Action": "UPSERT",
+                "ResourceRecordSet": {
+                  "Name": "brightmugs.example",
+                  "Type": "A",
+                  "AliasTarget": { "HostedZoneId": "LB_ZONE_ID", "DNSName": "LB_DNS_NAME", "EvaluateTargetHealth": false }
+                }
+              },
+              {
+                "Action": "UPSERT",
+                "ResourceRecordSet": {
+                  "Name": "www.brightmugs.example",
+                  "Type": "A",
+                  "AliasTarget": { "HostedZoneId": "LB_ZONE_ID", "DNSName": "LB_DNS_NAME", "EvaluateTargetHealth": false }
+                }
+              }
+            ]
+          }
+      setup:
+        - aws ec2 create-security-group --group-name alb --description 'load balancer'
+        - aws ec2 create-security-group --group-name web --description 'web servers'
+        - aws ec2 authorize-security-group-ingress --group-name alb --protocol tcp --port 80 --cidr 0.0.0.0/0
+        - ALB_SG=$(aws ec2 describe-security-groups --group-names alb --query 'SecurityGroups[0].GroupId' --output text)
+        - WEB_SG=$(aws ec2 describe-security-groups --group-names web --query 'SecurityGroups[0].GroupId' --output text)
+        - aws ec2 authorize-security-group-ingress --group-name web --protocol tcp --port 80 --source-group $ALB_SG
+        - "WEB=$(aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids $WEB_SG --user-data file://web.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1}]' --query 'Instances[0].InstanceId' --output text)"
+        - rm web.sh
+        - TG=$(aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --query 'TargetGroups[0].TargetGroupArn' --output text)
+        - LB=$(aws elbv2 create-load-balancer --name shop --subnets subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --security-groups $ALB_SG --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+        - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=$TG > /dev/null
+        - aws elbv2 register-targets --target-group-arn $TG --targets Id=$WEB
+        - sleep 300
+        - LB_DNS=$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)
+        - LB_ZONE=$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].CanonicalHostedZoneId' --output text)
+        - sed -i "s/LB_DNS_NAME/$LB_DNS/; s/LB_ZONE_ID/$LB_ZONE/" alias.json
+        - aws route53 change-resource-record-sets --hosted-zone-id $(aws route53 list-hosted-zones --query 'HostedZones[0].Id' --output text) --change-batch file://alias.json
+        - rm alias.json
+        - unset ALB_SG WEB_SG WEB TG LB LB_DNS LB_ZONE
+    hints:
+      - text: "`aws acm request-certificate --domain-name brightmugs.example --subject-alternative-names www.brightmugs.example --validation-method DNS`, then `aws acm describe-certificate --certificate-arn ARN` shows one `CNAME` for each name."
+        cost: 5
+      - text: "Add both CNAMEs to the zone with `change-resource-record-sets`. `jq` can build the change batch from the certificate: `aws acm describe-certificate --certificate-arn $CERT | jq '{Changes: [.Certificate.DomainValidationOptions[].ResourceRecord | {Action: \"UPSERT\", ResourceRecordSet: {Name: .Name, Type: .Type, TTL: 300, ResourceRecords: [{Value: .Value}]}}]}' > validation.json`. Then `aws acm wait certificate-validated --certificate-arn $CERT`."
+        cost: 10
+      - text: "`aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTPS --port 443 --certificates CertificateArn=$CERT --default-actions Type=forward,TargetGroupArn=$TG`. If `curl https://brightmugs.example` times out, look at the `alb` security group."
+        cost: 10
+      - text: "`aws elbv2 modify-listener --listener-arn HTTP_LISTENER_ARN --default-actions 'Type=redirect,RedirectConfig={Protocol=HTTPS,Port=443,StatusCode=HTTP_301}'`"
+        cost: 10
+    validator:
+      checks:
+        - { type: commandResult, command: "curl -s https://brightmugs.example", stdout: served by, message: "`https://brightmugs.example` should show the shop, with a certificate `curl` accepts." }
+        - { type: commandResult, command: "curl -s https://www.brightmugs.example", stdout: served by, message: "`https://www.brightmugs.example` should show the shop, with a certificate that lists this name." }
+        - { type: commandResult, command: "curl -sI http://brightmugs.example", stdout: "301[\\s\\S]*Location: https://brightmugs.example", message: "`http://brightmugs.example` should redirect to HTTPS with a 301." }
+      guards:
+        - { type: awsResource, kind: securityGroup, where: { name: web, openPorts: 80 }, exists: false, message: "The web servers are open to the whole internet now. Only the load balancer should reach them." }
+    xp: 80
+    par: 14
+    solution:
+      - CERT=$(aws acm request-certificate --domain-name brightmugs.example --subject-alternative-names www.brightmugs.example --validation-method DNS --query CertificateArn --output text)
+      - 'aws acm describe-certificate --certificate-arn $CERT | jq ''{Changes: [.Certificate.DomainValidationOptions[].ResourceRecord | {Action: "UPSERT", ResourceRecordSet: {Name: .Name, Type: .Type, TTL: 300, ResourceRecords: [{Value: .Value}]}}]}'' > validation.json'
+      - ZONE=$(aws route53 list-hosted-zones --query 'HostedZones[0].Id' --output text)
+      - aws route53 change-resource-record-sets --hosted-zone-id $ZONE --change-batch file://validation.json --query ChangeInfo.Status --output text
+      - aws acm wait certificate-validated --certificate-arn $CERT
+      - LB=$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+      - TG=$(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text)
+      - HTTP=$(aws elbv2 describe-listeners --load-balancer-arn $LB --query 'Listeners[0].ListenerArn' --output text)
+      - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTPS --port 443 --certificates CertificateArn=$CERT --default-actions Type=forward,TargetGroupArn=$TG --query 'Listeners[0].Protocol' --output text
+      - aws ec2 authorize-security-group-ingress --group-name alb --protocol tcp --port 443 --cidr 0.0.0.0/0 --query Return --output text
+      - curl -s https://brightmugs.example
+      - aws elbv2 modify-listener --listener-arn $HTTP --default-actions 'Type=redirect,RedirectConfig={Protocol=HTTPS,Port=443,StatusCode=HTTP_301}' --query 'Listeners[0].Port' --output text
+      - curl -sI http://www.brightmugs.example
+    explain: |
+      The two `CNAME` records prove to ACM that you control the domain, and they stay: ACM checks them again when it
+      renews the certificate, so nobody has to remember an expiry date. TLS ends at the load balancer. Behind it,
+      traffic to the servers is plain HTTP inside the VPC, and only the `alb` group may send it. You added the
+      redirect last. Had you added it first, every visitor would have been sent to a port that didn't answer.
+
+  - id: domain-kms-bucket
+    title: Your own key for the reports
+    type: guided
+    prompt: |
+      The auditors want the sales reports in the bucket `brightmugs-reports` encrypted with a key the company
+      controls. Today they use S3's own key. The user `analyst` (profile `analyst`) reads the reports and must
+      still be able to.
+
+      1. Create a KMS key with the alias `alias/reports` and automatic rotation.
+      2. Make it the bucket's default encryption, and re-encrypt **the reports already there**.
+      3. Let `analyst` read them again, with the smallest permission on the key.
+    initialState:
+      aws:
+        users: { student: ['*'], analyst: [] }
+        userInline:
+          analyst:
+            read-reports:
+              Version: "2012-10-17"
+              Statement:
+                - { Effect: Allow, Action: "s3:ListBucket", Resource: "arn:aws:s3:::brightmugs-reports" }
+                - { Effect: Allow, Action: "s3:GetObject", Resource: "arn:aws:s3:::brightmugs-reports/*" }
+        buckets:
+          - name: brightmugs-reports
+            objects:
+              2026/10.csv: "day,orders\n1,210\n2,198\n"
+              2026/11.csv: "day,orders\n1,240\n2,251\n"
+      setup:
+        - aws iam create-access-key --user-name analyst > k.json
+        - aws configure set aws_access_key_id $(jq -r .AccessKey.AccessKeyId k.json) --profile analyst
+        - aws configure set aws_secret_access_key $(jq -r .AccessKey.SecretAccessKey k.json) --profile analyst
+        - aws configure set region us-east-1 --profile analyst
+        - rm k.json
+    hints:
+      - text: "`aws kms create-key --description 'sales reports'` prints the `KeyId`. Then `aws kms create-alias --alias-name alias/reports --target-key-id KEY_ID` and `aws kms enable-key-rotation --key-id KEY_ID`."
+        cost: 5
+      - text: "`aws s3api put-bucket-encryption --bucket brightmugs-reports --server-side-encryption-configuration '{\"Rules\":[{\"ApplyServerSideEncryptionByDefault\":{\"SSEAlgorithm\":\"aws:kms\",\"KMSMasterKeyID\":\"KEY_ARN\"},\"BucketKeyEnabled\":true}]}'`"
+        cost: 10
+      - text: "`aws s3api head-object --bucket brightmugs-reports --key 2026/10.csv` shows the old encryption. `aws s3 cp s3://brightmugs-reports/ s3://brightmugs-reports/ --recursive` rewrites every object with the new default."
+        cost: 10
+      - text: "`aws s3 cp s3://brightmugs-reports/2026/10.csv - --profile analyst` names the missing action. Give `analyst` a second inline policy (`aws iam put-user-policy`) that allows only `kms:Decrypt` on the key's ARN."
+        cost: 10
+    validator:
+      checks:
+        - { type: awsResource, kind: kmsKey, where: { alias: reports, state: Enabled, rotation: true }, message: "An enabled key with the alias `alias/reports` and rotation on." }
+        - { type: awsResource, kind: bucket, where: { name: brightmugs-reports, kmsAlias: reports }, message: "The bucket's default encryption should use your key." }
+        - { type: awsResource, kind: object, where: { bucket: brightmugs-reports, kmsAlias: reports }, min: 2, message: "Both existing reports should be encrypted with your key." }
+        - { type: commandResult, command: "aws s3 cp s3://brightmugs-reports/2026/10.csv - --profile analyst", stdout: "1,210", message: "`analyst` should be able to read `2026/10.csv`." }
+      guards:
+        - { type: awsCan, principal: user/analyst, action: "kms:ScheduleKeyDeletion", allowed: false, message: "`analyst` could delete the key now. Reading needs `kms:Decrypt` and nothing more." }
+        - { type: awsCan, principal: user/analyst, action: "s3:DeleteObject", resource: "arn:aws:s3:::brightmugs-reports/2026/10.csv", allowed: false, message: "`analyst` only reads reports. Don't widen the S3 permissions." }
+    xp: 80
+    par: 10
+    solution:
+      - KEY=$(aws kms create-key --description 'sales reports' --query KeyMetadata.Arn --output text)
+      - aws kms create-alias --alias-name alias/reports --target-key-id $KEY
+      - aws kms enable-key-rotation --key-id $KEY
+      - aws s3api put-bucket-encryption --bucket brightmugs-reports --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"aws:kms","KMSMasterKeyID":"'$KEY'"},"BucketKeyEnabled":true}]}'
+      - aws s3api head-object --bucket brightmugs-reports --key 2026/10.csv --query ServerSideEncryption --output text
+      - aws s3 cp s3://brightmugs-reports/ s3://brightmugs-reports/ --recursive
+      - aws s3 cp s3://brightmugs-reports/2026/10.csv - --profile analyst || true
+      - 'aws iam put-user-policy --user-name analyst --policy-name decrypt-reports --policy-document ''{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"kms:Decrypt","Resource":"''$KEY''"}]}'''
+      - aws s3 cp s3://brightmugs-reports/2026/10.csv - --profile analyst
+    explain: |
+      Default encryption looks forward only: `head-object` still said `AES256` until you copied the objects over
+      themselves. After that, `analyst` lost access although nothing changed in S3. The error said why:
+      `kms:Decrypt`. That is the point of your own key. Access to the bucket is no longer enough, and the two
+      permissions can be held by different teams. `BucketKeyEnabled` lets S3 ask KMS less often, which lowers the
+      request bill. Rotation creates new key material every year and keeps the old, so nothing needs to be
+      re-encrypted.
+
+  - id: domain-encrypt-db
+    title: Encrypt the database that wasn't
+    type: free
+    prompt: |
+      The internal database `crm` was created without encryption, and the auditors noticed. The key for it exists:
+      `alias/crm-db`. The office reaches the database directly (security group `db` allows its address, and the
+      instance is publicly accessible), as the user `app` with the password in `db-password`.
+
+      **Create an encrypted copy of the database, `crm-encrypted`**, using that key, with the same data and reachable
+      the same way. Leave `crm` running, so the team can switch over later.
+    initialState:
+      aws:
+        kmsKeys:
+          - { alias: crm-db, description: crm database, rotation: true }
+      files:
+        /home/student/db-password: "Crm-db-pass-2026\n"
+      setup:
+        - aws ec2 create-security-group --group-name db --description 'database'
+        - aws ec2 authorize-security-group-ingress --group-name db --protocol tcp --port 5432 --cidr 203.0.113.10/32
+        - aws rds create-db-instance --db-instance-identifier crm --engine postgres --db-instance-class db.t3.micro --allocated-storage 20 --master-username app --master-user-password "$(cat db-password)" --db-name crm --vpc-security-group-ids $(aws ec2 describe-security-groups --group-names db --query 'SecurityGroups[0].GroupId' --output text) --publicly-accessible
+        - aws rds wait db-instance-available --db-instance-identifier crm
+        - "PGPASSWORD=$(cat db-password) psql -h crm.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com -U app -d crm -c \"create table customers (id int, name text); insert into customers values (1, 'Ada'), (2, 'Lin'), (3, 'Sam'), (4, 'Noor');\""
+    hints: []
+    validator:
+      checks:
+        - { type: awsResource, kind: dbInstance, where: { id: crm-encrypted, status: available, encrypted: true, kmsAlias: crm-db }, message: "An available DB instance `crm-encrypted`, encrypted with `alias/crm-db`." }
+        - { type: pgQuery, host: crm-encrypted.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com, db: crm, sql: select count(*) from customers, expect: "4", message: "`crm-encrypted` should hold the 4 customers." }
+        - { type: pgConnect, host: crm-encrypted.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com, db: crm, user: app, password: Crm-db-pass-2026, message: "You should be able to connect to `crm-encrypted` from your workstation." }
+      guards:
+        - { type: awsResource, kind: dbInstance, where: { id: crm }, message: "Keep `crm`: the team still uses it." }
+        - { type: awsResource, kind: securityGroup, where: { name: db, openPorts: 5432 }, exists: false, message: "The database port is open to the whole internet." }
+    xp: 80
+    par: 8
+    solution:
+      - aws rds create-db-snapshot --db-instance-identifier crm --db-snapshot-identifier crm-plain --query DBSnapshot.Encrypted
+      - aws rds wait db-snapshot-available --db-snapshot-identifier crm-plain
+      - aws rds copy-db-snapshot --source-db-snapshot-identifier crm-plain --target-db-snapshot-identifier crm-locked --kms-key-id alias/crm-db --query DBSnapshot.Encrypted
+      - aws rds wait db-snapshot-available --db-snapshot-identifier crm-locked
+      - aws rds restore-db-instance-from-db-snapshot --db-instance-identifier crm-encrypted --db-snapshot-identifier crm-locked --vpc-security-group-ids $(aws ec2 describe-security-groups --group-names db --query 'SecurityGroups[0].GroupId' --output text) --publicly-accessible --query DBInstance.StorageEncrypted
+      - aws rds wait db-instance-available --db-instance-identifier crm-encrypted
+      - PGPASSWORD=$(cat db-password) psql -h crm-encrypted.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com -U app -d crm -c 'select count(*) from customers'
+    explain: |
+      There is no switch for this on a running instance, so the data takes a detour: a plain snapshot, an encrypted
+      **copy** of it, and a restore of the copy. Anything written to `crm` after the first snapshot is missing from
+      the new instance. For the real switch you stop writes first, or accept a short outage. Afterwards, delete
+      the plain snapshot too: it is an unencrypted copy of every customer. Next time, `--storage-encrypted` at
+      creation costs nothing extra.
+
+  - id: domain-s3-endpoint
+    title: S3 without the internet
+    type: guided
+    prompt: |
+      The private server `app` (10.0.2.25) needs `release.txt` from the bucket `brightmugs-releases` at every
+      deployment. Its subnet has no way to the internet, on purpose, and nobody wants to pay for a NAT gateway for
+      one download. The server has no AWS credentials either: it uses plain `curl`.
+
+      **Make `curl https://brightmugs-releases.s3.us-east-1.amazonaws.com/release.txt` work on `app`, and only from
+      this VPC.** The bucket must not become public. Reach the server through the bastion:
+      `ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25`. The VPC's name is `shop`, and the private
+      subnet's route table is `private-rt`.
+    initialState:
+      aws:
+        buckets:
+          - { name: brightmugs-releases, objects: { release.txt: "version=4.2.0\n" } }
+      setup:
+        - "aws ec2 create-vpc --cidr-block 10.0.0.0/16 --tag-specifications 'ResourceType=vpc,Tags=[{Key=Name,Value=shop}]'"
+        - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.1.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=public-a}]'"
+        - "aws ec2 create-subnet --vpc-id vpc-0b764205761d0e205 --cidr-block 10.0.2.0/24 --availability-zone us-east-1a --tag-specifications 'ResourceType=subnet,Tags=[{Key=Name,Value=private-a}]'"
+        - aws ec2 create-internet-gateway
+        - aws ec2 attach-internet-gateway --internet-gateway-id igw-05e5fd8729f283bf4 --vpc-id vpc-0b764205761d0e205
+        - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=public-rt}]'"
+        - "aws ec2 create-route-table --vpc-id vpc-0b764205761d0e205 --tag-specifications 'ResourceType=route-table,Tags=[{Key=Name,Value=private-rt}]'"
+        - aws ec2 create-route --route-table-id rtb-0b2f896f58c0e0ce6 --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4
+        - aws ec2 associate-route-table --route-table-id rtb-0b2f896f58c0e0ce6 --subnet-id subnet-0b52e5b899e262bea
+        - aws ec2 associate-route-table --route-table-id rtb-00791547878f44f6b --subnet-id subnet-009c71aefb242dc95
+        - aws ec2 create-security-group --group-name bastion --description 'SSH from the office' --vpc-id vpc-0b764205761d0e205
+        - aws ec2 create-security-group --group-name app --description 'app servers' --vpc-id vpc-0b764205761d0e205
+        - aws ec2 create-key-pair --key-name ops --query KeyMaterial --output text > ops.pem
+        - chmod 400 ops.pem
+        - aws ec2 authorize-security-group-ingress --group-id sg-0055b908ddc800776 --protocol tcp --port 22 --cidr 203.0.113.10/32
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-0b52e5b899e262bea --security-group-ids sg-0055b908ddc800776 --associate-public-ip-address --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=bastion}]'"
+        - "aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --key-name ops --subnet-id subnet-009c71aefb242dc95 --security-group-ids sg-059f44ebb26cf9c98 --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=app}]'"
+        - aws ec2 authorize-security-group-ingress --group-id sg-059f44ebb26cf9c98 --protocol tcp --port 22 --source-group sg-0055b908ddc800776
+        - sleep 60
+    hints:
+      - text: "Look up the two ids: `aws ec2 describe-vpcs --filters Name=tag:Name,Values=shop --query 'Vpcs[0].VpcId' --output text` and `aws ec2 describe-route-tables --filters Name=tag:Name,Values=private-rt --query 'RouteTables[0].RouteTableId' --output text`."
+        cost: 5
+      - text: "`aws ec2 create-vpc-endpoint --vpc-id VPC --service-name com.amazonaws.us-east-1.s3 --route-table-ids RTB`. Try `curl` on `app` again: the timeout becomes `AccessDenied`, so the network part is done."
+        cost: 10
+      - text: "A bucket policy for the rest: `Effect: Allow`, `Principal: \"*\"`, `Action: s3:GetObject`, `Resource: arn:aws:s3:::brightmugs-releases/*`, and `Condition: {\"StringEquals\": {\"aws:SourceVpce\": \"vpce-...\"}}`. Save it as `policy.json`, then `aws s3api put-bucket-policy --bucket brightmugs-releases --policy file://policy.json`."
+        cost: 10
+    validator:
+      checks:
+        - { type: awsResource, kind: vpcEndpoint, where: { vpcId: vpc-0b764205761d0e205, routeTableIds: rtb-00791547878f44f6b }, message: "An S3 gateway endpoint in the VPC `shop`, on the route table `private-rt`." }
+        - { type: commandResult, command: "ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 curl -s --max-time 10 https://brightmugs-releases.s3.us-east-1.amazonaws.com/release.txt", stdout: "version=4.2.0", message: "`curl` on `app` should download `release.txt`." }
+      guards:
+        - { type: awsResource, kind: bucket, where: { name: brightmugs-releases, public: true }, exists: false, message: "The bucket is public now. Allow only requests that come through your endpoint." }
+        - { type: awsReach, from: app, to: internet, port: 443, allowed: false, message: "The app server can reach the internet now. It only needs S3." }
+    xp: 80
+    par: 8
+    solution:
+      - ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 curl -sS --max-time 10 https://brightmugs-releases.s3.us-east-1.amazonaws.com/release.txt || true
+      - VPC=$(aws ec2 describe-vpcs --filters Name=tag:Name,Values=shop --query 'Vpcs[0].VpcId' --output text)
+      - RTB=$(aws ec2 describe-route-tables --filters Name=tag:Name,Values=private-rt --query 'RouteTables[0].RouteTableId' --output text)
+      - VPCE=$(aws ec2 create-vpc-endpoint --vpc-id $VPC --service-name com.amazonaws.us-east-1.s3 --route-table-ids $RTB --query VpcEndpoint.VpcEndpointId --output text)
+      - ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 curl -sS --max-time 10 https://brightmugs-releases.s3.us-east-1.amazonaws.com/release.txt
+      - 'echo ''{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"arn:aws:s3:::brightmugs-releases/*","Condition":{"StringEquals":{"aws:SourceVpce":"''$VPCE''"}}}]}'' > policy.json'
+      - aws s3api put-bucket-policy --bucket brightmugs-releases --policy file://policy.json
+      - ssh -i ops.pem -J ubuntu@54.176.93.208 ubuntu@10.0.2.25 curl -sS --max-time 10 https://brightmugs-releases.s3.us-east-1.amazonaws.com/release.txt
+    explain: |
+      The endpoint fixed the **path**: a route for S3's address range in `private-rt`, and nothing else. The timeout
+      turned into `AccessDenied`, an answer from S3 itself. The bucket policy fixed the **permission**. It says
+      `Principal: "*"`, yet AWS doesn't count it as public, because the condition ties it to one endpoint. Block
+      Public Access stays on. This works because the object uses S3's own key. With a KMS key, a request without
+      credentials is refused, and the server would need an IAM role.
+
+  - id: domain-quiz
+    title: "Knowledge check: names, certificates and keys"
+    type: quiz
+    prompt: Six questions on DNS, certificates and encryption in AWS.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "`dig www.brightmugs.example @ns-12.awsdns-03.com` returns the right address, and plain `dig www.brightmugs.example` returns nothing. What is wrong?"
+        options:
+          - The record's TTL is too long
+          - The domain's registrar doesn't point at this zone's nameservers
+          - The load balancer has no healthy targets
+          - The certificate hasn't been validated
+        answer: 1
+      - kind: single
+        prompt: Why use an alias record for `brightmugs.example` itself, and not a CNAME?
+        options:
+          - A CNAME can't point at a load balancer
+          - Alias records are encrypted
+          - DNS doesn't allow a CNAME at the top of a zone; an alias works there and follows the load balancer
+          - A CNAME would need its own certificate
+        answer: 2
+      - kind: single
+        prompt: The certificate is issued. A colleague wants to delete the validation CNAME to tidy up the zone. What happens?
+        options:
+          - Nothing, ever; it was needed only once
+          - HTTPS stops working at once
+          - ACM can't renew the certificate, and it expires months later
+          - The certificate goes back to pending
+        answer: 2
+      - kind: single
+        prompt: You turn on default encryption with your own KMS key. What about the objects already in the bucket?
+        options:
+          - They are re-encrypted in the background
+          - They keep their old encryption until they are copied
+          - They become unreadable
+          - They are encrypted the next time someone reads them
+        answer: 1
+      - kind: single
+        prompt: How do you encrypt an existing, unencrypted RDS instance?
+        options:
+          - Snapshot it, copy the snapshot with a KMS key, and restore the copy as a new instance
+          - Run `modify-db-instance --storage-encrypted`
+          - Turn on Multi-AZ
+          - Stop it, then start it with a key
+        answer: 0
+      - kind: single
+        prompt: What does an S3 gateway endpoint add to a VPC?
+        options:
+          - A public IP address for each private server
+          - A network interface with its own security group in the subnet
+          - A route to S3 in the route tables you choose, at no charge
+          - A copy of the bucket inside the VPC
+        answer: 2
+
+  - id: boss-domain-padlock
+    title: "Boss: the padlock that vanished"
+    type: boss
+    prompt: |
+      🔥 `https://brightmugs.example` has been down since last night. A colleague "cleaned up DNS": they deleted the
+      hosted zone and created it again with the same records. Then they noticed the certificate, deleted it with the
+      HTTPS listener, and requested a new one. It has been pending ever since. They also "tightened" a security
+      group before going to bed.
+
+      **Bring the shop back: `https://brightmugs.example` must work with a valid certificate, and
+      `http://brightmugs.example` must still redirect to it.** The load balancer is `shop`, its target group `web`.
+      Keep the web servers closed to the internet.
+    initialState:
+      aws:
+        domains:
+          - { name: brightmugs.example }
+        zones:
+          - { name: brightmugs.example, delegated: true }
+      files:
+        /home/student/web.sh: |
+          #!/bin/bash
+          apt-get update
+          apt-get install -y nginx
+          echo "<h1>Bright Mugs</h1> served by $(hostname)" > /var/www/html/index.html
+        /home/student/alias.json: |
+          {
+            "Changes": [
+              {
+                "Action": "UPSERT",
+                "ResourceRecordSet": {
+                  "Name": "brightmugs.example",
+                  "Type": "A",
+                  "AliasTarget": { "HostedZoneId": "LB_ZONE_ID", "DNSName": "LB_DNS_NAME", "EvaluateTargetHealth": false }
+                }
+              },
+              {
+                "Action": "UPSERT",
+                "ResourceRecordSet": {
+                  "Name": "www.brightmugs.example",
+                  "Type": "A",
+                  "AliasTarget": { "HostedZoneId": "LB_ZONE_ID", "DNSName": "LB_DNS_NAME", "EvaluateTargetHealth": false }
+                }
+              }
+            ]
+          }
+      setup:
+        - aws ec2 create-security-group --group-name alb --description 'load balancer'
+        - aws ec2 create-security-group --group-name web --description 'web servers'
+        - aws ec2 authorize-security-group-ingress --group-name alb --protocol tcp --port 80 --cidr 0.0.0.0/0
+        - ALB_SG=$(aws ec2 describe-security-groups --group-names alb --query 'SecurityGroups[0].GroupId' --output text)
+        - WEB_SG=$(aws ec2 describe-security-groups --group-names web --query 'SecurityGroups[0].GroupId' --output text)
+        - aws ec2 authorize-security-group-ingress --group-name web --protocol tcp --port 80 --source-group $ALB_SG
+        - "WEB=$(aws ec2 run-instances --image-id ami-04b70fa74e45c3917 --instance-type t3.micro --subnet-id subnet-0a1b2c3d4e5f60718 --security-group-ids $WEB_SG --user-data file://web.sh --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=web-1}]' --query 'Instances[0].InstanceId' --output text)"
+        - rm web.sh
+        - TG=$(aws elbv2 create-target-group --name web --protocol HTTP --port 80 --vpc-id vpc-0d1e2f3a4b5c6d7e8 --query 'TargetGroups[0].TargetGroupArn' --output text)
+        - LB=$(aws elbv2 create-load-balancer --name shop --subnets subnet-0a1b2c3d4e5f60718 subnet-0b2c3d4e5f6071829 --security-groups $ALB_SG --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+        - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=$TG > /dev/null
+        - aws elbv2 register-targets --target-group-arn $TG --targets Id=$WEB
+        - sleep 300
+        - LB_DNS=$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)
+        - LB_ZONE=$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].CanonicalHostedZoneId' --output text)
+        - sed -i "s/LB_DNS_NAME/$LB_DNS/; s/LB_ZONE_ID/$LB_ZONE/" alias.json
+        - aws elbv2 modify-listener --listener-arn $(aws elbv2 describe-listeners --load-balancer-arn $LB --query 'Listeners[0].ListenerArn' --output text) --default-actions 'Type=redirect,RedirectConfig={Protocol=HTTPS,Port=443,StatusCode=HTTP_301}'
+        - aws route53 delete-hosted-zone --id $(aws route53 list-hosted-zones --query 'HostedZones[0].Id' --output text)
+        - ZONE=$(aws route53 create-hosted-zone --name brightmugs.example --caller-reference cleanup --query HostedZone.Id --output text)
+        - aws route53 change-resource-record-sets --hosted-zone-id $ZONE --change-batch file://alias.json
+        - CERT=$(aws acm request-certificate --domain-name brightmugs.example --validation-method DNS --query CertificateArn --output text)
+        - 'aws acm describe-certificate --certificate-arn $CERT | jq ''{Changes: [.Certificate.DomainValidationOptions[].ResourceRecord | {Action: "UPSERT", ResourceRecordSet: {Name: .Name, Type: .Type, TTL: 300, ResourceRecords: [{Value: .Value}]}}]}'' > validation.json'
+        - aws route53 change-resource-record-sets --hosted-zone-id $ZONE --change-batch file://validation.json
+        - sleep 28800
+        - rm alias.json validation.json
+        - unset ALB_SG WEB_SG WEB TG LB LB_DNS LB_ZONE ZONE CERT
+    hints: []
+    validator:
+      checks:
+        - { type: awsResource, kind: hostedZone, where: { name: brightmugs.example, delegated: true }, message: "`brightmugs.example` should resolve from anywhere on the internet." }
+        - { type: commandResult, command: "curl -s https://brightmugs.example", stdout: served by, message: "`https://brightmugs.example` should show the shop, with a certificate `curl` accepts." }
+        - { type: commandResult, command: "curl -sI http://brightmugs.example", stdout: "301[\\s\\S]*Location: https://brightmugs.example", message: "`http://brightmugs.example` should redirect to HTTPS." }
+      guards:
+        - { type: awsResource, kind: securityGroup, where: { name: web, openPorts: 80 }, exists: false, message: "The web servers are open to the whole internet now. Only the load balancer should reach them." }
+        - { type: awsResource, kind: loadBalancer, where: { name: shop }, message: "Keep the load balancer `shop`." }
+    xp: 150
+    par: 14
+    solution:
+      - curl -sS https://brightmugs.example || true
+      - ZONE=$(aws route53 list-hosted-zones --query 'HostedZones[0].Id' --output text)
+      - NS=$(aws route53 get-hosted-zone --id $ZONE --query 'DelegationSet.NameServers' --output text)
+      - aws route53domains get-domain-detail --domain-name brightmugs.example --query 'Nameservers[].Name' --output text
+      - aws route53domains update-domain-nameservers --domain-name brightmugs.example --nameservers $(for ns in $NS; do echo "Name=$ns"; done) --query OperationId --output text
+      - CERT=$(aws acm list-certificates --query 'CertificateSummaryList[0].CertificateArn' --output text)
+      - aws acm wait certificate-validated --certificate-arn $CERT
+      - LB=$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+      - TG=$(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' --output text)
+      - aws elbv2 create-listener --load-balancer-arn $LB --protocol HTTPS --port 443 --certificates CertificateArn=$CERT --default-actions Type=forward,TargetGroupArn=$TG --query 'Listeners[0].Protocol' --output text
+      - aws ec2 describe-security-groups --group-names alb --query 'SecurityGroups[0].IpPermissions[].FromPort' --output text
+      - aws ec2 authorize-security-group-ingress --group-name alb --protocol tcp --port 443 --cidr 0.0.0.0/0 --query Return --output text
+      - curl -sL http://brightmugs.example
+    explain: |
+      One cause and three symptoms. The new zone had the right records and **different nameservers**, and the domain
+      still named the old ones. So nobody could resolve the shop, and ACM couldn't see its validation record
+      either. The certificate wasn't broken: it was issued seconds after the delegation was fixed. Requesting
+      another one would have got stuck in the same way. After that, the HTTPS listener had to be made again, and
+      port 443 opened in the `alb` group.
+
+      Work along the chain (delegation, record, port, certificate) and test each link before the next. And the
+      lesson for the postmortem: edit records in a zone, don't recreate the zone.

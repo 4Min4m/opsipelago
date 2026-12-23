@@ -1447,7 +1447,7 @@ rest down. Sizes and **Ask first** as above.
   **Merge of 190–194** (2026-12-23): the five steps were built on parallel branches and merged one at a time, in step
   order. Generated files were regenerated, not merged; the accuracy report and the similarity check (17 of 17 sources,
   nothing flagged) now cover all five; the hand-written totals were recounted (each branch had written "+1").
-- [ ] **195 · AWS, part 3** (parked "Cloud part 3"): Route 53 hosted zones and records, ACM certificates on an HTTPS
+- [x] **195 · AWS, part 3** (parked "Cloud part 3"): Route 53 hosted zones and records, ACM certificates on an HTTPS
   ALB listener, KMS keys for S3 and RDS encryption, VPC endpoints for S3; the CLI, Terraform resources and checks; a
   Cloud lesson (a domain for the shop, HTTPS on the load balancer, encryption at rest, quiz, boss). M–L: split into
   simulator + lesson if it grows.
@@ -1456,7 +1456,12 @@ rest down. Sizes and **Ask first** as above.
   `awsedge.ts` + HTTPS/redirect on `aws_lb_listener`, bucket encryption, `kms_key_id`; `awsResource` kinds `hostedZone`,
   `dnsRecord`, `certificate`, `kmsKey`, `vpcEndpoint`; seeds `aws.domains/zones/kmsKeys`, `buckets[].encryption`. Left out: health
   checks, weighted/latency routing, private zones, imported certificates, interface endpoints, console pages.
-  **195b, the lesson** `cl-domain`: next.
+  **195b, the lesson** `cl-domain` (2026-12-23; `src/content/cloud/07-domain.yaml`, Cloud path after `cl-rds`): a zone,
+  its delegation and alias records; a DNS-validated certificate, HTTPS and a redirect; a KMS key for a bucket whose old
+  objects need copying and whose reader needs `kms:Decrypt`; encrypting an RDS database through a snapshot copy (free);
+  S3 from a private subnet through a gateway endpoint; quiz; boss "the padlock that vanished" (a recreated zone, so the
+  delegation is stale and the new certificate never validates). Written from general knowledge: the similarity check
+  has no AWS source.
 - [ ] **196 · Maintenance pass** (CONTENT_ROADMAP §6): Node.js 20 → 22 in the CI lessons and the offline image
   catalog (expected outputs regenerated), quoting in the Learn examples ShellCheck flags, `npm run accuracy` after. S.
 - [ ] **197 · Placeholder theory of lessons 50–53** (CONTENT_ROADMAP 2.7). **Ask first:** it rewrites lesson content,

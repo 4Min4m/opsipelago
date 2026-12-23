@@ -286,6 +286,7 @@ const CLOUD: Roadmap = {
     b('cl-vpc', 'VPC Design', '🌐', 'cl-aws', ['cl-vpc']),
     b('cl-elb', 'Load Balancing & Auto Scaling', '⚖️', 'cl-aws', ['cl-elb']),
     b('cl-rds', 'Managed Databases (RDS)', '🛢️', 'cl-aws', ['cl-rds']),
+    b('cl-domain', 'Domains, HTTPS & Encryption', '🔏', 'cl-aws', ['cl-domain']),
     b('cl-monitoring', 'Alarms & Automation', '🚨', 'cl-aws', ['cl-monitoring']),
     b('cl-finops', 'Cost (FinOps)', '💰', 'cl-aws', ['finops']),
     b('cl-terraform', 'Terraform', '🏗️', 'cl-iac', ['terraform-basics', 'terraform-patterns']),

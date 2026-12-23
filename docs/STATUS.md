@@ -8,7 +8,7 @@ to look: the change log is
 [HISTORY.md](HISTORY.md) ("Changes (newest first)"), the launch checklist [LAUNCH-READINESS.md](LAUNCH-READINESS.md),
 the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the code is organised `CLAUDE.md`.
 
-## Status snapshot (2026-12-23, after step 194)
+## Status snapshot (2026-12-23, after step 195)
 
 | | |
 |---|---|
@@ -26,7 +26,7 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | Tags | `last-mit-release` on GitHub (with a release); no `v*` release tags. |
 | `main` | This snapshot describes `main` as of step 194 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge before it: steps up to 189 in [4Min4m/opsipelago#41](https://github.com/4Min4m/opsipelago/pull/41) (2026-12-23). The monitor's outage path is proven both ways (issue #35 opened and closed itself). The commit each host serves: the drift check. |
 | Tests | Vitest: 197 test files; Playwright: 40 spec files (desktop, Pixel 7, component gallery; since step 158 the journeys also on WebKit desktop, an iPhone and Firefox), run in CI. Lighthouse on the live site and the link check: *Actions → Live checks* (by hand). Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
-| First load | 293 kB of 300 kB (97 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
+| First load | 294 kB of 300 kB (97 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
 | Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
 
 <!-- generated:try -->
@@ -39,10 +39,10 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | | |
 |---|---|
 | Career paths | 9 |
-| Lessons (one shared library) | 110 |
-| Hands-on missions | 357 |
-| Boss fights (a broken system, no hints) | 89 |
-| Knowledge checks | 120 |
+| Lessons (one shared library) | 111 |
+| Hands-on missions | 362 |
+| Boss fights (a broken system, no hints) | 90 |
+| Knowledge checks | 121 |
 | Capstone projects | 8 |
 | Practice exams | 9 |
 | Exam simulators | 6 |
@@ -56,7 +56,7 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 - **DevOps Engineer**: 79 lessons
 - **Site Reliability Engineer**: 33 lessons
 - **Platform Engineer**: 42 lessons
-- **Cloud Engineer**: 27 lessons
+- **Cloud Engineer**: 28 lessons
 - **Linux System Administrator**: 22 lessons
 - **DevSecOps Engineer**: 34 lessons
 - **Database Reliability Engineer**: 40 lessons

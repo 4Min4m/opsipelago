@@ -6,7 +6,11 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
-- **2026-12-23** · **Domains, certificates and encryption keys in the simulated AWS account** (the lesson follows). Create a
+- **2026-12-23** · [post] **A domain, HTTPS and encryption**: a new lesson on the Cloud Engineer path. Give the shop its
+  own domain, put a valid certificate on the load balancer and redirect HTTP, encrypt a bucket and a database with your
+  own keys, and let a server without internet access download from S3 for free. The boss: someone "cleaned up DNS" last
+  night, and the padlock is gone.
+- **2026-12-23** · **Domains, certificates and encryption keys in the simulated AWS account**, for the lesson above. Create a
   Route 53 hosted zone and point a registered domain at it; until the nameservers match, the name does not resolve,
   as in real life. Request a certificate from ACM, prove the domain with a DNS record, and serve HTTPS from a load
   balancer with an HTTP redirect; `curl` and `openssl s_client` really check the certificate. Make your own KMS key for a
