@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { isMissionDone, isMissionUnlocked, lessonsInTreeOrder } from '../../game/progress';
 import type { LessonMeta } from '../../game/types';
+import { missionTitle } from '../../content/titles';
 import { useProgress, useRoadmap } from '../state';
 
 interface Props {
@@ -49,7 +50,7 @@ export function LessonList({ lessons, current, onSelect }: Props) {
                     <span className="mission-icon" aria-hidden>
                       {done ? '✓' : unlocked ? TYPE_ICON[m.type] : '🔒'}
                     </span>
-                    {m.title}
+                    {missionTitle(m.id)}
                   </button>
                 </li>
               );

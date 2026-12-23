@@ -99,10 +99,10 @@ learn:
                 test:
                   runs-on: ubuntu-latest
                   steps:
-                    - uses: actions/checkout@v4
-                    - uses: actions/setup-node@v4
+                    - uses: actions/checkout@v6
+                    - uses: actions/setup-node@v6
                       with:
-                        node-version: 20
+                        node-version: 22
                     - run: npm ci
                     - run: npm test
           branches:
@@ -477,10 +477,10 @@ missions:
                 test:
                   runs-on: ubuntu-latest
                   steps:
-                    - uses: actions/checkout@v4
-                    - uses: actions/setup-node@v4
+                    - uses: actions/checkout@v6
+                    - uses: actions/setup-node@v6
                       with:
-                        node-version: 20
+                        node-version: 22
                     - name: Use the private registry
                       run: echo "//npm.pkg.github.com/:_authToken=${NPM_TOKEN:?is empty - add the NPM_TOKEN secret}" > ~/.npmrc
                       env:

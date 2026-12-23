@@ -10,6 +10,9 @@ import type { SimState } from '../state';
 import { answerOnMachine } from '../systemd';
 import { authorize, AwsError, type Caller, inCidr, ipToNum, newId, numToIp, subnetOf, vpcOf, WORKSTATION_PUBLIC_IP } from './api';
 import { closeLoadBalancer } from './costs';
+import { amazonRootPem, certStatus, type Certificate, settleAcm } from './acm';
+import { hostMatches, unpem, verifyCert, curlTlsMessage, type Cert } from '../security/tls';
+import { hash32 } from '../security/acmeca';
 import { iso, tagList } from './shapes';
 import type { AwsState, Instance, SecurityGroup, Tags } from './types';
 import { defaultRoute, tcpRule } from './vpc';
@@ -59,8 +62,10 @@ export interface Condition {
 }
 
 export interface Action {
-  type: 'forward' | 'fixed-response';
+  type: 'forward' | 'fixed-response' | 'redirect';
   targetGroupArn?: string;
+  /** Redirect: parts left out keep the request's own (`#{host}`, `#{path}`...). */
+  redirect?: { protocol?: string; port?: string; host?: string; path?: string; query?: string; statusCode: string };
   fixed?: { statusCode: string; contentType?: string; body?: string };
 }
 
@@ -75,7 +80,10 @@ export interface Listener {
   arn: string;
   lbArn: string;
   port: number;
-  protocol: 'HTTP';
+  protocol: 'HTTP' | 'HTTPS';
+  /** HTTPS: ACM certificate ARNs, the default one first; the others are picked by the name asked for (SNI). */
+  certificates?: string[];
+  sslPolicy?: string;
   defaultActions: Action[];
   rules: Rule[];
 }
@@ -327,23 +335,53 @@ function checkActions(c: Caller, lb: LoadBalancer, actions: Action[], op: string
       if (others.length) throw new AwsError('TargetGroupAssociationLimit', `The following target groups cannot be associated with more than one load balancer: ${tg.arn}`, op);
     } else if (a.type === 'fixed-response') {
       if (!/^[2-5]\d\d$/.test(a.fixed?.statusCode ?? '')) throw new AwsError('ValidationError', '1 validation error detected: Value null at \'defaultActions.1.member.fixedResponseConfig.statusCode\' failed to satisfy constraint: Member must not be null', op);
+    } else if (a.type === 'redirect') {
+      const r = a.redirect;
+      if (!/^HTTP_30[12]$/.test(r?.statusCode ?? '')) throw new AwsError('ValidationError', `1 validation error detected: Value '${r?.statusCode ?? ''}' at 'defaultActions.1.member.redirectConfig.statusCode' failed to satisfy constraint: Member must satisfy enum value set: [HTTP_301, HTTP_302]`, op);
+      if (r!.protocol && !/^(HTTPS?|#\{protocol\})$/.test(r!.protocol)) throw new AwsError('ValidationError', `1 validation error detected: Value '${r!.protocol}' at 'defaultActions.1.member.redirectConfig.protocol' failed to satisfy constraint: Member must satisfy regular expression pattern: ^(HTTPS?|#\\{protocol\\})$`, op);
+      const own = (v: string | undefined, k: string) => !v || v === `#{${k}}`;
+      if (own(r!.protocol, 'protocol') && own(r!.port, 'port') && own(r!.host, 'host') && (own(r!.path, 'path') || r!.path === '/#{path}')) throw new AwsError('InvalidLoadBalancerAction', 'The redirect action is not valid. At least one of the following must be modified to avoid a redirect loop: protocol, host, port or path', op);
     } else {
-      throw new AwsError('ValidationError', `opsipelago: action type '${(a as Action).type}' is not simulated (forward, fixed-response)`, op);
+      throw new AwsError('ValidationError', `opsipelago: action type '${(a as Action).type}' is not simulated (forward, redirect, fixed-response)`, op);
     }
   }
 }
 
-export function createListener(c: Caller, lbArn: string, protocol: string, port: number, actions: Action[]): Listener {
+export const SSL_POLICIES = ['ELBSecurityPolicy-2016-08', 'ELBSecurityPolicy-TLS13-1-2-2021-06', 'ELBSecurityPolicy-TLS13-1-2-Res-2021-06', 'ELBSecurityPolicy-TLS13-1-3-2021-06', 'ELBSecurityPolicy-FS-1-2-Res-2020-10', 'ELBSecurityPolicy-TLS-1-2-2017-01'];
+
+export interface TlsOptions {
+  certificates?: string[];
+  sslPolicy?: string;
+}
+
+/** A certificate a listener may use: in this Region, and issued. */
+function usableCert(c: Caller, arn: string, op: string): void {
+  settleAcm(c.state, c.aws);
+  const cert = c.aws.acm?.certs.find((x) => x.arn === arn);
+  if (!cert || cert.region !== c.region) throw new AwsError('CertificateNotFound', `Certificate '${arn}' not found`, op);
+  if (certStatus(cert, c.state.clock) !== 'ISSUED') throw new AwsError('UnsupportedCertificate', `The certificate '${arn}' must have a fully-qualified domain name, a supported signature, and a supported key size.`, op);
+}
+
+function checkPolicyName(name: string | undefined, op: string): void {
+  if (name !== undefined && !SSL_POLICIES.includes(name)) throw new AwsError('SSLPolicyNotFound', `SSL policy '${name}' not found`, op);
+}
+
+export function createListener(c: Caller, lbArn: string, protocol: string, port: number, actions: Action[], tls: TlsOptions = {}): Listener {
   const op = 'CreateListener';
   authorize(c, 'elasticloadbalancing:CreateListener', op, lbArn);
   const lb = lbOf(c, lbArn, op);
-  if (protocol === 'HTTPS') throw new AwsError('ValidationError', 'opsipelago: HTTPS listeners (ACM certificates) are not simulated; use HTTP', op);
-  if (protocol !== 'HTTP') throw new AwsError('ValidationError', `Listener protocol '${protocol}' must be one of 'HTTPS, HTTP'`, op);
+  if (protocol !== 'HTTP' && protocol !== 'HTTPS') throw new AwsError('ValidationError', `Listener protocol '${protocol}' must be one of 'HTTPS, HTTP'`, op);
   if (!(port >= 1 && port <= 65535)) throw new AwsError('ValidationError', `Listener port '${port}' must be between 1 and 65535`, op);
   const elb = elbOf(c.aws);
   if (elb.listeners.some((l) => l.lbArn === lb.arn && l.port === port)) throw new AwsError('DuplicateListener', 'A listener already exists on this port for this load balancer', op);
+  if (protocol === 'HTTPS') {
+    if (!tls.certificates?.length) throw new AwsError('ValidationError', 'A certificate must be specified for HTTPS listeners', op);
+    if (tls.certificates.length > 1) throw new AwsError('ValidationError', 'Only one certificate can be specified as the default certificate (add others with add-listener-certificates)', op);
+    checkPolicyName(tls.sslPolicy, op);
+    usableCert(c, tls.certificates[0], op);
+  } else if (tls.certificates?.length || tls.sslPolicy) throw new AwsError('ValidationError', `A ${tls.certificates?.length ? 'certificate' : 'security policy'} cannot be specified for HTTP listeners`, op);
   checkActions(c, lb, actions, op);
-  const l: Listener = { arn: `${lb.arn.replace(':loadbalancer/', ':listener/')}/${suffix(c.aws).slice(0, 16)}`, lbArn: lb.arn, port, protocol: 'HTTP', defaultActions: actions, rules: [] };
+  const l: Listener = { arn: `${lb.arn.replace(':loadbalancer/', ':listener/')}/${suffix(c.aws).slice(0, 16)}`, lbArn: lb.arn, port, protocol, ...(protocol === 'HTTPS' ? { certificates: [...tls.certificates!], sslPolicy: tls.sslPolicy ?? SSL_POLICIES[0] } : {}), defaultActions: actions, rules: [] };
   elb.listeners.push(l);
   return l;
 }
@@ -354,11 +392,17 @@ export function listenerOf(c: Caller, arn: string, op: string): Listener {
   return l;
 }
 
-export function modifyListener(c: Caller, arn: string, actions: Action[] | undefined, port?: number): Listener {
+export function modifyListener(c: Caller, arn: string, actions: Action[] | undefined, port?: number, o: TlsOptions & { protocol?: string } = {}): Listener {
   const op = 'ModifyListener';
   authorize(c, 'elasticloadbalancing:ModifyListener', op, arn);
   const l = listenerOf(c, arn, op);
   const lb = lbOf(c, l.lbArn, op);
+  const protocol = o.protocol ?? l.protocol;
+  if (protocol !== 'HTTP' && protocol !== 'HTTPS') throw new AwsError('ValidationError', `Listener protocol '${protocol}' must be one of 'HTTPS, HTTP'`, op);
+  if (protocol === 'HTTP' && (o.certificates?.length || o.sslPolicy)) throw new AwsError('ValidationError', `A ${o.certificates?.length ? 'certificate' : 'security policy'} cannot be specified for HTTP listeners`, op);
+  if (protocol === 'HTTPS' && !o.certificates?.length && !l.certificates?.length) throw new AwsError('ValidationError', 'A certificate must be specified for HTTPS listeners', op);
+  checkPolicyName(o.sslPolicy, op);
+  if (o.certificates?.length) usableCert(c, o.certificates[0], op);
   if (actions) {
     checkActions(c, lb, actions, op);
     l.defaultActions = actions;
@@ -367,7 +411,35 @@ export function modifyListener(c: Caller, arn: string, actions: Action[] | undef
     if (elbOf(c.aws).listeners.some((x) => x !== l && x.lbArn === l.lbArn && x.port === port)) throw new AwsError('DuplicateListener', 'A listener already exists on this port for this load balancer', op);
     l.port = port;
   }
+  l.protocol = protocol;
+  if (protocol === 'HTTP') {
+    delete l.certificates;
+    delete l.sslPolicy;
+  } else {
+    // A new default certificate replaces the old default; the certificates added for SNI stay.
+    if (o.certificates?.length) l.certificates = [o.certificates[0], ...(l.certificates ?? []).slice(1).filter((a) => a !== o.certificates![0])];
+    l.sslPolicy = o.sslPolicy ?? l.sslPolicy ?? SSL_POLICIES[0];
+  }
   return l;
+}
+
+/** More certificates on an HTTPS listener: the client's server name (SNI) picks one. */
+export function addListenerCertificates(c: Caller, arn: string, certs: string[]): string[] {
+  const op = 'AddListenerCertificates';
+  authorize(c, 'elasticloadbalancing:AddListenerCertificates', op, arn);
+  const l = listenerOf(c, arn, op);
+  if (l.protocol !== 'HTTPS') throw new AwsError('ValidationError', 'Certificates can only be added to HTTPS listeners', op);
+  for (const a of certs) usableCert(c, a, op);
+  l.certificates = [...new Set([...(l.certificates ?? []), ...certs])];
+  return certs;
+}
+
+export function removeListenerCertificates(c: Caller, arn: string, certs: string[]): void {
+  const op = 'RemoveListenerCertificates';
+  authorize(c, 'elasticloadbalancing:RemoveListenerCertificates', op, arn);
+  const l = listenerOf(c, arn, op);
+  if (certs.includes(l.certificates?.[0] ?? '')) throw new AwsError('OperationNotPermitted', 'Default certificate cannot be removed', op);
+  l.certificates = l.certificates?.filter((a) => !certs.includes(a));
 }
 
 export function deleteListener(c: Caller, arn: string): void {
@@ -474,6 +546,57 @@ export function describeHealth(world: SimState, tg: TargetGroup): { t: Target; h
   return tg.targets.map((t) => ({ t, h: targetHealth(world, tg, t) }));
 }
 
+// ------------------------------------------------------------------ addresses and TLS
+
+/**
+ * The addresses the load balancer's DNS name answers with, one per subnet: public ones (from inside the VPC
+ * too), or its nodes' private addresses when it is internal.
+ */
+export function lbIps(aws: AwsState, lb: LoadBalancer): string[] {
+  if (lb.scheme === 'internal') return lb.subnets.map((s) => nodeIp(aws, lb, s));
+  return lb.subnets.map((s) => {
+    const h = hash32(`${lb.arn}/${s}`);
+    return `18.${204 + (h % 28)}.${(h >>> 8) % 256}.${1 + ((h >>> 16) % 254)}`;
+  });
+}
+
+/** The load balancer behind an address. */
+export const lbByIp = (aws: AwsState, ip: string, now: number): LoadBalancer | undefined => aws.elb?.lbs.find((l) => lbState(l, now) === 'active' && lbIps(aws, l).includes(ip));
+
+/** The certificate a listener presents to a client that asks for `serverName` (SNI); the default one when none fits. */
+export function listenerCert(aws: AwsState, l: Listener, serverName: string | undefined): Certificate | undefined {
+  const certs = (l.certificates ?? []).map((a) => aws.acm?.certs.find((x) => x.arn === a)).filter((x): x is Certificate => !!x?.pem);
+  const name = serverName?.toLowerCase();
+  if (!name) return certs[0];
+  return certs.find((x) => x.names.includes(name)) ?? certs.find((x) => x.names.some((n) => hostMatches(n, name))) ?? certs[0];
+}
+
+/** What a TLS client gets from the load balancer at `ip`:`port` (`openssl s_client`): undefined when there is none there. */
+export function lbTls(world: SimState, ip: string, port: number, serverName: string | undefined, from?: Instance): { result: 'timeout' | 'plain' } | { result: 'cert'; cert: Cert; pem: string } | undefined {
+  const aws = world.aws;
+  const lb = aws && lbByIp(aws, ip, world.clock);
+  if (!aws || !lb) return undefined;
+  const l = aws.elb!.listeners.find((x) => x.lbArn === lb.arn && x.port === port);
+  if (!l || !lbReachable(aws, lb, port, from, world.clock)) return { result: 'timeout' };
+  const pem = l.protocol === 'HTTPS' ? listenerCert(aws, l, serverName)?.pem : undefined;
+  return pem ? { result: 'cert', pem, cert: unpem<Cert>('cert', pem)[0] } : { result: 'plain' };
+}
+
+/** The redirect's Location: `#{…}` stand for the request's own parts (the port is always written out, as AWS does). */
+function redirectResponse(a: NonNullable<Action['redirect']>, l: Listener, req: Request): HttpResult {
+  // The parsed path has no query string; it is kept in the request's key.
+  const path = req.path.split('?')[0];
+  const query = req.key.includes('?') ? req.key.slice(req.key.indexOf('?') + 1) : '';
+  const own: Record<string, string> = { protocol: l.protocol, port: String(l.port), host: (req.headers?.host ?? req.host).split(':')[0], path: path.replace(/^\//, ''), query };
+  const fill = (v: string) => v.replace(/#\{(protocol|port|host|path|query)\}/g, (_m, k: string) => own[k]);
+  const q = fill(a.query ?? '#{query}');
+  const location = `${fill(a.protocol ?? '#{protocol}').toLowerCase()}://${fill(a.host ?? '#{host}')}:${fill(a.port ?? '#{port}')}${fill(a.path ?? '/#{path}')}${q ? `?${q}` : ''}`;
+  const status = Number(a.statusCode.slice(5));
+  const res = elbResponse(status, status === 301 ? 'Moved Permanently' : 'Found') as Extract<HttpResult, { kind: 'response' }>;
+  res.res.headers = { ...res.res.headers, Location: location };
+  return res;
+}
+
 // ------------------------------------------------------------------ requests through the load balancer
 
 const page = (code: string) => `<html>\r\n<head><title>${code}</title></head>\r\n<body>\r\n<center><h1>${code}</h1></center>\r\n</body>\r\n</html>\r\n`;
@@ -499,24 +622,36 @@ function lbReachable(aws: AwsState, lb: LoadBalancer, port: number, from: Instan
   return !!ip && allowsFrom(aws, lb.sgIds, port, [ip], []);
 }
 
-/** A request to a load balancer's DNS name (undefined when the host is not a load balancer). */
-export function albRequest(world: SimState, req: Request, silent: boolean, from?: Instance): HttpResult | undefined {
+/**
+ * A request to a load balancer: its own DNS name, or any name (or address) that leads to `ip`, one of its
+ * addresses. Undefined when the host is not a load balancer.
+ */
+export function albRequest(world: SimState, req: Request, silent: boolean, from?: Instance, ip?: string, client?: SimState): HttpResult | undefined {
   const aws = world.aws;
   const host = req.host.toLowerCase();
-  if (!aws || !host.endsWith('.elb.amazonaws.com')) return undefined;
-  const lb = elbOf(aws).lbs.find((l) => l.dnsName.toLowerCase() === host);
+  if (!aws) return undefined;
+  const byIp = ip ? lbByIp(aws, ip, world.clock) : undefined;
+  if (!byIp && !host.endsWith('.elb.amazonaws.com')) return undefined;
+  const lb = byIp ?? elbOf(aws).lbs.find((l) => l.dnsName.toLowerCase() === host);
   if (!lb || lbState(lb, world.clock) !== 'active') return { kind: 'error', code: 6, message: `Could not resolve host: ${req.host}` };
   const timeout: HttpResult = { kind: 'error', code: 28, message: `Failed to connect to ${req.host} port ${req.port} after 130000 ms: Couldn't connect to server` };
   if (!lbReachable(aws, lb, req.port, from, world.clock)) return timeout;
   const listener = elbOf(aws).listeners.find((l) => l.lbArn === lb.arn && l.port === req.port);
   if (!listener) return timeout;
-  if (req.key.startsWith('https:')) return { kind: 'error', code: 35, message: 'OpenSSL/3.0.13: error:0A00010B:SSL routines::wrong version number' };
+  const secure = req.key.startsWith('https:');
+  if (secure && listener.protocol === 'HTTP') return { kind: 'error', code: 35, message: 'OpenSSL/3.0.13: error:0A00010B:SSL routines::wrong version number' };
+  if (!secure && listener.protocol === 'HTTPS') return elbResponse(400, 'The plain HTTP request was sent to HTTPS port');
+  if (secure && !req.insecure) {
+    const bad = verifyCert(client ?? world, listenerCert(aws, listener, host)?.pem ?? '', req.host, amazonRootPem(world.clock) + (req.cacert ?? ''));
+    if (bad) return { kind: 'error', code: bad.code, message: curlTlsMessage(bad, req.host) };
+  }
   const rule = listener.rules.find((r) => r.conditions.every((c) => matches(c, req)));
   const action = (rule?.actions ?? listener.defaultActions)[0];
   if (action.type === 'fixed-response') {
     const f = action.fixed!;
     return { kind: 'response', res: { status: Number(f.statusCode), body: f.body ?? '', headers: { Server: 'awselb/2.0', 'Content-Type': f.contentType ?? 'text/plain; charset=utf-8' } } };
   }
+  if (action.type === 'redirect') return redirectResponse(action.redirect!, listener, req);
   const tg = elbOf(aws).tgs.find((t) => t.arn === action.targetGroupArn);
   if (!tg) return elbResponse(503, 'Service Temporarily Unavailable');
   const all = describeHealth(world, tg).filter((x) => x.h.state !== 'draining');
@@ -527,7 +662,7 @@ export function albRequest(world: SimState, req: Request, silent: boolean, from?
   const pick = pool[(tg.rr ?? 0) % pool.length];
   if (!silent) tg.rr = ((tg.rr ?? 0) + 1) % 1_000_000;
   const inst = aws.instances.find((i) => i.id === pick.t.id)!;
-  const r = hop(world, lb, inst, pick.t.port, { ...req, key: `http://${inst.privateIp}:${pick.t.port}${req.path}`, port: pick.t.port, headers: { ...(req.headers ?? {}), host: req.headers?.host ?? req.host } });
+  const r = hop(world, lb, inst, pick.t.port, { ...req, key: `http://${inst.privateIp}:${pick.t.port}${req.path}`, port: pick.t.port, headers: { ...(req.headers ?? {}), host: req.headers?.host ?? req.host, 'x-forwarded-proto': secure ? 'https' : 'http' } });
   if (r.kind === 'timeout') return elbResponse(504, 'Gateway Time-out');
   if (r.kind === 'refused' || r.res.kind === 'error') return elbResponse(502, 'Bad Gateway');
   return r.res;
@@ -535,11 +670,14 @@ export function albRequest(world: SimState, req: Request, silent: boolean, from?
 
 // ------------------------------------------------------------------ API shapes
 
+/** The hosted zone id of Application Load Balancers in each Region (alias records in Route 53 need it). */
+export const ALB_ZONES: Record<string, string> = { 'us-east-1': 'Z35SXDOTRQ7X7K', 'us-east-2': 'Z3AADJGX6KTTL2', 'us-west-2': 'Z1H1FL5HABSF5', 'eu-west-1': 'Z32O12XQLNTSW2', 'eu-central-1': 'Z215JYRZR1TBD5', 'ap-southeast-1': 'Z1LMS91P8CMLE5' };
+
 export function lbShape(aws: AwsState, lb: LoadBalancer, now: number) {
   return {
     LoadBalancerArn: lb.arn,
     DNSName: lb.dnsName,
-    CanonicalHostedZoneId: 'Z35SXDOTRQ7X7K',
+    CanonicalHostedZoneId: ALB_ZONES[lb.region],
     CreatedTime: iso(lb.created).replace('+00:00', '.000Z'),
     LoadBalancerName: lb.name,
     Scheme: lb.scheme,
@@ -576,12 +714,16 @@ export function tgShape(aws: AwsState, tg: TargetGroup) {
 }
 
 export function actionShape(a: Action, i: number) {
+  if (a.type === 'redirect') {
+    const r = a.redirect!;
+    return { Type: 'redirect', Order: i + 1, RedirectConfig: { Protocol: r.protocol ?? '#{protocol}', Port: r.port ?? '#{port}', Host: r.host ?? '#{host}', Path: r.path ?? '/#{path}', Query: r.query ?? '#{query}', StatusCode: r.statusCode } };
+  }
   if (a.type === 'fixed-response') return { Type: 'fixed-response', Order: i + 1, FixedResponseConfig: { MessageBody: a.fixed?.body, StatusCode: a.fixed?.statusCode, ContentType: a.fixed?.contentType ?? 'text/plain' } };
   return { Type: 'forward', TargetGroupArn: a.targetGroupArn, Order: i + 1, ForwardConfig: { TargetGroups: [{ TargetGroupArn: a.targetGroupArn, Weight: 1 }], TargetGroupStickinessConfig: { Enabled: false } } };
 }
 
 export function listenerShape(l: Listener) {
-  return { ListenerArn: l.arn, LoadBalancerArn: l.lbArn, Port: l.port, Protocol: l.protocol, DefaultActions: l.defaultActions.map(actionShape) };
+  return { ListenerArn: l.arn, LoadBalancerArn: l.lbArn, Port: l.port, Protocol: l.protocol, ...(l.protocol === 'HTTPS' ? { Certificates: [{ CertificateArn: l.certificates![0] }], SslPolicy: l.sslPolicy } : {}), DefaultActions: l.defaultActions.map(actionShape) };
 }
 
 export function ruleShapes(l: Listener) {

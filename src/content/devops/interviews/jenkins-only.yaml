@@ -44,7 +44,7 @@ initialState:
         Jenkinsfile: |
           pipeline {
             agent { label 'linux && node' }
-            tools { nodejs 'node-20' }
+            tools { nodejs 'node-22' }
             stages {
               stage('Install') {
                 steps { sh 'npm ci' }
@@ -64,7 +64,7 @@ initialState:
           failure: "Expected: 1235\nReceived: 1230"
   jenkins:
     builtInExecutors: 0
-    agents: [{ name: agent-1, labels: [linux, node], executors: 2, node: '20' }]
+    agents: [{ name: agent-1, labels: [linux, node], executors: 2, node: '22' }]
     jobs: [{ name: pricing, type: multibranch, repo: 'https://github.com/acme/pricing.git', description: Builds every branch of acme/pricing. }]
   setup:
     - git clone -q https://github.com/acme/pricing.git

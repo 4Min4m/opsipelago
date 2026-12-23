@@ -11,7 +11,7 @@
 | OpenSSL | 3.0.13 |
 | jq | 1.7.1 |
 | Python | 3.12.7 |
-| Node.js / npm | v20.18.0 / 10.8.2 |
+| Node.js / npm | v22.11.0 / 10.9.0 |
 | AWS CLI | 2.22.2 |
 | Terraform | v1.9.8 |
 | Packer | v1.11.2 |

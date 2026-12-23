@@ -4,7 +4,7 @@ import { initialProgress, type ProgressState } from './progress';
 import type { Roadmap } from './roadmaps';
 import type { LessonMeta, MissionMeta } from './types';
 
-const m = (id: string, type: MissionMeta['type'] = 'guided'): MissionMeta => ({ id, title: id, type, xp: 10 });
+const m = (id: string, type: MissionMeta['type'] = 'guided'): MissionMeta => ({ id, type, xp: 10 });
 const lesson = (id: string, branch: string, missions: MissionMeta[]): LessonMeta => ({ id, roadmap: 'devops', title: `Lesson ${id}`, branch, prerequisites: [], missions });
 
 const a = lesson('a', 'b1', [m('a1'), m('a2', 'boss')]);
@@ -48,7 +48,7 @@ describe('achievementsAfter', () => {
     const r = after(['a1', 'a2', 'b1'], 'b2', b);
     expect(r).toEqual([
       { kind: 'lesson', title: 'Lesson b' },
-      { kind: 'track', roadmap: 'devops', roadmapTitle: 'DevOps Engineer', track: 'Linux', counts: { lessons: 2, missions: 4, bosses: 1 } },
+      { kind: 'track', roadmap: 'devops', roadmapTitle: 'DevOps Engineer', trackId: 't1', track: 'Linux', counts: { lessons: 2, missions: 4, bosses: 1 } },
     ]);
   });
 

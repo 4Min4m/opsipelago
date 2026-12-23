@@ -21,6 +21,9 @@ const lessonDone = (id: string) => (p: ProgressState, lessons: LessonMeta[]) => 
 
 const LINUX = ['linux-basics', 'files-permissions', 'processes', 'text-processing'];
 
+/** A boss is beaten when it fell without the walkthrough (step 200); an assisted one only counts as done. */
+export const beaten = (p: ProgressState, id: string): boolean => id in p.missions && !p.missions[id].assisted;
+
 export const BADGES: BadgeDef[] = [
   { id: 'first-mission', title: 'First steps', description: 'Complete your first mission', icon: '🎯', earned: (p) => Object.keys(p.missions).length > 0 },
   {
@@ -44,7 +47,7 @@ export const BADGES: BadgeDef[] = [
     icon: '☠️',
     earned: (p, l) => {
       const bosses = l.flatMap((x) => x.missions).filter((m) => m.type === 'boss');
-      return bosses.length > 0 && bosses.every((m) => m.id in p.missions);
+      return bosses.length > 0 && bosses.every((m) => beaten(p, m.id));
     },
   },
   {

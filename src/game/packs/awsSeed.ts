@@ -1,5 +1,8 @@
 /** Pre-existing AWS resources for a mission, backdated so the account has a cost history. */
 import { addDefaultVpc, allocateAddress, associateAddress, createVolume, INSTANCE_TYPES, runInstances, type Caller } from '../../sim/aws/api';
+import { createAlias, createKey } from '../../sim/aws/kms';
+import { changeRecords, createHostedZone, r53Of } from '../../sim/aws/route53';
+import type { RecordType } from '../../sim/netsim/types';
 import type { SimState } from '../../sim/state';
 import type { InitialStateSpec } from '../types';
 
@@ -40,11 +43,28 @@ export function seedAwsResources(state: SimState, spec: NonNullable<InitialState
     a.allocated = state.clock - s.daysAgo * DAY;
     if (s.attachTo) associateAddress(c, a.allocationId, byName[s.attachTo]);
   }
+  for (const s of spec.kmsKeys ?? []) {
+    const k = createKey(c, { description: s.description, policy: s.policy ? JSON.stringify(s.policy) : undefined });
+    k.created = k.billedFrom = state.clock - (s.daysAgo ?? 30) * DAY;
+    k.rotation = !!s.rotation;
+    createAlias(c, `alias/${s.alias}`, k.id);
+  }
+  for (const s of spec.domains ?? []) {
+    r53Of(state.aws).domains.push({ name: s.name, nameservers: s.nameservers ?? ['ns1.parked-dns.example', 'ns2.parked-dns.example'], created: state.clock - 400 * DAY, expires: state.clock + 330 * DAY });
+  }
+  for (const [i, s] of (spec.zones ?? []).entries()) {
+    const { zone } = createHostedZone(c, s.name, `seed-${i}`);
+    zone.created = state.clock - (s.daysAgo ?? 30) * DAY;
+    if (s.records?.length) changeRecords(c, zone.id, s.records.map((r) => ({ action: 'CREATE', set: { name: r.name, type: r.type as RecordType, ttl: r.ttl ?? 300, values: r.values } })));
+    const domain = r53Of(state.aws).domains.find((d) => d.name === s.name);
+    if (s.delegated && domain) domain.nameservers = [...zone.ns];
+  }
+  if (state.aws.route53) state.aws.route53.changes = [];
   for (const s of spec.buckets ?? []) {
     const created = state.clock - (s.daysAgo ?? 30) * DAY;
     const objects = Object.fromEntries(Object.entries(s.objects ?? {}).map(([key, body]) => [key, { body, modified: created, etag: '"' + key.length.toString(16).padStart(32, '0') + '"' }]));
     const policy = s.public ? JSON.stringify({ Version: '2012-10-17', Statement: [{ Sid: 'PublicRead', Effect: 'Allow', Principal: '*', Action: 's3:GetObject', Resource: `arn:aws:s3:::${s.name}/*` }] }) : undefined;
-    state.aws.buckets[s.name] = { name: s.name, region: s.region ?? c.region, created, blockPublic: !s.public, ...(policy ? { policy } : {}), objects };
+    state.aws.buckets[s.name] = { name: s.name, region: s.region ?? c.region, created, blockPublic: !s.public, ...(policy ? { policy } : {}), ...(s.encryption ? { encryption: s.encryption === 'aws:kms' ? {} : { key: s.encryption } } : {}), objects };
   }
   state.aws.calls = [];
 }

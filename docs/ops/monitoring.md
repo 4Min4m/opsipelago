@@ -88,7 +88,7 @@ workflow*, choose `both`, `lighthouse` or `links`:
   and budgets as `npm run lighthouse`; the report is on the run's page (*Summary*) and attached as `lighthouse-live`.
   The landing page's performance is the median of 3 runs (step 160). A red run means a score is under its budget:
   the summary names it.
-- **links** runs `npm run check:links` over every "Further reading" and guide link (since step 160 one request at a time
+- **links** runs `npm run check:links` over every "Further reading", guide and "Try it on a real system" link (since step 160 one request at a time
   per site, 30 s wait; only 404, 410 or a vanished address fails the run, while 403, 429 and timeouts are listed to open
   by hand); both lists are on the run's page with the files the links are in. Check a dead one in a browser before
   changing a lesson.

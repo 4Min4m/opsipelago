@@ -9,11 +9,11 @@ import { Button } from '../components/Button';
 import { FlagMarker } from '../components/Flag';
 import { TerminalFrame, TerminalLine, TerminalLog } from '../components/Terminal';
 import { PAGE_TITLES } from '../pages/titles';
-import { ReportLink, SuggestLessonLink } from '../ReportLink';
+import { CommunityLink, ReportLink, SuggestLessonLink } from '../ReportLink';
 import { PAGE_IDS, routePath } from '../router';
 import { progressStore, useProgress } from '../state';
 import { nextTheme, THEME_LABEL } from '../theme';
-import { featuredBoss, firstSteps, landingNumbers } from './facts';
+import { featuredBoss, firstSteps, landingNumbers, pathChips } from './facts';
 import { LogoMark } from '../LogoMark';
 import './landing.css';
 import { pickTheme } from '../choices';
@@ -67,12 +67,19 @@ export function Landing() {
         <section className="dq-landing__wrap dq-landing__hero" aria-labelledby="landing-h">
           <p className="dq-landing__label dq-landing__label--ok">Free · in your browser · no account · works offline</p>
           <h1 id="landing-h" className="dq-landing__h1">
-            Your DevOps expedition <span className="dq-landing__accent">starts here.</span>
+            Your ops expedition <span className="dq-landing__accent">starts here.</span>
           </h1>
+          <nav className="dq-landing__paths" aria-label="Career paths">
+            {pathChips().map((c) => (
+              <a key={c.id} className={`dq-landing__path dq-landing__path--${c.tone}`} href={routePath({ view: 'start', roadmap: c.id })} title={c.title}>
+                {c.name}
+              </a>
+            ))}
+          </nav>
           <div className="dq-landing__hero-grid">
             <div className="dq-landing__stack">
               <p className="dq-landing__sub">
-                Learn DevOps by doing it. Every lesson is a hands-on mission in a simulated terminal and cloud. Explore {n.paths} career paths, face
+                Learn DevOps and more by doing. Every lesson is a hands-on mission in a simulated terminal and cloud. Explore {n.paths} career paths, face
                 incident bosses, and plant a flag on each summit.
               </p>
               <div className="dq-landing__ctas">
@@ -144,7 +151,7 @@ export function Landing() {
                 <span className="dq-landing__dot dq-landing__dot--3" aria-hidden="true" />
                 <div>
                   <h3 className="dq-landing__step-title">Pick a path</h3>
-                  <p className="dq-landing__muted">DevOps, SRE, Platform, Cloud or ML Engineer. You can switch any time.</p>
+                  <p className="dq-landing__muted">{n.paths} career paths, from DevOps to ML Engineer. You can switch any time.</p>
                 </div>
               </li>
             </ol>
@@ -369,6 +376,7 @@ function LandingFooter() {
           Help
         </p>
         <ReportLink className="dq-landing__report" context={() => ({ where: 'the landing page' })} />
+        <CommunityLink />
         <SuggestLessonLink />
         <a href={`${routePath({ view: 'profile' })}#backup`}>Export my progress</a>
       </nav>

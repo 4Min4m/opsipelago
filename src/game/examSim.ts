@@ -14,6 +14,7 @@ import type { RunResult } from '../sim/shell/types';
 import { decodeSnapshot, encodeSnapshot } from '../sim/snapshot';
 import type { SimState } from '../sim/state';
 import { packOfCheck } from './checkTypes';
+import { creditedChecks } from './examScore';
 import { buildInitialState } from './initialState';
 import { packsInText } from './packs';
 import { SEED_KEYS } from './packTable';
@@ -245,10 +246,7 @@ export class ExamSimSession {
   scoreTask(t: ExamSimTask): ExamSimTaskScore {
     const ctx = { state: this.shell.state, outputs: this.outputs };
     const results = this.checkResults(t);
-    const free = new Set(this.baseline[t.id] ?? []);
-    const earned = results.filter((ok, i) => ok && !free.has(i)).length;
-    const needed = results.length - free.size;
-    const passed = needed > 0 && earned < needed ? earned : results.filter(Boolean).length;
+    const passed = creditedChecks(results, this.baseline[t.id] ?? []);
     const guardsBroken = this.inContext(t, () => brokenGuards(t.validator, ctx).length);
     const total = results.length;
     const fraction = total ? (passed / total) * (guardsBroken ? 0.5 : 1) : 0;

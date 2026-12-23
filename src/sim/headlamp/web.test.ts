@@ -66,6 +66,22 @@ describe('kubectl create token and --token', () => {
     expect(t.run(`kubectl --token=${token} get pods`).err).toBe('error: You must be logged in to the server (Unauthorized)\n');
   });
 
+  it('mounts the ServiceAccount token, namespace and CA in containers, unless the pod opts out', () => {
+    const t = headlamp(['kubectl create sa bare']);
+    const DIR = '/var/run/secrets/kubernetes.io/serviceaccount';
+    expect(t.run(`kubectl exec deploy/web -- ls ${DIR}`).out.split(/\s+/).filter(Boolean)).toEqual(['ca.crt', 'namespace', 'token']);
+    expect(t.run(`kubectl exec deploy/web -- cat ${DIR}/namespace`).out).toBe('default');
+    const token = t.run(`kubectl exec deploy/web -- cat ${DIR}/token`).out.trim();
+    expect(t.run(`kubectl exec deploy/web -- cat ${DIR}/token`).out.trim()).toBe(token);
+    expect(t.run(`kubectl --token=${token} get pods`).err).toContain('User "system:serviceaccount:default:default" cannot list resource "pods"');
+    // The kubelet renews it before it runs out.
+    t.run('sleep 3700');
+    expect(t.run(`kubectl exec deploy/web -- cat ${DIR}/token`).out.trim()).not.toBe(token);
+    t.run(`kubectl patch deployment web -p '{"spec":{"template":{"spec":{"automountServiceAccountToken":false}}}}'`);
+    t.run('kubectl rollout status deployment/web');
+    expect(t.run(`kubectl exec deploy/web -- cat ${DIR}/token`).err).toContain('No such file or directory');
+  });
+
   it('checks delete on every object of kubectl delete --all', () => {
     const t = headlamp(['kubectl create sa viewer', 'kubectl create rolebinding viewer --clusterrole=view --serviceaccount=default:viewer']);
     const r = t.run('kubectl --as=system:serviceaccount:default:viewer delete pod --all');

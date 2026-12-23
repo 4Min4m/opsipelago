@@ -8,6 +8,8 @@ reading:
     url: https://www.openintro.org/book/os/
   - title: Think Stats (free book)
     url: https://greenteapress.com/wp/think-stats-2e/
+  - title: SciPy — statistics tutorial
+    url: https://docs.scipy.org/doc/scipy/tutorial/stats.html
 theory: |
   Models are statistics at scale; a few ideas carry most of the reasoning.
 

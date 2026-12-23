@@ -78,14 +78,14 @@ learn:
 
           build:
             stage: build
-            image: node:20-alpine
+            image: node:22-alpine
             script:
               - npm ci
               - npm run build
 
           smoke-test:
             stage: test
-            image: node:20-alpine
+            image: node:22-alpine
             script:
               - test -f dist/index.html
               - echo "dist/index.html is there"
@@ -95,7 +95,7 @@ learn:
           (failed) • 00m 08s	test		smoke-test
 
           https://gitlab.com/acme/web/-/pipelines/1540007919
-          SHA: d4ad5f47f39bf753eb41a8f6995fe46be64f578d
+          SHA: 9686d827f162438e6061226fa187e1b87b31d9b5
           Pipeline state: failed
       - cmd: glab ci trace smoke-test | tail -n 4
         output: |-
@@ -111,7 +111,7 @@ learn:
   cheatsheet:
     - cmd: 'stages: [build, test, deploy] · stage: test'
       does: the order, and a job's place in it
-    - cmd: 'image: node:20-alpine · script: [npm ci, npm test]'
+    - cmd: 'image: node:22-alpine · script: [npm ci, npm test]'
       does: where and what a job runs
     - cmd: 'artifacts: {paths: [dist/]}'
       does: keep files for later stages
@@ -163,14 +163,14 @@ missions:
 
               build:
                 stage: build
-                image: node:20-alpine
+                image: node:22-alpine
                 script:
                   - npm ci
                   - npm run build
 
               smoke-test:
                 stage: test
-                image: node:20-alpine
+                image: node:22-alpine
                 script:
                   - test -f dist/index.html
                   - echo "dist/index.html is there"
@@ -248,7 +248,7 @@ missions:
 
               build:
                 stage: build
-                image: node:20-alpine
+                image: node:22-alpine
                 script:
                   - npm ci
                   - npm run build
@@ -406,7 +406,7 @@ missions:
 
               build:
                 stage: build
-                image: node:20-alpine
+                image: node:22-alpine
                 script:
                   - npm ci
                   - npm run build
@@ -533,7 +533,7 @@ missions:
 
               build:
                 stage: build
-                image: node:20-alpine
+                image: node:22-alpine
                 script:
                   - npm ci
                   - npm run build
@@ -542,7 +542,7 @@ missions:
 
               test:
                 stage: test
-                image: node:20-alpine
+                image: node:22-alpine
                 tags: [gpu]
                 script:
                   - npm ci

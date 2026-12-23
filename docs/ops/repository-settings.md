@@ -71,8 +71,7 @@ Tick each one on GitHub (the repository → **Settings**):
 - [ ] **Topics** (the ⚙ next to "About"): `devops`, `learning`, `education`, `linux`, `docker`, `kubernetes`,
       `terraform`, `aws`, `sre`, `platform-engineering`, `gitops`, `ci-cd`, `observability`, `simulator`,
       `terminal`, `gamification`, `typescript`, `react`, `browser`, `hands-on-labs`.
-- [ ] **Description** (same place): "Learn DevOps, SRE, platform and ML engineering by doing, in a simulated
-      terminal. Free, no account, runs in your browser." (the tagline, `APP_TAGLINE`). **Website:**
+- [ ] **Description** (same place): "Learn DevOps and more by doing, in a simulated terminal. Free, no account, runs in your browser." (the tagline, `APP_TAGLINE`). **Website:**
       `https://opsipelago.pages.dev`.
       The weekly drift check (`docs/ops/monitoring.md` §3) opens an issue when the topics, description or website
       differ from these.
@@ -89,9 +88,12 @@ Tick each one on GitHub (the repository → **Settings**):
       gh api repos/4Min4m/opsipelago/labels -f name=lesson-request -f color=1d76db -f description="A lesson, tool or topic someone wants to practise"
       ```
 
-- [ ] **Features:** keep **Issues** on; turn **Wiki** off (the docs live in `docs/`). **Discussions: leave off** for
-      now (recommended): one person answering in two places splits the replies, and the issue forms already cover
-      mistakes, bugs and lesson requests. Turn it on later if questions that are not issues start arriving.
+- [ ] **Features:** keep **Issues** on; turn **Wiki** off (the docs live in `docs/`). **Discussions: on**
+      (step 200, for "Ask the community"): *Settings → General → Features → Discussions → Set up discussions*. GitHub
+      proposes a welcome post: publish it or write your own. Then on the *Discussions* tab, the pencil next to
+      *Categories*: keep **Q&A**, **Ideas** and **Show and tell** (and *Announcements*, only you can post there), delete
+      *General* and *Polls*. The app shows its "Ask the community" links once `COMMUNITY_OPEN` in `src/config/site.ts` is
+      `true`, set after Discussions are on so the link never opens an error page.
 - [ ] **Release** and **Packages** in the About box: leave them; harmless.
 - [ ] **Variables** (*Secrets and variables → Actions → Variables*): `MIRROR_URL` = `https://opsipelago.netlify.app`
       (`cloudflare-pages-setup.md`).

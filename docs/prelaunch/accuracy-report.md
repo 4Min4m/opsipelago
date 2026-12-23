@@ -5,18 +5,18 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## ShellCheck
 
-648 scripts (3538 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
+669 scripts (3714 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
 
 | Level | Findings |
 |---|---|
 | error | 0 |
-| warning | 64 |
-| info | 212 |
+| warning | 66 |
+| info | 236 |
 | style | 0 |
 
 ### warning
 
-**SC2046** (59×): Quote this to prevent word splitting.
+**SC2046** (61×): Quote this to prevent word splitting.
 
 - cl-elb / alb-unhealthy: `curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)`
 - cl-elb / alb-path-routing: `aws elbv2 register-targets --target-group-arn $API --targets Id=$(aws ec2 describe-instances --filters Name=tag:Name,Values=api --query 'Res`
@@ -25,17 +25,19 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - cl-elb / asg-refresh: `aws ec2 create-launch-template-version --launch-template-name web --source-version 1 --launch-template-data '{"UserData":"'$(base64 -w0 web-`
 - cl-elb / asg-refresh: `curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)`
 - cl-elb / boss-asg-flapping: `curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)`
-- cl-elb / learn example: `aws elbv2 describe-target-health --target-group-arn $(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' `
-- cl-elb / learn example: `aws elbv2 describe-target-health --target-group-arn $(aws elbv2 describe-target-groups --names web --query 'TargetGroups[0].TargetGroupArn' `
 - cl-rds / rds-cant-connect: `aws ec2 authorize-security-group-ingress --group-name db --protocol tcp --port 5432 --source-group $(aws ec2 describe-security-groups --grou`
 - cl-rds / rds-restore: `aws rds restore-db-instance-from-db-snapshot --db-instance-identifier staging-restored --db-snapshot-identifier before-release-42 --vpc-secu`
-- cl-rds / learn example: `aws ec2 authorize-security-group-ingress --group-name db --protocol tcp --port 5432 --source-group $(aws ec2 describe-security-groups --grou`
 - cl-monitoring / mon-cpu-alarm: `aws sns confirm-subscription --topic-arn $TOPIC --token $(grep -o 'Token=[0-9a-f]*' /var/mail/student | cut -d= -f2) --query SubscriptionArn`
 - cl-monitoring / mon-silent-alarm: `aws sns confirm-subscription --topic-arn arn:aws:sns:us-east-1:123456789012:ops --token $(grep -o 'Token=[0-9a-f]*' /var/mail/student | cut `
 - cl-console / console-bill: `aws ec2 terminate-instances --instance-ids $(aws ec2 describe-instances --filters Name=tag:Name,Values=load-test --query 'Reservations[].Ins`
 - cl-console / console-bill: `aws ec2 delete-volume --volume-id $(aws ec2 describe-volumes --filters Name=status,Values=available --query 'Volumes[0].VolumeId' --output t`
 - cl-console / console-bill: `aws ec2 release-address --allocation-id $(aws ec2 describe-addresses --query 'Addresses[?AssociationId==null].AllocationId' --output text)`
 - cl-console / boss-console-oncall: `aws ec2 terminate-instances --region eu-west-1 --instance-ids $(aws ec2 describe-instances --region eu-west-1 --filters Name=tag:Name,Values`
+- cl-domain / domain-name: `aws route53domains update-domain-nameservers --domain-name brightmugs.example --nameservers $(for ns in $NS; do echo "Name=$ns"; done) --que`
+- cl-domain / domain-encrypt-db: `aws rds restore-db-instance-from-db-snapshot --db-instance-identifier crm-encrypted --db-snapshot-identifier crm-locked --vpc-security-group`
+- cl-domain / boss-domain-padlock: `aws route53domains update-domain-nameservers --domain-name brightmugs.example --nameservers $(for ns in $NS; do echo "Name=$ns"; done) --que`
+- cl-domain / learn example: `aws route53domains update-domain-nameservers --domain-name brightmugs.example --nameservers $(for ns in $NS; do echo "Name=$ns"; done) --que`
+- cl-serverless / boss-svl-silent-refunds: `aws sns confirm-subscription --topic-arn arn:aws:sns:us-east-1:123456789012:finance --token $(grep -o 'Token=[0-9a-f]*' /var/mail/student | `
 - secrets-vault / vault-policy: `vault token capabilities $(cat ~/shop/app-token) secret/data/billing/db`
 - secrets-vault / vault-approle: `vault write auth/approle/login role_id=$(cat ~/ci/role-id) secret_id=$(cat ~/ci/secret-id)`
 - secrets-vault / vault-approle: `vault write auth/approle/login role_id=$(cat ~/ci/role-id) secret_id=$(cat ~/ci/secret-id)`
@@ -97,12 +99,12 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ### info
 
-**SC2086** (141×): Double quote to prevent globbing and word splitting.
+**SC2086** (164×): Double quote to prevent globbing and word splitting.
 
 - cl-vpc / vpc-public-private: `aws ec2 create-route --route-table-id $PUB_RT --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4`
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PUB_RT --subnet-id subnet-0b52e5b899e262bea`
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PRIV_RT --subnet-id subnet-009c71aefb242dc95`
-- … and 138 more
+- … and 161 more
 
 **SC2317** (59×): Command appears to be unreachable. Check usage (or ignore if invoked indirectly).
 
@@ -118,6 +120,11 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - pipeline-design-gitlab / boss-release-day: `sed -i 's/web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA /web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA /' .gitlab-ci.yml`
 - … and 5 more
 
+**SC2013** (2×): To read lines rather than words, pipe/redirect to a 'while read' loop.
+
+- cl-serverless / svl-release-news: `for t in $(grep -o 'Token=[0-9a-f]*' /var/mail/student | cut -d= -f2); do aws sns confirm-subscription --topic-arn $TOPIC --token $t --query`
+- mlflow-ui / mlflow-ui-cleanup: `for id in $(cat /tmp/typos); do curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/delete -d "{\"run_id\":\"$id\"}"; done`
+
 **SC2009** (2×): Consider using pgrep instead of grepping ps output.
 
 - processes / stubborn-worker: `ps aux | grep stuck`
@@ -127,18 +134,15 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 - linux-basics / learn example: `cd ..; pwd`
 
-**SC2013** (1×): To read lines rather than words, pipe/redirect to a 'while read' loop.
-
-- mlflow-ui / mlflow-ui-cleanup: `for id in $(cat /tmp/typos); do curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/runs/delete -d "{\"run_id\":\"$id\"}"; done`
-
 ## Cheatsheets
 
-588 entries are shell commands, 193 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
+608 entries are shell commands, 193 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
 
-### Answered with a `opsipelago:` note (8)
+### Answered with a `opsipelago:` note (9)
 
 - processes: `top` — opsipelago: top shows a single snapshot here (like top -bn1); press q is not needed
-- images-dockerfile: `docker history IMAGE` — opsipelago: 'docker history' is a real command, but it needs per-layer build records and is not simulated
+- images-dockerfile: `docker history IMAGE` — opsipelago: 'docker history' is a real command, but it is not simulated. Try: docker inspect IMAGE (the per-layer build records are not kept)
+- troubleshooting: `docker stats --no-stream` — opsipelago: 'docker stats' is a real command, but it is not simulated. Try: docker ps
 - performance: `top (keys P and M sort by CPU and memory)` — opsipelago: top shows a single snapshot here (like top -bn1); press q is not needed
 - git-basics: `git add -p` — opsipelago: interactive staging (git add -p) is not simulated; stage whole files with git add <file>
 - aws-fundamentals: `aws configure` — opsipelago: `aws configure` asks four questions; answer them with `aws configure set <name> <value>` (aws_access_key_id, aws_secret_access_key, region, output), or pipe the answers in.
@@ -213,7 +217,7 @@ What the simulated tools print, on a fresh workstation:
 | OpenSSL | `openssl version` | OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024) |
 | jq | `jq --version` | jq-1.7.1 |
 | Python | `python3 --version` | Python 3.12.7 |
-| Node.js / npm | `node --version; npm --version` | v20.18.0<br>10.8.2 |
+| Node.js / npm | `node --version; npm --version` | v22.11.0<br>10.9.0 |
 | AWS CLI | `aws --version` | aws-cli/2.22.2 Python/3.12.6 Linux/6.8.0-1015-aws exe/x86_64.ubuntu.24 |
 | Terraform | `terraform version` | Terraform v1.9.8 |
 | Packer | `packer version` | Packer v1.11.2 |

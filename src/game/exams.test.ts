@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { lessons } from '../content';
 import { findRoadmap } from './roadmaps';
 import { EXAMS, examPool, examsOf, findExam, HISTORY_LIMIT, isChoice, pickExam, pickQuestions, QUESTION_WEIGHT, quizPool, recordExam, scoreExam, scoreQuestion, TaskScore, trend, WEB_UI_LESSONS } from './exams';
-import { scoreTask } from './examScore';
+import { creditedChecks, scoreTask } from './examScore';
 import * as P from './progress';
 import { MissionSession } from './session';
 import { createProgressStore } from './store';
@@ -39,7 +39,7 @@ describe('practice exams', () => {
         expect(/🌐|\bBrowser\b/.test(text), `${e.id}: ${t.missionId} needs the Browser`).toBe(false);
       }
     }
-    for (const id of ['sre-practice', 'platform-practice']) {
+    for (const id of ['sre-practice', 'platform-practice', 'databases']) {
       const e = findExam(id)!;
       const pool = examPool(e, lessons);
       for (const b of e.branches) expect(pool.some((t) => t.branch === b), `${id}: ${b}`).toBe(true);
@@ -75,6 +75,25 @@ describe('practice exams', () => {
     }
     // An exam without questions draws none.
     expect(quizPool(findExam('cka')!, lessons)).toEqual([]);
+  });
+
+  it('the database exam: one task each from PostgreSQL, replication, migrations, Redis and Kafka, and questions (step 206)', () => {
+    const e = findExam('databases')!;
+    const pool = examPool(e, lessons);
+    // Kafka tasks come from the terminal lesson, its questions also from the web console's.
+    expect(pool.filter((t) => t.branch === 'dbre-streaming').map((t) => t.missionId).sort()).toEqual(['boss-kafka', 'kafka-produce-consume', 'kafka-replay', 'kafka-topic']);
+    const quizzes = quizPool(e, lessons);
+    expect(quizzes.map((q) => q.missionId)).toContain('kafka-ui-check');
+    const loaded = quizzes.map((q) => missionOf(q.missionId));
+    expect(loaded.flatMap((m) => m.questions ?? []).filter(isChoice).length).toBeGreaterThanOrEqual(e.questions! * 2);
+    for (const seed of [1, 2, 3]) {
+      expect(new Set(pickExam(e, lessons, seed).map((t) => t.branch))).toEqual(new Set(e.branches));
+      const qs = pickQuestions(e, quizzes, loaded, seed);
+      expect(qs).toHaveLength(e.questions!);
+      expect(new Set(qs.map((q) => q.branch))).toEqual(new Set(e.branches));
+    }
+    // Opening a task and doing nothing earns nothing, though a check of six of them holds from the start.
+    for (const t of pool) expect(scoreTask(t, missionOf(t.missionId), new MissionSession(missionOf(t.missionId))).fraction, t.missionId).toBe(0);
   });
 
   it('scores a question: every right option and no other', () => {
@@ -119,6 +138,22 @@ describe('practice exams', () => {
     const score = scoreTask(task, mission, partial);
     expect(score.fraction).toBeLessThan(1);
     expect(score.fraction).toBe(score.passed / score.total);
+  });
+
+  it('gives no credit for requirements that already held, until the rest is done (step 206)', () => {
+    const mission = missionOf('pg-remote');
+    const task = { missionId: mission.id, title: mission.title, branch: 'dbre-postgres', weight: mission.xp };
+    const s = new MissionSession(mission);
+    expect(s.heldAtStart).toEqual([1]);
+    expect(scoreTask(task, mission, s)).toMatchObject({ passed: 0, total: 2, fraction: 0 });
+    for (const line of mission.solution) s.run(line);
+    expect(scoreTask(task, mission, s)).toMatchObject({ passed: 2, fraction: 1 });
+    expect(creditedChecks([true, true, false], [0])).toBe(1);
+    expect(creditedChecks([true, false, false], [0])).toBe(0);
+    expect(creditedChecks([true, true, true], [0])).toBe(3);
+    // Broke what held, did the rest.
+    expect(creditedChecks([false, true, true], [0])).toBe(2);
+    expect(creditedChecks([true, true], [0, 1])).toBe(2);
   });
 
   const scores = (fractions: [branch: string, weight: number, fraction: number][]): TaskScore[] =>

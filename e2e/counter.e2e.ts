@@ -22,6 +22,8 @@ test('page views and events go to the counter with only their documented, anonym
   expect(first.t).toBe('About & disclaimers · Opsipelago: learn DevOps and more');
   expect(first.q).toBe('?utm_campaign=launch&utm_source=newsletter');
   expect(first.e).toBeUndefined();
+  // Counted once, the campaign tags leave the address bar; anything else in it stays (step 200).
+  await expect(page).toHaveURL(/\/about\?email=someone%40example\.org$/);
   expect(Object.keys(first).sort()).toEqual(expect.arrayContaining(['p', 'rnd', 't']));
   for (const k of Object.keys(first)) expect(['p', 't', 'r', 'q', 'b', 'rnd']).toContain(k);
 

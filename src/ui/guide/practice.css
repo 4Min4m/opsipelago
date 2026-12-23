@@ -1,0 +1,13 @@
+/* "Try it on a real system" (step 201): the path page's section and the box of a finished stage. */
+.rp-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--dq-space-4); }
+.rp-list.is-cards { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.rp-list li { display: flex; flex-direction: column; gap: var(--dq-space-1); color: var(--dq-text-2); line-height: 1.55; }
+.rp-list.is-cards li { padding: var(--dq-space-5); border: 1px solid var(--dq-border); border-radius: var(--dq-radius-lg); background: var(--dq-surface); }
+.rp-list a { align-self: flex-start; color: var(--dq-primary); font-weight: 600; }
+.rp-tracks, .rp-needs, .rp-note { font-size: var(--dq-text-caption); color: var(--dq-text-muted); }
+.rp-note { margin: var(--dq-space-3) 0 0; }
+.rp-box { margin-top: var(--dq-space-4); padding-top: var(--dq-space-4); border-top: 1px solid var(--dq-border); }
+.rp-box h3 { margin: 0 0 var(--dq-space-3); font-size: var(--dq-text-title-s); line-height: var(--dq-lh-title-s); }
+@media (max-width: 767.98px) {
+  .rp-list a { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; }
+}

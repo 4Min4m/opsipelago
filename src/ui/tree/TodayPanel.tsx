@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { LessonMeta } from '../../game/types';
+import { missionTitle } from '../../content/titles';
 import { DAILY_BONUS, dailyClaimedToday } from '../../game/daily';
 import { INTERVIEW_QUESTIONS, interviewPool } from '../../game/interview';
 import { isMissionDone } from '../../game/progress';
@@ -41,7 +42,7 @@ export function TodayPanel() {
         <div className="today-label">📅 Daily mission</div>
         {daily ? (
           <>
-            <div className="today-title">{daily.mission.title}</div>
+            <div className="today-title">{missionTitle(daily.mission.id)}</div>
             <div className="muted">
               {pick?.kind === 'review' ? 'Recall challenge' : 'New mission'} · {daily.lesson.title}
             </div>
@@ -67,7 +68,7 @@ export function TodayPanel() {
               {due.slice(0, 4).map((d) => (
                 <li key={d.missionId}>
                   <button onClick={() => navigate({ view: 'review', missionId: d.missionId })}>
-                    {d.found!.mission.title}
+                    {missionTitle(d.missionId)}
                     {d.overdue > 0 && <span className="muted"> · {d.overdue}d overdue</span>}
                   </button>
                 </li>
@@ -97,7 +98,7 @@ export function TodayPanel() {
             {focus.map((f) => (
               <li key={f.missionId}>
                 <button onClick={() => navigate({ view: 'review', missionId: f.missionId })}>
-                  {f.missionTitle}
+                  {missionTitle(f.missionId)}
                   <span className="muted"> · {f.reason}</span>
                 </button>
               </li>

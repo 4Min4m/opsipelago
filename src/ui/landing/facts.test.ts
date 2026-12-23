@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { examSims, guides, lessons } from '../../content/index';
 import { EXAMS } from '../../game/exams';
 import { ROADMAPS } from '../../game/roadmaps';
-import { featuredBoss, FIRST_LESSONS, firstSteps, landingNumbers } from './facts';
+import { featuredBoss, firstSteps, landingNumbers, pathChips } from './facts';
+import { FIRST_LESSONS } from './picks';
 
 describe('landing facts (computed, never typed in)', () => {
   it('the numbers are the content counted from the full lessons', () => {
@@ -27,6 +28,10 @@ describe('landing facts (computed, never typed in)', () => {
       expect(step.title).toBe(lesson.title);
       expect(step.missions).toEqual(lesson.missions.filter((m) => m.type !== 'quiz').map((m) => m.title));
     }
+  });
+
+  it('every career path has a chip under the headline', () => {
+    expect(pathChips().map((c) => c.id).sort()).toEqual(ROADMAPS.map((r) => r.id).sort());
   });
 
   it('the featured boss is a real boss fight', () => {

@@ -4,6 +4,7 @@
  * like an EC2 instance. Its status follows a timeline (creating → backing-up → available, modifying,
  * rebooting...), evaluated when someone looks. Snapshots keep a copy of the cluster's data.
  */
+import { findKey, managedKey, useKey } from './kms';
 import { createMachine } from '../machines';
 import { clusterOf, CONF, HBA } from '../pg/server';
 import type { PgCluster } from '../pg/types';
@@ -39,6 +40,8 @@ export interface DbInstance {
   storage: number;
   storageType: string;
   encrypted: boolean;
+  /** The KMS key it is encrypted with (none: the AWS managed key aws/rds). */
+  kmsKey?: string;
   masterUser: string;
   dbName?: string;
   subnetGroup: string;
@@ -58,6 +61,8 @@ export interface DbInstance {
   machine: string;
   /** Status changes: the status now is the last entry that has started. */
   timeline: { at: number; status: string }[];
+  /** When the maintenance window that applies `pending` opens. */
+  pendingAt?: number;
   /** Changes made without --apply-immediately (applied in the next maintenance window). */
   pending: { cls?: string; storage?: number; multiAz?: boolean };
   /** Billing: when the instance (not its storage) last started being charged, and whether it is stopped. */
@@ -79,6 +84,7 @@ export interface DbSnapshot {
   vpcId: string;
   az: string;
   encrypted: boolean;
+  kmsKey?: string;
   region: string;
   tags: Tags;
   /** The cluster's data (roles, databases) at the time of the snapshot. */
@@ -113,7 +119,7 @@ export const DB_CLASSES: Record<string, { vcpu: number; memGb: number; hourly: n
 /** gp2/gp3 storage, per GB-month (Single-AZ; Multi-AZ twice). */
 export const DB_STORAGE_GB_MONTH = 0.115;
 
-const VERSIONS = ['17.2', '16.6', '16.4', '16.3', '15.10', '15.8', '14.15', '14.13', '13.18'];
+export const DB_VERSIONS = ['17.2', '16.6', '16.4', '16.3', '15.10', '15.8', '14.15', '14.13', '13.18'];
 export const DEFAULT_DB_VERSION = '16.4';
 
 /** The per-account, per-region part of every endpoint name. */
@@ -154,6 +160,15 @@ export function tidyRds(state: SimState, aws: AwsState): void {
       delete state.machines?.[db.machine];
       setEndpointDns(state, db, false);
       continue;
+    }
+    if (db.pendingAt !== undefined && now >= db.pendingAt && Object.keys(db.pending).length) {
+      try {
+        applyChanges(aws, db, db.pending, db.pendingAt);
+      } catch (e) {
+        if (!(e instanceof AwsError)) throw e;
+        db.pending = {};
+        db.pendingAt = undefined;
+      }
     }
     if (!db.backedUp && db.backupRetention > 0 && (st === 'backing-up' || st === 'available')) {
       db.backedUp = true;
@@ -312,6 +327,7 @@ function snapshotOf(db: DbInstance, data: PgCluster, id: string, type: 'manual' 
     vpcId: db.vpcId,
     az: db.primary.az,
     encrypted: db.encrypted,
+    kmsKey: db.kmsKey,
     region: db.region,
     tags: type === 'manual' ? {} : { ...db.tags },
     data: JSON.parse(JSON.stringify({ ...data, loaded: undefined })) as PgCluster,
@@ -383,6 +399,7 @@ export interface CreateDbOptions {
   storage?: number;
   storageType?: string;
   encrypted?: boolean;
+  kmsKey?: string;
   masterUser?: string;
   password?: string;
   dbName?: string;
@@ -406,7 +423,7 @@ export function createDbInstance(c: Caller, o: CreateDbOptions): DbInstance {
   const r = rdsOf(c.aws);
   if (r.instances.some((d) => d.id === id && d.region === c.region)) throw new AwsError('DBInstanceAlreadyExists', 'DB instance already exists', op);
   const version = o.engineVersion ?? DEFAULT_DB_VERSION;
-  if (!VERSIONS.includes(version)) throw new AwsError('InvalidParameterCombination', `Cannot find version ${version} for postgres`, op);
+  if (!DB_VERSIONS.includes(version)) throw new AwsError('InvalidParameterCombination', `Cannot find version ${version} for postgres`, op);
   checkClass(o.cls, version, op);
   if (!o.masterUser) throw new AwsError('InvalidParameterValue', 'The parameter MasterUsername must be provided and must not be blank.', op);
   if (!/^[a-zA-Z][a-zA-Z0-9_]{0,62}$/.test(o.masterUser)) throw new AwsError('InvalidParameterValue', 'MasterUsername must start with a letter and contain only alphanumeric characters and underscores.', op);
@@ -421,6 +438,8 @@ export function createDbInstance(c: Caller, o: CreateDbOptions): DbInstance {
   const sgIds = securityGroupsFor(c, o.sgIds, g.vpcId, op);
   if (o.publicly && !hasInternetRoute(c.aws, g.vpcId)) throw new AwsError('InvalidVPCNetworkStateFault', 'Cannot create a publicly accessible DBInstance. The specified VPC has no internet gateway attached.', op);
   const where = placements(c, g, !!o.multiAz, o.az, op);
+  if (o.kmsKey && !o.encrypted) throw new AwsError('InvalidParameterCombination', 'You must specify StorageEncrypted as true when you specify a KmsKeyId.', op);
+  const kmsKey = o.encrypted ? storageKey(c, o.kmsKey, op) : undefined;
   const now = c.state.clock;
   const db: DbInstance = {
     id,
@@ -431,6 +450,7 @@ export function createDbInstance(c: Caller, o: CreateDbOptions): DbInstance {
     storage,
     storageType,
     encrypted: !!o.encrypted,
+    kmsKey,
     masterUser: o.masterUser,
     dbName: o.dbName,
     subnetGroup: g.name,
@@ -508,26 +528,43 @@ export function modifyDbInstance(c: Caller, id: string, o: ModifyDbOptions): DbI
   if (!Object.keys(heavy).length) return db;
   if (!o.applyImmediately) {
     db.pending = { ...db.pending, ...heavy };
+    db.pendingAt ??= nextWindow(now);
     return db;
   }
-  closeDbInstance(c.aws, db, now);
-  db.billedFrom = now;
+  // As on AWS, everything that was waiting is applied with it.
+  applyChanges(c.aws, db, { ...db.pending, ...heavy }, now);
+  return db;
+}
+
+/** The start of the next maintenance window, sun:05:00 UTC. */
+function nextWindow(now: number): number {
+  const d = new Date(now);
+  const at = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + ((7 - d.getUTCDay()) % 7), 5);
+  return at > now ? at : at + 7 * 86_400_000;
+}
+
+/** Change class, storage or Multi-AZ at `at`: the bill starts afresh and the instance goes through `modifying`. */
+function applyChanges(aws: AwsState, db: DbInstance, heavy: DbInstance['pending'], at: number): void {
+  let standby: DbInstance['standby'];
+  if (heavy.multiAz) {
+    const ids = rdsOf(aws).subnetGroups.find((g) => g.name === db.subnetGroup && g.region === db.region)?.subnetIds ?? aws.subnets.filter((x) => x.vpcId === db.vpcId).map((x) => x.id);
+    const other = ids.map((sid) => aws.subnets.find((x) => x.id === sid)).find((x) => x && x.az !== db.primary.az);
+    if (!other) throw new AwsError('InvalidParameterCombination', 'Cannot convert to a Multi-AZ DB instance with a DB subnet group that covers a single Availability Zone.', 'ModifyDBInstance');
+    standby = { subnetId: other.id, az: other.az, ip: freeIp(aws, other.id) };
+  }
+  closeDbInstance(aws, db, at);
+  db.billedFrom = at;
   if (heavy.cls) db.cls = heavy.cls;
   if (heavy.storage) db.storage = heavy.storage;
   if (heavy.multiAz !== undefined) {
-    if (heavy.multiAz) {
-      const g = subnetGroupFor(c, db.subnetGroup, op);
-      const other = g.subnetIds.map((sid) => c.aws.subnets.find((s) => s.id === sid)!).find((s) => s && s.az !== db.primary.az);
-      if (!other) throw new AwsError('InvalidParameterCombination', 'Cannot convert to a Multi-AZ DB instance with a DB subnet group that covers a single Availability Zone.', op);
-      db.standby = { subnetId: other.id, az: other.az, ip: freeIp(c.aws, other.id) };
-    } else db.standby = undefined;
+    db.standby = standby;
     db.multiAz = heavy.multiAz;
   }
   db.pending = {};
+  db.pendingAt = undefined;
   // A storage change goes on optimizing in the background; a class change restarts the database.
-  db.timeline.push({ at: now, status: 'modifying' }, { at: now + (heavy.cls || heavy.multiAz !== undefined ? 240_000 : 60_000), status: heavy.storage && !heavy.cls ? 'storage-optimization' : 'available' });
-  if (heavy.storage && !heavy.cls) db.timeline.push({ at: now + 600_000, status: 'available' });
-  return db;
+  db.timeline.push({ at, status: 'modifying' }, { at: at + (heavy.cls || heavy.multiAz !== undefined ? 240_000 : 60_000), status: heavy.storage && !heavy.cls ? 'storage-optimization' : 'available' });
+  if (heavy.storage && !heavy.cls) db.timeline.push({ at: at + 600_000, status: 'available' });
 }
 
 /** Fail over to the standby (Multi-AZ): the endpoint now points at the other AZ. */
@@ -634,6 +671,39 @@ export function deleteDbSnapshot(c: Caller, snapshotId: string): DbSnapshot {
   return s;
 }
 
+/** The AWS managed key aws/rds, as shown when no other key was chosen. */
+const defaultKey = (region: string) => `arn:aws:kms:${region}:${ACCOUNT}:key/5f1c2a4e-9b7d-4c3a-8e21-6d0f4b2a9c17`;
+
+/** The key for encrypted storage: it must exist, be enabled and be usable by the caller. */
+function storageKey(c: Caller, ref: string | undefined, op: string): string | undefined {
+  // The managed key exists from its first use, so naming its alias is as good as naming no key.
+  const key = ref && ref !== 'alias/aws/rds' ? findKey(c.aws, ref, c.region, c.state.clock) : managedKey(c, 'rds');
+  try {
+    if (!key) throw new AwsError('NotFoundException', '', op);
+    useKey(c, key, 'kms:CreateGrant', op, '', `rds.${c.region}.amazonaws.com`);
+  } catch (e) {
+    if (e instanceof AwsError) throw new AwsError('KMSKeyNotAccessibleFault', `The specified KMS key [${ref}] does not exist, is not enabled or you do not have permissions to access it.`, op);
+    throw e;
+  }
+  return key.arn;
+}
+
+/** Copy a snapshot; with a KMS key the copy is encrypted (the way to encrypt a database that wasn't). */
+export function copyDbSnapshot(c: Caller, source: string, target: string, o: { kmsKey?: string; copyTags?: boolean; tags?: Tags } = {}): DbSnapshot {
+  const op = 'CopyDBSnapshot';
+  authorize(c, 'rds:CopyDBSnapshot', op);
+  const name = source.startsWith('arn:') ? source.split(':snapshot:')[1] ?? source : source;
+  const s = snapshotByName(c, name, op);
+  validIdentifier(target, 'TargetDBSnapshotIdentifier', op);
+  const r = rdsOf(c.aws);
+  if (r.snapshots.some((x) => x.id === target && x.region === c.region)) throw new AwsError('DBSnapshotAlreadyExists', `Cannot create the snapshot because a snapshot with the identifier ${target} already exists.`, op);
+  if (snapshotStatus(s, c.state.clock) !== 'available') throw new AwsError('InvalidDBSnapshotState', `Snapshot ${s.id} is not available.`, op);
+  const kmsKey = o.kmsKey ? storageKey(c, o.kmsKey, op) : s.kmsKey;
+  const copy: DbSnapshot = { ...structuredClone(s), id: target, arn: dbArn(c, 'snapshot', target), type: 'manual', created: c.state.clock, encrypted: s.encrypted || !!kmsKey, kmsKey, tags: o.tags && Object.keys(o.tags).length ? o.tags : o.copyTags ? { ...s.tags } : {} };
+  r.snapshots.push(copy);
+  return copy;
+}
+
 export function restoreFromSnapshot(c: Caller, id: string, snapshotId: string, o: Omit<CreateDbOptions, 'id' | 'cls' | 'masterUser' | 'password'> & { cls?: string }): DbInstance {
   const op = 'RestoreDBInstanceFromDBSnapshot';
   authorize(c, 'rds:RestoreDBInstanceFromDBSnapshot', op);
@@ -658,6 +728,7 @@ export function restoreFromSnapshot(c: Caller, id: string, snapshotId: string, o
     storage: s.storage,
     storageType: o.storageType ?? 'gp2',
     encrypted: s.encrypted,
+    kmsKey: s.kmsKey,
     masterUser: s.masterUser,
     dbName: s.dbName,
     subnetGroup: g.name,
@@ -741,7 +812,7 @@ export function dbShape(state: SimState, aws: AwsState, db: DbInstance) {
     StorageType: db.storageType,
     DbInstancePort: 0,
     StorageEncrypted: db.encrypted,
-    ...(db.encrypted ? { KmsKeyId: `arn:aws:kms:${db.region}:${ACCOUNT}:key/5f1c2a4e-9b7d-4c3a-8e21-6d0f4b2a9c17` } : {}),
+    ...(db.encrypted ? { KmsKeyId: db.kmsKey ?? defaultKey(db.region) } : {}),
     DbiResourceId: db.resourceId,
     CACertificateIdentifier: 'rds-ca-rsa2048-g1',
     CopyTagsToSnapshot: false,
@@ -776,6 +847,7 @@ export function snapshotShape(state: SimState, s: DbSnapshot) {
     PercentProgress: status === 'available' ? 100 : 0,
     StorageType: 'gp2',
     Encrypted: s.encrypted,
+    ...(s.encrypted ? { KmsKeyId: s.kmsKey ?? defaultKey(s.region) } : {}),
     DBSnapshotArn: s.arn,
     IAMDatabaseAuthenticationEnabled: false,
     ProcessorFeatures: [],

@@ -170,6 +170,7 @@ describe('help / history / true / false', () => {
   it('help lists commands', () => {
     const out = makeShell().run('help').out;
     expect(out).toMatch(/\n {2}grep +print lines that match patterns\n/);
+    expect(out).toMatch(/What is simulated and what isn't: \S+\/simulated\n$/);
   });
   it('history numbers previous lines', () => {
     const t = makeShell();

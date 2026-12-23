@@ -1,11 +1,18 @@
 /** Mock AWS: the aws CLI, public S3 endpoints, and EC2 networking rules for instances. */
 import { registerHttpProvider } from '../net';
 import type { HttpResult } from '../net';
+import type { SimState } from '../state';
 import { registerEgressGate, registerMachineGate, worldOf } from '../machines';
 import { egressPath, instanceByIp, privatePath } from './vpc';
 import { publicRead, WORKSTATION_PUBLIC_IP } from './api';
+import { endpointAllows, s3Path } from './endpoints';
+import { anonymousRead } from './s3crypt';
+import { amazonRootPem } from './acm';
+import { resolveHost } from '../netsim/resolve';
+import { registerRemoteTls } from '../security/tls';
+import './route53';
 import { internetPath } from './shapes';
-import { albRequest } from './elb';
+import { albRequest, lbTls } from './elb';
 import { reconcileAsgs } from './asg';
 import { registerTick } from '../registry';
 import { asInstance, dbUp, tidyRds } from './rds';
@@ -59,15 +66,33 @@ registerEgressGate((m) => {
   return egressPath(world.aws, inst, Math.max(world.clock, m.clock), 80);
 });
 
-// Requests to an Application Load Balancer's DNS name (from the workstation, or from an instance).
+// Requests to an Application Load Balancer: its DNS name, or any name that resolves to one of its addresses
+// (a Route 53 alias, /etc/hosts, `curl --resolve`), from the workstation or from an instance.
 registerHttpProvider((state, req, opts): HttpResult | undefined => {
-  if (state.context || !req.host.toLowerCase().endsWith('.elb.amazonaws.com')) return undefined;
+  if (state.context) return undefined;
+  const own = req.host.toLowerCase().endsWith('.elb.amazonaws.com');
   const world = state.aws ? state : worldOf(state);
-  if (!world?.aws) return { kind: 'error', code: 6, message: `Could not resolve host: ${req.host}` };
-  const id = state.machine?.ec2;
-  const from = id ? world.aws.instances.find((i) => i.id === id) : undefined;
-  return albRequest(world, req, !!opts.silent, from);
+  if (!world?.aws) return own ? { kind: 'error', code: 6, message: `Could not resolve host: ${req.host}` } : undefined;
+  if (!own && !world.aws.elb?.lbs.length) return undefined;
+  const ip = req.resolved ?? (own ? undefined : resolveHost(state, req.host) ?? undefined);
+  if (!own && !ip) return undefined;
+  return albRequest(world, req, !!opts.silent, instanceOfMachine(world, state), ip, state);
 }, 3);
+
+/** The EC2 instance a machine's state belongs to. */
+function instanceOfMachine(world: SimState, m: SimState) {
+  const id = m.machine?.ec2;
+  return id ? world.aws?.instances.find((i) => i.id === id) : undefined;
+}
+
+// `openssl s_client -connect` to a load balancer.
+registerRemoteTls((state, host, port, serverName) => {
+  const world = state.aws ? state : worldOf(state);
+  const ip = world?.aws?.elb?.lbs.length ? resolveHost(state, host) : null;
+  const r = world && ip ? lbTls(world, ip, port, serverName, instanceOfMachine(world, state)) : undefined;
+  if (!r) return undefined;
+  return r.result === 'cert' ? { pem: r.pem, roots: amazonRootPem(world!.clock) } : { failure: r.result };
+});
 
 // The Auto Scaling service keeps working between commands (instances come and go as time passes).
 registerTick((state) => {
@@ -81,14 +106,21 @@ registerHttpProvider((state, req): HttpResult | undefined => {
   if (['checkip.amazonaws.com', 'ifconfig.me', 'api.ipify.org', 'icanhazip.com'].includes(req.host)) {
     return { kind: 'response', res: { status: 200, body: WORKSTATION_PUBLIC_IP + '\n', headers: { 'Content-Type': 'text/plain' } } };
   }
-  if (!state.aws) return undefined;
+  const world = state.aws ? state : worldOf(state);
+  const aws = world?.aws;
+  if (!world || !aws) return undefined;
   // https://BUCKET.s3.amazonaws.com/KEY, https://BUCKET.s3.REGION.amazonaws.com/KEY, http://BUCKET.s3-website-REGION.amazonaws.com/
   const m = /^([a-z0-9.-]+)\.s3(?:[.-](website)?-?([a-z0-9-]+))?\.amazonaws\.com$/.exec(req.host);
   if (!m) return undefined;
   const [, name, website, region] = m;
-  const b = state.aws.buckets[name];
+  const b = aws.buckets[name];
   const key = decodeURIComponent(req.path.replace(/^\//, ''));
   const headers = { 'Content-Type': 'application/xml', Server: 'AmazonS3' };
+  // An instance needs a way to S3: an internet route, or a gateway endpoint in its subnet's route table.
+  const inst = instanceOfMachine(world, state);
+  const path = inst ? s3Path(aws, inst, website ? '' : (region ?? b?.region ?? inst.region), req.port, world.clock) : undefined;
+  if (path && 'reason' in path) return { kind: 'error', code: 28, message: `Failed to connect to ${req.host} port ${req.port} after 130000 ms: Couldn't connect to server` };
+  const endpoint = path?.via === 'endpoint' ? path.endpoint : undefined;
   if (website) {
     if (!b) return { kind: 'response', res: { status: 404, body: `<html>\n<head><title>404 Not Found</title></head>\n<body>\n<h1>404 Not Found</h1>\n<ul>\n<li>Code: NoSuchBucket</li>\n<li>Message: The specified bucket does not exist</li>\n<li>BucketName: ${name}</li>\n</ul>\n</body>\n</html>\n`, headers: { 'Content-Type': 'text/html', Server: 'AmazonS3' } } };
     if (!b.website || (region && region !== b.region)) return { kind: 'response', res: { status: 404, body: `<html>\n<head><title>404 Not Found</title></head>\n<body>\n<h1>404 Not Found</h1>\n<ul>\n<li>Code: NoSuchWebsiteConfiguration</li>\n<li>Message: The specified bucket does not have a website configuration</li>\n<li>BucketName: ${name}</li>\n</ul>\n</body>\n</html>\n`, headers: { 'Content-Type': 'text/html', Server: 'AmazonS3' } } };
@@ -101,8 +133,10 @@ registerHttpProvider((state, req): HttpResult | undefined => {
     return { kind: 'response', res: { status: 404, body: `<html>\n<head><title>404 Not Found</title></head>\n<body>\n<h1>404 Not Found</h1>\n<ul>\n<li>Code: NoSuchKey</li>\n<li>Message: The specified key does not exist.</li>\n<li>Key: ${k}</li>\n</ul>\n</body>\n</html>\n`, headers: { 'Content-Type': 'text/html', Server: 'AmazonS3' } } };
   }
   if (!b) return { kind: 'response', res: { status: 404, body: xmlError('NoSuchBucket', 'The specified bucket does not exist', `<BucketName>${name}</BucketName>`), headers } };
-  if (!publicRead(b)) return { kind: 'response', res: { status: 403, body: xmlError('AccessDenied', 'Access Denied'), headers } };
+  if (!anonymousRead(b, key, endpoint && { vpceId: endpoint.id, vpcId: endpoint.vpcId }) || (endpoint && !endpointAllows(endpoint, 's3:GetObject', `arn:aws:s3:::${name}/${key}`))) return { kind: 'response', res: { status: 403, body: xmlError('AccessDenied', 'Access Denied'), headers } };
   const o = b.objects[key];
   if (!o) return { kind: 'response', res: { status: 404, body: xmlError('NoSuchKey', 'The specified key does not exist.', `<Key>${key}</Key>`), headers } };
+  // Only a signed request can ask KMS for the key.
+  if (o.kmsKey) return { kind: 'response', res: { status: 400, body: xmlError('InvalidArgument', 'Requests specifying Server Side Encryption with AWS KMS managed keys require AWS Signature Version 4.', '<ArgumentName>Authorization</ArgumentName><ArgumentValue>null</ArgumentValue>'), headers } };
   return { kind: 'response', res: { status: 200, body: o.body, headers: { 'Content-Type': o.contentType ?? 'binary/octet-stream', Server: 'AmazonS3', ETag: `"${o.etag}"` } } };
 }, 4);

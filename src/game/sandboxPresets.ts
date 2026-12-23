@@ -96,7 +96,7 @@ const GITLAB_CI = `stages: [test, build, staging, production]
 
 unit-tests:
   stage: test
-  image: node:20-alpine
+  image: node:22-alpine
   script:
     - npm ci
     - npm test
@@ -282,9 +282,10 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
     tips: [
       'The CLI is configured as the IAM user \x1b[1mstudent\x1b[0m: try \x1b[1maws sts get-caller-identity\x1b[0m, \x1b[1maws ec2 describe-images --owners amazon\x1b[0m.',
       'Open \x1b[1m🌐 Browser\x1b[0m above → ☁️ AWS Console, press \x1b[1mFill in\x1b[0m and sign in. Clicks and commands change the same account.',
+      'The domain \x1b[1mbrightmugs.example\x1b[0m is registered in this account, for practising with Route 53 and certificates.',
       'Terraform works too: write a main.tf with the aws provider, then \x1b[1mterraform init\x1b[0m and \x1b[1mterraform apply\x1b[0m.',
     ],
-    spec: { aws: {} },
+    spec: { aws: { domains: [{ name: 'brightmugs.example' }] } },
   },
   {
     id: 'argocd',
@@ -371,7 +372,7 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
             'src/cart.test.js': "import { total } from './cart';\ntest('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));\n",
             'README.md': '# Acme Shop\n\nThe cart and checkout of the Acme shop.\n\nRun the tests with `npm test`.\n',
             '.github/workflows/ci.yml':
-              'name: CI\non:\n  pull_request:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 20\n      - run: npm ci\n      - run: npm test\n',
+              'name: CI\non:\n  pull_request:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v6\n      - uses: actions/setup-node@v6\n        with:\n          node-version: 22\n      - run: npm ci\n      - run: npm test\n',
           },
           branches: [
             {
@@ -475,7 +476,7 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
             'src/cart.test.js': "import { total } from './cart';\ntest('applies a 10% discount', () => expect(total(100, 0.1)).toBe(90));\n",
             'README.md': '# Acme Shop\n\nThe cart and checkout of the Acme shop.\n\nRun the tests with `npm test`.\n',
             Jenkinsfile:
-              "pipeline {\n  agent { label 'linux' }\n  tools { nodejs 'node-20' }\n  options { timeout(time: 10, unit: 'MINUTES') }\n  stages {\n    stage('Install') {\n      steps { sh 'npm ci' }\n    }\n    stage('Test') {\n      steps { sh 'npm test' }\n    }\n    stage('Publish') {\n      when { branch 'main' }\n      steps { echo \"Would publish shop ${env.GIT_COMMIT.take(7)}\" }\n    }\n  }\n  post {\n    failure { echo 'Tests failed: read the Test stage above.' }\n  }\n}\n",
+              "pipeline {\n  agent { label 'linux' }\n  tools { nodejs 'node-22' }\n  options { timeout(time: 10, unit: 'MINUTES') }\n  stages {\n    stage('Install') {\n      steps { sh 'npm ci' }\n    }\n    stage('Test') {\n      steps { sh 'npm test' }\n    }\n    stage('Publish') {\n      when { branch 'main' }\n      steps { echo \"Would publish shop ${env.GIT_COMMIT.take(7)}\" }\n    }\n  }\n  post {\n    failure { echo 'Tests failed: read the Test stage above.' }\n  }\n}\n",
           },
         },
       ],
@@ -488,7 +489,7 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
       },
       jenkins: {
         builtInExecutors: 0,
-        agents: [{ name: 'agent-1', labels: ['linux', 'node'], executors: 2, node: '20' }],
+        agents: [{ name: 'agent-1', labels: ['linux', 'node'], executors: 2, node: '22' }],
         credentials: [{ kind: 'secretText', id: 'deploy-token', description: 'Deploy API token', secret: 'dpl_7f3a9c2e5b81d046' }],
         jobs: [
           { name: 'shop', type: 'multibranch', repo: 'https://github.com/acme/shop.git', description: 'Builds every branch and pull request of acme/shop.' },

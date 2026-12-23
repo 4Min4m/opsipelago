@@ -234,6 +234,18 @@ export const glab: CommandDef = {
         case 'issue':
         case 'repo':
         case 'release':
+        case 'alias':
+        case 'changelog':
+        case 'cluster':
+        case 'config':
+        case 'deploy-key':
+        case 'incident':
+        case 'label':
+        case 'schedule':
+        case 'snippet':
+        case 'ssh-key':
+        case 'token':
+        case 'user':
           throw new GlabError(`opsipelago: 'glab ${sub}' is real, but not simulated here (simulated: ci, mr, variable, api, auth)`);
       }
       throw new GlabError(`ERROR: unknown command "${sub}" for "glab"`);

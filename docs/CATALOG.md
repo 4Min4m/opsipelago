@@ -21,18 +21,18 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 9 |
-| Lessons in the shared library | 110 |
-| Guided missions | 296 |
-| Free missions | 61 |
-| Boss fights | 89 |
-| Knowledge checks (quizzes) | 120 |
-| Capstone projects | 8 (43 stages) |
-| Practice exams | 9 |
+| Lessons in the shared library | 112 |
+| Guided missions | 304 |
+| Free missions | 64 |
+| Boss fights | 91 |
+| Knowledge checks (quizzes) | 122 |
+| Capstone projects | 9 (49 stages) |
+| Practice exams | 10 |
 | Exam simulators | 6 (94 tasks) |
 | Practice interviews | 21 |
 | Terminal commands | 255 |
 | Kubernetes kinds | 61 |
-| Terraform resource types | 52 |
+| Terraform resource types | 62 |
 | Installable packages (apt) | 30 |
 
 ## 2. Roadmaps and lessons
@@ -306,7 +306,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 
 AWS accounts done right: IAM least privilege, VPC design, Terraform and golden images, cost control — on a solid Linux base.
 
-27 lessons (6 from its own folder, 21 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: `cloud-ops-sim`, `terraform-sim`, `lfcs-sim`.
+29 lessons (8 from its own folder, 21 borrowed from the shared library). Projects: `landing-zone`, `three-tier`, `build-a-server`. Practice exams: `aws`, `terraform`, `lfcs`. Exam simulators: `cloud-ops-sim`, `terraform-sim`, `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind cloud architecture. Open any time.
 
@@ -343,7 +343,9 @@ AWS accounts done right: IAM least privilege, VPC design, Terraform and golden i
 | 🌐 VPC design | `cl-vpc` | 4 guided, 1 boss, 1 quiz |
 | ⚖️ Load balancing and Auto Scaling | `cl-elb` | 5 guided, 1 free, 1 boss, 1 quiz |
 | 🛢️ Managed databases with RDS | `cl-rds` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔏 A domain, HTTPS and encryption | `cl-domain` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🚨 Alarms and automation with CloudWatch and Lambda | `cl-monitoring` | 4 guided, 1 free, 1 boss, 1 quiz |
+| ⚡ Functions, schedules and messages in the AWS Console | `cl-serverless` | 4 guided, 2 free, 1 boss, 1 quiz |
 | 💰 Cloud costs (FinOps) | `finops` | 3 guided, 1 free, 1 boss, 1 quiz |
 
 **Infrastructure as code** — Terraform, golden images and configuration management
@@ -412,7 +414,7 @@ One Linux server end to end: the shell, services, users and scheduled jobs, disk
 
 Security built into delivery: secret and image scanning, secrets management, workload and runtime security, policy as code, signed images and least-privilege cloud access.
 
-34 lessons (1 from its own folder, 33 borrowed from the shared library). Projects: `ship-the-shop`. Practice exams: `cks`. Exam simulators: `cks-sim`.
+34 lessons (1 from its own folder, 33 borrowed from the shared library). Projects: `breach-week`, `ship-the-shop`. Practice exams: `cks`. Exam simulators: `cks-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind secure delivery. Open any time.
 
@@ -477,7 +479,7 @@ Security built into delivery: secret and image scanning, secrets management, wor
 
 Databases that stay up: the servers they run on, PostgreSQL operations, replication and failover, migrations without downtime, Kafka, managed databases, monitoring and on-call.
 
-40 lessons (4 from its own folder, 36 borrowed from the shared library). Projects: `slow-database`, `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
+40 lessons (4 from its own folder, 36 borrowed from the shared library). Projects: `slow-database`, `build-a-server`, `three-tier`. Practice exams: `databases`, `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on storage, databases and reliability. Open any time.
 
@@ -660,6 +662,7 @@ Multi-stage projects on one machine that keeps its state between stages.
 | Stand up a server | `build-a-server` | devops | Accounts and sudo → Lock the doors → Serve the site → HTTPS from the internal CA → Nightly backups → The 2 AM page |
 | Run a Kubernetes platform | `kube-platform` | devops | A namespace for the team → A production-ready deployment → Ingress and isolation → Scale with load, survive maintenance → A ledger that keeps its data → The stuck release |
 | Ship the shop | `ship-the-shop` | devops | Build the image → Publish it from CI → Terraform the infrastructure → Deploy with Argo CD → Add an alert → Survive the incident |
+| Breach week | `breach-week` | devsecops | Monday: something is reading passwords → Tuesday: replace what it took → Wednesday: how did they get in? → Thursday: only what the pipeline built → Friday morning: catch it on the first try → Friday afternoon: the report |
 | Train, ship and watch a model | `mlops` | ml-engineer | Two experiments, both tracked → Crown a champion → Serve the champion → A page when the inputs drift → Retrain, promote, redeploy |
 | A week on call | `incident-week` | sre | Monday: the alert that cried wolf → Tuesday: the slow product page → Wednesday: the release that broke the catalog → Thursday: the budget is burning and nobody is paged → Friday: write it down |
 
@@ -678,6 +681,7 @@ Timed, no hints, tasks drawn from the lessons of the listed branches.
 | Site reliability engineering | `sre-practice` | hands-on SRE interviews | 6 | 45 | 66% |
 | Platform engineering | `platform-practice` | hands-on platform engineering interviews | 6 | 45 | 66% |
 | Observability | `observability` | hands-on observability interviews | 5 | 45 | 66% |
+| Databases | `databases` | hands-on database reliability interviews | 5 | 45 | 66% |
 
 ### Exam simulators
 
@@ -916,7 +920,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `ansible` | run one Ansible module on hosts (ansible web -m ping) |
 | `ansible-inventory` | show the parsed inventory (--list, --graph) |
 | `ansible-playbook` | run an Ansible playbook against inventory hosts |
-| `aws` | the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, elbv2, autoscaling, rds, cloudwatch, logs, sns, lambda, events, iam, ce, budgets) |
+| `aws` | the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, elbv2, autoscaling, rds, cloudwatch, logs, sns, lambda, events, route53, acm, kms, iam, ce, budgets) |
 | `packer` | build machine images (amazon-ebs) from HCL templates |
 | `terraform` | infrastructure as code: init, plan, apply, destroy (aws, random, local, null providers) |
 
@@ -1048,13 +1052,13 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 
 One mock account behind both the `aws` CLI and Terraform; every resource bills by the hour.
 
-`s3` · `s3api` · `ec2` · `elbv2` · `autoscaling` · `rds` · `cloudwatch` · `logs` · `sns` · `lambda` · `events` · `sts` · `iam` · `ce` · `budgets` · `resourcegroupstaggingapi` · `configure`
+`s3` · `s3api` · `ec2` · `elbv2` · `autoscaling` · `rds` · `cloudwatch` · `logs` · `sns` · `lambda` · `events` · `sts` · `iam` · `ce` · `budgets` · `resourcegroupstaggingapi` · `route53` · `route53domains` · `acm` · `kms` · `configure`
 
 ### Terraform provider `aws` (hashicorp/aws 5.72.1)
 
-**Resources:** `aws_alb`, `aws_alb_listener`, `aws_alb_target_group`, `aws_autoscaling_attachment`, `aws_autoscaling_group`, `aws_autoscaling_policy`, `aws_budgets_budget`, `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target`, `aws_cloudwatch_log_group`, `aws_cloudwatch_metric_alarm`, `aws_db_instance`, `aws_db_subnet_group`, `aws_ebs_volume`, `aws_eip`, `aws_iam_policy`, `aws_iam_role`, `aws_iam_role_policy_attachment`, `aws_instance`, `aws_internet_gateway`, `aws_lambda_function`, `aws_lambda_permission`, `aws_launch_template`, `aws_lb`, `aws_lb_listener`, `aws_lb_listener_rule`, `aws_lb_target_group`, `aws_lb_target_group_attachment`, `aws_nat_gateway`, `aws_route`, `aws_route_table`, `aws_route_table_association`, `aws_s3_bucket`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_versioning`, `aws_s3_bucket_website_configuration`, `aws_s3_object`, `aws_security_group`, `aws_sns_topic`, `aws_sns_topic_subscription`, `aws_subnet`, `aws_vpc`, `aws_vpc_security_group_ingress_rule`
+**Resources:** `aws_acm_certificate`, `aws_acm_certificate_validation`, `aws_alb`, `aws_alb_listener`, `aws_alb_target_group`, `aws_autoscaling_attachment`, `aws_autoscaling_group`, `aws_autoscaling_policy`, `aws_budgets_budget`, `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target`, `aws_cloudwatch_log_group`, `aws_cloudwatch_metric_alarm`, `aws_db_instance`, `aws_db_subnet_group`, `aws_ebs_volume`, `aws_eip`, `aws_iam_policy`, `aws_iam_role`, `aws_iam_role_policy_attachment`, `aws_instance`, `aws_internet_gateway`, `aws_kms_alias`, `aws_kms_key`, `aws_lambda_function`, `aws_lambda_permission`, `aws_launch_template`, `aws_lb`, `aws_lb_listener`, `aws_lb_listener_certificate`, `aws_lb_listener_rule`, `aws_lb_target_group`, `aws_lb_target_group_attachment`, `aws_nat_gateway`, `aws_route`, `aws_route53_record`, `aws_route53_zone`, `aws_route53domains_registered_domain`, `aws_route_table`, `aws_route_table_association`, `aws_s3_bucket`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_server_side_encryption_configuration`, `aws_s3_bucket_versioning`, `aws_s3_bucket_website_configuration`, `aws_s3_object`, `aws_security_group`, `aws_sns_topic`, `aws_sns_topic_subscription`, `aws_subnet`, `aws_vpc`, `aws_vpc_endpoint`, `aws_vpc_security_group_ingress_rule`
 
-**Data sources:** `aws_ami`, `aws_availability_zones`, `aws_caller_identity`, `aws_region`, `aws_subnets`, `aws_vpc`
+**Data sources:** `aws_ami`, `aws_availability_zones`, `aws_caller_identity`, `aws_region`, `aws_route53_zone`, `aws_subnets`, `aws_vpc`
 
 ### Terraform provider `random` (hashicorp/random 3.6.3)
 

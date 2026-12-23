@@ -6,11 +6,17 @@ import type { CommandContext, CommandDef } from '../shell/types';
 import { joinPath } from '../vfs/path';
 import type { ProjectSpec } from '../forge/types';
 
-const NODE_VERSIONS: Record<string, string> = { '16': 'v16.20.2', '18': 'v18.20.4', '20': 'v20.18.0', '22': 'v22.11.0', lts: 'v22.11.0', latest: 'v23.1.0' };
+const NODE_VERSIONS: Record<string, string> = { '16': 'v16.20.2', '18': 'v18.20.4', '20': 'v20.18.0', '22': 'v22.11.0', '24': 'v24.11.0', lts: 'v22.11.0', latest: 'v23.1.0' };
+/** The npm each Node.js release ships with. */
+const NPM_VERSIONS: Record<string, string> = { '16': '8.19.4', '18': '10.7.0', '20': '10.8.2', '22': '10.9.0', '23': '10.9.0', '24': '11.6.1' };
 
 export function nodeVersion(spec: string | undefined): string {
-  const v = String(spec ?? '20').replace(/^v/, '').replace(/\.x$/, '');
-  return NODE_VERSIONS[v.split('.')[0]] ?? NODE_VERSIONS[v] ?? (v.split('.').length === 3 ? `v${v}` : 'v20.18.0');
+  const v = String(spec ?? '22').replace(/^v/, '').replace(/\.x$/, '');
+  return NODE_VERSIONS[v.split('.')[0]] ?? NODE_VERSIONS[v] ?? (v.split('.').length === 3 ? `v${v}` : 'v22.11.0');
+}
+
+export function npmVersion(node: string): string {
+  return NPM_VERSIONS[node.replace(/^v/, '').split('.')[0]] ?? '10.9.0';
 }
 
 function logPath(ctx: CommandContext): string {
@@ -212,7 +218,7 @@ export const npm: CommandDef = {
       return 0;
     }
     if (sub === '-v' || sub === '--version') {
-      ctx.out('10.8.2\n');
+      ctx.out(`${npmVersion(nodeVersion(ctx.env.OPSIPELAGO_NODE_VERSION))}\n`);
       return 0;
     }
     const pkg = readPkg(ctx);

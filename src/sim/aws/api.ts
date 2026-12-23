@@ -3,7 +3,7 @@ import { decide, wildcard } from './iam';
 import type { SimState } from '../state';
 import { Vfs } from '../vfs/vfs';
 import { attachWorld, createMachine, machineShell } from '../machines';
-import type { Address, AwsState, Bucket, Instance, SgRule, Tags } from './types';
+import type { Address, AwsState, Bucket, Instance, S3Object, SgRule, Tags } from './types';
 
 import { LAB_PASSWORD } from './console/session';
 
@@ -18,6 +18,7 @@ export const AMIS: Record<string, { name: string; description: string; user: str
 
 export { INSTANCE_TYPES } from './prices';
 import { closeAddress, closeInstance, closeVolume } from './costs';
+import { checkBucketDeny, decryptFor, encryptFor, type SseOptions } from './s3crypt';
 import { applySnapshot, imageInfo } from './images';
 import { INSTANCE_TYPES } from './prices';
 
@@ -166,12 +167,14 @@ function etag(body: string): string {
   return hex(h, 32);
 }
 
-export function putObject(c: Caller, bucket: string, key: string, body: string, contentType?: string): void {
+export function putObject(c: Caller, bucket: string, key: string, body: string, contentType?: string, sse: SseOptions = {}): void {
   const op = 'PutObject';
   authorize(c, 's3:PutObject', op, `arn:aws:s3:::${bucket}/${key}`);
   const b = bucketOf(c, bucket, op);
+  checkBucketDeny(c, b, 's3:PutObject', op, key);
+  const kmsKey = encryptFor(c, b, sse, op);
   const prev = b.objects[key];
-  const obj = { body, modified: c.state.clock, etag: etag(body), contentType: contentType ?? guessType(key), versionId: b.versioning === 'Enabled' ? hex(c.aws.seq++, 32) : undefined };
+  const obj = { body, modified: c.state.clock, etag: etag(body), contentType: contentType ?? guessType(key), versionId: b.versioning === 'Enabled' ? hex(c.aws.seq++, 32) : undefined, ...(kmsKey ? { kmsKey } : {}) };
   if (prev && b.versioning === 'Enabled') ((b.versions ??= {})[key] ??= []).unshift(prev);
   b.objects[key] = obj;
 }
@@ -185,12 +188,15 @@ export function deleteObject(c: Caller, bucket: string, key: string): void {
   delete b.objects[key];
 }
 
-export function getObject(c: Caller, bucket: string, key: string): { body: string; contentType?: string; modified: number } {
+/** Read an object; `headOnly` asks for its metadata alone, which needs no key. */
+export function getObject(c: Caller, bucket: string, key: string, headOnly = false): S3Object {
   const op = 'GetObject';
   authorize(c, 's3:GetObject', op, `arn:aws:s3:::${bucket}/${key}`);
   const b = bucketOf(c, bucket, op);
+  checkBucketDeny(c, b, 's3:GetObject', op, key);
   const o = b.objects[key];
   if (!o) throw new AwsError('404', 'Not Found', 'HeadObject');
+  if (!headOnly) decryptFor(c, b, o, op);
   return o;
 }
 
@@ -207,12 +213,14 @@ function guessType(key: string): string {
 export function publicRead(b: Bucket): boolean {
   if (b.blockPublic || !b.policy) return false;
   try {
-    const p = JSON.parse(b.policy) as { Statement?: { Effect?: string; Principal?: unknown; Action?: string | string[]; Resource?: string | string[] }[] };
+    const p = JSON.parse(b.policy) as { Statement?: { Effect?: string; Principal?: unknown; Action?: string | string[]; Resource?: string | string[]; Condition?: Record<string, Record<string, unknown>> }[] };
+    // A statement tied to one VPC or VPC endpoint is not public.
+    const fixed = (cond?: Record<string, Record<string, unknown>>) => Object.entries(cond ?? {}).some(([o, kv]) => /^String(Equals|Like)$/.test(o) && Object.entries(kv).some(([k, v]) => /^aws:sourcevpce?$/i.test(k) && !String(v).includes('*')));
     return (p.Statement ?? []).some((s) => {
       const actions = ([] as string[]).concat(s.Action ?? []);
       const res = ([] as string[]).concat(s.Resource ?? []);
       const anyone = s.Principal === '*' || (typeof s.Principal === 'object' && s.Principal !== null && (s.Principal as { AWS?: string }).AWS === '*');
-      return s.Effect === 'Allow' && anyone && actions.some((a) => wildcard(a, 's3:GetObject', true)) && res.some((r) => r === `arn:aws:s3:::${b.name}/*` || r === `arn:aws:s3:::${b.name}*`);
+      return s.Effect === 'Allow' && anyone && !fixed(s.Condition) && actions.some((a) => wildcard(a, 's3:GetObject', true)) && res.some((r) => r === `arn:aws:s3:::${b.name}/*` || r === `arn:aws:s3:::${b.name}*`);
     });
   } catch {
     return false;
@@ -304,7 +312,7 @@ export function deleteVpc(c: Caller, id: string) {
   const op = 'DeleteVpc';
   authorize(c, 'ec2:DeleteVpc', op);
   const v = vpcOf(c, id, op);
-  const deps = c.aws.subnets.some((s) => s.vpcId === id) || c.aws.igws.some((g) => g.vpcId === id) || c.aws.securityGroups.some((g) => g.vpcId === id && g.name !== 'default') || c.aws.routeTables.some((r) => r.vpcId === id && !r.main);
+  const deps = c.aws.subnets.some((s) => s.vpcId === id) || c.aws.endpoints?.some((e) => e.vpcId === id) || c.aws.igws.some((g) => g.vpcId === id) || c.aws.securityGroups.some((g) => g.vpcId === id && g.name !== 'default') || c.aws.routeTables.some((r) => r.vpcId === id && !r.main);
   if (deps) throw new AwsError('DependencyViolation', `The vpc '${id}' has dependencies and cannot be deleted.`, op);
   c.aws.vpcs = c.aws.vpcs.filter((x) => x !== v);
   c.aws.routeTables = c.aws.routeTables.filter((r) => r.vpcId !== id);

@@ -26,6 +26,12 @@ const YELLOW = '\x1b[1;33m';
 const RED = '\x1b[31m';
 const RESET = '\x1b[0m';
 
+/** The simulator's own line about a real command it does not have. */
+const NOT_SIMULATED = /^opsipelago: .*not simulated/m;
+
+/** A clickable link in the terminal (OSC 8). */
+const hyperlink = (url: string, text: string): string => `\x1b]8;;${url}\x07${text}\x1b]8;;\x07`;
+
 /** Convert program output to what xterm expects (CR+LF line endings). */
 export function toTerminal(text: string): string {
   return text.replace(/\r?\n/g, '\r\n');
@@ -125,6 +131,8 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, t
       fontSize: terminalFontSize(),
       theme: terminalTheme(),
       convertEol: false,
+      // Our own links only (OSC 8, `hyperlink`): a new tab, so the lab stays as it is.
+      linkHandler: { activate: (_, uri) => void window.open(uri, '_blank', 'noopener') },
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -152,6 +160,7 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, t
     term.write(editor.render(true));
     live.current = { term, editor };
 
+    let toldList = false;
     const execute = (line: string) => {
       const run = callbacks.current.execute ?? ((l: string) => shell.run(l));
       let result: RunResult;
@@ -172,6 +181,12 @@ export function TerminalPane({ shell, banner, execute, onCommand, onFileSaved, t
       for (const chunk of result.output) {
         const text = toTerminal(chunk.text);
         term.write(chunk.stream === 'stderr' && !chunk.note ? RED + text + RESET : text);
+      }
+      // The first time a command turns out not to be simulated: where the whole list is (step 200).
+      const missing = !toldList && result.output.some((c) => NOT_SIMULATED.test(c.text));
+      if (missing) {
+        toldList = true;
+        term.write(toTerminal(`\x1b[2mEverything that is: ${hyperlink(`${window.location.origin}/simulated`, `${window.location.host}/simulated`)}\x1b[0m\n`));
       }
       const extra = callbacks.current.onCommand?.(line, result);
       if (extra) term.write(toTerminal(extra));

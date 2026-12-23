@@ -86,7 +86,7 @@ learn:
         output: ''
       - cmd: APP=$(aws ec2 describe-instances --filters Name=tag:Name,Values=app-1 --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
         output: ''
-      - cmd: ssh -i ops.pem ubuntu@$APP "PGPASSWORD=$(cat db-password) psql -h $EP -U app -d shop -c 'select 1'"
+      - cmd: ssh -i ops.pem "ubuntu@$APP" "PGPASSWORD=$(cat db-password) psql -h $EP -U app -d shop -c 'select 1'"
         output: |-
           Warning: Permanently added '54.167.10.139' (ED25519) to the list of known hosts.
           psql: error: connection to server at "shop.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com" (172.31.0.116), port 5432 failed: Connection timed out
@@ -96,10 +96,10 @@ learn:
         output: |-
           5432	10.0.0.0/16	None
         note: 5432 is open only to an old VPC's range, not to the app servers' security group.
-      - cmd: aws ec2 authorize-security-group-ingress --group-name db --protocol tcp --port 5432 --source-group $(aws ec2 describe-security-groups --group-names app --query 'SecurityGroups[0].GroupId' --output text) --query Return --output text
+      - cmd: aws ec2 authorize-security-group-ingress --group-name db --protocol tcp --port 5432 --source-group "$(aws ec2 describe-security-groups --group-names app --query 'SecurityGroups[0].GroupId' --output text)" --query Return --output text
         output: |-
           True
-      - cmd: ssh -i ops.pem ubuntu@$APP "PGPASSWORD=$(cat db-password) psql -h $EP -U app -d shop -c 'select 1'"
+      - cmd: ssh -i ops.pem "ubuntu@$APP" "PGPASSWORD=$(cat db-password) psql -h $EP -U app -d shop -c 'select 1'"
         output: |-
           psql: error: connection to server at "shop.c8xk2p4hq9vz.us-east-1.rds.amazonaws.com" (172.31.0.116), port 5432 failed: FATAL:  database "shop" does not exist
         note: Through the network now. This error comes from PostgreSQL itself, so the next fix is in the database, not the security group.

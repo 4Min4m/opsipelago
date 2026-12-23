@@ -31,10 +31,20 @@ export function eventPath(name: EventName, param?: string): string {
   return param && /^[a-z0-9][a-z0-9-]{0,63}$/.test(param) ? `${name}:${param}` : name;
 }
 
+const CAMPAIGN = /^(utm_[a-z]+|campaign|ref|src|source)$/i;
+
 /** Only GoatCounter's campaign parameters of the address, never anything else in it. */
 export function campaignQuery(search: string): string {
   const keep = new URLSearchParams();
   for (const [k, v] of new URLSearchParams(search)) if (/^(utm_campaign|campaign|utm_source|ref|src|source)$/i.test(k)) keep.append(k, v);
+  const q = keep.toString();
+  return q ? `?${q}` : '';
+}
+
+/** The address's query without the campaign tags (`''` when nothing is left). */
+export function withoutCampaign(search: string): string {
+  const keep = new URLSearchParams(search);
+  for (const k of [...keep.keys()]) if (CAMPAIGN.test(k)) keep.delete(k);
   const q = keep.toString();
   return q ? `?${q}` : '';
 }
@@ -85,6 +95,8 @@ export function startCounter(optedOut: () => boolean): void {
     first = false;
   };
   page();
+  // Read once, the tags leave the address bar (counted or not), so a bookmark or a copied link does not carry them on.
+  if (campaignQuery(location.search)) history.replaceState(history.state, '', location.pathname + withoutCampaign(location.search) + location.hash);
   window.addEventListener('popstate', page);
   window.addEventListener(ROUTE_EVENT, page);
 }

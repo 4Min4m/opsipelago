@@ -47,7 +47,7 @@ initialState:
             test:
               runs-on: ubuntu-latest
               steps:
-                - uses: actions/checkout@v4
+                - uses: actions/checkout@v6
                 - run: npm ci
                 - run: npm test
     - url: https://github.com/acme/gitops.git
@@ -178,7 +178,7 @@ stages:
       `REGISTRY_TOKEN`, and pushes `ghcr.io/acme/shop:<commit sha>`.** Commit it together with your
       `Dockerfile`, push to `main`, and get a green run.
     hints:
-      - "`needs: test` orders the jobs. The steps: `actions/checkout@v4`, `docker/login-action@v3` (with `registry`, `username: ${{ github.actor }}`, `password: ${{ secrets.REGISTRY_TOKEN }}`), `docker/build-push-action@v6` (with `context: .`, `push: true`, `tags: ghcr.io/acme/shop:${{ github.sha }}`)."
+      - "`needs: test` orders the jobs. The steps: `actions/checkout@v6`, `docker/login-action@v4` (with `registry`, `username: ${{ github.actor }}`, `password: ${{ secrets.REGISTRY_TOKEN }}`), `docker/build-push-action@v7` (with `context: .`, `push: true`, `tags: ghcr.io/acme/shop:${{ github.sha }}`)."
       - "`git add -A && git commit -m \"Publish the image\" && git push`, then `gh run watch` and `gh run view` if it fails."
     validator:
       checks:
@@ -199,13 +199,13 @@ stages:
             needs: test
             runs-on: ubuntu-latest
             steps:
-              - uses: actions/checkout@v4
-              - uses: docker/login-action@v3
+              - uses: actions/checkout@v6
+              - uses: docker/login-action@v4
                 with:
                   registry: ghcr.io
                   username: ${{ github.actor }}
                   password: ${{ secrets.REGISTRY_TOKEN }}
-              - uses: docker/build-push-action@v6
+              - uses: docker/build-push-action@v7
                 with:
                   context: .
                   push: true

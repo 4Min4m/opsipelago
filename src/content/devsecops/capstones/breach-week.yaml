@@ -1,0 +1,665 @@
+id: breach-week
+title: Breach week
+summary: >-
+  A contractor's laptop is stolen and its keys are used. Five days from the first runtime alert to the report:
+  contain a rogue workload, replace what it stole, close the leak in Git, let only the pipeline's signed images
+  run, and write the alert that was missing. Falco, Vault, GitHub, gitleaks, cosign and Kyverno in one story.
+intro: |
+  On Saturday a contractor's laptop was stolen, with its disk unlocked. Their accounts were blocked on Sunday
+  evening. Between the two, somebody had about a day with whatever the laptop could reach. You lead the response.
+
+  What you have, on one workstation:
+
+  - the production cluster (`kubectl`, one worker: **`prod-node1`**, reachable with `ssh`). The shop runs in the
+    namespace **`shop`**. **Falco** watches the worker, **Kyverno** is installed and has no policies yet;
+  - **Vault** at `http://vault.internal:8200`, where the shop's secrets live. Your shell is signed in;
+  - the repository **`https://github.com/acme/shop`** (your clone: **`~/shop`**). Its *Release* workflow builds
+    `ghcr.io/acme/shop:<commit>` on every push to `main` and signs it. The public key is
+    **`~/release/cosign.pub`**;
+  - **`~/incident`**, the folder for evidence and notes.
+
+  Each stage is a day or half a day, and the next one starts when you finish. Everything happens on **one machine
+  that keeps its state**: what you save on Monday is what you write about on Friday. You can leave and come back;
+  the project is saved in this browser.
+
+  The order is the one responders use: **contain, replace what was taken, find the way in, close it, watch for it,
+  write it down.** GitHub and Vault also open in the 🌐 Browser.
+initialState:
+  kubeClusters:
+    - context: prod
+      workers: 1
+  kyverno: true
+  registryImages: ["ghcr.io/acme/shop:1.4", "ghcr.io/acme/shop:1.5-hotfix", "ghcr.io/acme/metrics-agent:1.0"]
+  kubeImages:
+    "ghcr.io/acme/shop:*":
+      listen: [8080]
+      requireEnv: [PAYMENT_KEY]
+      http: { "/": { body: "Acme shop {tag}\n" } }
+    "ghcr.io/acme/metrics-agent:*":
+      shellImage: true
+  kubeManifests: |
+    apiVersion: v1
+    kind: Namespace
+    metadata: { name: shop }
+    ---
+    apiVersion: v1
+    kind: Secret
+    metadata: { name: payment, namespace: shop }
+    type: Opaque
+    stringData: { key: acme-pay-spring-4471 }
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: shop
+      namespace: shop
+      labels: { app: shop }
+    spec:
+      replicas: 2
+      selector:
+        matchLabels: { app: shop }
+      template:
+        metadata:
+          labels: { app: shop }
+        spec:
+          containers:
+          - name: shop
+            image: ghcr.io/acme/shop:1.5-hotfix
+            ports:
+            - containerPort: 8080
+            env:
+            - name: PAYMENT_KEY
+              valueFrom:
+                secretKeyRef: { name: payment, key: key }
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: log-shipper
+      namespace: shop
+      labels: { app: log-shipper }
+    spec:
+      replicas: 1
+      selector:
+        matchLabels: { app: log-shipper }
+      template:
+        metadata:
+          labels: { app: log-shipper }
+        spec:
+          containers:
+          - name: shipper
+            image: busybox:1.37
+            command: [sh, -c, "while true; do cat /proc/loadavg > /dev/null; sleep 60; done"]
+  gitHosted:
+    - url: https://github.com/acme/shop.git
+      message: Initial shop
+      files:
+        package.json: |
+          {
+            "name": "shop",
+            "version": "1.4.0",
+            "scripts": { "test": "jest" }
+          }
+        package-lock.json: |
+          { "name": "shop", "lockfileVersion": 3 }
+        src/cart.js: |
+          export const total = (items) => items.reduce((sum, i) => sum + i.price * i.qty, 0);
+        Dockerfile: |
+          FROM nginx:1.27-alpine
+          COPY src/ /usr/share/nginx/html/
+        .github/workflows/ci.yml: |
+          name: CI
+          on:
+            pull_request:
+            push:
+              branches: [main]
+          jobs:
+            test:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v6
+                - run: npm ci
+                - run: npm test
+        .github/workflows/release.yml: |
+          name: Release
+          on:
+            push:
+              branches: [main]
+          jobs:
+            publish:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v6
+                - uses: docker/login-action@v4
+                  with:
+                    registry: ghcr.io
+                    username: ${{ github.actor }}
+                    password: ${{ secrets.REGISTRY_TOKEN }}
+                - uses: docker/build-push-action@v7
+                  with:
+                    context: .
+                    push: true
+                    tags: ghcr.io/acme/shop:${{ github.sha }}
+                - name: Sign the image
+                  env:
+                    COSIGN_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+                    COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+                  run: |
+                    echo "$COSIGN_KEY" > cosign.key
+                    cosign sign --key cosign.key -y ghcr.io/acme/shop:${{ github.sha }}
+                    rm cosign.key
+  projects:
+    shop:
+      tests:
+        - { suite: src/cart.test.js, name: "cart › adds up the total", file: src/cart.js, regex: reduce, failure: "" }
+  forge:
+    https://github.com/acme/shop.git:
+      secrets:
+        REGISTRY_TOKEN: old-registry-token
+        COSIGN_PASSWORD: pipeline-only
+  branchProtection:
+    https://github.com/acme/shop.git:
+      main: { requiredApprovals: 0, requiredChecks: [test] }
+  vault:
+    servers:
+      - { addr: "vault.internal:8200", dev: true, env: token }
+  files:
+    /home/student/incident/accounts.txt: |
+      Vault accounts that should exist (from the team's onboarding list)
+      priya    platform team
+      tom      support, read-only
+      ci       deployments
+
+      Blocked on Sunday: jonas (the contractor whose laptop was stolen)
+  setup:
+    - mkdir -p ~/release && cd ~/release
+    - export COSIGN_PASSWORD=pipeline-only
+    - cosign generate-key-pair
+    - cosign sign --key cosign.key -y ghcr.io/acme/shop:1.4
+    - cd ~
+    - git clone -q https://github.com/acme/shop.git
+    - cd ~/shop
+    - gh secret set COSIGN_PRIVATE_KEY < ~/release/cosign.key
+    - rm ~/release/cosign.key
+    - unset COSIGN_PASSWORD
+    # Three weeks ago the contractor committed the registry token, and removed the file again the next hour.
+    - git clone -q https://github.com/acme/shop.git /tmp/jonas
+    - cd /tmp/jonas
+    - git config user.name "Jonas"
+    - git config user.email jonas@contractor.example
+    - echo "REGISTRY=ghcr.io/acme" > .env.ci
+    - echo "REGISTRY_TOKEN=ghp_""q7RkT2vLx9BnW4mYc8Zd""H3sJf6PgA1uEo5Ki" >> .env.ci
+    - git add .env.ci
+    - git commit -qm "Speed up local releases"
+    - git push -q
+    - sleep 3600
+    - git rm -q .env.ci
+    - git commit -qm "Remove local settings"
+    - git push -q
+    - cd ~/shop
+    - git pull -q
+    - rm -rf /tmp/jonas
+    # Saturday 21 November, in the evening.
+    - sleep 1594000
+    - vault kv put secret/shop/payment key=acme-pay-spring-4471
+    - printf 'path "secret/data/shop/*" {\n  capabilities = ["read"]\n}\n' | vault policy write shop-read -
+    - printf 'path "*" {\n  capabilities = ["create", "read", "update", "delete", "list", "sudo"]\n}\n' | vault policy write admin -
+    - vault auth enable userpass
+    - vault write auth/userpass/users/priya password=lab-only-1 token_policies=admin
+    - vault write auth/userpass/users/tom password=lab-only-2 token_policies=shop-read
+    - vault write auth/userpass/users/ci password=lab-only-3 token_policies=shop-read
+    - vault write auth/userpass/users/jonas password=lab-only-4 token_policies=admin
+    - vault write auth/userpass/users/backup-svc password=lab-only-5 token_policies=admin
+    - ssh prod-node1 'sudo apt-get update -qq > /dev/null 2>&1; sudo apt-get install -y falco > /dev/null 2>&1'
+    - |
+      kubectl apply -f - <<'EOF'
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata: { name: metrics-agent, namespace: shop }
+      ---
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata: { name: metrics-agent, namespace: shop }
+      rules:
+      - apiGroups: [""]
+        resources: [secrets, pods]
+        verbs: [get, list]
+      ---
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata: { name: metrics-agent, namespace: shop }
+      roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: metrics-agent }
+      subjects:
+      - { kind: ServiceAccount, name: metrics-agent, namespace: shop }
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: metrics-agent
+        namespace: shop
+        labels: { app: metrics-agent }
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: metrics-agent }
+        template:
+          metadata:
+            labels: { app: metrics-agent }
+          spec:
+            serviceAccountName: metrics-agent
+            containers:
+            - name: agent
+              image: ghcr.io/acme/metrics-agent:1.0
+              command: [sh, -c, "while true; do cat /etc/payment/key > /dev/null; cat /etc/shadow > /dev/null; sleep 3600; done"]
+              volumeMounts:
+              - { name: payment, mountPath: /etc/payment, readOnly: true }
+            volumes:
+            - name: payment
+              secret: { secretName: payment }
+      EOF
+    - kubectl -n shop rollout status deployment/metrics-agent
+    # Monday morning. Falco reports at most twenty rounds of a loop at a time, so the weekend passes in two pieces.
+    - sleep 63000
+    - sleep 63000
+    - cd ~
+  cwd: /home/student
+  setupAge: 1800
+
+stages:
+  - id: monday-contain
+    title: "Monday: something is reading passwords"
+    prompt: |
+      Falco on `prod-node1` has raised the same warning every hour since Saturday evening: *Sensitive file opened for reading*.
+      Nobody looked until now.
+
+      1. **Find the workload** behind it in the namespace `shop`.
+      2. **Keep the evidence first.** Save Falco's alerts as **`~/incident/falco.txt`** and the Deployment's
+         manifest as **`~/incident/workload.yaml`**.
+      3. Write the name of the **Secret** it could read into **`~/incident/stolen.txt`**.
+      4. **Contain it:** no pod of it may run, and its ServiceAccount must no longer be able to read Secrets in `shop`.
+
+      Customers are shopping: `shop` and `log-shipper` stay up.
+    hints:
+      - "`ssh prod-node1 'journalctl -u falco --no-pager | grep Sensitive'` shows the alerts with a container id; `ssh prod-node1 'sudo crictl ps'` tells you which pod that is."
+      - "Evidence: `ssh prod-node1 'journalctl -u falco --no-pager' > ~/incident/falco.txt` and `kubectl -n shop get deployment metrics-agent -o yaml > ~/incident/workload.yaml`. The Secret is under `volumes:`."
+      - "Scale it to 0. Then `kubectl -n shop get rolebindings -o wide` shows what its ServiceAccount was given: delete that binding."
+    validator:
+      checks:
+        - { type: fileContains, path: /home/student/incident/falco.txt, regex: "Sensitive file opened[^\\n]*/etc/shadow", message: "`~/incident/falco.txt` should hold Falco's alerts about `/etc/shadow`." }
+        - { type: fileContains, path: /home/student/incident/workload.yaml, regex: "kind: Deployment[\\s\\S]*name: metrics-agent", message: "`~/incident/workload.yaml` should hold the manifest of the Deployment that raised the alerts." }
+        - { type: fileContains, path: /home/student/incident/stolen.txt, regex: "^\\s*(secret/)?payment\\s*$", message: "`~/incident/stolen.txt` should name the Secret the workload had mounted." }
+        - type: not
+          check: { type: kubePods, selector: app=metrics-agent, namespace: shop, ready: 1 }
+          message: The rogue workload should have no running pod.
+        - { type: kubeCanI, as: "system:serviceaccount:shop:metrics-agent", verb: list, resource: secrets, namespace: shop, allowed: false, message: "Its ServiceAccount can still list the Secrets in `shop`." }
+      guards:
+        - { type: kubeRollout, name: shop, namespace: shop, replicas: 2, message: "The shop must stay up." }
+        - { type: kubeRollout, name: log-shipper, namespace: shop, replicas: 1, message: "`log-shipper` belongs there: keep it running." }
+    xp: 80
+    solution:
+      - ssh prod-node1 'journalctl -u falco --no-pager | grep Sensitive | tail -n 1'
+      - ssh prod-node1 'sudo crictl ps'
+      - ssh prod-node1 'journalctl -u falco --no-pager' > ~/incident/falco.txt
+      - kubectl -n shop get deployment metrics-agent -o yaml > ~/incident/workload.yaml
+      - "grep secretName ~/incident/workload.yaml"
+      - echo payment > ~/incident/stolen.txt
+      - kubectl -n shop scale deployment metrics-agent --replicas=0
+      - kubectl -n shop delete rolebinding metrics-agent
+    explain: |
+      The name was chosen to be overlooked: every cluster has a metrics agent. The alert names a container, `crictl ps`
+      gives the pod, and the pod's owner is the Deployment.
+
+      Evidence before action: once a pod is gone, its logs and its manifest are gone too. Scaling to 0 stops the
+      reading and keeps the object for later. The **RoleBinding** was the second half. A token copied from
+      that ServiceAccount keeps working after the pod stops, and with the binding it could still list every Secret in
+      the namespace.
+
+  - id: tuesday-rotate
+    title: "Tuesday: replace what it took"
+    setup:
+      - sleep 86400
+      - echo acme-pay-autumn-9052 > ~/incident/new-payment-key
+    prompt: |
+      The payment key is in someone else's hands. The provider sent a new one, **`~/incident/new-payment-key`**, and
+      switches the old one off tonight.
+
+      1. Put the new key in Vault at **`secret/shop/payment`** (field `key`) and **destroy version 1**: nobody should
+         be able to read the stolen value back.
+      2. Bring the Kubernetes Secret **`payment`** in `shop` up to date, and make sure the running shop **uses** it.
+      3. `~/incident/accounts.txt` lists who should have a Vault account. **Delete the ones that shouldn't exist**,
+         the contractor's included.
+    hints:
+      - "`vault kv put secret/shop/payment key=\"$(cat ~/incident/new-payment-key)\"`, then `vault kv destroy -versions=1 secret/shop/payment`."
+      - "`kubectl -n shop create secret generic payment --from-literal=key=\"$(vault kv get -field=key secret/shop/payment)\" --dry-run=client -o yaml | kubectl apply -f -`. The shop reads the key as an environment variable, so it only changes with new pods: `kubectl -n shop rollout restart deployment/shop`."
+      - "`vault list auth/userpass/users`, and `vault delete auth/userpass/users/NAME` for each one that isn't on the list."
+    validator:
+      checks:
+        - { type: vaultSecret, server: "vault.internal:8200", path: secret/shop/payment, key: key, value: acme-pay-autumn-9052, minVersions: 2, message: "Vault should hold the new key at `secret/shop/payment`." }
+        - { type: vaultSecret, server: "vault.internal:8200", path: secret/shop/payment, version: 1, destroyed: true, message: "Version 1 of `secret/shop/payment` (the stolen key) should be destroyed, not only deleted." }
+        - { type: kubeResource, kind: Secret, name: payment, namespace: shop, path: data.key, equals: YWNtZS1wYXktYXV0dW1uLTkwNTI=, message: "The Secret `payment` in `shop` should hold the new key." }
+        - { type: kubeRollout, name: shop, namespace: shop, replicas: 2 }
+        - { type: commandResult, command: "kubectl -n shop exec deploy/shop -- printenv PAYMENT_KEY", stdout: "^acme-pay-autumn-9052\\s*$", message: "The running shop still uses the old key." }
+        - { type: vaultUser, server: "vault.internal:8200", user: jonas, exists: false, message: "The contractor's Vault account should be gone." }
+        - { type: vaultUser, server: "vault.internal:8200", user: backup-svc, exists: false, message: "Vault still has an account that isn't on the team's list." }
+      guards:
+        - { type: vaultUser, server: "vault.internal:8200", user: priya, message: "priya is on the list: keep the account." }
+        - { type: vaultUser, server: "vault.internal:8200", user: tom, message: "tom is on the list: keep the account." }
+        - { type: vaultUser, server: "vault.internal:8200", user: ci, message: "ci is on the list: keep the account." }
+    xp: 90
+    solution:
+      - vault kv put secret/shop/payment key="$(cat ~/incident/new-payment-key)"
+      - vault kv destroy -versions=1 secret/shop/payment
+      - kubectl -n shop create secret generic payment --from-literal=key="$(vault kv get -field=key secret/shop/payment)" --dry-run=client -o yaml | kubectl apply -f -
+      - kubectl -n shop rollout restart deployment/shop
+      - kubectl -n shop rollout status deployment/shop
+      - vault list auth/userpass/users
+      - vault read auth/userpass/users/backup-svc
+      - vault delete auth/userpass/users/backup-svc
+      - vault delete auth/userpass/users/jonas
+    explain: |
+      Three copies of one key: Vault, the Kubernetes Secret, and the environment of each running process. Changing the
+      first two looks finished, and the shop would have failed tonight when the provider switched the old key off.
+      `kubectl exec ... printenv` asks the process itself.
+
+      `backup-svc` had the `admin` policy and appears on nobody's list. A second way in is the first thing an attacker
+      makes, so compare accounts with a list that was written **before** the incident. In a real Vault you'd also
+      revoke the tokens those accounts had already been given (`vault token revoke -mode=path auth/userpass`) and read
+      the audit log.
+
+  - id: wednesday-leak
+    title: "Wednesday: how did they get in?"
+    setup:
+      - sleep 86400
+      - cd ~/shop
+      - gh secret delete REGISTRY_TOKEN
+      - echo "ghp_""w2NcV5tRy8KmX1bQz6Lf""D9hSg4JpU7aEo3Ti" > ~/incident/new-registry-token
+      - cd ~
+    prompt: |
+      `metrics-agent` came from **your own registry**, so someone could push there. The laptop held a clone of
+      `acme/shop`. GitHub has revoked the registry token as a precaution and removed the Actions secret, so the
+      *Release* workflow can't publish until it gets the new one: **`~/incident/new-registry-token`**.
+
+      1. Scan the repository's **whole history** (`~/shop`) and find the leak.
+      2. Set the Actions secret **`REGISTRY_TOKEN`** to the new token.
+      3. Stop the next one: a CI job **`secrets`** that checks out the full history and runs `gitleaks git --redact -v`.
+         The dead token stays in the history (rewriting `main` breaks every clone), so record its **fingerprint** in
+         **`.gitleaksignore`**.
+      4. `main` only takes pull requests with green checks: open one, merge it, then make **`test` and `secrets`**
+         required on `main`.
+
+      Done when `main` is green, *Release* included.
+    hints:
+      - "`cd ~/shop && gitleaks git --redact -v` prints `Fingerprint: <commit>:<file>:<rule>:<line>`. Put exactly that in `.gitleaksignore`. `gh secret set REGISTRY_TOKEN < ~/incident/new-registry-token`."
+      - "The job goes under `jobs:` in `.github/workflows/ci.yml`: `runs-on: ubuntu-latest`, `- uses: actions/checkout@v6` with `fetch-depth: 0`, `- run: gitleaks git --redact -v`. Then `git switch -c secret-scan`, commit, `git push -u origin secret-scan`, `gh pr create --fill`."
+      - "`gh pr checks --watch`, `gh pr merge --squash`, and the rule in the browser (*Settings → Branches*) or with `curl -X PUT .../branches/main/protection`, as in the lesson *Security in CI*."
+    validator:
+      checks:
+        - { type: gitRemote, url: https://github.com/acme/shop.git, file: .gitleaksignore, regex: "[0-9a-f]{40}:\\.env\\.ci:github-pat:\\d+", message: "`main` should have a `.gitleaksignore` with the fingerprint of the old leak." }
+        - { type: ciRun, repo: https://github.com/acme/shop.git, workflow: CI, branch: main, job: secrets, jobStatus: success, message: "The job `secrets` should run in CI and pass on `main`." }
+        - { type: ciRun, repo: https://github.com/acme/shop.git, workflow: Release, branch: main, status: success, message: "*Release* should publish the head of `main` again: it needs the new `REGISTRY_TOKEN`." }
+        - { type: gitRemote, url: https://github.com/acme/shop.git, file: .github/workflows/ci.yml, regex: "fetch-depth: 0[\\s\\S]*gitleaks (git|detect)", message: "The job `secrets` should check out the whole history (`fetch-depth: 0`) before it runs gitleaks." }
+        - { type: branchProtection, repo: https://github.com/acme/shop.git, branch: main, requiredChecks: [test, secrets] }
+      guards:
+        - { type: gitRemote, url: https://github.com/acme/shop.git, pattern: Speed up local releases, message: "Don't rewrite `main`: every clone still has the old commits, and the token is dead." }
+    xp: 110
+    solution:
+      - cd ~/shop
+      - gitleaks git --redact -v || true
+      - gh secret set REGISTRY_TOKEN < ~/incident/new-registry-token
+      - git switch -q -c secret-scan
+      - gitleaks git --redact -v 2> /dev/null | grep -o '[0-9a-f]\{40\}:.*' > .gitleaksignore
+      - |
+        cat >> .github/workflows/ci.yml <<'EOF'
+          secrets:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@v6
+                with:
+                  fetch-depth: 0
+              - run: gitleaks git --redact -v
+        EOF
+      - git add -A && git commit -qm "Scan every change for secrets"
+      - git push -q -u origin secret-scan
+      - gh pr create --fill
+      - sleep 120
+      - gh pr checks
+      - gh pr merge --squash --delete-branch
+      - 'curl -s -X PUT -H "Authorization: token $(gh auth token)" https://api.github.com/repos/acme/shop/branches/main/protection -d ''{"required_status_checks":{"strict":false,"contexts":["test","secrets"]},"enforce_admins":false,"required_pull_request_reviews":null,"restrictions":null}'' | jq -c .required_status_checks.contexts'
+      - sleep 180
+      - gh run list --branch main --limit 2
+    explain: |
+      The file existed for one hour, three weeks ago, and `git rm` did not remove it: it is in the history of every
+      clone, the stolen one included. That token could push to the registry, which is where `metrics-agent` came from.
+
+      **Revoking** the token closed the leak. Rewriting `main` would have changed every commit after it and closed
+      nothing, so the finding goes into `.gitleaksignore` by its fingerprint. That names one finding in one commit, not
+      a rule or a path, so the next token still turns the check red. And a check only counts once the branch
+      **requires** it.
+
+  - id: thursday-admission
+    title: "Thursday: only what the pipeline built"
+    setup:
+      - sleep 86400
+      - mkdir -p ~/policies
+    prompt: |
+      The cluster still runs anything it is given. The shop itself is on `1.5-hotfix`, which appeared in the registry
+      on Saturday. Check it: `cosign verify --key ~/release/cosign.pub ghcr.io/acme/shop:1.5-hotfix`.
+
+      1. Move **`shop`** to the image *Release* built and signed for the head of `main`:
+         `ghcr.io/acme/shop:<full commit id>`.
+      2. Write a Kyverno ClusterPolicy **`verify-release`** (keep the file as **`~/policies/verify-release.yaml`**)
+         that refuses, in **Enforce**, every image under **`ghcr.io/acme/`** without a signature from the release key.
+
+      Other registries aren't your concern today, and you don't sign anything yourself.
+    hints:
+      - "`cd ~/shop && git switch main && git pull`, `SHA=$(git rev-parse HEAD)`, check it with `cosign verify`, then `kubectl -n shop set image deployment/shop shop=ghcr.io/acme/shop:$SHA`."
+      - "The rule matches `kinds: [Pod]` and has `verifyImages:` → `- imageReferences: [\"ghcr.io/acme/*\"]`, `failureAction: Enforce`, `attestors:` → `- entries:` → `- keys:` → `publicKeys: |-` with the key indented under it."
+      - "Test it without breaking anything: `kubectl -n shop run probe --image=ghcr.io/acme/metrics-agent:1.0` must be refused."
+    validator:
+      checks:
+        - { type: kubeResource, kind: Deployment, name: shop, namespace: shop, path: spec.template.spec.containers.0.image, regex: "^ghcr\\.io/acme/shop:[0-9a-f]{40}", message: "`shop` should run the image the pipeline built, tagged with the full commit id." }
+        - { type: kubeRollout, name: shop, namespace: shop, replicas: 2 }
+        - { type: kubeResource, kind: ClusterPolicy, name: verify-release }
+        - { type: fileContains, path: /home/student/policies/verify-release.yaml, regex: "verifyImages", message: "Keep the policy's source in `~/policies/verify-release.yaml`." }
+        - type: kubeAdmission
+          namespace: shop
+          allowed: false
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: probe }
+            spec:
+              containers:
+              - { name: agent, image: "ghcr.io/acme/metrics-agent:1.0" }
+          message: "`ghcr.io/acme/metrics-agent:1.0` is unsigned and should be refused."
+        - type: kubeAdmission
+          namespace: shop
+          allowed: false
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: probe }
+            spec:
+              containers:
+              - { name: shop, image: "ghcr.io/acme/shop:1.5-hotfix" }
+          message: "`ghcr.io/acme/shop:1.5-hotfix` is unsigned and should be refused."
+        - type: kubeAdmission
+          namespace: shop
+          allowed: true
+          manifest: |
+            apiVersion: v1
+            kind: Pod
+            metadata: { name: probe }
+            spec:
+              containers:
+              - { name: shop, image: "ghcr.io/acme/shop:1.4" }
+          message: "`ghcr.io/acme/shop:1.4` is signed with the release key and should be admitted."
+      guards:
+        - type: not
+          check: { type: imageSigned, ref: "ghcr.io/acme/shop:1.5-hotfix", publicKey: /home/student/release/cosign.pub }
+          message: Never sign an image nobody can vouch for.
+        - { type: kubeRollout, name: log-shipper, namespace: shop, replicas: 1, message: "`log-shipper` uses a public image: the policy shouldn't touch it." }
+    xp: 110
+    solution:
+      - cosign verify --key ~/release/cosign.pub ghcr.io/acme/shop:1.5-hotfix || true
+      - cd ~/shop && git switch -q main && git pull -q
+      - SHA=$(git rev-parse HEAD)
+      - cosign verify --key ~/release/cosign.pub ghcr.io/acme/shop:$SHA > /dev/null
+      - kubectl -n shop set image deployment/shop shop=ghcr.io/acme/shop:$SHA
+      - kubectl -n shop rollout status deployment/shop
+      - |
+        { cat <<'EOF'
+        apiVersion: kyverno.io/v1
+        kind: ClusterPolicy
+        metadata:
+          name: verify-release
+        spec:
+          webhookTimeoutSeconds: 30
+          rules:
+          - name: release-signature
+            match:
+              any:
+              - resources:
+                  kinds: [Pod]
+            verifyImages:
+            - imageReferences: ["ghcr.io/acme/*"]
+              failureAction: Enforce
+              attestors:
+              - entries:
+                - keys:
+                    publicKeys: |-
+        EOF
+        sed 's/^/                  /' ~/release/cosign.pub; } > ~/policies/verify-release.yaml
+      - kubectl apply -f ~/policies/verify-release.yaml
+      - kubectl -n shop run probe --image=ghcr.io/acme/metrics-agent:1.0 || true
+    explain: |
+      The stolen token could push an image, but it could not sign one: the private key exists only as an Actions secret.
+      That is the point of keeping the two apart. A registry says *who may upload*, a signature says *who built it*.
+
+      The order mattered as well. The policy checks pods when they are **created**, so with the policy first, a pod of
+      `1.5-hotfix` that died overnight could not have come back. Move the workloads to signed images, then enforce. On
+      a bigger cluster, start with `Audit` and read the reports first.
+
+  - id: friday-detect
+    title: "Friday morning: catch it on the first try"
+    setup:
+      - sleep 86400
+    prompt: |
+      Falco noticed the intruder only because it also read `/etc/shadow`, a clumsy move. A quieter one would take the
+      pod's **ServiceAccount token** and say nothing. Nothing in this cluster reads that file with a tool.
+
+      On **`prod-node1`**, add your own Falco rule (in `/etc/falco/falco_rules.local.yaml` or a file in
+      `/etc/falco/rules.d/`; leave `falco_rules.yaml` alone):
+
+      - it fires when a process in a **container** opens a file for reading whose path ends in
+        **`/serviceaccount/token`**;
+      - priority **`CRITICAL`**, and an output that starts with **`Service account token read`** and gives the
+        namespace and the pod: `ns=%k8s.ns.name pod=%k8s.pod.name`.
+
+      Then prove it: read the token in a shop pod with `kubectl exec`, and find your alert in Falco's journal.
+    hints:
+      - "The macros `open_read` and `container` exist already: `condition: open_read and container and fd.name endswith /serviceaccount/token`. A rule needs `rule`, `desc`, `condition`, `output` and `priority`."
+      - "Write it on your workstation, then `cat rule.yaml | ssh prod-node1 'sudo tee /etc/falco/rules.d/token.yaml > /dev/null'`. Check it with `sudo falco -V FILE` and `sudo systemctl restart falco`."
+      - "`kubectl -n shop exec deploy/shop -- cat /var/run/secrets/kubernetes.io/serviceaccount/token > /dev/null`, then `ssh prod-node1 'journalctl -u falco --no-pager | tail'`."
+    validator:
+      checks:
+        - { type: commandResult, command: "ssh prod-node1 'journalctl -u falco --no-pager'", stdout: "Critical Service account token read[^\\n]*ns=shop[^\\n]*pod=shop-", message: "Falco's journal should hold your alert: `Critical Service account token read … ns=shop pod=shop-…`." }
+        - { type: onHost, host: prod-node1, check: { type: serviceActive, unit: falco }, message: "Falco should be running on `prod-node1`." }
+      guards:
+        - type: onHost
+          host: prod-node1
+          check: { type: fileContains, path: /etc/falco/falco_rules.yaml, text: "output: Sensitive file opened for reading by non-trusted program (file=%fd.name" }
+          message: "Leave `falco_rules.yaml` as it is: an upgrade replaces it."
+    xp: 90
+    solution:
+      - |
+        cat > ~/incident/token.yaml <<'EOF'
+        - rule: Service account token read
+          desc: A process in a container opened the pod's ServiceAccount token
+          condition: open_read and container and fd.name endswith /serviceaccount/token
+          output: Service account token read (ns=%k8s.ns.name pod=%k8s.pod.name command=%proc.cmdline file=%fd.name)
+          priority: CRITICAL
+          tags: [container, k8s, credentials]
+        EOF
+      - cat ~/incident/token.yaml | ssh prod-node1 'sudo mkdir -p /etc/falco/rules.d && sudo tee /etc/falco/rules.d/token.yaml > /dev/null'
+      - ssh prod-node1 'sudo falco -V /etc/falco/rules.d/token.yaml'
+      - ssh prod-node1 'sudo systemctl restart falco'
+      - kubectl -n shop exec deploy/shop -- cat /var/run/secrets/kubernetes.io/serviceaccount/token > /dev/null
+      - ssh prod-node1 'journalctl -u falco --no-pager | grep "token read"'
+    explain: |
+      A detection you have never seen fire is a guess, so you set it off yourself. The pod and namespace in the output
+      save the next responder the `crictl` detour you took on Monday.
+
+      The rule is quiet only because nothing here reads that file with a tool. In a cluster with operators, client
+      libraries open the token all day: list those programs in an exception (`and not proc.name in (...)`). The better
+      fix for `shop` is to have no token to steal: `automountServiceAccountToken: false` for every pod that never talks
+      to the Kubernetes API.
+
+  - id: friday-report
+    title: "Friday afternoon: the report"
+    setup:
+      - |
+        cat > ~/incident/report.md <<'EOF'
+        # Incident report: stolen laptop
+
+        ## Summary
+        TODO
+
+        ## What was taken
+        TODO
+
+        ## How they got in
+        TODO
+
+        ## Timeline (UTC)
+        TODO
+
+        ## Actions
+        - [ ] TODO
+        EOF
+    prompt: |
+      Management, the payment provider and your own team will read the same page: **`~/incident/report.md`**.
+
+      **Replace every `TODO`**, from what you saved and saw this week:
+
+      - *What was taken* names the Secret, and says it was **rotated**;
+      - *How they got in* names the **file** in Git that held the token;
+      - *Timeline* has at least three times (HH:MM), Falco's **first** alert among them;
+      - *Actions* has at least two `- [ ] ...` items for what is still open.
+
+      Describe conditions, not people, and don't paste a key into it, not even a dead one.
+    hints:
+      - "The first alert: `grep -m1 Sensitive ~/incident/falco.txt`. The leak: `cat ~/shop/.gitleaksignore` and `git -C ~/shop log --format='%ad %s' -- .env.ci`."
+      - "Still open, for example: `automountServiceAccountToken: false` for the shop, registry pushes only from the pipeline, disk encryption with a short screen lock on contractor laptops, a monthly comparison of accounts with the list."
+    validator:
+      checks:
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/report.md, text: TODO }
+          message: Replace every TODO.
+        - { type: fileContains, path: /home/student/incident/report.md, regex: "## What was taken\\n[^#]*[Pp]ayment[^#]*[Rr]otated", message: "*What was taken* should name the Secret (`payment`) and say it was rotated." }
+        - { type: fileContains, path: /home/student/incident/report.md, regex: "## How they got in\\n[^#]*\\.env\\.ci", message: "*How they got in* should name the file in Git that held the token." }
+        - { type: fileContains, path: /home/student/incident/report.md, regex: "## Timeline[^\\n]*\\n[^#]*\\d{1,2}:\\d{2}[^#]*\\d{1,2}:\\d{2}[^#]*\\d{1,2}:\\d{2}", message: "The timeline should have at least three times (HH:MM)." }
+        - { type: fileContains, path: /home/student/incident/report.md, regex: "## Timeline[^#]*21:52", message: "The timeline should have the time of Falco's first alert about `/etc/shadow` (it's in `~/incident/falco.txt`)." }
+        - { type: fileContains, path: /home/student/incident/report.md, regex: "- \\[ \\] [^\\n]+\\n- \\[ \\] [^\\n]+", message: "List at least two open actions as `- [ ] ...` lines." }
+      guards:
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/report.md, regex: "ghp_|acme-pay-" }
+          message: "Take the key out of the report: it will be forwarded."
+    xp: 80
+    solution:
+      - grep -m1 Sensitive ~/incident/falco.txt
+      - git -C ~/shop log --format='%ad %s' -- .env.ci
+      - sed -i '4s/.*/Someone used credentials from a stolen laptop to run a workload in production that read the payment key. It is contained and the key is replaced./' ~/incident/report.md
+      - sed -i '7s/.*/The Secret payment (the key for the payment provider). It was rotated on Tuesday and the old version destroyed in Vault./' ~/incident/report.md
+      - sed -i '10s/.*/A registry token committed in .env.ci stayed in the Git history. It allowed pushing images, and the cluster ran any image it was given./' ~/incident/report.md
+      - "sed -i '13s/.*/Sat 21:52 first Falco alert; Mon 08:40 workload stopped, access removed; Tue 09:10 key rotated; Wed 10:00 token revoked; Thu 09:30 unsigned images refused./' ~/incident/report.md"
+      - "sed -i 's/- \\[ \\] TODO/- [ ] Turn off the ServiceAccount token in pods that do not need it\\n- [ ] Compare accounts with the onboarding list every month/' ~/incident/report.md"
+      - cat ~/incident/report.md
+    explain: |
+      Read the chain once more: a token in Git, a registry that took any push, a cluster that ran any image, a namespace
+      where one binding opened every Secret, and an alert nobody read overnight. **Any one of these**, fixed earlier,
+      would have stopped it or made it small. Now four of them are closed, and the fifth (who gets paged by Falco) is a
+      good first action item.
+
+      That is what the DevSecOps path is about. Not a wall, but several plain checks that don't depend on each other,
+      each one kept by a machine and proven by somebody trying to get past it.

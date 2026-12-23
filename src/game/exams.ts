@@ -4,6 +4,7 @@
  * credit per task, and a report with the weak domains at the end. This file is light (no simulator
  * imports) so the app shell can list exams; scoring a task against its machine is in `examScore.ts`.
  */
+import { missionTitle } from '../content/titles';
 import { findRoadmap, RoadmapId } from './roadmaps';
 import type { LessonMeta, Mission, Question } from './types';
 
@@ -149,6 +150,20 @@ export const EXAMS: ExamDef[] = [
     passPercent: 66,
     xp: 200,
   },
+  {
+    id: 'databases',
+    roadmap: 'dbre',
+    title: 'Databases',
+    modelledOn: 'hands-on database reliability interviews',
+    interviews: true,
+    description: 'PostgreSQL access, backups, replication, failover and migrations without downtime, Redis memory and persistence, Kafka topics and consumer groups. Hands-on tasks and multiple-choice questions.',
+    branches: ['dbre-postgres', 'dbre-replication', 'dbre-migrations', 'dbre-cache', 'dbre-streaming'],
+    tasks: 5,
+    questions: 10,
+    minutes: 45,
+    passPercent: 66,
+    xp: 220,
+  },
 ];
 
 /**
@@ -156,7 +171,7 @@ export const EXAMS: ExamDef[] = [
  * missions are never exam tasks; web UIs stay in the lessons (`exams.test.ts` fails when a pooled mission points at
  * the Browser).
  */
-export const WEB_UI_LESSONS = ['cl-console', 'argocd-ui', 'prometheus-ui', 'headlamp-ui', 'vault-ui', 'loki-explore', 'github-ui', 'gitlab-ui', 'grafana-dashboards', 'grafana-alerting', 'sre-tracing', 'mlflow-ui', 'pgadmin-ui', 'alertmanager-ui', 'dbre-streaming'];
+export const WEB_UI_LESSONS = ['cl-console', 'cl-serverless', 'argocd-ui', 'prometheus-ui', 'headlamp-ui', 'vault-ui', 'loki-explore', 'github-ui', 'gitlab-ui', 'grafana-dashboards', 'grafana-alerting', 'sre-tracing', 'mlflow-ui', 'pgadmin-ui', 'alertmanager-ui', 'dbre-streaming'];
 
 /** The practice exams a roadmap shows: its own, then the ones it borrows (`Roadmap.exams`). */
 export const examsOf = (roadmap: RoadmapId): ExamDef[] => {
@@ -197,7 +212,7 @@ export function examPool(def: ExamDef, lessons: LessonMeta[]): ExamTask[] {
     branchLessons(def, b, lessons, web.length > 0).flatMap((l) =>
       l.missions
         .filter((m) => m.type !== 'quiz' && (!WEB_UI_LESSONS.includes(l.id) || web.includes(m.id)))
-        .map((m) => ({ missionId: m.id, title: m.title, branch: b, weight: m.xp })),
+        .map((m) => ({ missionId: m.id, title: missionTitle(m.id), branch: b, weight: m.xp })),
     ),
   );
 }

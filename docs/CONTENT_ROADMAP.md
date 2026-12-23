@@ -7,8 +7,8 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-110 lessons in one library across 9 roadmaps (DevOps 79, SRE 33, Platform 42, Cloud 27, Linux 22, DevSecOps 34, Database Reliability 40, ML 15,
-Junior 25); 352 hands-on missions, 89 boss fights, 120 knowledge checks; 8 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
+112 lessons in one library across 9 roadmaps (DevOps 79, SRE 33, Platform 42, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, ML 15,
+Junior 25); 368 hands-on missions, 91 boss fights, 122 knowledge checks; 9 capstones; 10 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
 style and Cloud operations, AWS-style); 13 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
@@ -49,6 +49,7 @@ Learn prose never reviewed.
 | 3.3 | ✅ **Terraform exam simulator** (step 186, `terraform-sim`: 12 tasks on tfvars, validate/fmt, a broken backend and state migration, a stale lock, modules with `moved`, import, drift, `-replace`, workspaces, `for_each`, lifecycle, data sources; the simulator gained workspaces, `moved`/`import` blocks, `-refresh-only` and `-target`) | engine exists | M |
 | 3.4 | ~~**Observability practice exam** (PromQL, LogQL, alerting; Prometheus-Certified-Associate-style multiple choice + hands-on)~~ ✅ step 182 (`observability`: 5 hands-on tasks + 10 multiple-choice questions, on SRE and DevOps) | quiz engine + checks exist | S |
 | 3.5 | ✅ **Cloud ops simulator** (step 185, `cloud-ops-sim`: 12 AWS-style tasks on IAM, VPC, ALB/ASG, RDS, alarms and Lambda, cost and S3, in the CLI or the AWS Console) | engine exists | M |
+| 3.6 | ✅ **Database practice exam** (PostgreSQL, replication, migrations, Redis, Kafka; step 206, `databases`: 5 hands-on tasks + 10 multiple-choice questions, on Database Reliability) | as 3.4 | S |
 
 ## 4. New web UIs (each with its own lesson, kept apart from "as code")
 
@@ -83,9 +84,9 @@ Effort: M for the engine and the first 6, then S per scenario. This is the most 
 
 ## 6. Maintenance passes (from the pre-launch accuracy review, C2)
 
-- **Node.js 20 → 22 or 24** in the CI lessons (`28-ci-github-actions`, `29-pipeline-design-gitlab`, `69-github-ui`):
+- ✅ step 196 (22). **Node.js 20 → 22 or 24** in the CI lessons (`28-ci-github-actions`, `29-pipeline-design-gitlab`, `69-github-ui`):
   Node 20 reached end of life in April 2026. The offline image catalog and the expected outputs change with it.
-- **Quote `$(...)` and `$VAR`** in Learn examples when those lessons are next edited (ShellCheck SC2046/SC2086;
+- ✅ step 196. **Quote `$(...)` and `$VAR`** in Learn examples when those lessons are next edited (ShellCheck SC2046/SC2086;
   `docs/prelaunch/accuracy-report.md` lists them).
 - ~~**`kubectl debug`** is the most useful command a cheatsheet mentions that is not simulated~~ ✅ step 172.
 
@@ -121,7 +122,7 @@ What is thinner, in order of impact:
   `./script.sh: line N:`. PostgreSQL: ~~single-table `SELECT` only~~ (✅ step 178: joins, GROUP BY/HAVING, aliases,
   EXPLAIN, indexes, locks, streaming replication); not simulated: subqueries and CTEs, window functions, views,
   logical replication, synchronous standbys.
-  `dig` cannot query SOA records. Not simulated: `docker history`, `column`, `kubectl run --overrides`,
+  Not simulated: `docker history`, `column`, `kubectl run --overrides`,
   `kubectl get managed`/`crd`, `kubectl api-resources --api-group`; the `alpine` image has no `wget`.
   (The Learn examples work around all of these; fixing them lets the examples show the usual command.)
 - **Kubernetes:** VPA, Kustomize components/remote bases, CRD authoring, Gatekeeper (✅ Kyverno, step 166; ✅ `verifyImages` with public keys, step 167; not its generate/CEL rules or attestations), keyless
@@ -129,11 +130,13 @@ What is thinner, in order of impact:
 - **Chaos/mesh:** NetworkChaos bandwidth/duplicate/corrupt, IOChaos/TimeChaos/HTTPChaos, Istio native
   sidecars.
 - **Storage:** ~~RAID (mdadm), LUKS, NFS~~ (✅ step 192), filesystem quotas, LVM snapshots, shrinking.
-- **AWS:** Route 53, ACM + HTTPS listeners, KMS, Organizations/SCPs, VPC endpoints, NLBs, ECS/EKS,
+- **AWS:** ~~Route 53, ACM + HTTPS listeners, KMS, S3 gateway endpoints~~ (✅ step 195a; not simulated: Route 53 health checks,
+  weighted/latency routing and private zones, imported or email-validated certificates, `kms encrypt`/grants, interface
+  endpoints), Organizations/SCPs, NLBs, ECS/EKS,
   DynamoDB, SQS (✅ RDS, Lambda, ALB + Auto Scaling, CloudWatch in steps 68–73); RDS is PostgreSQL only; the
-  Lambda Python subset has no class definitions (except exceptions), `with` or sets; IAM resource policies (bucket policies) don't take part in IAM decisions; IAM conditions only
-  know `aws:RequestedRegion`, `aws:username` and `aws:PrincipalTag/*`.
-- **Web UIs (steps 77–95):** AWS Console pages for RDS, Lambda, ELB/ASG, SNS and Logs (other services say
+  Lambda Python subset has no class definitions (except exceptions), `with` or sets; a bucket policy's Deny binds IAM callers (step 195a), its Allow doesn't grant them anything; IAM conditions only
+  know `aws:RequestedRegion`, `aws:username`, `aws:PrincipalTag/*`, `aws:SourceVpc`/`SourceVpce`, `kms:ViaService` and `kms:GrantIsForAWSResource`.
+- **Web UIs (steps 77–95):** ✅ AWS Console pages for load balancers, Auto Scaling and RDS (step 202), Route 53, ACM and KMS (step 203), Lambda, EventBridge, SNS and Logs (step 204) (other services say
   "not simulated"), alarm creation in the console; Argo CD Settings (repositories, clusters, projects),
   ApplicationSets; Grafana alerting, users and teams; Prometheus TSDB status; Headlamp metrics charts, maps and
   plugins; Vault PKI/Transit/OIDC/namespaces in the UI; Explore live tail, "Add to dashboard", level filter from the
@@ -181,7 +184,7 @@ mission and its boss) so the playthroughs stop being manual.
 (never required to play): sign in with GitHub or Google through Supabase, one `progress` row per learner
 holding the existing save, the Supabase client loaded only on demand, export and account deletion copied
 from WatchClock — the full shape is in `docs/CHECKPOINT.md`, Checkpoint 8 §4. Otherwise: **SRE and Platform depth** — an "incident week" capstone and
-a practice exam drawn from their lessons. Cloud part 3 (Route 53 + HTTPS with ACM, KMS, VPC endpoints) after
+a practice exam drawn from their lessons. Cloud part 3 (Route 53 + HTTPS with ACM, KMS, VPC endpoints; ✅ step 195) after
 that.
 
 ### 7.5 Risks and constraints to keep in mind
@@ -207,13 +210,13 @@ Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learner
 
 - **Needs the owner first:** 2.7 the placeholder theory of lessons 50–53 (from the owner's notes); a review of the
   Learn prose (the examples are tested, the explanations are not).
-- **Lessons:** ~~2.5 Redis~~ (✅ step 191), ~~2.6 NFS / RAID / LUKS~~ (✅ step 192), Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints),
+- **Lessons:** ~~2.5 Redis~~ (✅ step 191), ~~2.6 NFS / RAID / LUKS~~ (✅ step 192), ~~Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints)~~ (✅ step 195, lesson `cl-domain`),
   MongoDB, Pulumi.
-- **Web UIs:** the AWS Console pages for RDS, Lambda, ELB/ASG, SNS,
-  Logs; Argo CD settings and ApplicationSets; Grafana users and teams.
+- **Web UIs:** ~~the AWS Console pages for Lambda, EventBridge, SNS
+  and Logs~~ (✅ step 204), creating alarms there; Argo CD settings and ApplicationSets; Grafana users and teams.
 - **Large:** 2.8 Azure or GCP (a second cloud API + Terraform provider), a Data Engineer roadmap.
 - **Features (§7.3):** a mistake journal, a lesson editor in the app, translations, optional sync without a server.
-- **Maintenance (§6):** Node.js 20 → 22/24 in the CI lessons and quoting in Learn examples, at the next edit of those
+- **Maintenance (§6; ✅ step 196):** Node.js 20 → 22/24 in the CI lessons and quoting in Learn examples, at the next edit of those
   lessons.
 
 ## Recommended order after launch
@@ -229,3 +232,139 @@ week" capstone, 3.4, 4.2, 2.4, 3.5, 3.3, 1.4. The list below is the order of 202
 1. **3.1 + 1.2** (cheap, fills obvious gaps), 2. **interview scenarios** (§5), 3. **1.1 DevSecOps** with 2.3,
 4. **4.7 Jenkins** (it fills the biggest CI gap a job asks about), 5. **2.1 + 4.3 tracing** (done, step 171), 6. **4.1 MLflow UI + 1.5**, then the rest by learner demand (GoatCounter page views and
 "Lesson request" issues will tell).
+
+## 8. Backlog from the launch-planning list (2026-12-23)
+
+Steps 198–207 in [prelaunch/PLAN.md](prelaunch/PLAN.md) hold what is built before launch. The rest:
+
+| Item | Phase | Size | Depends on |
+|---|---|---|---|
+| B.3 Missions by pull request: a documented mission format, a contributor guide, a validation command, a review checklist (accuracy, honesty wording, similarity) | After launch | M | — |
+| ✅ C.1 Optional profiles: the design document, [prelaunch/profiles-design.md](prelaunch/profiles-design.md) | Written, step 207; waits for the owner's review | M | — |
+| C.2 Profiles, phase 1: sign-in and sync, export and delete | After launch, once the design is approved | L | C.1; changes the "no backend" promise |
+| C.3 Profiles, phases 2–4: public profile page ("recorded by Opsipelago", never a certification), community, aggregate owner metrics | After launch | L | C.2, B.3 |
+| ✅ D.1 Persian: assessment of strings, right-to-left layout and fonts (§9) | Done, step 201 | S | — |
+| D.2 Persian: i18n framework, RTL layout, UI, lesson text, honesty and legal texts; language switch stored locally | After launch | L | D.1 |
+| E.1 Every lesson shows the tool version it follows and when it was last reviewed | After launch, ongoing | M | — |
+| E.2 A review list per tool release, fed by "Report a mistake" issues; similarity check on every changed lesson | Ongoing | S | E.1 |
+| ML: concepts, neural networks, serving and LLM basics made hands-on | After launch (AI sprint, §10) | M–L | — |
+| AI Engineer path: a scripted model API, retrieval on PostgreSQL, evaluations, tracing in Tempo, cost, prompt injection | After launch (AI sprint, §10) | L | — |
+| Forward Deployed Engineer path: mostly borrowed lessons + the capstone "First week at the customer" | After launch (AI sprint, §10) | M | AI Engineer path |
+| Cloud exam tasks and an interview on domains, certificates and keys | After launch | S–M | step 203 |
+| A person's review of the Learn text | When content stops growing | M | — |
+
+## 9. Persian: what it would take (assessment, step 201, 2026-12-23)
+
+**Recommendation:** go in two stages after launch. First the interface, the landing page and one path (Junior, 25 lessons),
+then more lessons if people use it. The code is a contained piece of work; the lesson text is most of it, and it needs a
+Persian-speaking engineer to review it.
+
+**How much text** (counted by script; code blocks, commands and outputs left out):
+
+| Text | Words | Note |
+|---|---|---|
+| Lessons | about 154,000, plus 10,000 of check messages | in YAML, separate from the code |
+| Projects, exam simulators, guides, interviews | about 40,000 | in YAML |
+| Interface and game texts | about 8,500 in 1,700 strings | written inside about 120 source files; about 300 are built from parts (counts, names) |
+| Legal and information pages | about 4,200 | Markdown; the legal ones need extra care |
+| Simulated consoles and tool output | 11,000 | **stay English**, like the real tools |
+
+**What has to be built**
+
+1. **Strings:** move the 1,700 interface strings into a dictionary per language, loaded on demand so that the first download
+   barely grows. Plurals and numbers through the browser's own `Intl` (no library needed). The biggest code task.
+2. **Lesson text:** a second file per lesson holding only the translated text, matched by mission id. A missing translation
+   shows the English text. A test reports translations older than their English source, or they will go stale unnoticed.
+3. **Right to left:** `dir="rtl"` on the page. The app's own styles have 82 left/right rules to turn into start/end ones
+   (the consoles' 165 stay: they are English and keep `dir="ltr"`). Terminal, editor, code, addresses and commands inside
+   sentences stay left to right. Arrows and the skill tree's direction flip; the sea map does not.
+4. **Font:** Archivo and Red Hat Mono have no Persian letters. Vazirmatn (SIL Open Font License, variable) fits; self-hosted,
+   as a subset, loaded only for Persian pages.
+5. **Addresses:** `/fa/...` for prerendered pages with their own titles, `hreflang` and share images. This touches routing
+   and the build, so not before launch. The chosen language is one more setting in the browser's storage.
+
+**Order and size:** strings and right to left (M), the lesson format with its staleness test (S), the first path with
+review (M), prerendered `/fa` pages (S–M), the remaining lessons (L).
+
+**For the owner to decide:** who reviews the Persian text; whether technical terms stay English (recommended: yes, with
+a Persian explanation at first use); whether the legal pages are translated, or stay English with a Persian summary.
+
+## 10. The AI sprint after launch (outline, step 207, 2026-12-23)
+
+**Goal:** the ML path fully hands-on, then two new careers: **AI Engineer** and **Forward Deployed Engineer** (FDE).
+Three blocks, each useful on its own, so the sprint can stop after any of them.
+
+**Honesty first.** No model runs in the browser and no AI service is called. Replies of the simulated model are
+written by us, and every screen says "scripted replies". What learners practise is the engineering around a model:
+requests, limits, cost, retrieval, evaluation, tracing, security. Retrieval, scores and metrics are really computed.
+
+### Block 1: the ML path without theory-only lessons (M)
+
+| Lesson (branch) | Missions | Built with |
+|---|---|---|
+| `ml-concepts` How machine learning works | a baseline to beat; a leak that makes the score too good; overfitting seen in two curves | notebooks, scikit-learn |
+| `neural-networks` | one neuron by hand in NumPy; a learning rate too high; a small network that stops early | NumPy, scikit-learn's `MLPClassifier`. PyTorch is not in the browser Python, and the lesson says so |
+| `model-serving` | a model in a container; a new version for 10 % of the traffic; a rollback on its metrics | the model server, Docker and Kubernetes simulators, plus a boss |
+| `llm-basics` | counting tokens; a prompt that returns valid JSON; low and high temperature | the scripted model (block 2, item 1), so it comes last |
+
+### Block 2: AI Engineer (L)
+
+**Three things to build first**
+
+1. **A scripted model server** (M). Proposal: simulate **vLLM**, an open-source server with the widely used
+   OpenAI-compatible API, and its Prometheus metrics. It fits this app better than imitating a paid service: it is started,
+   scraped, scaled and broken like any other server here. Token counts, limits, latency and errors follow rules; replies
+   come from the mission's script. A question outside the script says it is not scripted.
+2. **A bridge from the notebooks** to the simulated network (S–M), so real Python code can call that server and PostgreSQL.
+3. **`pgvector` in the PostgreSQL simulator** (M): the `vector` type, distance operators, an HNSW index in `EXPLAIN`.
+   Embeddings are real numbers from a small classical method, labelled as such.
+
+**Lessons** (each 3–5 missions, a knowledge check, a boss)
+
+| # | Lesson | Practises |
+|---|---|---|
+| 1 | Calling a model | messages, tokens, streaming, timeouts, retries on 429, cost per request |
+| 2 | Structured output and tools | JSON schemas, validation, a tool loop with a stop, a refused tool |
+| 3 | Search by meaning | chunks, embeddings, pgvector, wrong answers caused by wrong chunks |
+| 4 | Evaluation | a test set, scoring, a prompt change that lowers the score stopped in CI |
+| 5 | Tracing and cost | one answer followed through Tempo, cost per team in Grafana, an alert on it |
+| 6 | Serving an open model | vLLM on Kubernetes, GPU requests, queue metrics, scaling |
+| 7 | Security | prompt injection from a document, least-privilege tools, leaked keys, personal data in logs |
+
+**Borrowed:** `ml-python-basics`, shell, Git, Docker, the first Kubernetes lessons, `database-ops`, `ci-github-actions`,
+`observability`, `sre-tracing`, `security`, `secrets-vault`, and `llm-basics` and `model-serving` from block 1. **Extras:** the capstone *The support
+assistant* (from a prototype to a traced, evaluated service that survives an injection), three practice interviews,
+its "Start here".
+
+### Block 3: Forward Deployed Engineer (M)
+
+An FDE makes a product work at a customer's site: part engineer, part consultant. Mostly borrowed lessons (Linux,
+networking, Docker, Kubernetes, PostgreSQL, AWS, Terraform, tracing, AI Engineer 1–4) and two new ones:
+
+- **Working at the customer** (theory + knowledge checks, like `first-job`): finding the real problem, scoping,
+  saying no, access rules, handing over.
+- **Somebody else's systems:** a poorly documented API explored with `curl` and `jq`, a dirty export loaded into PostgreSQL, a proxy
+  and a private certificate in the way, plus a boss.
+
+**Capstone *First week at the customer*:** a locked-down server, their data, a small assistant on top, a demo that breaks,
+the handover note. Three practice interviews.
+
+### Order, size and limits
+
+| Order | Work | Size | Depends on |
+|---|---|---|---|
+| 1 | Block 1 without `llm-basics` | M | — |
+| 2 | Scripted model server; `llm-basics` hands-on | M | — |
+| 3 | Notebook bridge, `pgvector` | M | 2 |
+| 4 | AI Engineer lessons 1–4 | L | 3 |
+| 5 | AI Engineer lessons 5–7, capstone, interviews; the path opens | L | 4 |
+| 6 | FDE | M | 5 |
+
+- **Map:** the eight places around Base Camp are taken, so two more islands need a new layout and two colours.
+- **First load:** 279 of 300 kB; measured after each path, reported above 2 kB.
+- **Weight:** the notebooks' Python is about 30 MB on first use. AI lessons use it only where real Python is the point.
+- **Facts that age fast:** tool versions are pinned as in every lesson; no model names or prices of real services.
+
+**For the owner to decide before it starts:** (1) vLLM as the simulated server (recommended), or a neutral invented API;
+(2) both new paths, or AI Engineer first and FDE once people use it (recommended); (3) whether the sprint goes before
+Persian. Recommended: whichever the launch's visitors ask for, AI if there is no clear answer.

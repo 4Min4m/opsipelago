@@ -67,6 +67,7 @@ export const shapes = {
       RouteTableId: r.id,
       Routes: r.routes.map((x) => {
         const blackhole = x.target.startsWith('igw-') ? !aws.igws.some((g) => g.id === x.target && g.vpcId === r.vpcId) : x.target.startsWith('nat-') ? !(aws.natGateways ?? []).some((n) => n.id === x.target && n.deleted === undefined) : false;
+        if (x.dest.startsWith('pl-')) return { DestinationPrefixListId: x.dest, GatewayId: x.target, Origin: 'CreateRoute', State: 'active' };
         return { DestinationCidrBlock: x.dest, ...(x.target.startsWith('nat-') ? { NatGatewayId: x.target } : { GatewayId: x.target }), Origin: x.target === 'local' || (r.main && x.dest === '0.0.0.0/0' && aws.vpcs.find((v) => v.id === r.vpcId)?.isDefault) ? 'CreateRouteTable' : 'CreateRoute', State: blackhole ? 'blackhole' : 'active' };
       }),
       Tags: tagList(r.tags) ?? [],

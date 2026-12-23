@@ -51,10 +51,14 @@ export class MissionSession {
   /** Where the learner's own commands start in the shell history (after any setup). */
   private readonly historyStart: number;
 
+  /** Checks (by index) that already held on the untouched machine; exams give no credit for them alone. */
+  readonly heldAtStart: number[];
+
   constructor(readonly mission: Mission) {
     this.shell = createShell(buildInitialState(mission.initialState));
     this.historyStart = this.shell.state.history.length;
     this.objectives = validate(mission.validator, this.ctx()).results;
+    this.heldAtStart = this.objectives.flatMap((r, i) => (r.passed ? [i] : []));
   }
 
   /** The command lines the learner typed in this attempt (for "Report a mistake", when the learner includes them). */

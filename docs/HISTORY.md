@@ -6,6 +6,70 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **New practice exam: Databases** (Database Reliability path): five hands-on tasks on PostgreSQL,
+  replication, migrations, Redis and Kafka, and ten questions, in 45 minutes.
+- **2026-12-23** · **Exam links open for everyone**: a link to a practice exam works whatever path you have selected; it
+  used to say "Exam not found".
+- **2026-12-23** · **Fairer exam scores**: in practice exams and practice interviews, a requirement that was already met
+  before you started now counts only when you finish the rest of the task. Until now, some tasks gave points for doing
+  nothing.
+- **2026-12-23** · [post] **New project: Breach week** (DevSecOps path): a contractor's laptop is stolen, and you have five
+  days. Find what runs in the cluster that shouldn't, replace what it took, find the token in the Git history, let only
+  signed images run, write the alert that was missing, and report it. Falco, Vault, GitHub, gitleaks, cosign and Kyverno
+  in one story.
+- **2026-12-23** · **Closer to Kubernetes**: a container now has its ServiceAccount token where a real one has it
+  (`/var/run/secrets/kubernetes.io/serviceaccount`), unless the pod turns it off. `grep -m` works too.
+- **2026-12-23** · [post] **New lesson: functions, schedules and messages in the AWS Console** (Cloud path): write and test
+  a function, find out why last night's job did nothing, schedule one for every morning, tell a team by email, and tidy
+  the logs. The boss: a daily email about refunds that quietly stopped.
+- **2026-12-23** · [post] **Lambda, EventBridge, SNS and CloudWatch Logs in the AWS Console**: edit, deploy and test a
+  function in the browser, build a schedule and see its next ten runs, publish messages, and search the logs.
+- **2026-12-23** · **Links in AWS emails work**: the confirmation and unsubscribe links of SNS emails open in the simulated
+  browser and with `curl`.
+- **2026-12-23** · [post] **Domains, certificates and encryption keys in the AWS Console**: create a hosted zone and its
+  records, point a domain at it, get an HTTPS certificate with its DNS records created for you, and make and use
+  encryption keys, all with buttons and forms. The AWS sandbox comes with a practice domain.
+- **2026-12-23** · **Quiet S3 copies**: `aws s3 cp`, `mv`, `sync` and `rm` accept `--quiet` and `--only-show-errors`.
+- **2026-12-23** · [post] **Load balancers, Auto Scaling and databases in the AWS Console**: create and change load
+  balancers, target groups, launch templates, Auto Scaling groups and RDS databases with buttons and forms, in the same
+  practice account the terminal uses.
+- **2026-12-23** · **Closer to AWS**: listing databases, load balancers and Auto Scaling groups now needs the matching IAM
+  permission, and an RDS change left for the maintenance window is applied when Sunday 05:00 UTC comes.
+- **2026-12-23** · [post] **Try it on a real system**: every path page, and the screen after you finish a stage, now names
+  independent places to repeat the work on real machines (Killercoda, iximiuz Labs, SadServers, the tools' own tutorials),
+  with what each one costs or needs.
+- **2026-12-23** · **Official documentation in every lesson**: four lessons that only linked books or blogs now link the
+  official documentation as well.
+- **2026-12-23** · [post] **What's simulated**: a new page lists every command, web console and service the app simulates,
+  what behaves differently from the real thing, and what is missing. The footer, About, `help` and the terminal's "not
+  simulated" messages lead to it.
+- **2026-12-23** · **A boss win is yours alone**: finishing a boss with the walkthrough completes the mission, but no longer
+  counts as beating it. Fight it again without the walkthrough for the flag and the share card.
+- **2026-12-23** · **Clean addresses**: the campaign tags of a link leave the address bar once the page is open.
+- **2026-12-23** · [post] **All nine career paths on the home page**: the headline is now "Your ops expedition starts
+  here.", and DevOps, ML Engineer, SRE, Platform, Cloud, Linux, DevSecOps, Databases and Junior sit right below it.
+- **2026-12-23** · **A smaller first download**: 277 kB of JavaScript instead of 294.
+- **2026-12-23** · [post] **Honest edges**: type a real command the simulator doesn't have (`docker scout`, `wget`,
+  `aws ecs`) and it says so and names what to use instead, never a made-up error. A typo still gets the real tool's
+  error, with a "did you mean" below it.
+- **2026-12-23** · **Current GitHub Actions versions**: the CI lessons use `actions/checkout@v6` and its contemporaries,
+  and the simulated runner accepts them.
+- **2026-12-23** · **"DevOps and more"**: the tagline, home page and share images say what the app covers now; links that
+  showed the browser's default blue use the app's colour.
+- **2026-12-23** · **Node.js 22 in the CI/CD lessons**: the GitHub Actions, GitLab CI and Jenkins lessons, their
+  interview and the sandboxes use Node.js 22 (20 is no longer supported by the Node.js project), and `npm --version`
+  matches the Node.js release. Several worked examples now quote their variables, as a careful script would.
+- **2026-12-23** · [post] **A domain, HTTPS and encryption**: a new lesson on the Cloud Engineer path. Give the shop its
+  own domain, put a valid certificate on the load balancer and redirect HTTP, encrypt a bucket and a database with your
+  own keys, and let a server without internet access download from S3 for free. The boss: someone "cleaned up DNS" last
+  night, and the padlock is gone.
+- **2026-12-23** · **Domains, certificates and encryption keys in the simulated AWS account**, for the lesson above. Create a
+  Route 53 hosted zone and point a registered domain at it; until the nameservers match, the name does not resolve,
+  as in real life. Request a certificate from ACM, prove the domain with a DNS record, and serve HTTPS from a load
+  balancer with an HTTP redirect; `curl` and `openssl s_client` really check the certificate. Make your own KMS key for a
+  bucket or an RDS database (through an encrypted copy of a snapshot), and reach S3 from a private subnet through a
+  gateway endpoint. All of it works from the `aws` CLI and Terraform, and zones and keys are on the bill. Also fixed:
+  `dig NS example.com` (type before the name), `dig SOA`, and `command < /dev/null`.
 - **2026-12-23** · [post] **GitLab in the browser**: a new lesson, *Pipelines in the browser (GitLab)*, and the
   Pipelines Console (simulated GitLab) it is played in. Follow a red merge request to the line in the job's log, turn
   on "Pipelines must succeed" and let auto-merge do the waiting, press play on the right production job, find out why a

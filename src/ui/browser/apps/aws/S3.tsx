@@ -419,6 +419,7 @@ function Properties({ p, ctx, info }: { p: Page; ctx: Ctx; info: { name: string;
           <KV items={[['Bucket Versioning', versioning ?? 'Disabled']]} />
         )}
       </Container>
+      <Encryption key={JSON.stringify(res(p, 'encryption'))} p={p} ctx={ctx} bucket={info.name} />
       <Container title="Tags" count={tags.length}>
         {tags.length ? <Table label="tags" filter={false} items={tags} rowKey={(t) => t.Key} columns={[{ header: 'Key', cell: (t) => t.Key }, { header: 'Value', cell: (t) => t.Value }]} /> : <p className="muted">No tags associated with this resource.</p>}
       </Container>
@@ -469,6 +470,77 @@ function Properties({ p, ctx, info }: { p: Page; ctx: Ctx; info: { name: string;
         )}
       </Container>
     </>
+  );
+}
+
+/** Default encryption: SSE-S3, or SSE-KMS with aws/s3 or one of the account's own keys. */
+function Encryption({ p, ctx, bucket }: { p: Page; ctx: Ctx; bucket: string }) {
+  const rule = res<{ ServerSideEncryptionConfiguration: { Rules: { ApplyServerSideEncryptionByDefault: { SSEAlgorithm: string; KMSMasterKeyID?: string }; BucketKeyEnabled: boolean }[] } }>(p, 'encryption')?.ServerSideEncryptionConfiguration.Rules[0];
+  const now = rule?.ApplyServerSideEncryptionByDefault;
+  const [edit, setEdit] = useState(false);
+  const [kms, setKms] = useState(now?.SSEAlgorithm === 'aws:kms');
+  const [key, setKey] = useState(now?.KMSMasterKeyID ?? '');
+  const [bucketKey, setBucketKey] = useState(now?.SSEAlgorithm === 'aws:kms' ? !!rule?.BucketKeyEnabled : true);
+  const aliases = (res<{ Aliases: { AliasName: string; AliasArn: string; TargetKeyId: string }[] }>(p, 'aliases')?.Aliases ?? []).filter((a) => !a.AliasName.startsWith('alias/aws/'));
+  const known = aliases.find((a) => key && (key === a.AliasName || key === a.AliasArn || key.endsWith(a.TargetKeyId)));
+  const save = () => {
+    const by = kms ? { SSEAlgorithm: 'aws:kms', ...(key ? { KMSMasterKeyID: key } : {}) } : { SSEAlgorithm: 'AES256' };
+    if (ctx.call('s3api', 'put-bucket-encryption', { bucket, 'server-side-encryption-configuration': JSON.stringify({ Rules: [{ ApplyServerSideEncryptionByDefault: by, BucketKeyEnabled: kms && bucketKey }] }) })) ctx.flash({ kind: 'success', text: 'Successfully edited default encryption' });
+    setEdit(false);
+  };
+  return (
+    <Container
+      title="Default encryption"
+      actions={
+        <button type="button" onClick={() => setEdit(!edit)}>
+          Edit
+        </button>
+      }
+    >
+      <CallError p={p} k="encryption" />
+      {!edit && now && <KV items={[['Encryption type', now.SSEAlgorithm === 'aws:kms' ? 'Server-side encryption with AWS KMS keys (SSE-KMS)' : 'Server-side encryption with Amazon S3 managed keys (SSE-S3)'], ...(now.SSEAlgorithm === 'aws:kms' ? [['Encryption key', known ? known.AliasName.replace('alias/', '') : now.KMSMasterKeyID ?? 'aws/s3'], ['Bucket Key', rule!.BucketKeyEnabled ? 'Enabled' : 'Disabled']] as [string, string][] : [])]} />}
+      {edit && (
+        <>
+          <p className="muted">Applies to new objects. Objects already in the bucket keep the encryption they have.</p>
+          <fieldset className="aws-radios">
+            <legend>Encryption type</legend>
+            <label>
+              <input type="radio" checked={!kms} onChange={() => setKms(false)} /> <span>Server-side encryption with Amazon S3 managed keys (SSE-S3)</span>
+            </label>
+            <label>
+              <input type="radio" checked={kms} onChange={() => setKms(true)} /> <span>Server-side encryption with AWS KMS keys (SSE-KMS)</span>
+            </label>
+          </fieldset>
+          {kms && (
+            <>
+              <Field label="AWS KMS key">
+                <select value={known?.AliasArn ?? key} onChange={(e) => setKey(e.target.value)}>
+                  <option value="">aws/s3 (AWS managed key)</option>
+                  {key && !known && <option value={key}>{key}</option>}
+                  {aliases.map((a) => (
+                    <option key={a.AliasArn} value={a.AliasArn}>
+                      {a.AliasName.replace('alias/', '')}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <CallError p={p} k="aliases" what="keys" />
+              <label>
+                <input type="checkbox" checked={bucketKey} onChange={(e) => setBucketKey(e.target.checked)} /> Enable Bucket Key (fewer calls to AWS KMS, lower cost)
+              </label>
+            </>
+          )}
+          <div className="aws-actions end">
+            <button type="button" className="link" onClick={() => setEdit(false)}>
+              Cancel
+            </button>
+            <button type="button" className="primary" onClick={save}>
+              Save changes
+            </button>
+          </div>
+        </>
+      )}
+    </Container>
   );
 }
 

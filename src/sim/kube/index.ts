@@ -1,4 +1,5 @@
 import { useContext } from './contexts';
+import { closest } from '../shell/similar';
 import { clusterOf } from './cluster';
 import { apiUp, controlPlaneNode } from './nodes/health';
 import './nodes/lifecycle';
@@ -89,7 +90,10 @@ Usage:
   kubectl [flags] [options]
 `;
 
-const NOT_SIMULATED = new Set(['certificate', 'attach', 'proxy', 'plugin', 'events']);
+/** The simulated commands, for "Did you mean this?". */
+const KUBECTL_COMMANDS = 'annotate api-resources apply auth autoscale cluster-info config cordon cp create debug delete describe diff drain edit exec explain expose get kustomize label logs patch port-forward replace rollout run scale set taint top uncordon version wait'.split(' ');
+
+const NOT_SIMULATED = new Set(['certificate', 'attach', 'proxy', 'plugin', 'events', 'completion', 'options', 'alpha', 'convert', 'kuberc']);
 
 /** Pull `--context X` / `--context=X` out of kubectl's arguments (before a `--`). */
 function takeContext(args: string[]): { context?: string; rest: string[] } {
@@ -280,7 +284,8 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
         ctx.err(`opsipelago: 'kubectl ${sub}' is real, but not simulated (see 'kubectl --help' for the simulated commands)\n`);
         return 1;
       }
-      ctx.err(`error: unknown command "${sub}" for "kubectl"\n\nDid you mean this?\n\t${['get', 'describe', 'apply', 'logs', 'exec', 'delete'].find((c) => c[0] === sub[0]) ?? 'get'}\n`);
+const meant = closest(sub, KUBECTL_COMMANDS, 2);
+      ctx.err(`error: unknown command "${sub}" for "kubectl"\n${meant ? `\nDid you mean this?\n\t${meant}\n` : ''}`);
       return 1;
 }
 

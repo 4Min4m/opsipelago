@@ -4,7 +4,7 @@ import { netplan } from './netplan';
 import { hostWithIp, isRouted, pathBetween } from './routing';
 import type { CommandDef } from '../shell/types';
 import type { Process, SimState } from '../state';
-import { askDnsServer, dnsLookup, isIp, isLocalIp, pingable, remoteFor, resolveHost } from './resolve';
+import { askDnsServer, dnsBroken, dnsLookup, isIp, isLocalIp, pingable, remoteFor, resolveHost } from './resolve';
 
 const strip = (n: string) => n.replace(/\.$/, '').toLowerCase();
 import type { DnsRecord, RecordType } from './types';
@@ -12,7 +12,7 @@ import type { DnsRecord, RecordType } from './types';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const SERVICES: Record<number, string> = { 22: 'ssh', 53: 'domain', 80: 'http', 443: 'https', 3306: 'mysql', 5432: 'postgresql', 6379: 'redis', 8080: 'http-alt', 9090: 'websm' };
-const TYPES: RecordType[] = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'PTR'];
+const TYPES: RecordType[] = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'PTR', 'SOA'];
 
 const dot = (n: string) => (n.endsWith('.') ? n : n + '.');
 
@@ -74,11 +74,12 @@ export const dig: CommandDef = {
           ctx.err('opsipelago: dig +trace is not simulated; the resolution steps are: root → TLD → authoritative nameserver\n');
           return 1;
         }
-      } else if (!name) name = a;
-      else if (!typeGiven && [...TYPES, 'ANY'].includes(a.toUpperCase())) {
+      } else if (!typeGiven && [...TYPES, 'ANY'].includes(a.toUpperCase())) {
+        // As in dig, a word that is a record type is one, before or after the name.
         type = a.toUpperCase() as RecordType | 'ANY';
         typeGiven = true;
-      } else {
+      } else if (!name) name = a;
+      else {
         ctx.err(`opsipelago: dig supports NAME [TYPE] [@SERVER] [+short] [-x IP] (got '${a}')\n`);
         return 1;
       }
@@ -121,7 +122,7 @@ export const dig: CommandDef = {
       for (const r of all) ctx.out(recordValue(r) + '\n');
       return 0;
     }
-    const status = exists ? 'NOERROR' : 'NXDOMAIN';
+    const status = exists ? 'NOERROR' : !records && dnsBroken(ctx.state, name) ? 'SERVFAIL' : 'NXDOMAIN';
     const id = 4242 + name.length * 7;
     let out = `\n${header}\n;; global options: +cmd\n;; Got answer:\n`;
     out += `;; ->>HEADER<<- opcode: QUERY, status: ${status}, id: ${id}\n`;
@@ -177,7 +178,7 @@ export const nslookup: CommandDef = {
     const a = dnsLookup(ctx.state, name, 'A', records);
     const aaaa = dnsLookup(ctx.state, name, 'AAAA', records);
     if (!a && !aaaa) {
-      ctx.out(`** server can't find ${name}: NXDOMAIN\n\n`);
+      ctx.out(`** server can't find ${name}: ${!records && dnsBroken(ctx.state, name) ? 'SERVFAIL' : 'NXDOMAIN'}\n\n`);
       return 1;
     }
     let out = auth ? '' : 'Non-authoritative answer:\n';
@@ -208,7 +209,7 @@ export const host: CommandDef = {
     }
     const a = dnsLookup(ctx.state, name, 'A');
     if (!a) {
-      ctx.out(`Host ${name} not found: 3(NXDOMAIN)\n`);
+      ctx.out(`Host ${name} not found: ${dnsBroken(ctx.state, name) ? '2(SERVFAIL)' : '3(NXDOMAIN)'}\n`);
       return 1;
     }
     for (const c of a.chain) ctx.out(`${c.name} is an alias for ${dot(c.value)}\n`);

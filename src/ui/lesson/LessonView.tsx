@@ -285,7 +285,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
       // Anonymous usage counting (step 134: no personal data; off when opted out).
       const milestone = earned.find((a) => a.kind === 'missions');
       countEvent('mission-completed', firstEver ? 'first' : milestone?.kind === 'missions' ? `milestone-${milestone.count}` : undefined);
-      if (mission.type === 'boss') countEvent('boss-won');
+      if (mission.type === 'boss' && !session.stats.walkthrough) countEvent('boss-won');
     }
     setReward(view);
     // Level-up, streak milestone and badge moments (design 07), one after another.
@@ -580,7 +580,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
                         }
                   }
                 />
-              ) : isBoss && session.status === 'passed' && reward ? (
+              ) : isBoss && session.status === 'passed' && reward && !session.stats.walkthrough ? (
                 <BossWin
                   boss={boss}
                   result={{ seconds: timerOn ? seconds : undefined, hearts: { left: winHearts, total: MAX_HEARTS }, hints: session.stats.hintsUsed, xp: reward.total, lesson: lesson.title, missionId: mission.id }}
@@ -590,7 +590,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
                   extra={<WinShareButtons shares={reward.shares} />}
                 />
               ) : session.status === 'passed' && reward ? (
-                <MissionSuccess xp={reward.total} summary={missionSummary(session.stats)} levelUp={reward.levelUp} onNext={onNext} nextLabel={nextLabel} onDetails={() => setTab('lesson')} extra={<WinShareButtons shares={reward.shares} />} />
+                <MissionSuccess xp={reward.total} summary={missionSummary(session.stats, isBoss)} levelUp={reward.levelUp} onNext={onNext} nextLabel={nextLabel} onDetails={() => setTab('lesson')} extra={<WinShareButtons shares={reward.shares} />} />
               ) : undefined
             }
             execute={execute}

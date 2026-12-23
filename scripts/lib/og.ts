@@ -38,7 +38,7 @@ const PATH_HEADLINES: Record<string, string> = { dbre: 'Database Reliability' };
 function spec(route: Route): Omit<OgSpec, 'path' | 'file' | 'alt'> {
   switch (route.view) {
     case 'home':
-      return { kicker: 'Free · no account', headline: 'Learn DevOps by doing it.' };
+      return { kicker: 'Free · no account', headline: 'Learn DevOps and more.' };
     case 'page':
       return { kicker: `About ${APP_NAME}`, headline: PAGE_TITLES[route.page] };
     case 'lessons':
@@ -61,7 +61,7 @@ export function ogSpecs(): OgSpec[] {
   return prerenderRoutes().map((route) => {
     const path = routePath(route);
     const s = spec(route);
-    return { path, file: ogFileName(path), ...s, alt: `${s.kicker}: ${s.headline}. ${APP_NAME}, practice in a simulated terminal.` };
+    return { path, file: ogFileName(path), ...s, alt: `${s.kicker}: ${s.headline.replace(/\.$/, '')}. ${APP_NAME}, practice in a simulated terminal.` };
   });
 }
 
@@ -75,8 +75,8 @@ export const SOCIAL_SPEC: OgSpec = {
   path: '/',
   file: SOCIAL_FILE,
   kicker: 'Free · no account',
-  headline: 'Learn DevOps by doing it.',
-  alt: `${APP_NAME}: learn DevOps and more by doing it, in a simulated terminal.`,
+  headline: 'Learn DevOps and more.',
+  alt: `${APP_NAME}: learn DevOps and more by doing, in a simulated terminal.`,
 };
 
 /** The dark theme's values the images use, from tokens.css (dark is the default theme). */

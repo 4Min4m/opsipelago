@@ -84,7 +84,8 @@ with the real terminal output, a cheat-sheet and common mistakes.
    shows the reference solution step by step and why it works. Type the steps yourself and read their output — the mission
    still counts, but without the bonus XP, and it comes back as a recall challenge later.
 7. **Reset lab** restores the starting state (your mission progress — hints, hearts — stays).
-8. Under the theory, **📚 Further reading** links to free official documentation for the topic.
+8. Under the theory, **📚 Further reading** links to free official documentation for the topic. When you finish a stage of
+   your path, **Try it on a real system** names independent places to repeat it on real machines (also on the path's page).
 9. **Report a mistake** (under the mission) shows what the report will hold (lesson, step, checks still failing,
    app version), lets you tick **Include my last commands** (off by default), then opens a pre-filled email (a
    GitHub issue form once the repository is public); edit it before sending. Use it when something that should
@@ -110,7 +111,8 @@ server once and remembers it in this browser), Telegram or WhatsApp with the tex
 device's own share menu when it has one. Every card and post says it is a practice achievement, not a
 certification. The shared link opens a public page for that kind of achievement (`/achievements/boss`, a badge's own
 page...) that says how it is earned; it shows nothing about you. Run out of hearts, and the card lists what cost each one, with **Try again** (hearts refilled) and
-**Read the walkthrough**.
+**Read the walkthrough**. Finishing with the walkthrough completes the mission for its base XP, but it is not a win: no
+flag and no share card until you beat the boss without it.
 
 **Guards.** Some missions also list things you must *not* break ("keep the receipts bucket", "don't
 lock yourself out of SSH"). Breaking a guard is a destructive mistake: it costs a heart and blocks
@@ -178,9 +180,9 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 | Data & streaming | PostgreSQL operations (joins and grouping, `EXPLAIN` and indexes, locks and `pg_stat_activity`, streaming replication with `pg_basebackup` and promotion), Redis (`redis-cli`, expiry, `maxmemory` and eviction policies, RDB and AOF persistence, replicas), Kafka (topics, partitions, consumer groups and lag, brokers; Kafka UI in the browser) |
 | Site Reliability Engineer (roadmap) | the operations lessons of the DevOps roadmap (shared, with shared progress) plus SLOs and error budgets (SLI queries, recording rules, multi-window burn-rate alerts, budget left), on call (triage, rollback, postmortem), distributed tracing, and a project of its own, *A week on call*: five days on one platform (a noisy Grafana alert to tune, a slow page found in Tempo traces, a bad release rolled back with `git revert` through Argo CD, the multi-window burn-rate page that was missing, the postmortem) |
 | Platform Engineer (roadmap) | the Kubernetes, delivery and infrastructure lessons of the DevOps roadmap (shared, with shared progress), its capstones and exams; multi-tenancy (namespaces, quotas, group RBAC, network fences), golden paths (Kustomize) and guardrails (ValidatingAdmissionPolicy, Kyverno) |
-| Cloud Engineer (roadmap) | the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap (shared progress), plus five lessons of its own (IAM least privilege, VPC design, load balancing and Auto Scaling, RDS, CloudWatch alarms and Lambda) and two Terraform projects: a landing zone (state, network, IAM, budget, drift) and a three-tier shop (RDS, ALB + Auto Scaling, alarms, nightly snapshots, a game day); the Cloud operations exam simulator (12 AWS-style tasks in one account, in the CLI or the AWS Console) |
+| Cloud Engineer (roadmap) | the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap (shared progress), plus eight lessons of its own (IAM least privilege, VPC design, load balancing and Auto Scaling, RDS, domains and encryption, CloudWatch alarms and Lambda, and two played in the AWS Console) and two Terraform projects: a landing zone (state, network, IAM, budget, drift) and a three-tier shop (RDS, ALB + Auto Scaling, alarms, nightly snapshots, a game day); the Cloud operations exam simulator (12 AWS-style tasks in one account, in the CLI or the AWS Console) |
 | Linux System Administrator (roadmap) | the Linux lessons of the DevOps roadmap in a sysadmin's order (shared progress): the shell, services, performance and scripts, users and cron, disks and LVM, web servers and HTTPS, routing, firewalls and DNS, Ansible; the build-a-server project and the LFCS-style practice exam |
-| DevSecOps Engineer (roadmap) | the security lessons of the DevOps library with the Linux, Git, container and Kubernetes lessons they build on (shared progress): scanning, Vault, workload and runtime security, policy as code, CI and IAM; plus security in CI (a gitleaks check required on `main`, a leaked key cleaned out of a pull request, cosign signing in the Release workflow, Kyverno `verifyImages` at admission); the ship-the-shop project, the CKS-style practice exam and simulator |
+| DevSecOps Engineer (roadmap) | the security lessons of the DevOps library with the Linux, Git, container and Kubernetes lessons they build on (shared progress): scanning, Vault, workload and runtime security, policy as code, CI and IAM; plus security in CI (a gitleaks check required on `main`, a leaked key cleaned out of a pull request, cosign signing in the Release workflow, Kyverno `verifyImages` at admission); the ship-the-shop project and one of its own, *Breach week*: five days after a stolen laptop (a rogue workload found with Falco, stolen keys replaced in Vault and the cluster, a token in the Git history, signed images only, an own Falco rule, the report); the CKS-style practice exam and simulator |
 | Database Reliability Engineer (roadmap) | the Linux server, PostgreSQL, Redis, Kafka, RDS, containers, observability and on-call lessons of the shared library (shared progress), plus two lessons of its own: replication and failover (a standby with `pg_basebackup` and a slot, a slot that fills the disk, promoting the standby when the primary dies, a standby that stopped streaming) and migrations without downtime (the lock queue, `CREATE INDEX CONCURRENTLY`, expand and contract, a backfill in batches under `statement_timeout`, an INVALID unique index), and pgAdmin in the browser (install it with `setup-web.sh`, the Query Tool's plan tree, a read-only role through the Grant Wizard, cancel or terminate on the Dashboard, a Query Tool that held a lock through lunch), and Kafka in the browser (a topic with settings, a stopped broker, a group falling behind, too few partitions, a record no consumer can read); its own project, The slow database (a missing index, a lock queue, a stale standby and the postmortem, on one primary and its standby); the build-a-server and three-tier projects, the LFCS and AWS practice exams, the LFCS simulator |
 | ML Engineer (roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
 | Junior / Career changer (roadmap) | your first 90 days: one orientation lesson of its own (how a team ships software, tickets, asking for help, on-call etiquette and blameless postmortems, in five quizzes), then the lessons every infrastructure path shares (Base Camp on the map) in a gentle order: theory first, one Linux server and Git, containers, Kubernetes and AWS, then observability, security and incidents; the build-a-server project and the LFCS practice exam. It has no island of its own: Base Camp is its island |
@@ -242,7 +244,7 @@ The **Start here** tab has these paths step by step, with your progress and a bu
 7. AWS → Terraform basics → Terraform patterns → Ansible → Packer → Crossplane → FinOps.
 8. Observability → Security → Incident Response, then Vault, PostgreSQL, Redis, Kafka and chaos engineering.
 
-**For an exam:** LFCS → the Linux track, the LFCS practice exam, then the LFCS **exam simulator**. CKA/CKAD/CKS →
+**For an exam:** Databases → the Database Reliability path's PostgreSQL, Redis and Kafka lessons, then the Databases practice exam. LFCS → the Linux track, the LFCS practice exam, then the LFCS **exam simulator**. CKA/CKAD/CKS →
 the Kubernetes track, the practice exams, then the **exam simulators** (*Exams → Simulators*), which run in exam
 conditions. AWS operations → the Cloud Engineer path's AWS lessons, the AWS practice exam, then the **Cloud operations
 simulator** (IAM, VPC, load balancing and Auto Scaling, RDS, alarms and Lambda, cost and S3 in one account).
@@ -344,14 +346,15 @@ stuck on a stage after two failed checks (or every hint), **Show walkthrough** g
 
 ### Practice exams
 
-**Exams** in the header lists timed exams modelled on LFCS, CKA, CKAD, CKS, Terraform Associate and AWS. Each
+**Exams** in the header lists timed exams modelled on LFCS, CKA, CKAD, CKS, Terraform Associate and AWS, and on hands-on interviews for SRE, platform, observability and database
+work. Each
 sitting draws different tasks from that exam's domains. Every task has its own machine; switch between
 tasks with the numbered buttons (your work is kept, the terminal screen is not), flag the ones you want
 to revisit, and press **Finish** (it asks first and tells you how many tasks you never opened) when done or
 let the clock run out; the clock turns ember with 10 minutes left. Leaving the page ends the sitting. There
 are no hints and no "mission complete" messages. The report shows your score in each area against the pass
 mark, links to the lessons worth repeating under **Practise next**, and every task with the requirements it
-met. Some exams (Observability) add **multiple-choice questions** after the tasks: dashed numbered buttons, no
+met. A requirement that was already met when the task started counts only once the rest of the task is done. Some exams (Observability, Databases) add **multiple-choice questions** after the tasks: dashed numbered buttons, no
 machine, and a question with several right answers counts only when you choose all of them and no other. Each exam card keeps your last 20 scores as a small trend line (the dashed line is the
 pass mark) with the change since the previous attempt.
 
@@ -406,11 +409,11 @@ settings (variables, JSON model) and Explore for PromQL and LogQL. A provisioned
 read-only in the UI, as in Grafana; `curl -u admin:PASSWORD localhost:3000/api/...` reaches the same API. The lesson *Dashboards with Grafana* is played in this UI: its checks read Grafana's
 database and run your panels' queries, so whatever you build in the browser (or post to the API) counts.
 ☁️ **AWS Console** (any mission with AWS) signs you in as an IAM user: the lab user's account ID, user name and
-password are on the sign-in page (*Fill in*) until you change the password. EC2 (with the launch wizard), S3, IAM,
-VPC, CloudWatch alarms and Billing work; other services say they are not simulated. Each click is the same API call
+password are on the sign-in page (*Fill in*) until you change the password. EC2 (with the launch wizard, load balancers,
+launch templates and Auto Scaling groups), RDS, S3, IAM, VPC, Route 53, Certificate Manager, KMS, Lambda, EventBridge schedules, SNS, CloudWatch alarms and logs, and Billing work; other services say they are not simulated. Each click is the same API call
 the `aws` CLI makes, with the same permissions and costs, so the terminal sees what the console did and the
 other way round. Downloads (key pairs, credentials, S3 objects) land in `~/Downloads`: `chmod 400 ~/Downloads/key.pem`
-before `ssh -i`. The Cloud Engineer lesson *The AWS Management Console* is played here: each mission gives you a
+before `ssh -i`. The Cloud Engineer lessons *The AWS Management Console* and *Functions, schedules and messages in the AWS Console* are played here: each mission gives you a
 console password, and the terminal is there if you prefer it.
 🐙 **Argo CD** (missions with Argo CD) is reached as on a real cluster: run
 `kubectl port-forward svc/argocd-server -n argocd 8080:443` and the bookmark appears. Sign in as `admin`; the password

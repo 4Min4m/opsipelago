@@ -24,6 +24,8 @@ export interface TrackAchievement {
   kind: 'track';
   roadmap: RoadmapId;
   roadmapTitle: string;
+  /** The track's id and title. */
+  trackId: string;
   track: string;
   counts: LessonCounts;
 }
@@ -83,7 +85,7 @@ export function achievementsAfter({ before, after, lesson, roadmap, roadmapLesso
   for (const t of roadmap.tracks) {
     const ls = roadmap.branches.filter((b) => b.track === t.id).flatMap((b) => branchLessons(roadmap, b, roadmapLessons));
     if (!ls.some((l) => l.id === lesson.id) || !done(after, ls) || done(before, ls)) continue;
-    out.push({ kind: 'track', roadmap: roadmap.id, roadmapTitle: roadmap.title, track: t.title, counts: countLessons(ls) });
+    out.push({ kind: 'track', roadmap: roadmap.id, roadmapTitle: roadmap.title, trackId: t.id, track: t.title, counts: countLessons(ls) });
   }
   return out;
 }

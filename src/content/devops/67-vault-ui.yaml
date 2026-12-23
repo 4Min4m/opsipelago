@@ -79,7 +79,7 @@ learn:
       - vault auth enable userpass
       - vault write auth/userpass/users/ana password=readonly-pw token_policies=shop-read
     steps:
-      - cmd: curl -s -o /dev/null -w '%{http_code}\n' $VAULT_ADDR/ui/
+      - cmd: curl -s -o /dev/null -w '%{http_code}\n' "$VAULT_ADDR/ui/"
         output: |-
           307
         note: The UI is served by Vault itself; `/ui/` redirects to the dashboard (or to sign-in). The 🌐 Browser has a 🔐 Vault bookmark for it.
@@ -114,7 +114,7 @@ learn:
           deletion_time    n/a
           destroyed        false
         note: The secret's Version History page, from the terminal.
-      - cmd: ANA=$(curl -s -X POST -d '{"password":"readonly-pw"}' $VAULT_ADDR/v1/auth/userpass/login/ana | jq -r .auth.client_token)
+      - cmd: ANA=$(curl -s -X POST -d '{"password":"readonly-pw"}' "$VAULT_ADDR/v1/auth/userpass/login/ana" | jq -r .auth.client_token)
         output: ''
         note: The same call the UI's sign-in form makes when you choose Username.
       - cmd: VAULT_TOKEN=$ANA vault token capabilities secret/data/shop/db

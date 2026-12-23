@@ -137,6 +137,9 @@ describe('badges', () => {
     expect(r.earned.map((b) => b.id)).toEqual(['first-mission']);
     expect(awardBadges(r.progress, L, day('2026-11-03')).earned).toEqual([]);
     p = done(r.progress, 'boss1');
+    // Finished with the walkthrough it is done, not beaten (step 200).
+    const helped = { ...p, missions: { ...p.missions, boss1: { ...p.missions.boss1, assisted: true } } };
+    expect(awardBadges(helped, L, day('2026-11-03')).earned.map((b) => b.id)).not.toContain('boss-slayer');
     r = awardBadges(p, L, day('2026-11-03'));
     expect(r.earned.map((b) => b.id)).toContain('boss-slayer');
   });

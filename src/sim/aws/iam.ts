@@ -78,7 +78,7 @@ const awsArn = (name: string) => `arn:aws:iam::aws:policy/${name}`;
 export const AWS_MANAGED: Record<string, PolicyDocument> = {
   AdministratorAccess: { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: '*', Resource: '*' }] },
   PowerUserAccess: { Version: '2012-10-17', Statement: [{ Effect: 'Allow', NotAction: ['iam:*', 'organizations:*', 'account:*'], Resource: '*' }, { Effect: 'Allow', Action: ['iam:CreateServiceLinkedRole', 'iam:ListRoles', 'organizations:DescribeOrganization'], Resource: '*' }] },
-  ReadOnlyAccess: { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: ['*:Describe*', '*:Get*', '*:List*', '*:Head*'], Resource: '*' }] },
+  ReadOnlyAccess: { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: ['*:Describe*', '*:Get*', '*:List*', '*:Head*', 'logs:FilterLogEvents'], Resource: '*' }] },
   AmazonS3FullAccess: { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: ['s3:*'], Resource: '*' }] },
   AmazonS3ReadOnlyAccess: { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: ['s3:Get*', 's3:List*'], Resource: '*' }] },
   AmazonEC2FullAccess: { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: 'ec2:*', Resource: '*' }] },
@@ -131,12 +131,21 @@ export interface RequestContext {
   username?: string;
   /** Tags of the principal (`aws:PrincipalTag/...`). */
   principalTags?: Record<string, string>;
+  /** The VPC endpoint and VPC a request came through (`aws:SourceVpce`, `aws:SourceVpc`). */
+  sourceVpce?: string;
+  sourceVpc?: string;
+  /** The service that uses a KMS key for the caller (`kms:ViaService`). */
+  viaService?: string;
 }
 
 function conditionKey(key: string, ctx: RequestContext): string | undefined {
   const k = key.toLowerCase();
   if (k === 'aws:requestedregion') return ctx.region;
   if (k === 'aws:username') return ctx.username;
+  if (k === 'aws:sourcevpce') return ctx.sourceVpce;
+  if (k === 'aws:sourcevpc') return ctx.sourceVpc;
+  if (k === 'kms:viaservice') return ctx.viaService;
+  if (k === 'kms:grantisforawsresource') return String(!!ctx.viaService);
   if (k.startsWith('aws:principaltag/')) return ctx.principalTags?.[key.slice('aws:PrincipalTag/'.length)];
   return undefined;
 }
@@ -150,6 +159,8 @@ function conditionsHold(cond: Statement['Condition'], ctx: RequestContext): bool
       switch (op) {
         case 'StringEquals':
           return got !== undefined && wants.includes(got);
+        case 'Bool':
+          return got !== undefined && wants.some((w) => String(w).toLowerCase() === got);
         case 'StringNotEquals':
           return got === undefined || !wants.includes(got);
         case 'StringLike':

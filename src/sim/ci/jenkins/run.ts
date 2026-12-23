@@ -621,7 +621,7 @@ function workspaceFiles(r: Runner, ws: string): Record<string, string> {
   return Object.fromEntries(Object.entries(files).filter(([p]) => !p.startsWith('.git/') && p !== '.git'));
 }
 
-/** `agent { docker { image 'node:20' } }`: the steps run in a container on the agent. */
+/** `agent { docker { image 'node:22' } }`: the steps run in a container on the agent. */
 function withDocker(ctx: Ctx, agent: Extract<Agent, { kind: 'docker' }>, fn: () => void): void {
   const nc = ctx.node!;
   ctx.log.push('[Pipeline] isUnix', '[Pipeline] withEnv', '[Pipeline] {', '[Pipeline] sh');

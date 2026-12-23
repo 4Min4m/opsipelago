@@ -138,7 +138,7 @@ describe('AWS Management Console', () => {
   it('sessions end after 12 hours, on sign-out, and services it does not simulate say so', () => {
     const t = cloud();
     signin(t);
-    expect(page(browse(t.state, 'https://console.aws.amazon.com/lambda/home')).page).toBe('unsupported');
+    expect(page(browse(t.state, 'https://console.aws.amazon.com/dynamodb/home')).page).toBe('unsupported');
     expect(page(browse(t.state, 'https://us-east-2.console.aws.amazon.com/ec2/instances')).region).toBe('us-east-2');
     apiCall(t.state, HOME, 'POST', '/api/signout', {});
     expect(page(browse(t.state, HOME)).page).toBe('signin');

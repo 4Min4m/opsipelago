@@ -1,6 +1,6 @@
 /** The simulated network around the machine: interfaces, DNS data and remote hosts. */
 
-export type RecordType = 'A' | 'AAAA' | 'CNAME' | 'MX' | 'TXT' | 'NS' | 'PTR';
+export type RecordType = 'A' | 'AAAA' | 'CNAME' | 'MX' | 'TXT' | 'NS' | 'PTR' | 'SOA';
 
 export interface DnsRecord {
   /** Fully qualified, without the trailing dot. */

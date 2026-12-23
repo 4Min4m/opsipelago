@@ -1,4 +1,5 @@
 import type { CommandContext, CommandDef } from '../shell/types';
+import { distance } from '../shell/similar';
 import { resolvePath } from '../vfs/path';
 import { gitAdd, gitCommit, gitConfig, gitInit, gitMv, gitReset, gitRestore, gitRm, gitStatus } from './cli/basic';
 import { gitBranch, gitCheckout, gitCherryPick, gitMerge, gitRebase, gitRevert, gitStash, gitSwitch } from './cli/branch';
@@ -50,6 +51,9 @@ const COMMANDS: Record<string, (g: GitCtx) => number> = {
 const NOT_SIMULATED = new Set([
   'bisect', 'submodule', 'worktree', 'blame', 'filter-branch', 'filter-repo', 'gc', 'fsck', 'bundle', 'am', 'apply',
   'format-patch', 'notes', 'sparse-checkout', 'lfs', 'grep', 'describe', 'shortlog', 'archive', 'request-pull', 'gui',
+  'cat-file', 'check-ignore', 'cherry', 'column', 'count-objects', 'credential', 'diff-tree', 'fast-export', 'fast-import', 'for-each-ref',
+  'hash-object', 'hook', 'instaweb', 'ls-files', 'ls-tree', 'merge-base', 'merge-tree', 'name-rev', 'pack-refs', 'replace', 'rerere', 'rev-list',
+  'send-email', 'subtree', 'svn', 'symbolic-ref', 'update-index', 'update-ref', 'var', 'verify-commit', 'verify-tag', 'write-tree',
   'citool', 'difftool', 'mergetool', 'range-diff', 'maintenance', 'prune', 'repack', 'switch-branch', 'show-branch', 'whatchanged',
 ]);
 
@@ -90,15 +94,6 @@ collaborate
 also simulated: checkout, cherry-pick, revert, stash, reflog, remote, config, clean,
 cat-file, hash-object, rev-parse, ls-files
 `;
-
-function distance(a: string, b: string): number {
-  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  }
-  return dp[a.length][b.length];
-}
 
 export const git: CommandDef = {
   name: 'git',

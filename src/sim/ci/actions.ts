@@ -3,7 +3,7 @@ import { sha1 as sha1Bytes, utf8 } from '../git/sha1';
 import type { CiRun, ForgeRepo } from '../forge/types';
 import { findBySlug, hostOf, webUrl } from '../forge';
 import { joinPath } from '../vfs/path';
-import { nodeVersion } from './npm';
+import { nodeVersion, npmVersion } from './npm';
 import { collectFiles, mask, Runner, runScript, writeFiles } from './runner';
 
 const sha1 = (s: string) => sha1Bytes(utf8(s));
@@ -168,8 +168,8 @@ const setupNode: Impl = (a) => {
   const spec = a.inputs['node-version'];
   const v = nodeVersion(spec);
   const log = spec
-    ? [`Attempting to download ${spec}...`, `Acquiring ${v.slice(1)} - x64 from https://github.com/actions/node-versions/releases/download/${v.slice(1)}-11593495226/node-${v.slice(1)}-linux-x64.tar.gz`, 'Extracting ...', 'Adding to the cache ...', 'Environment details', `  node: ${v}`, '  npm: 10.8.2', '  yarn: 1.22.22']
-    : ['Environment details', `  node: ${v}`, '  npm: 10.8.2', '  yarn: 1.22.22'];
+    ? [`Attempting to download ${spec}...`, `Acquiring ${v.slice(1)} - x64 from https://github.com/actions/node-versions/releases/download/${v.slice(1)}-11593495226/node-${v.slice(1)}-linux-x64.tar.gz`, 'Extracting ...', 'Adding to the cache ...', 'Environment details', `  node: ${v}`, `  npm: ${npmVersion(v)}`, '  yarn: 1.22.22']
+    : ['Environment details', `  node: ${v}`, `  npm: ${npmVersion(v)}`, '  yarn: 1.22.22'];
   let post: (() => string[]) | undefined;
   if (a.inputs.cache === 'npm') {
     const hash = hashFiles(a.runner, ['**/package-lock.json']);
@@ -296,15 +296,15 @@ const setContext: Impl = (a) => {
 };
 
 const ACTIONS: Record<string, { versions: string[]; impl: Impl }> = {
-  'actions/checkout': { versions: ['v2', 'v3', 'v4'], impl: checkout },
-  'actions/setup-node': { versions: ['v3', 'v4'], impl: setupNode },
-  'actions/setup-python': { versions: ['v4', 'v5'], impl: setupPython },
-  'actions/cache': { versions: ['v3', 'v4'], impl: cache },
+  'actions/checkout': { versions: ['v2', 'v3', 'v4', 'v5', 'v6'], impl: checkout },
+  'actions/setup-node': { versions: ['v3', 'v4', 'v5', 'v6'], impl: setupNode },
+  'actions/setup-python': { versions: ['v4', 'v5', 'v6'], impl: setupPython },
+  'actions/cache': { versions: ['v3', 'v4', 'v5'], impl: cache },
   'actions/upload-artifact': { versions: ['v3', 'v4'], impl: upload },
   'actions/download-artifact': { versions: ['v3', 'v4'], impl: download },
-  'docker/login-action': { versions: ['v2', 'v3'], impl: dockerLogin },
-  'docker/setup-buildx-action': { versions: ['v2', 'v3'], impl: buildx },
-  'docker/build-push-action': { versions: ['v4', 'v5', 'v6'], impl: buildPush },
+  'docker/login-action': { versions: ['v2', 'v3', 'v4'], impl: dockerLogin },
+  'docker/setup-buildx-action': { versions: ['v2', 'v3', 'v4'], impl: buildx },
+  'docker/build-push-action': { versions: ['v4', 'v5', 'v6', 'v7'], impl: buildPush },
   'azure/setup-kubectl': { versions: ['v3', 'v4'], impl: setupKubectl },
   'azure/k8s-set-context': { versions: ['v3', 'v4'], impl: setContext },
 };
@@ -321,6 +321,9 @@ export function resolveAction(uses: string): { impl: Impl } | { error: string } 
     };
   }
   const major = /^v\d+/.exec(ref ?? '')?.[0];
+  // A release newer than the simulator: say so, rather than claim it does not exist.
+  const newest = a.versions[a.versions.length - 1];
+  if (major && Number(major.slice(1)) > Number(newest.slice(1))) return { error: `opsipelago: ${name}@${ref} is newer than the versions simulated here; use ${name}@${newest}` };
   if (!major || !a.versions.includes(major)) return { error: `Unable to resolve action \`${uses}\`, unable to find version \`${ref}\`` };
   return { impl: a.impl };
 }

@@ -9,8 +9,10 @@ import * as api from './api';
 import { iamOf } from './iam';
 import * as vpc from './vpc';
 import { assumeRole, iamExtra, sessionCaller } from './iamcli';
-import { autoscaling, elbv2, elbv2Wait, launchTemplates, LT_OPS, type AppCtx } from './appcli';
+import { autoscaling, parseShorthand, elbv2, elbv2Wait, launchTemplates, LT_OPS, type AppCtx } from './appcli';
 import { rdsCli, rdsWait } from './rdscli';
+import { EDGE_SERVICES, edgeCli, edgeWait, ENDPOINT_OPS, endpointCli } from './edgecli';
+import { encryptionRule, encryptionShape, sseShape } from './s3crypt';
 import { cloudwatchWait, lambdaWait, MON_SERVICES, monCli, type MonCtx } from './moncli';
 import { boto3Hooks } from './lambdart';
 import { reconcileAsgs } from './asg';
@@ -115,10 +117,10 @@ export interface Globals {
 
 type Args = Record<string, string[] | true>;
 
-const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate', 'health-check-enabled', 'no-health-check-enabled', 'force-delete', 'should-decrement-desired-capacity', 'no-should-decrement-desired-capacity', 'honor-cooldown', 'no-honor-cooldown', 'publicly-accessible', 'no-publicly-accessible', 'multi-az', 'no-multi-az', 'skip-final-snapshot', 'no-skip-final-snapshot', 'apply-immediately', 'no-apply-immediately', 'deletion-protection', 'no-deletion-protection', 'storage-encrypted', 'no-storage-encrypted', 'force-failover', 'no-force-failover', 'actions-enabled', 'no-actions-enabled', 'start-from-head', 'no-start-from-head', 'descending', 'follow', 'publish', 'no-publish', 'password-reset-required', 'no-password-reset-required']);
+const BOOL_FLAGS = new Set(['dry-run', 'no-dry-run', 'recursive', 'force', 'delete', 'map-public-ip-on-launch', 'no-map-public-ip-on-launch', 'associate-public-ip-address', 'no-associate-public-ip-address', 'no-cli-pager', 'human-readable', 'summarize', 'quiet', 'only-show-errors', 'no-progress', 'debug', 'include-all-instances', 'enable-dns-hostnames', 'no-paginate', 'health-check-enabled', 'no-health-check-enabled', 'force-delete', 'should-decrement-desired-capacity', 'no-should-decrement-desired-capacity', 'honor-cooldown', 'no-honor-cooldown', 'publicly-accessible', 'no-publicly-accessible', 'multi-az', 'no-multi-az', 'skip-final-snapshot', 'no-skip-final-snapshot', 'apply-immediately', 'no-apply-immediately', 'deletion-protection', 'no-deletion-protection', 'storage-encrypted', 'no-storage-encrypted', 'force-failover', 'no-force-failover', 'actions-enabled', 'no-actions-enabled', 'start-from-head', 'no-start-from-head', 'descending', 'follow', 'publish', 'no-publish', 'reset-policy', 'copy-tags', 'no-copy-tags', 'password-reset-required', 'no-password-reset-required']);
 
 /** Options that take several values (`--instance-ids i-1 i-2`). */
-const LIST_OPTS = new Set(['vpc-security-group-ids', 'names', 'load-balancer-arns', 'target-group-arns', 'targets', 'subnets', 'listener-arns', 'conditions', 'actions', 'default-actions', 'auto-scaling-group-names', 'policy-names', 'versions', 'launch-template-names', 'launch-template-ids', 'nat-gateway-ids', 'action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners', 'alarm-names', 'statistics', 'extended-statistics', 'alarm-actions', 'ok-actions', 'insufficient-data-actions', 'dimensions', 'metric-data', 'log-events', 'ids', 'log-stream-names', 'tag-keys']);
+const LIST_OPTS = new Set(['vpc-security-group-ids', 'names', 'load-balancer-arns', 'target-group-arns', 'targets', 'subnets', 'listener-arns', 'conditions', 'actions', 'default-actions', 'auto-scaling-group-names', 'policy-names', 'versions', 'launch-template-names', 'launch-template-ids', 'nat-gateway-ids', 'action-names', 'resource-arns', 'metrics', 'group-by', 'tag-filters', 'resource-type-filters', 'instance-ids', 'filters', 'tag-specifications', 'security-group-ids', 'security-groups', 'resources', 'tags', 'group-ids', 'group-names', 'key-names', 'volume-ids', 'allocation-ids', 'subnet-ids', 'vpc-ids', 'route-table-ids', 'image-ids', 'owners', 'alarm-names', 'statistics', 'extended-statistics', 'alarm-actions', 'ok-actions', 'insufficient-data-actions', 'dimensions', 'metric-data', 'log-events', 'ids', 'log-stream-names', 'tag-keys', 'nameservers', 'certificates', 'subject-alternative-names', 'certificate-statuses', 'vpc-endpoint-ids', 'add-route-table-ids', 'remove-route-table-ids']);
 
 function parseArgs(raw: string[]): { pos: string[]; args: Args; g: Globals } {
   const pos: string[] = [];
@@ -742,14 +744,14 @@ function s3api(x: Ctx): unknown {
       return { Versions: versions };
     }
     case 'head-object': {
-      const o = api.getObject(c, bucket(), need(x, 'key'));
-      return { AcceptRanges: 'bytes', LastModified: new Date(o.modified).toUTCString(), ContentLength: o.body.length, ContentType: o.contentType, Metadata: {} };
+      const o = api.getObject(c, bucket(), need(x, 'key'), true);
+      return { AcceptRanges: 'bytes', LastModified: new Date(o.modified).toUTCString(), ContentLength: o.body.length, ContentType: o.contentType, ...sseShape(o), Metadata: {} };
     }
     case 'get-object': {
       const o = api.getObject(c, bucket(), need(x, 'key'));
       const outfile = x.ctx.args[x.ctx.args.length - 1];
       x.ctx.vfs.writeFile(x.ctx.resolve(outfile), o.body);
-      return { AcceptRanges: 'bytes', LastModified: new Date(o.modified).toUTCString(), ContentLength: o.body.length, ContentType: o.contentType, Metadata: {} };
+      return { AcceptRanges: 'bytes', LastModified: new Date(o.modified).toUTCString(), ContentLength: o.body.length, ContentType: o.contentType, ...sseShape(o), Metadata: {} };
     }
     case 'put-object': {
       const body = one(x, 'body');
@@ -761,9 +763,35 @@ function s3api(x: Ctx): unknown {
           throw new CliError(`\nError parsing parameter '--body': Blob values must be a path to a file.\n`, 252);
         }
       }
-      api.putObject(c, bucket(), need(x, 'key'), text, one(x, 'content-type'));
-      return { ETag: `"${c.aws.buckets[bucket()].objects[need(x, 'key')].etag}"`, ServerSideEncryption: 'AES256' };
+      api.putObject(c, bucket(), need(x, 'key'), text, one(x, 'content-type'), { sse: one(x, 'server-side-encryption'), key: one(x, 'ssekms-key-id') });
+      const o = c.aws.buckets[bucket()].objects[need(x, 'key')];
+      return { ETag: `"${o.etag}"`, ...sseShape(o) };
     }
+    case 'copy-object': {
+      const from = /^\/?([^/]+)\/(.+)$/.exec(decodeURIComponent(need(x, 'copy-source')));
+      if (!from) throw new AwsError('InvalidArgument', 'Invalid copy source object key', T);
+      const o = api.getObject(c, from[1], from[2]);
+      const sse = { sse: one(x, 'server-side-encryption'), key: one(x, 'ssekms-key-id') };
+      if (from[1] === bucket() && from[2] === need(x, 'key') && !sse.sse && one(x, 'metadata-directive') !== 'REPLACE' && !c.aws.buckets[bucket()].encryption) throw new AwsError('InvalidRequest', "This copy request is illegal because it is trying to copy an object to itself without changing the object's metadata, storage class, website redirect location or encryption attributes.", T);
+      api.putObject(c, bucket(), need(x, 'key'), o.body, o.contentType, sse);
+      const n = c.aws.buckets[bucket()].objects[need(x, 'key')];
+      return { ...sseShape(n), CopyObjectResult: { ETag: `"${n.etag}"`, LastModified: iso(n.modified) } };
+    }
+    case 'put-bucket-encryption': {
+      api.authorize(c, 's3:PutEncryptionConfiguration', T, `arn:aws:s3:::${bucket()}`);
+      const b = api.bucketOf(c, bucket(), T);
+      const enc = encryptionRule(parseShorthand(need(x, 'server-side-encryption-configuration')) as Record<string, unknown>, T);
+      if (enc) b.encryption = enc;
+      else delete b.encryption;
+      return undefined;
+    }
+    case 'get-bucket-encryption':
+      api.authorize(c, 's3:GetEncryptionConfiguration', T, `arn:aws:s3:::${bucket()}`);
+      return encryptionShape(api.bucketOf(c, bucket(), T));
+    case 'delete-bucket-encryption':
+      api.authorize(c, 's3:PutEncryptionConfiguration', T, `arn:aws:s3:::${bucket()}`);
+      delete api.bucketOf(c, bucket(), T).encryption;
+      return undefined;
     case 'delete-object':
       api.deleteObject(c, bucket(), need(x, 'key'));
       return undefined;
@@ -803,13 +831,15 @@ function s3(x: Ctx, pos: string[]): number {
     return m ? { bucket: m[1], key: m[2] } : null;
   };
   const date = (ms: number) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
+  /** One line per file; `--quiet` hides these and the per-file errors, `--only-show-errors` just these. */
+  const say = (line: string) => void (x.args.quiet || x.args['only-show-errors'] || ctx.out(line));
   const wrapErr = (prefix: string, f: () => void): boolean => {
     try {
       f();
       return true;
     } catch (e) {
       if (e instanceof AwsError) {
-        ctx.err(`${prefix} An error occurred (${e.code}) when calling the ${e.op} operation: ${e.message}\n`);
+        if (!x.args.quiet) ctx.err(`${prefix} An error occurred (${e.code}) when calling the ${e.op} operation: ${e.message}\n`);
         return false;
       }
       throw e;
@@ -883,15 +913,16 @@ function s3(x: Ctx, pos: string[]): number {
       const s = parse(src);
       const d = parse(dst);
       let code = 0;
+      const sse = { sse: x.args.sse === true ? 'AES256' : one(x, 'sse'), key: one(x, 'sse-kms-key-id') };
       const up = (local: string, bucket: string, key: string, shown: string) => {
         const body = ctx.vfs.readFile(local);
         const existing = c.aws.buckets[bucket]?.objects[key];
         if (x.op === 'sync' && existing?.body === body) return;
-        if (!wrapErr(`upload failed: ${shown} to s3://${bucket}/${key}`, () => api.putObject(c, bucket, key, body))) {
+        if (!wrapErr(`upload failed: ${shown} to s3://${bucket}/${key}`, () => api.putObject(c, bucket, key, body, undefined, sse))) {
           code = 1;
           return;
         }
-        ctx.out(`upload: ${shown} to s3://${bucket}/${key}\n`);
+        say(`upload: ${shown} to s3://${bucket}/${key}\n`);
         if (x.op === 'mv') ctx.vfs.remove(local);
       };
       if (!s && d) {
@@ -906,7 +937,7 @@ function s3(x: Ctx, pos: string[]): number {
             const b = c.aws.buckets[d.bucket];
             for (const k of Object.keys(b?.objects ?? {}).filter((k) => k.startsWith(prefix) && !files.includes(k.slice(prefix.length)))) {
               api.deleteObject(c, d.bucket, k);
-              ctx.out(`delete: s3://${d.bucket}/${k}\n`);
+              say(`delete: s3://${d.bucket}/${k}\n`);
             }
           }
         } else {
@@ -925,9 +956,14 @@ function s3(x: Ctx, pos: string[]): number {
             ctx.err(`fatal error: An error occurred (404) when calling the HeadObject operation: Key "${k}" does not exist\n`);
             return 1;
           }
+          let body = '';
+          if (!wrapErr(`download failed: s3://${s.bucket}/${k} to ${dst}`, () => void (body = api.getObject(c, s.bucket, k).body))) {
+            code = 1;
+            continue;
+          }
           if (dst === '-' && x.op === 'cp' && !x.args.recursive) {
             // `aws s3 cp s3://bucket/key -` streams the object to stdout.
-            ctx.out(o.body);
+            ctx.out(body);
             continue;
           }
           const rel = keys.length > 1 || x.args.recursive ? k.slice(s.key.length).replace(/^\//, '') : k.split('/').pop()!;
@@ -935,18 +971,34 @@ function s3(x: Ctx, pos: string[]): number {
           if (keys.length > 1 || x.args.recursive || x.op === 'sync') target = joinPath(target, rel);
           else if (ctx.vfs.isDir(target) || dst.endsWith('/')) target = joinPath(target, rel);
           ctx.vfs.mkdir(target.replace(/\/[^/]+$/, '') || '/', { parents: true });
-          ctx.vfs.writeFile(target, o.body);
-          ctx.out(`download: s3://${s.bucket}/${k} to ${dst.replace(/\/$/, '')}${keys.length > 1 || x.args.recursive ? '/' + rel : ctx.vfs.isDir(ctx.resolve(dst)) ? '/' + rel : ''}\n`);
+          ctx.vfs.writeFile(target, body);
+          say(`download: s3://${s.bucket}/${k} to ${dst.replace(/\/$/, '')}${keys.length > 1 || x.args.recursive ? '/' + rel : ctx.vfs.isDir(ctx.resolve(dst)) ? '/' + rel : ''}\n`);
           if (x.op === 'mv') api.deleteObject(c, s.bucket, k);
         }
-        return 0;
+        return code;
       }
       if (s && d) {
-        const o = api.getObject(c, s.bucket, s.key);
-        const key = !d.key || d.key.endsWith('/') ? d.key + s.key.split('/').pop() : d.key;
-        api.putObject(c, d.bucket, key, o.body);
-        ctx.out(`copy: s3://${s.bucket}/${s.key} to s3://${d.bucket}/${key}\n`);
-        return 0;
+        const verb = x.op === 'mv' ? 'move' : 'copy';
+        const copy = (from: string, to: string) => {
+          const o = api.getObject(c, s.bucket, from);
+          // S3 refuses to copy an object onto itself unless something about it changes (its encryption, here).
+          const b = api.bucketOf(c, d.bucket, 'CopyObject');
+          if (s.bucket === d.bucket && from === to && !sse.sse && !b.encryption) throw new AwsError('InvalidRequest', "This copy request is illegal because it is trying to copy an object to itself without changing the object's metadata, storage class, website redirect location or encryption attributes.", 'CopyObject');
+          api.putObject(c, d.bucket, to, o.body, o.contentType, sse);
+          if (x.op === 'mv' && !(s.bucket === d.bucket && from === to)) api.deleteObject(c, s.bucket, from);
+          say(`${verb}: s3://${s.bucket}/${from} to s3://${d.bucket}/${to}\n`);
+        };
+        if (!x.args.recursive && x.op !== 'sync') {
+          const key = !d.key || d.key.endsWith('/') ? d.key + s.key.split('/').pop() : d.key;
+          return wrapErr(`${verb} failed: s3://${s.bucket}/${s.key} to s3://${d.bucket}/${key}`, () => copy(s.key, key)) ? 0 : 1;
+        }
+        const src = api.bucketOf(c, s.bucket, 'ListObjectsV2');
+        for (const k of Object.keys(src.objects).filter((k) => k.startsWith(s.key)).sort()) {
+          const key = d.key + k.slice(s.key.length).replace(/^\//, d.key && !d.key.endsWith('/') ? '/' : '');
+          if (x.op === 'sync' && c.aws.buckets[d.bucket]?.objects[key]?.body === src.objects[k].body) continue;
+          if (!wrapErr(`${verb} failed: s3://${s.bucket}/${k} to s3://${d.bucket}/${key}`, () => copy(k, key))) code = 1;
+        }
+        return code;
       }
       throw new CliError('\nError: Invalid argument type\n', 252);
     }
@@ -957,7 +1009,7 @@ function s3(x: Ctx, pos: string[]): number {
       const keys = x.args.recursive ? Object.keys(b.objects).filter((k) => k.startsWith(t.key)).sort() : [t.key];
       for (const k of keys) {
         api.deleteObject(c, t.bucket, k);
-        ctx.out(`delete: s3://${t.bucket}/${k}\n`);
+        say(`delete: s3://${t.bucket}/${k}\n`);
       }
       return 0;
     }
@@ -1099,8 +1151,12 @@ function configure(ctx: CommandContext, pos: string[], g: Globals): number {
 
 // ------------------------------------------------------------------ entry
 
-export const AWS_CLI_SERVICES = new Set(['s3', 's3api', 'ec2', 'elbv2', 'autoscaling', 'rds', 'cloudwatch', 'logs', 'sns', 'lambda', 'events', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'configure']);
-const NEEDS_REGION = new Set(['ec2', 'elbv2', 'autoscaling', 'rds', 'cloudwatch', 'logs', 'sns', 'lambda', 'events']);
+/** Real AWS CLI services that are not simulated: said honestly instead of "Invalid choice". */
+const REAL_SERVICES = new Set(
+  'amplify apigateway apigatewayv2 application-autoscaling apprunner athena backup batch bedrock bedrock-agent bedrock-runtime cloudcontrol cloudformation cloudfront cloudtrail codebuild codecommit codedeploy codepipeline cognito-identity cognito-idp comprehend compute-optimizer config configservice datasync deploy directconnect dms docdb dynamodb ecr ecr-public ecs efs eks elasticache elasticbeanstalk elb emr es firehose fsx glacier globalaccelerator glue guardduty health imagebuilder inspector2 iot kafka kinesis lakeformation lightsail macie2 mq neptune network-firewall opensearch organizations pipes polly pricing quicksight ram redshift rekognition route53resolver sagemaker savingsplans scheduler secretsmanager securityhub service-quotas servicecatalog servicediscovery ses sesv2 shield sqs ssm sso sso-admin stepfunctions storagegateway support synthetics textract timestream-query transcribe transfer translate wafv2 workspaces xray'.split(' '),
+);
+export const AWS_CLI_SERVICES = new Set(['s3', 's3api', 'ec2', 'elbv2', 'autoscaling', 'rds', 'cloudwatch', 'logs', 'sns', 'lambda', 'events', 'sts', 'iam', 'ce', 'budgets', 'resourcegroupstaggingapi', 'route53', 'route53domains', 'acm', 'kms', 'configure']);
+const NEEDS_REGION = new Set(['ec2', 'elbv2', 'autoscaling', 'rds', 'cloudwatch', 'logs', 'sns', 'lambda', 'events', 'route53domains', 'acm', 'kms']);
 
 export function callerFor(ctx: CommandContext, g: Globals, svc: string, opName: string): Caller {
   const st = ctx.state;
@@ -1164,13 +1220,18 @@ function apiResult(x: Ctx, svc: string, app: AppCtx, rest: string[]): unknown {
     return r;
   }
   const fin: FinCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), shorthand };
+  if (EDGE_SERVICES.has(svc) || (svc === 'ec2' && ENDPOINT_OPS.has(op))) {
+    const r = svc === 'ec2' ? endpointCli(app, (type) => tagsFrom(many(x, 'tag-specifications'), type)) : edgeCli(svc, app);
+    if (r === null) throw unsupported(svc, op);
+    return r;
+  }
   const appResult = svc === 'rds' ? rdsCli(app) : svc === 'elbv2' ? elbv2(app) : svc === 'autoscaling' ? autoscaling(app) : svc === 'ec2' && LT_OPS.has(op) ? launchTemplates(app, (type) => tagsFrom(many(x, 'tag-specifications'), type)) : undefined;
   if (appResult === null) throw unsupported(svc, op);
   return appResult !== undefined || svc === 'rds' || svc === 'elbv2' || svc === 'autoscaling' || (svc === 'ec2' && LT_OPS.has(op)) ? appResult : svc === 'ec2' ? ec2(x) : svc === 's3api' ? s3api(x) : svc === 'sts' ? sts(x) : svc === 'ce' ? ce(fin) : svc === 'budgets' ? budgets(fin, (v) => readArg(ctx, v)) : svc === 'resourcegroupstaggingapi' ? tagging(fin) : iam(x);
 }
 
 /** Services a web console (or any other client with its own caller) may call through `invoke`. */
-export const INVOKE_SERVICES = new Set(['ec2', 's3api', 'sts', 'iam', 'elbv2', 'autoscaling', 'rds', 'ce', 'budgets', 'resourcegroupstaggingapi', ...MON_SERVICES]);
+export const INVOKE_SERVICES = new Set(['ec2', 's3api', 'sts', 'iam', 'elbv2', 'autoscaling', 'rds', 'ce', 'budgets', 'resourcegroupstaggingapi', ...EDGE_SERVICES, ...MON_SERVICES]);
 
 /**
  * Call one AWS API operation as `c`, with CLI-style options (`{ 'instance-ids': ['i-1'], 'dry-run': true }`):
@@ -1188,6 +1249,12 @@ export function invoke(c: Caller, svc: string, op: string, opts: Record<string, 
   api.settle(c);
   reconcileAsgs(c.state);
   const app: AppCtx = { c, op, one: (k) => one(x, k), many: (k) => many(x, k), need: (k) => need(x, k), flag: (k) => x.args[k] === true, usage: (m) => new CliError(m, 252) };
+  if (svc === 'lambda' && op === 'invoke') {
+    // The API returns the payload in its response; the CLI is what writes it to a file.
+    let Payload = '';
+    const r = monCli(svc, { ...monCtx(x, app, ['-']), rawBinary: true, writeFile: (_, t) => void (Payload = t) }) as Record<string, unknown>;
+    return { ...r, Payload };
+  }
   return apiResult(x, svc, app, []);
 }
 
@@ -1195,7 +1262,7 @@ const S3_OPS: Record<string, string> = { ls: 'ListObjectsV2', mb: 'CreateBucket'
 
 export const awsCommand: CommandDef = {
   name: 'aws',
-  summary: 'the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, elbv2, autoscaling, rds, cloudwatch, logs, sns, lambda, events, iam, ce, budgets)',
+  summary: 'the AWS command line interface (mock AWS account: sts, s3, s3api, ec2, elbv2, autoscaling, rds, cloudwatch, logs, sns, lambda, events, route53, acm, kms, iam, ce, budgets)',
   run(ctx) {
     if (ctx.args.length === 1 && ctx.args[0] === '--version') {
       ctx.out('aws-cli/2.22.2 Python/3.12.6 Linux/6.8.0-1015-aws exe/x86_64.ubuntu.24\n');
@@ -1219,6 +1286,10 @@ export const awsCommand: CommandDef = {
     }
     if (!svc) {
       ctx.err('\nusage: aws [options] <command> <subcommand> [<subcommand> ...] [parameters]\nTo see help text, you can run:\n\n  aws help\n  aws <command> help\n  aws <command> <subcommand> help\n\naws: error: the following arguments are required: command\n');
+      return 252;
+    }
+    if (REAL_SERVICES.has(svc)) {
+      ctx.err(`opsipelago: 'aws ${svc}' is a real AWS CLI service, but it is not simulated. Simulated: ${[...AWS_CLI_SERVICES].join(', ')}\n`);
       return 252;
     }
     if (!AWS_CLI_SERVICES.has(svc)) {
@@ -1252,6 +1323,15 @@ export const awsCommand: CommandDef = {
       if (svc === 'rds' && op === 'wait') {
         if (!rest[0]) throw new CliError('\naws: error: the following arguments are required: wait_name\n', 252);
         const failed = rdsWait(app, rest[0]);
+        if (failed) {
+          ctx.err(`\n${failed}\n`);
+          return 255;
+        }
+        return 0;
+      }
+      if (EDGE_SERVICES.has(svc) && op === 'wait') {
+        if (!rest[0]) throw new CliError('\naws: error: the following arguments are required: wait_name\n', 252);
+        const failed = edgeWait(svc, app, rest[0], () => reconcileAsgs(ctx.state));
         if (failed) {
           ctx.err(`\n${failed}\n`);
           return 255;

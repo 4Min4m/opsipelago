@@ -1,5 +1,6 @@
 /** The terraform command. */
 import type { CommandContext, CommandDef } from '../shell/types';
+import { typoOf } from '../shell/similar';
 import { unifiedHunks } from '../git/diff';
 import { Vfs } from '../vfs/vfs';
 import { applyPlan } from './apply';
@@ -961,6 +962,9 @@ Global options (use these before the subcommand, if any):
                 given subcommand.
 `;
 
+/** The simulated commands, for "Did you mean …?". */
+const TF_COMMANDS = 'apply destroy fmt force-unlock import init output plan refresh show state taint untaint validate workspace'.split(' ');
+
 export const terraform: CommandDef = {
   name: 'terraform',
   summary: 'infrastructure as code: init, plan, apply, destroy (aws, random, local, null providers)',
@@ -1023,11 +1027,18 @@ export const terraform: CommandDef = {
         case 'graph':
         case 'providers':
         case 'login':
+        case 'logout':
+        case 'get':
+        case 'metadata':
+        case 'modules':
+        case 'query':
+        case 'stacks':
         case 'test':
           ctx.err(`opsipelago: 'terraform ${sub}' is a real command, but it is not simulated\n`);
           return 1;
       }
-      ctx.err(`Terraform has no command named "${sub}".\n\nTo see all of Terraform's top-level commands, run:\n  terraform -help\n\n`);
+      const meant = typoOf(sub, TF_COMMANDS);
+      ctx.err(`Terraform has no command named "${sub}".${meant ? ` Did you mean "${meant}"?` : ''}\n\nTo see all of Terraform's top-level commands, run:\n  terraform -help\n\n`);
       return 1;
     } catch (e) {
       if (e instanceof TfError) {

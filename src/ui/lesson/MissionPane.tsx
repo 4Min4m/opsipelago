@@ -9,6 +9,7 @@ import type { Lesson } from '../../game/types';
 import type { CheckResult } from '../../game/validators';
 import { Hearts } from './Hearts';
 import { Markdown } from '../Markdown';
+import { StagePractice } from '../guide/RealPractice';
 import { FurtherReading } from './FurtherReading';
 import { LearnPanel } from './LearnPanel';
 import { Walkthrough } from './Walkthrough';
@@ -101,6 +102,7 @@ function RewardPanel({ reward, withShares }: { reward: RewardView; withShares: b
               <WinShareButtons shares={reward.shares} />
             </div>
           )}
+          <StagePractice tracks={reward.shares.map((s) => s.trackId)} />
         </div>
       )}
     </div>

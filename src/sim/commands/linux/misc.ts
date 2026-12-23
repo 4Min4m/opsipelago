@@ -1,4 +1,5 @@
 import type { CommandContext, CommandDef } from '../../shell/types';
+import { SITE_HOST } from '../../../config/site';
 import { errText } from './util';
 
 export const help: CommandDef = {
@@ -11,6 +12,7 @@ export const help: CommandDef = {
     for (const c of cmds) ctx.out(`  ${c.name.padEnd(width)}  ${c.summary}\n`);
     ctx.out("\nShell features: pipes |, redirects > >> < 2> 2>&1 &>, && || ;, quotes, $VARS, globs * ? [..]\n");
     ctx.out("Most commands accept --help to list the options opsipelago supports.\n");
+    ctx.out('What is simulated and what isn\'t: ' + SITE_HOST + '/simulated\n');
     return 0;
   },
 };

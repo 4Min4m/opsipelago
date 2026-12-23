@@ -52,6 +52,10 @@ test('the last lesson of a stage: a lesson toast (tier 1) and a stage card offer
 
   if (info.project.name.includes('phone')) await phoneTab(page, 'Lesson').click();
   await expect(page.locator('.reward-stages')).toContainText('Stage complete: Linux, on the DevOps Engineer path.');
+  // Step 201: a finished stage points to real systems to repeat it on.
+  const real = page.getByRole('region', { name: 'Try it on a real system' });
+  await expect(real.getByRole('link', { name: /Killercoda/ })).toHaveAttribute('href', 'https://killercoda.com/playgrounds');
+  await expect(real).toContainText('Independent resources, not affiliated with Opsipelago.');
 });
 
 test('the tenth hands-on mission: a toast offers a card, nothing opens by itself (tier 2)', async ({ page }) => {

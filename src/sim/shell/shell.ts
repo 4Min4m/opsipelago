@@ -10,6 +10,7 @@ import { ArithError, evalArith } from './arith';
 import { complete, Completion } from './complete';
 import { Builtin, BUILTINS, runExecutable } from './builtins';
 import { expandAliases } from './aliases';
+import { notSimulated, REAL_PROGRAMS, typoOf } from './similar';
 import { runCompound } from './control';
 import { ExpandContext, ExpansionError, expandString, expandWord } from './expand';
 import type { GlobFs } from './glob';
@@ -79,13 +80,6 @@ type Sink =
   | { kind: 'file'; path: string };
 
 /** Real commands we deliberately don't simulate (yet): say so instead of "not found". */
-const NOT_SIMULATED = new Set([
-  'yum', 'wget', 'htop',
-  'python', 'python3', 'make', 'docker-compose', 'minikube', 'kind', 'k9s',
-  'tcpdump', 'strace', 'iostat', 'iotop', 'mpstat', 'pidstat', 'perf', 'iftop', 'nethogs', 'mtr',
-  'nft', 'ncdu', 'watch', 'telnet', 'ansible-galaxy',
-]);
-
 /** Where a command's output goes and where its input comes from, for everything run inside it. */
 export interface Frame {
   out?: (text: string) => void;
@@ -199,6 +193,9 @@ export class Shell {
     return this.frames.some((f) => f.stdin) || this.lineStdin.text !== '';
   }
 
+  /** The last command of this line that was not found (for the "did you mean" hint). */
+  private unknown?: string;
+
   /** Execute one line of input exactly like an interactive bash prompt would. */
   run(line: string, stdin = ''): RunResult {
     if (this.nested) return this.runNested(line);
@@ -210,6 +207,7 @@ export class Shell {
     this.iterations = 0;
     this.clearRequested = false;
     this.editRequest = undefined;
+    this.unknown = undefined;
     const state = this.state;
     if (line.trim()) state.history.push(line);
     state.clock += 1000;
@@ -220,6 +218,12 @@ export class Shell {
     if (!script) return this.result();
     try {
       this.runScript(script);
+      // After the real error, a hint of ours: only for one command typed at the workstation's own prompt.
+      const shown = this.output.some((o) => o.stream === 'stderr' && o.text.includes(`${this.unknown}: command not found`));
+      if (this.unknown && shown && line.trim().startsWith(this.unknown) && script.items.length === 1 && !state.context && !state.machine) {
+        const meant = typoOf(this.unknown, this.commandNames());
+        if (meant) this.emit('stderr', `opsipelago: did you mean '${meant}'?\n`, true);
+      }
     } catch (e) {
       this.frames = [];
       if (e instanceof LoopLimit) {
@@ -881,13 +885,14 @@ export class Shell {
       err(`opsipelago: '${name}' is not loaded yet — type it directly at the prompt (not inside a script) and it will load\n`);
       return 127;
     }
-    if (NOT_SIMULATED.has(name)) {
-      err(`opsipelago: '${name}' is a real command, but it is not available in this simulator yet\n`);
+    if (Object.hasOwn(REAL_PROGRAMS, name)) {
+      err(notSimulated(name, REAL_PROGRAMS[name]));
       return 127;
     }
     // busybox/dash style shells word it differently from bash.
     if (this.state.context?.promptStyle === 'sh') err(`sh: ${name}: not found\n`);
     else err(`bash: ${name}: command not found\n`);
+    this.unknown = name;
     return 127;
   }
 
@@ -921,7 +926,7 @@ export class Shell {
       }
       if (r.op === '<') {
         try {
-          setStdin(vfs.readFile(resolvePath(this.state.cwd, target)));
+          setStdin(target === '/dev/null' ? '' : vfs.readFile(resolvePath(this.state.cwd, target)));
         } catch (e) {
           this.emit('stderr', `bash: ${target}: ${isVfsError(e) ? e.message : String(e)}\n`);
           return 1;

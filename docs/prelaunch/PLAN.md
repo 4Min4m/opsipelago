@@ -1447,17 +1447,113 @@ rest down. Sizes and **Ask first** as above.
   **Merge of 190–194** (2026-12-23): the five steps were built on parallel branches and merged one at a time, in step
   order. Generated files were regenerated, not merged; the accuracy report and the similarity check (17 of 17 sources,
   nothing flagged) now cover all five; the hand-written totals were recounted (each branch had written "+1").
-- [ ] **195 · AWS, part 3** (parked "Cloud part 3"): Route 53 hosted zones and records, ACM certificates on an HTTPS
+- [x] **195 · AWS, part 3** (parked "Cloud part 3"): Route 53 hosted zones and records, ACM certificates on an HTTPS
   ALB listener, KMS keys for S3 and RDS encryption, VPC endpoints for S3; the CLI, Terraform resources and checks; a
   Cloud lesson (a domain for the shop, HTTPS on the load balancer, encryption at rest, quiz, boss). M–L: split into
   simulator + lesson if it grows.
-- [ ] **196 · Maintenance pass** (CONTENT_ROADMAP §6): Node.js 20 → 22 in the CI lessons and the offline image
-  catalog (expected outputs regenerated), quoting in the Learn examples ShellCheck flags, `npm run accuracy` after. S.
+  Split in two. **195a, the simulator** (2026-12-23): `aws/route53.ts`, `acm.ts`, `kms.ts`, `endpoints.ts`, `s3crypt.ts` and
+  their CLI `edgecli.ts`; HTTPS listeners, SNI certificates and redirects in `elb.ts`; `copy-db-snapshot` with a key; Terraform
+  `awsedge.ts` + HTTPS/redirect on `aws_lb_listener`, bucket encryption, `kms_key_id`; `awsResource` kinds `hostedZone`,
+  `dnsRecord`, `certificate`, `kmsKey`, `vpcEndpoint`; seeds `aws.domains/zones/kmsKeys`, `buckets[].encryption`. Left out: health
+  checks, weighted/latency routing, private zones, imported certificates, interface endpoints, console pages.
+  **195b, the lesson** `cl-domain` (2026-12-23; `src/content/cloud/07-domain.yaml`, Cloud path after `cl-rds`): a zone,
+  its delegation and alias records; a DNS-validated certificate, HTTPS and a redirect; a KMS key for a bucket whose old
+  objects need copying and whose reader needs `kms:Decrypt`; encrypting an RDS database through a snapshot copy (free);
+  S3 from a private subnet through a gateway endpoint; quiz; boss "the padlock that vanished" (a recreated zone, so the
+  delegation is stale and the new certificate never validates). Written from general knowledge: the similarity check
+  has no AWS source.
+- [x] **196 · Maintenance pass** (CONTENT_ROADMAP §6; 2026-12-23): Node.js 20 → 22 in the CI lessons (GitHub Actions,
+  GitLab CI, Jenkins and their web-UI lessons), the Jenkins interview, the sandboxes and the simulator's default; npm's
+  version follows the Node release (10.9.0 with 22), a GitLab job's `node:NN` image decides what `node --version` prints,
+  Jenkins's default tools are `node-22` and `node-24`. The offline image catalog already had `node:22` (`node:20` stays,
+  as on Docker Hub). Learn examples: 11 lines quoted; the ShellCheck findings left there are meant (a list that must
+  split into words, `ps | grep`, a single-quoted script). Reference solutions keep theirs. The solution tests may take
+  20 s (`dbre-backfill` hit Vitest's 5 s on a busy machine). `npm run accuracy` rerun.
 - [ ] **197 · Placeholder theory of lessons 50–53** (CONTENT_ROADMAP 2.7). **Ask first:** it rewrites lesson content,
   from the owner's notes; the owner shares them (or says which vault chapters) before the step starts. S.
+  **Skipped by the owner on 2026-12-23**; it can be picked up whenever the notes are shared.
 
 Recommended order: as numbered. 188 first, because every later step adds to the first load; 189–190 finish the two
 newest paths; 191–195 are new simulators by job relevance; 196–197 whenever convenient (197 waits for the notes).
+
+## Growth plan, steps 198–207 (approved 2026-12-23)
+
+From the owner's launch-planning list (items A–H) and the direction "smaller first download, bugs, then grow". Launch:
+Tuesday 2027-01-12; **feature freeze: end of 2027-01-07** (after it only bug fixes, wording and media). Launch-day work
+stays parked until then. If time runs short, 206 moves after the launch first, then 205.
+
+- [x] **198 · Bug fixes and honest edges** (2026-12-23; list A.2, F). Real commands and subcommands that are not simulated
+  say so and name what to use instead (`sim/shell/similar.ts`; docker, kubectl, git, terraform, gh, glab, aws services);
+  a typo keeps the real error and gets a hint below it; `kubectl` and `terraform` suggest the near command as the real
+  ones do. GitHub Actions: current major versions (checkout and setup-node v6, login v4, build-push v7…) simulated and
+  used by the lessons; a newer one than the simulator knows says so. Links with no style of their own use the primary
+  colour. "DevOps and more" in the tagline, landing, README, About, share images. A test guards the totals written by
+  hand in `CLAUDE.md` and `CONTENT_ROADMAP.md`. S.
+- [x] **199 · Smaller first download** (2026-12-23): 277 kB, from 294. Mission titles and capstone stage titles left the
+  first-load catalog: `content/titles.ts` (`virtual:mission-titles`, one list in the catalog's order) loads with the pages
+  that show them; the landing gets only the titles it names (`landing/picks.ts` → `virtual:landing-titles`). Headline
+  "Your ops expedition starts here." with a chip for every career path below it, linking to its page (owner's request). S.
+- [x] **200 · "What's simulated" page** (2026-12-23; list A.1, B.1, B.2, G): `/simulated` says what is simulated, what behaves
+  differently and what is missing; its lists are written by `npm run catalog` (`content/pages/simulated-lists.md`). Linked
+  from the footer, About, `help` and, once per terminal, the first "not simulated" message. "Ask the community" is built
+  and hidden until Discussions are on (`COMMUNITY_OPEN`). Campaign tags: counted once, on the right page; they now leave
+  the address bar. The walkthrough is offered on every lost boss fight (all hearts gone); finishing with it used to
+  look like a win, now it completes the mission with base XP and no win: no flag, share card, `boss-won` or Boss slayer. S–M.
+- [x] **201 · "Try it on a real system"** (2026-12-23; list A.3, A.4, D.1): 13 independent places to practise, on every path page
+  and in the box of a finished stage; data in `src/config/practice.json` (per track), read by `npm run check:links` too,
+  `practice.test.ts` (every hands-on track covered, no parameters in the addresses). Addresses confirmed by web search only: the
+  session's network blocks the sites, so *Actions → Live checks* (`links`) has to open them. `content/reading.test.ts`: every
+  lesson links official documentation (four lessons gained a link). Persian assessed: CONTENT_ROADMAP §9. S–M.
+- [x] **202 · AWS Console: load balancers, Auto Scaling, RDS** (2026-12-23). `aws/console/appPages.ts` = page models; pages in
+  `src/ui/browser/apps/aws/` (`LoadBalancers`, `TargetGroups`, `LaunchTemplates`, `AutoScaling`, `Rds`, `RdsForms`, shared
+  `forms.tsx`). Create, edit and delete for all of them, through the CLI's own API calls. Found on the way and fixed:
+  `describe-*` in `rds`, `elbv2`, `autoscaling` and launch templates ignored IAM; JSON lists for `--default-actions`,
+  `--conditions` and `--tags` crashed the CLI; `alias/aws/rds` was refused before its first use; RDS changes left for the
+  maintenance window were never applied. Unit tests `appPages.test.ts`, e2e `aws.e2e.ts`. M.
+- [x] **203 · AWS Console: Route 53, certificates, KMS** (2026-12-23). `aws/console/edgePages.ts` = page models; pages
+  `Route53.tsx` (hosted zones, records with aliases, name servers of registered domains), `Acm.tsx` (request, "Create
+  records in Route 53", delete), `Kms.tsx` (create in five steps with the console's key policy, policy editor, rotation,
+  aliases, disable, scheduled deletion), and "Default encryption" on an S3 bucket. The AWS sandbox has a registered
+  domain, `brightmugs.example`. Found on the way and fixed: IAM's `Bool` condition and `kms:GrantIsForAWSResource` never
+  matched (the console's own key policy uses them); `kms list-resource-tags` ignored permissions; a key past its waiting
+  period stayed listed; `aws s3 cp --quiet` was a usage error. Not simulated: private zones, routing policies, DNSSEC,
+  email validation, asymmetric keys. Unit tests `edgePages.test.ts`, e2e `aws.e2e.ts`. M.
+- [x] **204 · AWS Console: Lambda, EventBridge, SNS, CloudWatch Logs** (2026-12-23), and the lesson `cl-serverless` played in
+  them. `aws/console/monPages.ts` = page models; pages `Lambda`, `LambdaFunction` (code editor with Deploy, test events with
+  the log output, metrics), `LambdaConfig` (triggers, permissions, environment), `EventBridge` (scheduled rules with their
+  next 10 dates), `Sns`, `Logs`, shared `mon.tsx`. `/api/call` packs the editor's `files` into a zip; `aws/schedule.ts` =
+  rate/cron (shared with the rule form), `aws/snslinks.ts` = the confirm and unsubscribe links of SNS emails, which now open
+  in the browser and with curl. Fixed on the way: ReadOnlyAccess could not search logs (`logs:FilterLogEvents`). Not
+  simulated: event patterns, EventBridge Scheduler, FIFO topics, creating alarms in the console. Unit tests
+  `monPages.test.ts`, e2e `aws.e2e.ts` and `lessons.e2e.ts`. M–L.
+- [x] **205 · DevSecOps capstone "Breach week"** (2026-12-23): `src/content/devsecops/capstones/breach-week.yaml`, six stages
+  over one week on one machine: a rogue workload found through Falco's alerts and contained with the evidence kept; the
+  stolen payment key replaced in Vault, the Kubernetes Secret and the running pods, unknown Vault accounts removed; the
+  registry token in the Git history found with gitleaks, a required `secrets` check through a pull request; the shop moved
+  to the pipeline's signed image and a Kyverno policy that refuses unsigned ones; an own Falco rule for ServiceAccount
+  tokens, set off on purpose; the report. In the path's "Start here". The boss of `security-in-ci` is now "The hotfix
+  nobody signed". Fixed on the way: containers have their ServiceAccount token, namespace and CA under
+  `/var/run/secrets/kubernetes.io/serviceaccount` (`mountApiAccess` in `kube/tokens.ts`, written on the first look,
+  `automountServiceAccountToken: false` respected), `grep -m`, images already in the registry are pullable from clusters
+  seeded with `kubeClusters`. M.
+- [x] **206 · Database practice exam** (2026-12-23): `databases` in `src/game/exams.ts`, home DBRE: 5 hands-on tasks, one each
+  from PostgreSQL, replication and failover, migrations, Redis and Kafka (a pool of 21), + 10 multiple-choice questions
+  from the same lessons' knowledge checks, the Kafka console's included; 45 minutes, 66 %. In the path's "Start here". Not
+  on DevOps: two of its five areas are taught only on the DBRE path. Fixed on the way, for every practice exam and
+  practice interview: 46 of the 196 tasks gave part of their points to an untouched machine, because a requirement ("keep
+  this working") already held; such requirements now count once the rest of the task is done, as in the exam simulators
+  (`creditedChecks` in `examScore.ts`, shared by both; `MissionSession.heldAtStart`). `/exams/<id>` opens on any active path. Checkpoint 19. S–M.
+
+- [x] **207 · Two papers before the launch** (2026-12-23; list C): the design for optional profiles (`profiles-design.md`:
+  phases, four hosting options with cost at 1k/10k/100k learners, GDPR, migration, seven decisions; nothing is built before the
+  owner has reviewed it) and the outline of the AI sprint (`docs/CONTENT_ROADMAP.md` §10). No change to the app. M.
+
+**2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
+`CATALOG.md` regenerated on 7 January.
+
+**After launch:** the AI sprint (the four theory-only ML lessons made hands-on; an AI Engineer path with a scripted,
+labelled model API; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
+`docs/CONTENT_ROADMAP.md` §8.
 
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in
 `netlify.toml`, `package.json` 1.0.0, LAUNCH-READINESS "Launch day, in order"), then the owner publishes `v1.0.0`,

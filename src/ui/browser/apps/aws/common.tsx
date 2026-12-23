@@ -27,14 +27,24 @@ export interface Flash {
   text: ReactNode;
 }
 
+export interface CallOpts {
+  /** Don't show the error. */
+  quiet?: boolean;
+  region?: string;
+  /** Seconds that pass first, for an answer the real console waits for. */
+  wait?: number;
+  /** Source files, packed into the call's deployment package (Lambda's code editor). */
+  files?: Record<string, string>;
+}
+
 export interface Ctx {
   p: Page;
   url: string;
   navigate: (to: string) => void;
-  api: (method: string, path: string, body?: unknown, opts?: { read?: boolean }) => ApiResult;
+  api: (method: string, path: string, body?: unknown, opts?: { read?: boolean; wait?: number }) => ApiResult;
   flash: (f: Flash | null) => void;
   /** One AWS API call as the signed-in identity; shows the error and returns undefined when it fails. */
-  call: <T = Record<string, unknown>>(service: string, op: string, params?: Record<string, unknown>, opts?: { quiet?: boolean; region?: string }) => T | undefined;
+  call: <T = Record<string, unknown>>(service: string, op: string, params?: Record<string, unknown>, opts?: CallOpts) => T | undefined;
 }
 
 /** The result of a page's call (undefined while denied or failed). */
@@ -133,15 +143,15 @@ export function Tabs({ tabs, active, onChange }: { tabs: [id: string, label: str
 }
 
 const STATUS: Record<string, string> = {
-  running: 'ok', available: 'ok', active: 'ok', 'in-use': 'ok', healthy: 'ok', OK: 'ok', Active: 'ok', enabled: 'ok', associated: 'ok', attached: 'ok',
-  pending: 'pending', stopping: 'pending', 'shutting-down': 'pending', provisioning: 'pending', initial: 'pending', draining: 'pending', INSUFFICIENT_DATA: 'pending',
-  stopped: 'stopped', terminated: 'stopped', Inactive: 'stopped', unused: 'stopped', deleted: 'stopped',
-  unhealthy: 'bad', failed: 'bad', ALARM: 'bad', blackhole: 'bad',
+  running: 'ok', available: 'ok', active: 'ok', 'in-use': 'ok', healthy: 'ok', OK: 'ok', Active: 'ok', enabled: 'ok', associated: 'ok', attached: 'ok', InService: 'ok', Healthy: 'ok', Successful: 'ok', Complete: 'ok', Enabled: 'ok', ISSUED: 'ok', SUCCESS: 'ok', ENABLED: 'ok', Confirmed: 'ok', Succeeded: 'ok',
+  pending: 'pending', stopping: 'pending', 'shutting-down': 'pending', provisioning: 'pending', initial: 'pending', draining: 'pending', creating: 'pending', modifying: 'pending', rebooting: 'pending', starting: 'pending', deleting: 'pending', 'backing-up': 'pending', 'storage-optimization': 'pending', Pending: 'pending', 'Pending confirmation': 'pending', InProgress: 'pending', PENDING_VALIDATION: 'pending', PendingDeletion: 'pending', INSUFFICIENT_DATA: 'pending',
+  stopped: 'stopped', terminated: 'stopped', Inactive: 'stopped', unused: 'stopped', deleted: 'stopped', Cancelled: 'stopped', Disabled: 'stopped', DISABLED: 'stopped',
+  unhealthy: 'bad', failed: 'bad', Failed: 'bad', Unhealthy: 'bad', ALARM: 'bad', blackhole: 'bad', EXPIRED: 'bad', FAILED: 'bad', VALIDATION_TIMED_OUT: 'bad',
 };
 export function Status({ value, label }: { value: string; label?: string }) {
   return (
     <span className={`aws-status ${STATUS[value] ?? 'info'}`}>
-      <span aria-hidden>●</span> {label ?? (value === 'INSUFFICIENT_DATA' ? 'Insufficient data' : value)}
+      {label ?? (value === 'INSUFFICIENT_DATA' ? 'Insufficient data' : value)}
     </span>
   );
 }

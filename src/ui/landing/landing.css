@@ -89,6 +89,32 @@
 
 /* Hero */
 .dq-landing__hero { display: flex; flex-direction: column; gap: var(--dq-space-4); padding-top: var(--dq-space-5); padding-bottom: var(--dq-space-10); }
+/* The career paths, one chip each in its island's colour (step 199). One row that scrolls on a phone, wrapped from md. */
+.dq-landing__paths { display: flex; gap: var(--dq-space-2); overflow-x: auto; padding: 4px; margin: 0 -4px; }
+.dq-landing__path {
+  --c: var(--dq-island-basecamp);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dq-space-2);
+  min-height: var(--dq-touch-min);
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: var(--dq-border-width) solid var(--c);
+  border-radius: var(--dq-radius-lg);
+  background: var(--dq-surface);
+  font-weight: 700;
+  text-decoration: none;
+}
+.dq-landing__path::before { content: ''; width: 12px; height: 12px; background: var(--c); border-radius: var(--dq-island-shape-1); }
+.dq-landing__path--devops { --c: var(--dq-island-devops); }
+.dq-landing__path--ml { --c: var(--dq-island-ml); }
+.dq-landing__path--sre { --c: var(--dq-island-sre); }
+.dq-landing__path--platform { --c: var(--dq-island-platform); }
+.dq-landing__path--cloud { --c: var(--dq-island-cloud); }
+.dq-landing__path--linux { --c: var(--dq-island-linux); }
+.dq-landing__path--devsecops { --c: var(--dq-island-devsecops); }
+.dq-landing__path--dbre { --c: var(--dq-island-dbre); }
 .dq-landing__hero-grid { display: grid; gap: var(--dq-space-7); margin-top: 10px; }
 .dq-landing__ctas { display: flex; flex-direction: column; gap: 10px; max-width: 380px; }
 .dq-landing__sandbox {
@@ -206,6 +232,7 @@
   .dq-landing__sub { font-size: 18px; }
 }
 @media (min-width: 768px) {
+  .dq-landing__paths { flex-wrap: wrap; overflow: visible; }
   .dq-landing__wrap { padding-left: var(--dq-space-8); padding-right: var(--dq-space-8); }
   .dq-landing__set-off { display: inline-flex; }
   .dq-landing__sub { font-size: var(--dq-text-body-l); }

@@ -28,7 +28,7 @@ paths:
     summary: |
       The shell, Git and containers first, then Kubernetes until you can control access and traffic, then
       scanning, secrets, workload and runtime security and policy as code, and finally a pipeline whose
-      checks, signatures and admission rules hold each other up. A project and a practice exam check you.
+      checks, signatures and admission rules hold each other up. Two projects and a practice exam check you.
     steps:
       - lesson: first-job
         note: "How a team ships software, tickets, asking for help and on-call etiquette: a few quizzes before the tools."
@@ -81,6 +81,8 @@ paths:
         note: Least privilege in the cloud — roles instead of keys, and a Deny no one can override.
       - capstone: ship-the-shop
         note: From a commit to production through the whole pipeline.
+      - capstone: breach-week
+        note: "Then somebody attacks it: five days from the first Falco alert to the report, with every tool of this path."
       - examSim: cks-sim
 reading:
   - track: dso-theory

@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { A, Alert, CallError, Container, date, errOf, Field, Header, KV, Menu, Modal, res, Status, Table, tag, Tabs, type Ctx, type Page } from './common';
+import { AutoScaling } from './AutoScaling';
+import { LaunchTemplates } from './LaunchTemplates';
+import { LoadBalancers } from './LoadBalancers';
+import { TargetGroups } from './TargetGroups';
 
 type Tags = { Key: string; Value: string }[];
 export interface Instance {
@@ -68,6 +72,10 @@ export function Ec2({ p, ctx }: { p: Page; ctx: Ctx }) {
       return <LoadBalancers p={p} ctx={ctx} />;
     case 'target-groups':
       return <TargetGroups p={p} ctx={ctx} />;
+    case 'launch-templates':
+      return <LaunchTemplates p={p} ctx={ctx} />;
+    case 'auto-scaling-groups':
+      return <AutoScaling p={p} ctx={ctx} />;
     default:
       return <Dashboard p={p} ctx={ctx} />;
   }
@@ -87,6 +95,7 @@ function Dashboard({ p, ctx }: { p: Page; ctx: Ctx }) {
     ['Key pairs', count('keyPairs', 'KeyPairs'), '/ec2/key-pairs'],
     ['Elastic IPs', count('addresses', 'Addresses'), '/ec2/elastic-ips'],
     ['Load balancers', count('loadBalancers', 'LoadBalancers'), '/ec2/load-balancers'],
+    ['Auto Scaling Groups', count('groups', 'AutoScalingGroups'), '/ec2/auto-scaling-groups'],
   ];
   return (
     <div className="aws-page">
@@ -983,60 +992,6 @@ function ElasticIps({ p, ctx }: { p: Page; ctx: Ctx }) {
           </Field>
         </Modal>
       )}
-    </div>
-  );
-}
-
-function LoadBalancers({ p, ctx }: { p: Page; ctx: Ctx }) {
-  const list = res<{ LoadBalancers: { LoadBalancerArn: string; LoadBalancerName: string; DNSName: string; State: { Code: string }; Type: string; Scheme: string; VpcId: string; AvailabilityZones: { ZoneName: string }[]; SecurityGroups?: string[] }[] }>(p, 'loadBalancers')?.LoadBalancers ?? [];
-  const lb = p.id ? list.find((l) => l.LoadBalancerArn.split('/')[2] === p.id) : undefined;
-  const listeners = res<{ Listeners: { Protocol: string; Port: number; DefaultActions: { Type: string; TargetGroupArn?: string }[] }[] }>(p, 'listeners')?.Listeners ?? [];
-  if (lb)
-    return (
-      <div className="aws-page">
-        <Header title={lb.LoadBalancerName} />
-        <Container title="Details">
-          <KV items={[['Load balancer type', lb.Type === 'application' ? 'Application' : lb.Type], ['Status', <Status key="s" value={lb.State.Code} />], ['Scheme', lb.Scheme], ['VPC', lb.VpcId], ['Availability Zones', lb.AvailabilityZones.map((z) => z.ZoneName).join(', ')], ['DNS name', <code key="d">{lb.DNSName}</code>], ['Security groups', (lb.SecurityGroups ?? []).join(', ')]]} />
-        </Container>
-        <Container title="Listeners and rules" count={listeners.length}>
-          <Table label="listeners" filter={false} items={listeners} rowKey={(l) => `${l.Protocol}:${l.Port}`} columns={[{ header: 'Protocol:Port', cell: (l) => `${l.Protocol}:${l.Port}` }, { header: 'Default action', cell: (l) => l.DefaultActions.map((a) => (a.TargetGroupArn ? <A key={a.TargetGroupArn} to={`/ec2/target-groups/${a.TargetGroupArn.split('/')[1]}`} ctx={ctx}>{`Forward to ${a.TargetGroupArn.split('/')[1]}`}</A> : a.Type)) }]} />
-        </Container>
-      </div>
-    );
-  return (
-    <div className="aws-page">
-      <Header title="Load balancers" count={list.length} description="Creating load balancers in the console is not simulated: use aws elbv2 or Terraform." />
-      <CallError p={p} k="loadBalancers" what="load balancers" />
-      <Table label="load balancers" items={list} rowKey={(l) => l.LoadBalancerArn} columns={[{ header: 'Name', cell: (l) => <A to={`/ec2/load-balancers/${l.LoadBalancerArn.split('/')[2]}`} ctx={ctx}>{l.LoadBalancerName}</A>, text: (l) => l.LoadBalancerName }, { header: 'DNS name', cell: (l) => <code>{l.DNSName}</code> }, { header: 'State', cell: (l) => <Status value={l.State.Code} /> }, { header: 'VPC ID', cell: (l) => l.VpcId }, { header: 'Type', cell: (l) => l.Type }, { header: 'Scheme', cell: (l) => l.Scheme }]} />
-    </div>
-  );
-}
-
-function TargetGroups({ p, ctx }: { p: Page; ctx: Ctx }) {
-  const list = res<{ TargetGroups: { TargetGroupArn: string; TargetGroupName: string; Protocol: string; Port: number; VpcId: string; HealthCheckPath?: string; HealthCheckPort?: string; LoadBalancerArns: string[]; HealthyThresholdCount?: number; UnhealthyThresholdCount?: number; HealthCheckIntervalSeconds?: number; Matcher?: { HttpCode: string } }[] }>(p, 'targetGroups')?.TargetGroups ?? [];
-  const tg = p.id ? list.find((t) => t.TargetGroupName === p.id) : undefined;
-  const health = res<{ TargetHealthDescriptions: { Target: { Id: string; Port: number }; TargetHealth: { State: string; Reason?: string; Description?: string } }[] }>(p, 'health')?.TargetHealthDescriptions ?? [];
-  if (tg)
-    return (
-      <div className="aws-page">
-        <Header title={tg.TargetGroupName} actions={<button type="button" aria-label="Refresh" onClick={() => ctx.navigate(`/ec2/target-groups/${tg.TargetGroupName}`)}>⟳</button>} />
-        <Container title="Details">
-          <KV items={[['Target type', 'Instance'], ['Protocol : Port', `${tg.Protocol}: ${tg.Port}`], ['VPC', tg.VpcId], ['Load balancer', tg.LoadBalancerArns.map((a) => a.split('/')[2]).join(', ') || 'None associated'], ['Total targets', String(health.length)], ['Healthy', String(health.filter((h) => h.TargetHealth.State === 'healthy').length)], ['Unhealthy', String(health.filter((h) => h.TargetHealth.State === 'unhealthy').length)]]} />
-        </Container>
-        <Container title="Registered targets" count={health.length}>
-          <CallError p={p} k="health" what="target health" />
-          <Table label="registered targets" filter={false} items={health} rowKey={(h) => `${h.Target.Id}:${h.Target.Port}`} columns={[{ header: 'Instance ID', cell: (h) => <A to={`/ec2/instances/${h.Target.Id}`} ctx={ctx}>{h.Target.Id}</A> }, { header: 'Port', cell: (h) => h.Target.Port }, { header: 'Health status', cell: (h) => <Status value={h.TargetHealth.State} /> }, { header: 'Health status details', cell: (h) => h.TargetHealth.Description ?? h.TargetHealth.Reason ?? '–' }]} />
-        </Container>
-        <Container title="Health check settings">
-          <KV items={[['Protocol', tg.Protocol], ['Path', tg.HealthCheckPath ?? '/'], ['Port', tg.HealthCheckPort ?? 'traffic-port'], ['Healthy threshold', String(tg.HealthyThresholdCount ?? '')], ['Unhealthy threshold', String(tg.UnhealthyThresholdCount ?? '')], ['Interval', `${tg.HealthCheckIntervalSeconds ?? 30} seconds`], ['Success codes', tg.Matcher?.HttpCode ?? '200']]} />
-        </Container>
-      </div>
-    );
-  return (
-    <div className="aws-page">
-      <Header title="Target groups" count={list.length} />
-      <CallError p={p} k="targetGroups" what="target groups" />
-      <Table label="target groups" items={list} rowKey={(t) => t.TargetGroupArn} columns={[{ header: 'Name', cell: (t) => <A to={`/ec2/target-groups/${t.TargetGroupName}`} ctx={ctx}>{t.TargetGroupName}</A>, text: (t) => t.TargetGroupName }, { header: 'Port', cell: (t) => t.Port }, { header: 'Protocol', cell: (t) => t.Protocol }, { header: 'VPC ID', cell: (t) => t.VpcId }, { header: 'Load balancer', cell: (t) => t.LoadBalancerArns.map((a) => a.split('/')[2]).join(', ') || 'None associated' }]} />
     </div>
   );
 }

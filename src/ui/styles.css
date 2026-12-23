@@ -9,6 +9,11 @@
   --accent: var(--dq-primary);
 }
 
+/* A link with no style of its own (step 198): the primary colour, not the browser's blue. No specificity, so any rule wins. */
+:where(a:any-link) {
+  color: var(--dq-primary);
+}
+
 * {
   box-sizing: border-box;
 }

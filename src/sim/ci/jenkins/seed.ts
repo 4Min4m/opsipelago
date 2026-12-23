@@ -17,7 +17,7 @@ export interface JenkinsSeed {
   builtInExecutors?: number;
   agents?: { name: string; labels?: string[]; executors?: number; online?: boolean; offlineReason?: string; node?: string; docker?: boolean; kube?: boolean; remoteFS?: string }[];
   credentials?: JenkinsCredential[];
-  /** Global Tool Configuration, Node.js installations (name → major version). Default node-20, node-22. */
+  /** Global Tool Configuration, Node.js installations (name → major version). Default node-22, node-24. */
   tools?: Record<string, string>;
   jobs?: {
     name: string;
@@ -64,7 +64,7 @@ export function seedJenkins(state: SimState, spec: JenkinsSeed): JenkinsState {
       { name: BUILT_IN, labels: [], executors: spec.builtInExecutors ?? 2, online: true, remoteFS: '/var/lib/jenkins', workspaces: {} },
     ],
     credentials: Object.fromEntries((spec.credentials ?? []).map((c) => [c.id, structuredClone(c)])),
-    tools: spec.tools ?? { 'node-20': '20', 'node-22': '22' },
+    tools: spec.tools ?? { 'node-22': '22', 'node-24': '24' },
     queue: [],
     nextQueueId: 1,
     crumbs: {},

@@ -9,6 +9,86 @@ Change history and step-by-step history: `docs/HISTORY.md` (the README's "Status
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 19 — 2026-12-23, after step 207 (branch `claude/charming-franklin-qtu2jp`, steps 198–207)
+
+The growth plan before launch, finished two weeks before the feature freeze (2027-01-07). Steps in `docs/prelaunch/PLAN.md`
+("Growth plan"); what a learner sees in `docs/HISTORY.md`.
+
+### 1. What exists
+
+- **Content:** 112 lessons in one library across 9 paths; 368 hands-on missions, 91 boss fights, 122 knowledge checks;
+  9 capstones; 10 practice exams; 6 exam simulators; 21 practice interviews; 13 web UIs.
+- **New since Checkpoint 18:** a first load of 279 kB (294 before) and a new headline with every path (198–199); the "What's
+  simulated" page (200); "Try it on a real system" (201); AWS Console pages for load balancers, Auto Scaling, RDS, Route
+  53, ACM, KMS, Lambda, EventBridge, SNS and CloudWatch Logs (202–204) and the lesson `cl-serverless` on them; the
+  DevSecOps project *Breach week* (205); the Databases practice exam and fairer practice-exam scores (206).
+- **Checked together:** typecheck, unit tests, build, first-load budget, contrast, the full e2e suite, the similarity check.
+
+### 2. Known gaps
+
+- Closed from Checkpoint 18: first-load room, current GitHub Actions versions, link colours, console pages for the new AWS
+  services, a guard for the hand-written totals.
+- Two projects (*A week on call*, *Breach week*) need several seconds to build their machine, more on a slow phone.
+- No exam task on domains, certificates and keys; creating alarms in the AWS Console is not simulated.
+- `npm run check:links` has not been run for the links added in steps 200–204; *Actions → Live checks* does it.
+- Unchanged: placeholder theory in lessons 50–53 (step 197, waiting for the owner's notes), prose never reviewed by a
+  person, four theory-only ML lessons, the owner's launch steps in `LAUNCH-READINESS.md`.
+
+### 3. Must-haves before going public
+
+As in Checkpoint 18: the BCP drill, the design-QA review, the launch-day step, `v1.0.0`. Also the new social preview image
+and the About text on GitHub, and Discussions switched on (`COMMUNITY_OPEN` follows).
+
+### 4. Direction
+
+1. **Next:** merge this branch; then, from the freeze to the launch (2027-01-12), only fixes and the media recapture. The
+   two papers are written (207): `prelaunch/profiles-design.md`, waiting for the owner's review, and the outline of the AI
+   sprint in `CONTENT_ROADMAP.md` §10.
+2. **After launch:** the AI sprint, then the open rows of `docs/CONTENT_ROADMAP.md`, ordered by what learners ask for.
+
+## Checkpoint 18 — 2026-12-23, after step 196 (branch `claude/charming-franklin-qtu2jp`, steps 195–196)
+
+The last two buildable steps of the plan 188–197. Step 197 (the theory of lessons 50–53) is skipped by the owner for now:
+it waits for the notes. Steps in `docs/prelaunch/PLAN.md`; what a learner sees in `docs/HISTORY.md`.
+
+### 1. What exists
+
+- **Content:** 111 lessons in one library across 9 paths; 362 hands-on missions, 90 boss fights, 121 knowledge checks;
+  8 capstones; 9 practice exams; 6 exam simulators; 21 practice interviews; 13 web UIs.
+- **New since Checkpoint 17:** Route 53, ACM, HTTPS load balancers, KMS and S3 endpoints in the mock AWS account, in the
+  CLI and Terraform (195a), and the Cloud lesson *A domain, HTTPS and encryption* on them (195b); Node.js 22 in the
+  CI/CD lessons and quoting in the Learn examples (196).
+- **Checked together:** typecheck, unit tests (197 files, every reference solution), build, first-load budget, contrast,
+  the e2e suite (238 passed, 5 skipped: four are phone-only tests on desktop projects, one needs Pyodide), the
+  similarity check (nothing flagged), and a browser pass at phone and desktop width in both themes. CI, which has
+  Pyodide, WebKit and Firefox, passed on step 196.
+- **First load 294 of 300 kB** (97 kB gzip).
+
+### 2. Known gaps
+
+- 6 kB of first-load room; the next path or a large group of lessons should look at it first.
+- The GitHub Actions simulator knows the action versions of early 2025 (`actions/checkout` up to v4): a learner who writes
+  a newer major version gets "unable to find version", which is not true of the real action.
+- Links without their own style (*← The Archipelago* on a path's map, links in the About page) show the browser's
+  default blue, not a design colour.
+- The new AWS services have no pages in the simulated AWS Console, no exam task and no place in a capstone.
+- Lesson totals in `CLAUDE.md` and `docs/CONTENT_ROADMAP.md` still have no guard (recounted by hand in step 195).
+- `npm run check:links` was not run for the new lesson's links; *Actions → Live checks* does it.
+- The similarity check has no source for AWS's or GitLab's docs.
+- Unchanged: placeholder theory in lessons 50–53, Learn prose never reviewed by a person, four theory-only ML lessons,
+  the owner's launch steps in `LAUNCH-READINESS.md`.
+
+### 3. Must-haves before going public
+
+As in Checkpoint 14, less the friend test (adapted by the owner on 2026-12-20): the BCP drill, the design-QA review, the
+launch-day step, `v1.0.0`.
+
+### 4. Direction
+
+1. **Next:** merge this branch and launch; nothing in the content blocks it.
+2. After that, the open rows of `docs/CONTENT_ROADMAP.md`, ordered by what learners ask for. Proposals for the next steps
+   were given to the owner in the chat; they enter `PLAN.md` when approved.
+
 ## Checkpoint 17 — 2026-12-23, after step 194 (branch `claude/adoring-maxwell-lubncp`, steps 190–194 merged)
 
 Five steps built in parallel, each on its own branch from the same `main` (4Min4m/opsipelago#41), then merged here one
@@ -33,7 +113,7 @@ at a time in step order. Steps in `docs/prelaunch/PLAN.md` (188–194); what a l
 - Lesson counts are written by hand in several tests and in `CLAUDE.md`, so parallel branches that each add a lesson
   merge without a conflict and leave the total wrong. The tests catch their own copies; `CLAUDE.md` and
   `docs/CONTENT_ROADMAP.md` have no guard, so recount them after merging branches.
-- Open content rows in `docs/CONTENT_ROADMAP.md`: AWS part 3 (step 195), the maintenance pass (196), the placeholder
+- Open content rows in `docs/CONTENT_ROADMAP.md`: AWS part 3 (✅ step 195), the maintenance pass (✅ step 196), the placeholder
   theory of lessons 50–53 (197, needs the owner's notes), a second cloud, MongoDB.
 - `npm run check:links` needs the open internet and was not run for the new lessons' links; *Actions → Live checks* does it.
 - The similarity check has no source for GitLab's docs (they are not on GitHub).
@@ -45,7 +125,7 @@ As in Checkpoint 14: the owner's steps up to the friend test, its blocking fixes
 
 ### 4. Direction
 
-1. **Next:** merge this branch, then steps 195–197 (friend-test fixes come first when the results arrive).
+1. **Next:** ✅ merge this branch, ✅ steps 195–196, 197 skipped for now (friend-test fixes come first when the results arrive).
 2. Then the launch-day step in `PLAN.md`, the launch, and the open rows of `docs/CONTENT_ROADMAP.md`.
 
 ## Checkpoint 16 — 2026-12-23, after step 187 (branch `claude/hopeful-bardeen-m0f199`, the content plan 157–187)

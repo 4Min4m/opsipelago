@@ -14,7 +14,7 @@ const HOME = 'https://gitlab.com/acme/web';
 const CI = `stages: [test, deploy]
 test:
   stage: test
-  image: node:20-alpine
+  image: node:22-alpine
   script: [npm ci, npm test]
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"

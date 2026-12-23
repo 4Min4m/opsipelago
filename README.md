@@ -1,6 +1,6 @@
 # Opsipelago
 
-**Learn DevOps, SRE, platform, cloud and ML engineering by doing it, in a simulated terminal.**
+**Learn DevOps and more by doing, in a simulated terminal.**
 
 Opsipelago is a free practice ground in your browser. Every lesson ends in a terminal or a web console where you fix,
 build and ship things on simulated Linux machines, Kubernetes clusters and AWS accounts, and the game keeps score:
@@ -46,12 +46,12 @@ Counted from the content when the README is generated (`npm run readme`), never 
 | | |
 |---|---|
 | Career paths | 9 |
-| Lessons (one shared library) | 110 |
-| Hands-on missions | 357 |
-| Boss fights (a broken system, no hints) | 89 |
-| Knowledge checks | 120 |
-| Capstone projects | 8 |
-| Practice exams | 9 |
+| Lessons (one shared library) | 112 |
+| Hands-on missions | 368 |
+| Boss fights (a broken system, no hints) | 91 |
+| Knowledge checks | 122 |
+| Capstone projects | 9 |
+| Practice exams | 10 |
 | Exam simulators | 6 |
 | Simulated commands | 255 |
 | Simulated web consoles | 13 |
@@ -63,7 +63,7 @@ Paths share one library of lessons, so a lesson can belong to more than one path
 - **DevOps Engineer**: 79 lessons
 - **Site Reliability Engineer**: 33 lessons
 - **Platform Engineer**: 42 lessons
-- **Cloud Engineer**: 27 lessons
+- **Cloud Engineer**: 29 lessons
 - **Linux System Administrator**: 22 lessons
 - **DevSecOps Engineer**: 34 lessons
 - **Database Reliability Engineer**: 40 lessons

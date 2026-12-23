@@ -10,7 +10,10 @@
  */
 
 export const APP_NAME = 'Opsipelago';
-export const APP_TAGLINE = 'Learn DevOps, SRE, platform and ML engineering by doing, in a simulated terminal.';
+/** GitHub Discussions are on (step 200): the "Ask the community" links show. Off until the owner enables the feature. */
+export const COMMUNITY_OPEN: boolean = false;
+
+export const APP_TAGLINE = 'Learn DevOps and more by doing, in a simulated terminal.';
 
 /** Used when `VITE_SITE_URL` is not set (a local build): never a public address. */
 export const FALLBACK_SITE_URL = 'http://localhost:4173';
