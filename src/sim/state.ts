@@ -109,6 +109,8 @@ export interface SimState {
   jenkins?: import('./ci/jenkins/types').JenkinsState;
   /** PostgreSQL cluster on this machine (created when the server first starts). */
   pg?: import('./pg/types').PgCluster;
+  /** Redis on this machine (created when the server first starts). */
+  redis?: import('./redis/types').RedisServer;
   /** HashiCorp Vault servers on the network (the vault CLI and curl talk to them). */
   vault?: import('./vault/types').VaultState;
   /** Set on a managed machine: what reaches it and how. */

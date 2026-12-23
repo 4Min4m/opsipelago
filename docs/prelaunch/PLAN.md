@@ -1381,10 +1381,20 @@ rest down. Sizes and **Ask first** as above.
   its hint. All five stages played in a browser at phone and desktop width, both themes; e2e `pgadmin.e2e.ts` (the lock
   queue, before and after a reload). The similarity check (17 of 17 sources) flags nothing; its report and the accuracy
   report are left for the merge.
-- [ ] **191 · Redis** (CONTENT_ROADMAP 2.5): a small server in `sim/redis/` like `pg/` (`redis-server` with
+- [x] **191 · Redis** (CONTENT_ROADMAP 2.5): a small server in `sim/redis/` like `pg/` (`redis-server` with
   `redis.conf` at start, `redis-cli`: strings, TTLs, lists, hashes, `INFO`, `CONFIG`, RDB/AOF persistence, `maxmemory`
   and eviction policies, a replica); lesson `redis` (cache with TTLs, a full cache evicting the wrong keys, persistence
   after a restart, quiz, the-cache-that-ate-the-RAM boss). On DevOps and DBRE. M.
+  **Done:** `src/sim/redis/` = Redis 7.0.15 from Ubuntu's apt (`redis-server` + `redis-tools`), its output copied from
+  a real server: `redis.conf` read and checked at start, `redis-cli` (terminal, raw and CSV formats, stdin, `--scan`,
+  `--bigkeys`, passwords), about 70 data commands, `INFO`, `CONFIG GET/SET/REWRITE`, RDB save points and the multi-part
+  AOF as files in `/var/lib/redis`, every eviction policy, replicas, protected mode, the kernel's out-of-memory killer
+  with systemd's restart, and an application's traffic that fills the cache as time passes. Seed `initialState.redis`,
+  checks `redisKey`/`redisKeys`/`redisConfig`. Lesson 76 `redis` (branch `redis`, and `dbre-cache` on DBRE): TTLs, a
+  full cache evicting the feature flags, carts that survive the reboot (an AOF switched on in the file starts empty),
+  quiz, the boss. systemd learned unit aliases (`systemctl restart redis`) and exit hooks (a program that saves when it
+  is stopped, not on `kill -9`). Not simulated, and says so: the interactive prompt, pub/sub, `MULTI`, streams,
+  scripting, Sentinel, Cluster. First load 291 kB.
 - [ ] **192 · NFS, RAID and LUKS** (CONTENT_ROADMAP 2.6): extend `sim/storage/` (`mdadm` RAID 1/5 with a failed disk
   and a rebuild, `cryptsetup` LUKS with `/etc/crypttab`, an NFS server and client with `/etc/exports` and fstab); lesson
   on the Linux path (`lx-storage`), one new task in the LFCS simulator. M.

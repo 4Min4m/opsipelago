@@ -3,6 +3,7 @@ import type { BinarySpec } from '../systemd/types';
 import { GRAFANA_FILES, GRAFANA_POSTINST, GRAFANA_UNIT } from '../grafana/package';
 import { PGADMIN_FILES, SETUP_WEB } from '../pgadmin/package';
 import { CERTBOT_CRON, CERTBOT_SERVICE, CERTBOT_TIMER } from '../certbot/package';
+import { REDIS_CONF, REDIS_UNIT } from '../redis/package';
 import { FALCO_LOCAL, FALCO_RULES, FALCO_VERSION, FALCO_YAML } from '../falco/defaults';
 
 export interface PackageSpec {
@@ -102,14 +103,18 @@ export const PACKAGES: Record<string, PackageSpec> = {
     start: ['apache2.service'],
   },
   'redis-server': {
-    version: '5:7.0.15-1build2',
+    version: '5:7.0.15-1ubuntu0.24.04.6',
     size: 1170,
+    deps: ['redis-tools'],
     summary: 'Persistent key-value database with network interface',
-    files: { '/etc/redis/redis.conf': 'bind 127.0.0.1 -::1\nport 6379\n' },
-    binaries: { '/usr/bin/redis-server': { name: 'redis-server', listen: 6379, startLog: ['Ready to accept connections tcp'] } },
-    units: { 'redis-server.service': unit('Advanced key-value store', '/usr/bin/redis-server /etc/redis/redis.conf') },
+    files: { '/etc/redis/redis.conf': REDIS_CONF },
+    // `listen` is the port without the platform pack; with it, redis.conf decides (sim/redis/lifecycle.ts).
+    binaries: { '/usr/bin/redis-server': { name: 'redis-server', app: 'redis', listen: 6379, startLog: [] } },
+    units: { 'redis-server.service': REDIS_UNIT },
     start: ['redis-server.service'],
+    users: [{ name: 'redis', system: true, home: '/var/lib/redis', shell: '/usr/sbin/nologin' }],
   },
+  'redis-tools': { version: '5:7.0.15-1ubuntu0.24.04.6', size: 3_200, summary: 'Persistent key-value database with network interface (client)' },
   postgresql: {
     version: '16+257build1.1',
     size: 4,

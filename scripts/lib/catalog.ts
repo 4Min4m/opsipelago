@@ -29,7 +29,7 @@ const PACK_TITLES: Record<PackId, string> = {
   cloud: 'AWS, Terraform, Ansible, Packer',
   ops: 'Observability, security, Crossplane',
   ml: 'Python training scripts, MLflow, DVC',
-  platform: 'Vault, PostgreSQL, Kafka',
+  platform: 'Vault, PostgreSQL, Kafka, Redis',
   storage: 'Partitions, filesystems, LVM, swap',
 };
 

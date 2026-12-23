@@ -44,6 +44,7 @@ const PROBES: Probe[] = [
   { tool: 'Loki (logcli)', command: 'logcli --version' },
   { tool: 'PostgreSQL (psql)', command: 'psql --version' },
   { tool: 'Kafka', command: 'kafka-topics.sh --version' },
+  { tool: 'Redis', command: 'redis-cli --version' },
   { tool: 'Trivy', command: 'trivy --version' },
   { tool: 'Syft', command: 'syft version' },
   { tool: 'Gitleaks', command: 'gitleaks version' },

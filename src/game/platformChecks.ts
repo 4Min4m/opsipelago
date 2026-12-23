@@ -5,6 +5,7 @@ import { connect } from '../sim/pg/server';
 import { superSql } from '../sim/pg/seed';
 import { alive } from '../sim/pgadmin/conn';
 import { DEFAULT_PREFS } from '../sim/pgadmin/types';
+import { describeRedis, evaluateRedis, RedisCheck } from './redisChecks';
 import { applyRetention, brokerUp, endOffset, isr, leader } from '../sim/kafka/cluster';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
@@ -58,6 +59,7 @@ export function evaluatePlatform(check: PlatformCheck, state: SimState): boolean
     const p = pa.prefs[check.user ?? pa.users[0]?.email] ?? DEFAULT_PREFS;
     return (check.autoCommit === undefined || p.autoCommit === check.autoCommit) && (check.autoRollback === undefined || p.autoRollback === check.autoRollback);
   }
+  if (check.type.startsWith('redis')) return evaluateRedis(check as RedisCheck, state);
   if (check.type.startsWith('kafka')) return evaluateKafka(check as KafkaCheck, state);
   const s = state.vault?.servers[(check as { server: string }).server];
   if (!s) return false;
@@ -137,6 +139,10 @@ function evaluateKafka(check: KafkaCheck, state: SimState): boolean {
 
 export function describePlatform(check: PlatformCheck): string {
   switch (check.type) {
+    case 'redisKey':
+    case 'redisKeys':
+    case 'redisConfig':
+      return describeRedis(check);
     case 'kafkaHealthy':
       return 'every Kafka broker should be up with all partitions fully replicated';
     case 'kafkaTopic':

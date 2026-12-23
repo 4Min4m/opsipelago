@@ -1,5 +1,6 @@
 import type { CommandDef } from '../../shell/types';
 import type { SimState } from '../../state';
+import { exitHooks } from '../../systemd/hooks';
 
 export const SIGNALS: Record<string, number> = {
   HUP: 1,
@@ -28,7 +29,10 @@ export function signalProcess(state: SimState, pid: number, signal: number): 'ok
   if (signal === SIGNALS.STOP) proc.stat = 'T' + proc.stat.slice(1);
   else if (signal === SIGNALS.CONT) proc.stat = 'S' + proc.stat.slice(1);
   else if (pid === SHELL_PID) return 'ok';
-  else if (signal === SIGNALS.KILL || !proc.ignoresTerm) state.processes.splice(idx, 1);
+  else if (signal === SIGNALS.KILL || !proc.ignoresTerm) {
+    for (const h of exitHooks) h(state, proc, signal);
+    state.processes.splice(idx, 1);
+  }
   return 'ok';
 }
 

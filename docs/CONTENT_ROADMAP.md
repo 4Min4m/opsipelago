@@ -7,8 +7,8 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-106 lessons in one library across 9 roadmaps (DevOps 76, SRE 33, Platform 41, Cloud 27, Linux 21, DevSecOps 34, Database Reliability 38, ML 15,
-Junior 25); 339 hands-on missions, 85 boss fights, 116 knowledge checks; 8 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
+107 lessons in one library across 9 roadmaps (DevOps 77, SRE 33, Platform 41, Cloud 27, Linux 21, DevSecOps 34, Database Reliability 39, ML 15,
+Junior 25); 342 hands-on missions, 86 boss fights, 117 knowledge checks; 8 capstones; 9 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
 style and Cloud operations, AWS-style); 11 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, Jenkins, MLflow, pgAdmin). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
 
@@ -35,7 +35,7 @@ Learn prose never reviewed.
 | 2.2 | ✅ **`kubectl debug` / `explain` / ephemeral containers** (step 172, lesson `k8s-debugging`; also `kubectl diff` and `kubectl cp`, a task in the CKA and CKAD simulators) | DevOps, SRE, CKA/CKAD | small: kube core already has pods/exec | S |
 | 2.3 | ✅ **Policy as code** (Kyverno; step 166, lesson `policy-as-code`) | Platform, DevSecOps | `sim/kyverno/` on the VAP admission hook; Gatekeeper not simulated | M |
 | 2.4 | ✅ **certbot for nginx** (step 184: webroot, nginx installer, renewals with the timer and deploy hooks, rate limits; lesson `letsencrypt`) | DevOps Linux/web | reuse cert-manager's ACME + nginx TLS | S |
-| 2.5 | **Redis** (cache, persistence, eviction) | DevOps, DBRE | new small server like `pg/` | M |
+| 2.5 | ✅ **Redis** (cache, persistence, eviction; step 191, lesson `redis`; not simulated: streams, pub/sub, transactions, Sentinel, Cluster) | DevOps, DBRE | `sim/redis/`, a small server like `pg/` | M |
 | 2.6 | **NFS, RAID (mdadm), LUKS** | Linux SysAdmin | extend `storage/` | M |
 | 2.7 | **Rewrite placeholder theory** of lessons 50–53 from the owner's notes | DevOps | none | S |
 | 2.8 | **Azure or GCP basics** (one cloud, the same "mock account" pattern as AWS) | Cloud | large: a second cloud API + Terraform provider | L — only if users ask |
@@ -110,7 +110,7 @@ What is thinner, in order of impact:
 3. ~~**No cloud capstone**~~ ✅ the landing zone (step 64) and the three-tier app (step 74). Still no
    ~~"incident week" capstone for SRE~~ (✅ step 181, `incident-week`); ~~no practice exam drawn from the SRE or Platform lessons~~ (✅ step 162).
 4. **Breadth gaps a job may still ask for** (each one lesson or less): observability depth (traces;
-   ✅ dashboards: Grafana, step 79), Azure/GCP (only AWS is simulated), Redis/MongoDB, ~~`kubectl debug`/`explain`~~ (✅ step 172), RAID/LUKS/NFS,
+   ✅ dashboards: Grafana, step 79), Azure/GCP (only AWS is simulated), ~~Redis~~ (✅ step 191)/MongoDB, ~~`kubectl debug`/`explain`~~ (✅ step 172), RAID/LUKS/NFS,
    ~~Kyverno~~ (✅ step 166; Gatekeeper not simulated), certbot for nginx.
 5. **Learn prose is untested.** The examples are replayed by the tests; the explanations are not.
 
@@ -207,7 +207,7 @@ Not planned in `prelaunch/PLAN.md` steps 172–187; each comes back when learner
 
 - **Needs the owner first:** 2.7 the placeholder theory of lessons 50–53 (from the owner's notes); a review of the
   Learn prose (the examples are tested, the explanations are not).
-- **Lessons:** 2.5 Redis, 2.6 NFS / RAID / LUKS, Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints),
+- **Lessons:** ~~2.5 Redis~~ (✅ step 191), 2.6 NFS / RAID / LUKS, Cloud part 3 (Route 53, ACM + HTTPS listeners, KMS, VPC endpoints),
   MongoDB, Pulumi.
 - **Web UIs:** 4.4 Kafka UI, 4.5 GitLab-like pipelines view; the AWS Console pages for RDS, Lambda, ELB/ASG, SNS,
   Logs; Argo CD settings and ApplicationSets; Grafana users and teams.

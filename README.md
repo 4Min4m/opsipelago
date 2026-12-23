@@ -46,27 +46,27 @@ Counted from the content when the README is generated (`npm run readme`), never 
 | | |
 |---|---|
 | Career paths | 9 |
-| Lessons (one shared library) | 106 |
-| Hands-on missions | 339 |
-| Boss fights (a broken system, no hints) | 85 |
-| Knowledge checks | 116 |
+| Lessons (one shared library) | 107 |
+| Hands-on missions | 342 |
+| Boss fights (a broken system, no hints) | 86 |
+| Knowledge checks | 117 |
 | Capstone projects | 8 |
 | Practice exams | 9 |
 | Exam simulators | 6 |
-| Simulated commands | 246 |
+| Simulated commands | 248 |
 | Simulated web consoles | 11 |
 <!-- /generated:numbers -->
 
 Paths share one library of lessons, so a lesson can belong to more than one path:
 
 <!-- generated:paths -->
-- **DevOps Engineer**: 76 lessons
+- **DevOps Engineer**: 77 lessons
 - **Site Reliability Engineer**: 33 lessons
 - **Platform Engineer**: 41 lessons
 - **Cloud Engineer**: 27 lessons
 - **Linux System Administrator**: 21 lessons
 - **DevSecOps Engineer**: 34 lessons
-- **Database Reliability Engineer**: 38 lessons
+- **Database Reliability Engineer**: 39 lessons
 - **ML Engineer**: 15 lessons
 - **Junior / Career changer**: 25 lessons
 <!-- /generated:paths -->

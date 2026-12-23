@@ -1,0 +1,542 @@
+id: redis
+title: "Caching with Redis"
+branch: redis
+prerequisites: [database-ops]
+sources:
+  - 11-Storage-and-Databases/03-Caching
+  - written for Opsipelago (Redis 7.0 from Ubuntu 24.04's apt)
+reading:
+  - title: Redis — key eviction
+    url: https://redis.io/docs/latest/develop/reference/eviction/
+  - title: Redis — persistence
+    url: https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
+  - title: Redis — replication
+    url: https://redis.io/docs/latest/operate/oss_and_stack/management/replication/
+  - title: Redis — security
+    url: https://redis.io/docs/latest/operate/oss_and_stack/management/security/
+  - title: Redis — EXPIRE command
+    url: https://redis.io/docs/latest/commands/expire/
+theory: |
+  **Redis** keeps its whole dataset in memory and answers in well under a millisecond. Teams put it between an
+  application and its database as a **cache**, and soon store sessions, shopping carts, counters and queues in
+  it too. Running it well comes down to three questions: when does a key go away, what happens when memory is
+  full, and what is left after a restart.
+
+  **Keys and types.** A key is a name like `product:42`; the colon is only a convention. The value has a type:
+  a **string** (`SET`, `GET`, `INCR`), a **hash** of fields (`HSET`, `HGETALL`), a **list** (`LPUSH`, `RPOP`),
+  a **set** or a **sorted set**.
+
+  **Expiry.** `SET product:42 '…' EX 300` stores a value for 300 seconds; `EXPIRE key 300` puts a lifetime on a
+  key that already exists. `TTL key` tells how long is left: `-1` means the key never expires, `-2` that there
+  is no such key. A plain `SET` on an existing key **removes its expiry**. With the **cache-aside** pattern the
+  application looks in Redis first, reads the database on a miss, and stores the answer with a TTL. The TTL
+  bounds how stale a page can be, and it empties the cache of what nobody asks for any more.
+
+  **The memory limit.** Redis has no limit until you set `maxmemory`. Without one it grows until the kernel's
+  out-of-memory killer ends it. At the limit, `maxmemory-policy` decides what a write does:
+
+  - `noeviction` (the default): writes fail with `OOM command not allowed`; reads still work.
+  - `allkeys-lru`, `allkeys-lfu`, `allkeys-random`: any key may be evicted. Right for a server that is only a cache.
+  - `volatile-lru`, `volatile-lfu`, `volatile-ttl`, `volatile-random`: only keys **with a TTL** may be evicted. If
+    there are none, writes fail as with `noeviction`.
+
+  Evicted keys are gone without a trace except the `evicted_keys` counter in `INFO stats`. If a cache and data you
+  must keep share one server, only a `volatile-*` policy protects the keys without a TTL; two servers are safer.
+  Leave room above `maxmemory`: a snapshot forks the process, and the copy needs memory while clients keep writing.
+
+  **Persistence.** Two mechanisms, which you can combine:
+
+  - **RDB**: a snapshot of everything in `dump.rdb`, written at the **save points** (`save 300 100` = after 300
+    seconds if 100 keys changed), with `BGSAVE`, and on a clean stop. After a crash you lose what changed since the
+    last snapshot. `save ""` turns snapshots off.
+  - **AOF** (`appendonly yes`): every write is appended to a log, flushed to disk each second with
+    `appendfsync everysec`. After a crash you lose about a second.
+
+  When `appendonly` is `yes`, a starting server reads **only** the AOF. So on a server that already holds data, don't
+  edit the file and restart: there is no AOF yet, and Redis starts empty. Turn it on in the running server with
+  `CONFIG SET appendonly yes`, which writes the current data to a new AOF first.
+
+  **Live and in the file.** `CONFIG SET` changes the running server only. `CONFIG REWRITE` writes the current settings
+  into `/etc/redis/redis.conf`, so they are still there after the next restart.
+
+  **Replicas and access.** `REPLICAOF host port` makes a server copy another one and refuse writes; `REPLICAOF NO ONE`
+  promotes it. Replication is asynchronous, and it is not a backup: a `FLUSHALL` is copied too. By default Redis
+  listens on localhost, and **protected mode** refuses remote clients while no password is set. Opening `bind` to the
+  network means setting `requirepass` (or ACL users) and a firewall rule as well.
+learn:
+  concept: |
+    Redis is a server that keeps **keys and values in memory**. An application asks it first and goes to the
+    database only when the answer isn't there; it then stores the answer in Redis **with a time to live (TTL)**, so
+    the copy can't stay wrong for longer than that.
+
+    Memory is finite. `maxmemory` sets the limit, and `maxmemory-policy` says which keys Redis may throw away to stay
+    under it: any key (`allkeys-*`), only keys with a TTL (`volatile-*`), or none (`noeviction`, where writes fail).
+    Setting no limit means the kernel decides, by killing the process.
+
+    Memory is also volatile. **RDB** snapshots and the **append-only file (AOF)** bring the data back after a
+    restart: a snapshot is a copy from some minutes ago, the AOF has every write up to about the last second.
+
+    `redis-cli` runs any command. `CONFIG SET` changes a setting now, `CONFIG REWRITE` saves it in `redis.conf`, and
+    `INFO` reports what the server is doing: used memory, hits and misses, evicted keys, the last save.
+  example:
+    intro: Look around on the shop's cache server, then watch one key live and expire.
+    from: redis-ttl
+    steps:
+      - cmd: ssh ubuntu@cache1 redis-cli info keyspace
+        output: |-
+          Warning: Permanently added 'cache1' (ED25519) to the list of known hosts.
+          # Keyspace
+          db0:keys=4,expires=2,avg_ttl=7198000
+        note: Database 0, how many keys it holds and how many of them have an expiry.
+      - cmd: ssh -t ubuntu@cache1 "redis-cli set banner 'Free shipping today' ex 60"
+        output: |-
+          OK
+        note: Store a value for 60 seconds.
+      - cmd: ssh -t ubuntu@cache1 redis-cli ttl banner
+        output: |-
+          (integer) 59
+        note: Seconds left.
+      - cmd: sleep 60
+        output: ''
+      - cmd: ssh -t ubuntu@cache1 redis-cli get banner
+        output: |-
+          (nil)
+        note: Expired, so there is no such key. An application would read its database now.
+      - cmd: ssh -t ubuntu@cache1 redis-cli ttl product:7
+        output: |-
+          (integer) -1
+        note: "-1: this one never expires."
+      - cmd: ssh ubuntu@cache1 "redis-cli info memory | grep -E '^(used_memory_human|maxmemory_human|maxmemory_policy)'"
+        output: |-
+          used_memory_human:920.08K
+          maxmemory_human:0B
+          maxmemory_policy:noeviction
+        note: "maxmemory 0B means no limit: the server grows until the machine is out of memory."
+  cheatsheet:
+    - cmd: redis-cli set product:42 '{"price":18}' ex 300
+      does: store a value for 300 seconds
+    - cmd: redis-cli ttl product:42
+      does: "seconds left (-1 = never expires, -2 = no such key)"
+    - cmd: redis-cli expire product:42 300
+      does: put an expiry on an existing key
+    - cmd: redis-cli hset session:ada user ada cart 3
+      does: write fields of a hash (HGETALL reads them)
+    - cmd: redis-cli --scan --pattern 'page:*'
+      does: list matching keys without blocking the server (KEYS blocks it)
+    - cmd: redis-cli --scan --pattern 'page:*' | xargs redis-cli unlink
+      does: delete all matching keys
+    - cmd: redis-cli --bigkeys
+      does: the biggest key of each type, and average sizes
+    - cmd: redis-cli info memory
+      does: used memory, peak, limit and policy (also info stats, persistence, replication, keyspace)
+    - cmd: redis-cli config get 'maxmemory*'
+      does: settings in effect now
+    - cmd: redis-cli config set maxmemory 512mb maxmemory-policy volatile-lru
+      does: change settings in the running server
+    - cmd: redis-cli config rewrite
+      does: save the running settings to redis.conf
+    - cmd: redis-cli config set appendonly yes
+      does: start the append-only file from the data in memory
+    - cmd: redis-cli bgsave
+      does: write a snapshot in the background
+    - cmd: redis-cli replicaof no one
+      does: promote a replica (replicaof HOST PORT makes one)
+    - cmd: redis-cli < commands.redis
+      does: run a file of Redis commands
+    - cmd: sudo tail /var/log/redis/redis-server.log
+      does: the server's own log (starts, saves, replication)
+  mistakes:
+    - mistake: No `maxmemory`, because "the cache is small".
+      fix: "It grows as long as something writes keys without a TTL. Set a limit below the machine's memory, with room for a snapshot's copy, and alert on used_memory."
+    - mistake: "`allkeys-lru` on a server that also holds sessions, carts or settings."
+      fix: "Any key can be evicted. Use a volatile-* policy and give only cache entries a TTL, or run two servers."
+    - mistake: Updating a cached value with a plain `SET key value`.
+      fix: "SET removes the expiry, so the key lives forever. Pass EX again, or KEEPTTL."
+    - mistake: "Setting `appendonly yes` in redis.conf and restarting a server that holds data."
+      fix: "It starts from an AOF that doesn't exist yet, so it starts empty. Run CONFIG SET appendonly yes on the running server, then CONFIG REWRITE."
+    - mistake: "`CONFIG SET`, and the setting is gone after the next restart."
+      fix: "CONFIG SET only changes the running server. CONFIG REWRITE saves it in redis.conf."
+    - mistake: "`FLUSHALL` to free memory."
+      fix: "It deletes every key in every database, on the replicas too. Delete by pattern with --scan and UNLINK."
+missions:
+  - id: redis-ttl
+    title: Nothing in a cache lives forever
+    type: guided
+    prompt: |
+      The shop caches product pages in Redis on `cache1` (log in with `ssh ubuntu@cache1`; `redis-cli` talks to the
+      local server). A customer paid last week's price for `product:7`, because that cache entry never expires.
+
+      **Three things to do on `cache1`:**
+
+      1. Give `product:7` a lifetime of 5 minutes, so the shop soon fetches the new price.
+      2. Cache `product:42` with the value `{"name":"Kettle","price":49}`, also for 5 minutes.
+      3. Store a session as the hash `session:ada` with the fields `user` = `ada` and `cart` = `3`, expiring after
+         30 minutes.
+    initialState:
+      machines: &cache1
+        - { hostname: cache1, ip: 10.0.2.31, packages: [redis-server] }
+      redis:
+        - host: cache1
+          commands:
+            - SET product:7 '{"name":"Teapot","price":35}'
+            - SET product:12 '{"name":"Mug","price":9}' EX 7200
+            - SET product:19 '{"name":"Tray","price":22}' EX 7200
+            - SET visits 18231
+    hints:
+      - text: "`redis-cli ttl product:7` shows `-1`: no expiry. `redis-cli expire product:7 300` gives it one."
+        cost: 5
+      - text: "`SET` takes the lifetime as an option, `ex 300`, and the JSON needs single quotes in the shell. A hash has no such option: `hset session:ada user ada cart 3`, then `expire session:ada 1800`."
+        cost: 10
+    validator:
+      checks:
+        - type: redisKey
+          host: cache1
+          key: product:7
+          ttlMax: 300
+          message: product:7 should expire within 5 minutes.
+        - type: redisKey
+          host: cache1
+          key: product:42
+          value: '{"name":"Kettle","price":49}'
+          ttlMax: 300
+          message: 'product:42 should hold {"name":"Kettle","price":49} and expire within 5 minutes.'
+        - type: redisKey
+          host: cache1
+          key: session:ada
+          kind: hash
+          field: user
+          value: ada
+          ttlMin: 600
+          ttlMax: 1800
+          message: session:ada should be a hash with user = ada that expires within 30 minutes.
+        - type: redisKey
+          host: cache1
+          key: session:ada
+          kind: hash
+          field: cart
+          value: "3"
+          message: session:ada should have the field cart = 3.
+    xp: 50
+    par: 6
+    solution:
+      - ssh ubuntu@cache1
+      - redis-cli ttl product:7
+      - redis-cli expire product:7 300
+      - redis-cli set product:42 '{"name":"Kettle","price":49}' ex 300
+      - redis-cli hset session:ada user ada cart 3
+      - redis-cli expire session:ada 1800
+    explain: |
+      `TTL` answered `-1` for `product:7`: somebody had stored it with a plain `SET`. `EXPIRE` puts a deadline on a key
+      that exists, and `SET … EX` does both in one step, which is safer: a client that crashes between `SET` and
+      `EXPIRE` leaves a key that never goes away. A hash is written without a lifetime, so it needs the second command.
+      Its expiry covers the whole key and stays when you change a field, while a new `SET` on a string would remove it.
+
+  - id: redis-eviction
+    title: A full cache that forgets the wrong things
+    type: guided
+    prompt: |
+      The shop's cache on `cache1` is limited to 64 MB. It holds rendered pages (`page:*`, each with a TTL) and the
+      shop's feature flags (`flag:*`, no TTL, loaded once from `/home/ubuntu/flags.redis`). Every few hours the flags
+      vanish and the new checkout switches itself off. Nobody deletes them.
+
+      **Make Redis evict only pages, and load the flags again.** Keep the 64 MB limit, keep the shop online (no
+      restart is needed), and make sure the change is still there after the next restart.
+    initialState:
+      machines:
+        - hostname: cache1
+          ip: 10.0.2.31
+          packages: [redis-server]
+          files:
+            /home/ubuntu/flags.redis: |
+              SET flag:new-checkout on
+              SET flag:gift-cards on
+              SET flag:free-shipping-over 50
+              SET flag:reviews on
+              SET flag:express-delivery off
+              SET flag:wishlist on
+      redis:
+        - host: cache1
+          config: { maxmemory: 64mb, maxmemory-policy: allkeys-lru }
+          bulk:
+            - { prefix: "page:", count: 3300, size: 20000, ttl: 5400 }
+          traffic:
+            - { prefix: "page:", count: 9000, size: 20000, perSecond: 4, ttl: 3600 }
+    hints:
+      - text: "`redis-cli info stats | grep evicted_keys` counts evictions, and `redis-cli config get 'maxmemory*'` shows the policy: `allkeys-lru` may drop any key."
+        cost: 5
+      - text: "A `volatile-*` policy evicts only keys with a TTL: `redis-cli config set maxmemory-policy volatile-lru`, then `redis-cli config rewrite`. Load the flags with `redis-cli < flags.redis`."
+        cost: 10
+    validator:
+      checks:
+        - type: redisConfig
+          host: cache1
+          name: maxmemory-policy
+          values: [volatile-lru, volatile-lfu, volatile-ttl, volatile-random]
+          message: Redis should only evict keys that have a TTL, in the running server and in redis.conf.
+        - type: redisKeys
+          host: cache1
+          pattern: "flag:*"
+          withoutTtl: true
+          min: 6
+          message: All six flags should be back, without an expiry.
+      guards:
+        - type: redisConfig
+          host: cache1
+          name: maxmemory
+          values: [64mb]
+          message: Keep the limit at 64 MB.
+        - type: redisKeys
+          host: cache1
+          pattern: "page:*"
+          min: 500
+          message: The pages are gone, so every visitor now hits the database. Reset the mission.
+    xp: 60
+    par: 7
+    solution:
+      - ssh ubuntu@cache1
+      - redis-cli info stats | grep evicted_keys
+      - redis-cli config get 'maxmemory*'
+      - redis-cli config set maxmemory-policy volatile-lru
+      - redis-cli config rewrite
+      - redis-cli < flags.redis
+      - redis-cli --scan --pattern 'flag:*'
+    explain: |
+      The flags were read rarely, so they were the *least recently used* keys, and `allkeys-lru` picked them first. With
+      `volatile-lru` only keys with a TTL are candidates, so the pages make room for each other and the flags stay. The
+      policy has one price: if keys without a TTL ever fill the 64 MB, there is nothing left to evict and writes fail.
+      `CONFIG REWRITE` put the new policy into `redis.conf`. For data the shop can't work without, a second small Redis
+      with `noeviction` is the cleaner design.
+
+  - id: redis-persistence
+    title: The carts must survive the night
+    type: free
+    prompt: |
+      `cache1` was set up as a pure cache: `save ""` and `appendonly no`, nothing on disk. Since then the shop keeps its
+      customers' shopping carts there too (`cart:*`). Tonight the server gets a kernel update and reboots.
+
+      **Make Redis keep the carts over a restart, and lose no more than about a second of writes in a crash.** The carts
+      in memory are the only copy, so get them to disk before anything restarts.
+    initialState:
+      machines: *cache1
+      redis:
+        - host: cache1
+          config: { save: "" }
+          commands:
+            - SET visits 18231
+          bulk:
+            - { prefix: "cart:", count: 40, fields: { customer: "{n}", items: "3", total: "57.50" }, idle: 900 }
+    hints: []
+    validator:
+      checks:
+        - type: redisConfig
+          host: cache1
+          name: appendonly
+          values: ["yes"]
+          message: The append-only file should be on, in the running server and in redis.conf.
+        - type: redisConfig
+          host: cache1
+          name: appendfsync
+          values: [everysec, always]
+          message: The append-only file should be flushed to disk at least every second.
+        - type: redisKeys
+          host: cache1
+          pattern: "cart:*"
+          onDisk: true
+          min: 40
+          message: A restart now would not bring back all 40 carts.
+      guards:
+        - type: redisKeys
+          host: cache1
+          pattern: "cart:*"
+          min: 40
+          message: Carts were lost. An AOF switched on in the file starts empty. Reset the mission and try again.
+    xp: 80
+    par: 8
+    solution:
+      - ssh ubuntu@cache1
+      - redis-cli config get appendonly
+      - redis-cli config set appendonly yes
+      - redis-cli config rewrite
+      - sudo ls -l /var/lib/redis/appendonlydir
+      - sudo systemctl restart redis-server
+      - redis-cli --scan --pattern 'cart:*' | wc -l
+    explain: |
+      `CONFIG SET appendonly yes` on the running server first wrote all of memory into a base file, then started logging
+      new writes after it; `CONFIG REWRITE` made sure the next start reads that log. Doing it the other way round, in the
+      file and then a restart, loses everything: with `appendonly yes` Redis reads only the AOF, and there was none. The
+      default `appendfsync everysec` risks about one second of writes; `always` risks none and is much slower. The last
+      two commands are the proof: restart it on purpose, now, while you are watching.
+
+  - id: redis-quiz
+    title: "Knowledge check: Redis"
+    type: quiz
+    prompt: Expiry, eviction, persistence and replicas.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: "`redis-cli ttl cart:9` answers `(integer) -1`. What does that mean?"
+        options:
+          - The key exists and never expires
+          - The key doesn't exist
+          - The key expires in one second
+          - The key was evicted
+        answer: 0
+        explain: "-1 is a key without an expiry; -2 is no such key."
+      - kind: single
+        prompt: A key has 200 seconds left. An application runs a plain `SET` on it with a new value. What is its TTL now?
+        options: ["None: it never expires", "200 seconds", "The server's default TTL", "0: it is deleted"]
+        answer: 0
+        explain: SET replaces the key and its expiry. Use EX again, or KEEPTTL.
+      - kind: single
+        prompt: "`maxmemory` is reached, the policy is `volatile-lru`, and no key has a TTL. What does the next `SET` do?"
+        options:
+          - It fails with an out-of-memory error
+          - It evicts the least recently used key
+          - It is written to disk instead
+          - It evicts a random key
+        answer: 0
+        explain: volatile-* policies only touch keys with an expiry. Without any, they behave like noeviction.
+      - kind: single
+        prompt: Only RDB snapshots are on, and the last one was 4 minutes ago. The machine loses power. What is lost?
+        options:
+          - Every write of the last 4 minutes
+          - Nothing
+          - About one second of writes
+          - The whole dataset
+        answer: 0
+      - kind: single
+        prompt: "A server full of data has `appendonly no`. How do you switch the AOF on without losing the data?"
+        options:
+          - "`CONFIG SET appendonly yes`, then `CONFIG REWRITE`"
+          - Set `appendonly yes` in redis.conf and restart
+          - "`FLUSHALL`, then restart"
+          - "`BGSAVE`, then set `appendonly yes` in redis.conf and restart"
+        answer: 0
+        explain: "With appendonly yes a starting server reads only the AOF, even when dump.rdb is there. The running server creates the AOF from memory."
+      - kind: single
+        prompt: Someone runs `FLUSHALL` on a master with one replica. What happens on the replica?
+        options:
+          - It empties too
+          - It keeps the data, so you can promote it
+          - It asks for confirmation
+          - It disconnects
+        answer: 0
+        explain: A replica repeats every write, mistakes included. It protects against a dead server, not a wrong command.
+      - kind: multi
+        prompt: Which of these are good reasons for a `maxmemory` well below the machine's memory?
+        options:
+          - A snapshot forks the process, and changed pages are copied while it runs
+          - The operating system and other processes need memory too
+          - Client buffers and allocator overhead come on top of the data
+          - Redis refuses to start with a higher value
+        answers: [0, 1, 2]
+      - kind: single
+        prompt: Why list keys with `--scan` (the `SCAN` command) instead of `KEYS` in production?
+        options:
+          - "`KEYS` walks the whole keyspace in one go and blocks every other client meanwhile"
+          - "`KEYS` only sees keys with a TTL"
+          - "`KEYS` deletes expired keys"
+          - "`SCAN` returns the values as well"
+        answer: 0
+
+  - id: boss-redis-ram
+    title: "Boss: the cache that ate the RAM"
+    type: boss
+    prompt: |
+      🚨 The kernel has killed Redis on `cache1` twice since yesterday, and memory is filling up again. `cache1` has 2 GB
+      and runs nothing else. The shop on `app1` caches its pages there (`page:*`), and since last month it also keeps
+      60 shopping carts there (`cart:*`), which exist nowhere else.
+
+      The shop reads its page lifetime in seconds from `CACHE_TTL` in `/etc/shop/cache.env` on `app1`, before every
+      write; no restart is needed.
+
+      **Stop it for good, without losing a cart:**
+
+      - Redis on `cache1` stays under a limit between 256 MB and 1 GB, and evicts pages, never carts. Both settings
+        survive a restart.
+      - The shop's pages live for at most an hour.
+      - No page without an expiry is left.
+    initialState:
+      machines:
+        - { hostname: cache1, ip: 10.0.2.31, packages: [redis-server] }
+        - hostname: app1
+          ip: 10.0.2.11
+          files:
+            /etc/shop/cache.env: |
+              # Read by the shop before every cache write.
+              CACHE_HOST=cache1
+              # Seconds a cached page lives. 0 = keep it.
+              CACHE_TTL=0
+      redis:
+        - host: cache1
+          memory: 2048
+          oomKills: [26, 3]
+          bulk:
+            - { prefix: "cart:", count: 60, fields: { customer: "{n}", items: "3", total: "57.50" }, idle: 5400 }
+            - { prefix: "page:", count: 5500, size: 200000 }
+          traffic:
+            - { prefix: "page:", count: 40000, size: 200000, perSecond: 0.5, from: app1, file: /etc/shop/cache.env, var: CACHE_TTL, next: 5500 }
+    hints: []
+    validator:
+      checks:
+        - type: redisConfig
+          host: cache1
+          name: maxmemory
+          min: 256mb
+          max: 1gb
+          message: Redis should have a memory limit between 256 MB and 1 GB, in the running server and in redis.conf.
+        - type: redisConfig
+          host: cache1
+          name: maxmemory-policy
+          values: [volatile-lru, volatile-lfu, volatile-ttl, volatile-random]
+          message: At its limit Redis should evict keys with a TTL only, in the running server and in redis.conf.
+        - type: onHost
+          host: app1
+          check:
+            type: fileContains
+            path: /etc/shop/cache.env
+            regex: '(^|\n)CACHE_TTL="?(?!0+\b)(\d{1,3}|[12]\d{3}|3[0-5]\d{2}|3600)"?\s*(\n|$)'
+          message: The shop on app1 should give its pages a lifetime of at most an hour.
+        - type: redisKeys
+          host: cache1
+          pattern: "page:*"
+          withoutTtl: true
+          max: 0
+          message: There are still pages that never expire.
+        - type: redisKeys
+          host: cache1
+          pattern: "cart:*"
+          withoutTtl: true
+          min: 60
+          message: The carts should all be there, without an expiry.
+      guards:
+        - type: redisKeys
+          host: cache1
+          pattern: "cart:*"
+          min: 60
+          message: Carts were lost. Reset the mission.
+    xp: 180
+    par: 13
+    solution:
+      - ssh ubuntu@cache1
+      - journalctl --no-pager | grep -i 'out of memory'
+      - redis-cli info memory | grep -E 'used_memory_human|maxmemory'
+      - redis-cli --bigkeys
+      - redis-cli ttl page:1
+      - exit
+      - ssh ubuntu@app1 "sudo sed -i 's/^CACHE_TTL=.*/CACHE_TTL=900/' /etc/shop/cache.env"
+      - ssh ubuntu@cache1
+      - redis-cli --scan --pattern 'page:*' | xargs redis-cli unlink
+      - redis-cli config set maxmemory 512mb maxmemory-policy volatile-lru
+      - redis-cli config rewrite
+      - redis-cli info memory | grep -E 'used_memory_human|maxmemory'
+    explain: |
+      Three faults had to line up. The shop stored pages without a TTL, so they only ever piled up. Redis had no
+      `maxmemory`, so nothing inside it said stop, and the kernel did instead. And the carts lived next to throwaway
+      pages, which ruled out the quick fixes: `FLUSHALL` deletes them, and with `allkeys-lru` the carts, idle for longer
+      than any page, would have been evicted first.
+
+      The order matters too. Fix the shop before cleaning up, or new immortal pages appear while you delete the old ones;
+      and with a `volatile-*` policy, pages without a TTL can't be evicted, so writes fail until they are gone. Afterwards
+      give the carts their own Redis with the append-only file on, and alert on `used_memory` and `evicted_keys` before
+      the kernel has to.
