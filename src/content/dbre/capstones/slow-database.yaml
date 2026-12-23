@@ -1,0 +1,415 @@
+id: slow-database
+title: The slow database
+summary: >-
+  One bad day on one PostgreSQL primary: catch the query that eats the server, give it an index while orders
+  keep coming in, untangle the lock queue behind a migration, find out why the standby is stuck on last
+  night, and write the postmortem.
+intro: |
+  You look after the shop's database. Two servers, both reachable with `ssh ubuntu@<name>`:
+
+  - **`db1`** (10.0.2.21), the PostgreSQL 16 primary, with the database `shop` (`customers`, `products`,
+    30 000 `orders`);
+  - **`db2`** (10.0.2.22), its streaming standby. The order history page and the reports read from it when
+    `db1` is busy.
+
+  On both, run SQL as the superuser: `sudo -u postgres psql -d shop -c "..."`. `db1` logs every schema change
+  (`log_statement = ddl`): `sudo journalctl -u postgresql`.
+
+  Your workstation has a folder for the day, **`~/incident`**, with the handover note and an empty postmortem,
+  and the release team's repository folder **`~/shop`** with the migrations.
+
+  Five stages, one day, and **the servers keep their state**: the index you build in the morning is in the
+  plans of the afternoon, and the postmortem in the last stage is about what you did in the first four. Take
+  a note of times and numbers as you go. You can leave and come back; the project is saved in this browser.
+initialState:
+  machines:
+    - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+    - { hostname: db2, ip: 10.0.2.22, packages: [postgresql] }
+  files:
+    /home/student/incident/handover.md: |
+      # Handover, night shift
+
+      - Release 5.2 goes out this afternoon. It adds a delivery slot to orders; the migration is in
+        ~/shop/migrations.
+      - Analytics took their monthly export from db2 last night. They asked for "numbers that don't move
+        while we read". Export finished, they said thanks.
+      - No pages. db1 was a bit busier than usual after the order history page went live yesterday.
+    /home/student/incident/postmortem.md: |
+      # Postmortem: the slow database
+
+      ## Summary
+      TODO
+
+      ## Impact
+      TODO
+
+      ## Timeline
+      TODO
+
+      ## Root causes
+      TODO
+
+      ## Action items
+      - [ ] TODO
+    /home/student/shop/migrations/0052_delivery_slot.sql: |
+      -- Release 5.2: customers pick a delivery slot
+      ALTER TABLE orders ADD COLUMN delivery_slot text;
+  postgres:
+    - host: db1
+      sql: "CREATE ROLE shop LOGIN PASSWORD 'shop-pw'; CREATE DATABASE shop OWNER shop;"
+    - host: db1
+      db: shop
+      sql: >-
+        CREATE TABLE customers (id serial PRIMARY KEY, name text NOT NULL, email text);
+        INSERT INTO customers (name, email) SELECT 'customer ' || n, 'c' || n || '@example.com' FROM generate_series(1, 1500) AS g(n);
+        CREATE TABLE products (id serial PRIMARY KEY, name text NOT NULL, stock int NOT NULL);
+        INSERT INTO products (name, stock) SELECT 'product ' || n, n % 40 FROM generate_series(1, 200) AS g(n);
+        CREATE TABLE orders (id serial PRIMARY KEY, customer_id int NOT NULL, status text NOT NULL, total numeric(10,2));
+        INSERT INTO orders (customer_id, status, total) SELECT n * 7 % 1500 + 1, CASE WHEN n % 11 = 0 THEN 'open' ELSE 'shipped' END, n % 97 + 0.5 FROM generate_series(1, 30000) AS g(n);
+        ALTER TABLE customers OWNER TO shop; ALTER TABLE products OWNER TO shop; ALTER TABLE orders OWNER TO shop;
+        ALTER SEQUENCE customers_id_seq OWNER TO shop; ALTER SEQUENCE products_id_seq OWNER TO shop; ALTER SEQUENCE orders_id_seq OWNER TO shop;
+      sessions:
+        - { user: shop, app: web, client: 10.0.2.11, state: active, since: 9, query: "SELECT id, status, total FROM orders WHERE customer_id = 1042 AND status = 'open' ORDER BY id DESC" }
+        - { user: shop, app: web, client: 10.0.2.11, state: active, since: 9, query: "SELECT id, status, total FROM orders WHERE customer_id = 77 AND status = 'open' ORDER BY id DESC" }
+        - { user: shop, app: web, client: 10.0.2.12, state: idle, since: 4, query: SELECT name FROM products WHERE id = 12 }
+        - { user: shop, app: web, client: 10.0.2.12, state: active, since: 8, query: "SELECT id, status, total FROM orders WHERE customer_id = 912 AND status = 'open' ORDER BY id DESC" }
+        - { user: shop, app: stock-sync, client: 10.0.2.31, state: idle, since: 1900, query: UPDATE products SET stock = 14 WHERE id = 54 }
+        - { user: shop, app: web, client: 10.0.2.11, state: active, since: 7, query: "SELECT id, status, total FROM orders WHERE customer_id = 1042 AND status = 'open' ORDER BY id DESC" }
+        - { user: shop, app: web, client: 10.0.2.12, state: active, since: 6, query: "SELECT id, status, total FROM orders WHERE customer_id = 305 AND status = 'open' ORDER BY id DESC" }
+        - { user: shop, app: web, client: 10.0.2.11, state: idle, since: 2, query: SELECT email FROM customers WHERE id = 305 }
+        - { user: shop, app: web, client: 10.0.2.12, state: active, since: 5, query: "SELECT id, status, total FROM orders WHERE customer_id = 1311 AND status = 'open' ORDER BY id DESC" }
+  setup:
+    - ssh ubuntu@db1 "sudo -u postgres psql -q -c \"CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'rep-pw'\""
+    - ssh ubuntu@db1 "printf \"listen_addresses = '*'\\nlog_statement = 'ddl'\\n\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null"
+    - ssh ubuntu@db1 "echo 'host replication replicator 10.0.2.22/32 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null"
+    - ssh ubuntu@db1 "sudo systemctl restart postgresql"
+    - ssh ubuntu@db2 "sudo systemctl stop postgresql && sudo rm -rf /var/lib/postgresql/16/main"
+    - ssh ubuntu@db2 "sudo -u postgres PGPASSWORD=rep-pw pg_basebackup -h db1 -U replicator -D /var/lib/postgresql/16/main -R -C -S db2"
+    - ssh ubuntu@db2 "sudo systemctl start postgresql"
+    - sleep 46800
+    - ssh ubuntu@db2 "sudo -u postgres psql -q -c 'SELECT pg_wal_replay_pause()'"
+    - "ssh ubuntu@db1 \"sudo -u postgres psql -q -d shop -c \\\"INSERT INTO orders (customer_id, status, total) SELECT n, 'open', 19.95 FROM generate_series(1, 60) AS g(n)\\\"\""
+    - sleep 39290
+stages:
+  - id: find-the-query
+    title: "09:00: the site is slow"
+    prompt: |
+      🚨 Support reports that every page of the shop is slow, and `db1` is busy. Nothing was deployed today.
+      Read `~/incident/handover.md`, then look at what the database is doing right now.
+
+      1. Find the statement that most of the busy connections on `db1` are running (`pg_stat_activity`).
+      2. Get its plan **with real timings** (`EXPLAIN ANALYZE`; any of the customer ids will do) and save the
+         output on your workstation as **`~/incident/before.txt`**. The postmortem will want the evidence.
+
+      Don't change anything on the server yet.
+    hints:
+      - "`SELECT pid, application_name, state, now() - query_start AS running, query FROM pg_stat_activity WHERE datname = 'shop' ORDER BY query_start` shows every connection. `idle` ones do nothing; look at the `active` ones."
+      - "Run the plan through ssh and redirect outside the quotes, so the file lands on your workstation: `ssh ubuntu@db1 \"sudo -u postgres psql -d shop -c \\\"EXPLAIN ANALYZE SELECT ...\\\"\" > ~/incident/before.txt`"
+      - "The query is `SELECT id, status, total FROM orders WHERE customer_id = 1042 AND status = 'open' ORDER BY id DESC`."
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/incident/before.txt
+          regex: "Seq Scan on orders[^\\n]*actual time[^\\n]*\\n\\s*Filter: [^\\n]*customer_id = \\d+"
+          message: "`~/incident/before.txt` should hold the EXPLAIN ANALYZE output of the query on orders that keeps db1 busy."
+        - type: fileContains
+          path: /home/student/incident/before.txt
+          regex: "Filter: [^\\n]*status = 'open'"
+          message: Explain the whole statement, with both of its conditions.
+    xp: 60
+    solution:
+      - cat ~/incident/handover.md
+      - ssh ubuntu@db1 "sudo -u postgres psql -d shop -c \"SELECT pid, application_name, state, now() - query_start AS running, query FROM pg_stat_activity WHERE datname = 'shop' ORDER BY query_start\""
+      - ssh ubuntu@db1 "sudo -u postgres psql -d shop -c \"EXPLAIN ANALYZE SELECT id, status, total FROM orders WHERE customer_id = 1042 AND status = 'open' ORDER BY id DESC\"" > ~/incident/before.txt
+      - cat ~/incident/before.txt
+    explain: |
+      Six of the eight web connections run the same statement with different customer ids: the order history
+      page that went live yesterday. The plan says why it hurts: a **Seq Scan** reads all 30 000 orders and
+      throws nearly all of them away (`Rows Removed by Filter`) to return a couple of rows. One such query
+      takes only a few milliseconds on an idle server, which is why nobody noticed it in testing. When hundreds
+      arrive every second, they wait for each other's CPU time, take seconds instead, and slow down everything
+      else on the server. When a database is slow, look
+      for the statement with the most *total* time, not only for the slowest single one.
+
+  - id: add-the-index
+    title: "09:40: an index, with the shop open"
+    setup:
+      - ssh ubuntu@db1 "sudo -u postgres psql -q -d shop -c \"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'web'\"" > /dev/null
+      - sleep 2400
+    prompt: |
+      The web team has switched the order history page off, so the shop is usable again. They want it back
+      before lunch, and customers keep placing orders in the meantime.
+
+      1. Give the query the index it needs on `orders`, **without blocking writes** while it is built. The
+         column that narrows the search most, `customer_id`, comes first; the name is up to you.
+      2. Run the same `EXPLAIN ANALYZE` again and save it as **`~/incident/after.txt`**.
+    hints:
+      - "A plain `CREATE INDEX` holds a SHARE lock: every INSERT and UPDATE on the table waits until it is done. `CREATE INDEX CONCURRENTLY` lets them through."
+      - "`CREATE INDEX CONCURRENTLY orders_customer_id_status_idx ON orders (customer_id, status)` answers both conditions from the index; `orders (customer_id)` alone is enough too."
+      - "Built it without `CONCURRENTLY`? `DROP INDEX CONCURRENTLY <name>` and build it again: on the real table that build would have stopped checkout."
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: "SELECT count(*) > 0 FROM pg_index i JOIN pg_indexes x ON x.indexname = i.indexrelid::regclass::text WHERE x.tablename = 'orders' AND i.indisvalid AND x.indexdef LIKE '%(customer_id%'"
+          expect: t
+          message: orders needs a valid index whose first column is customer_id.
+        - type: onHost
+          host: db1
+          check: { type: commandResult, command: "sudo journalctl -u postgresql --no-pager | grep -iE 'statement: *create +index +concurrently'", exitCode: 0 }
+          message: "The index should be built without blocking writes (CONCURRENTLY); db1's log shows how it was built."
+        - type: fileContains
+          path: /home/student/incident/after.txt
+          regex: "Index Scan (using|on) [^\\n]*actual time"
+          message: "`~/incident/after.txt` should hold the new EXPLAIN ANALYZE output, with the index in use."
+    xp: 70
+    solution:
+      - ssh ubuntu@db1 "sudo -u postgres psql -d shop -c 'CREATE INDEX CONCURRENTLY orders_customer_id_status_idx ON orders (customer_id, status)'"
+      - ssh ubuntu@db1 "sudo -u postgres psql -d shop -c \"EXPLAIN ANALYZE SELECT id, status, total FROM orders WHERE customer_id = 1042 AND status = 'open' ORDER BY id DESC\"" > ~/incident/after.txt
+      - grep -h 'Execution Time' ~/incident/before.txt ~/incident/after.txt
+    explain: |
+      The same query now goes straight to the customer's rows instead of reading the table, and it stays that
+      fast when the table is ten times bigger. `CONCURRENTLY` takes longer, because it scans the table twice
+      and waits for older transactions, but checkout never noticed. If such a build fails, it leaves an
+      INVALID index behind: check `\d orders` afterwards. Every index also costs something on each write, so
+      add the one a query needs, not one per column.
+
+  - id: lock-queue
+    title: "14:00: the release that hangs"
+    postgres:
+      - host: db1
+        db: shop
+        sql: ""
+        sessions:
+          - { user: shop, app: stock-sync, client: 10.0.2.31, state: idle in transaction, since: 20, commitsIn: 120, query: UPDATE products SET stock = 9 WHERE id = 118, locks: [{ table: products, mode: row exclusive }] }
+          - { user: shop, app: order-export, client: 10.0.2.32, state: idle in transaction, since: 2520, query: "SELECT count(*), sum(total) FROM orders WHERE status = 'shipped'", locks: [{ table: orders, mode: access share }] }
+          - { user: shop, app: migrate, client: 10.0.2.15, since: 240, query: ALTER TABLE orders ADD COLUMN delivery_slot text, locks: [{ table: orders, mode: access exclusive, waiting: true }], then: ALTER TABLE orders ADD COLUMN delivery_slot text }
+          - { user: shop, app: checkout, client: 10.0.2.11, since: 225, query: "INSERT INTO orders (customer_id, status, total) VALUES (640, 'open', 42)", locks: [{ table: orders, mode: row exclusive, waiting: true }], then: "INSERT INTO orders (customer_id, status, total) VALUES (640, 'open', 42)" }
+          - { user: shop, app: web, client: 10.0.2.12, since: 210, query: "SELECT id, status, total FROM orders WHERE customer_id = 77 AND status = 'open' ORDER BY id DESC", locks: [{ table: orders, mode: access share, waiting: true }] }
+          - { user: shop, app: checkout, client: 10.0.2.12, since: 180, query: "INSERT INTO orders (customer_id, status, total) VALUES (1203, 'open', 18.5)", locks: [{ table: orders, mode: row exclusive, waiting: true }], then: "INSERT INTO orders (customer_id, status, total) VALUES (1203, 'open', 18.5)" }
+    setup:
+      - sleep 15610
+    prompt: |
+      🚨 The order history is back and fast. Then release 5.2 started, and now checkout hangs: no order has
+      come in for four minutes. The migration only adds a column, and it has not finished either.
+
+      1. On `db1`, find out who waits for whom, and end **the one session at the head of the queue**. The
+         migration has to go through (the release needs its column `delivery_slot`), and the stock sync is
+         doing its job on another table.
+      2. Sessions that forget to commit: set `idle_in_transaction_session_timeout` to `5min` for the whole
+         server.
+      3. Migrations that queue: in `~/shop/migrations`, edit `0052_delivery_slot.sql`, which the next
+         migrations are copied from, so that it sets a `lock_timeout` of `5s` **before** its `ALTER TABLE`.
+    hints:
+      - "`SELECT pid, application_name, state, pg_blocking_pids(pid) AS blocked_by, query FROM pg_stat_activity WHERE datname = 'shop' ORDER BY xact_start`. Follow `blocked_by` until you reach a session that waits for nobody."
+      - "The export read `orders` 40 minutes ago and never committed. `SELECT pg_terminate_backend(<its pid>)` ends it; the migration and then the checkouts go through on their own."
+      - "Add the setting to `/etc/postgresql/16/main/postgresql.conf` and `sudo systemctl reload postgresql`. In the migration: `SET lock_timeout = '5s';` on a line above the ALTER TABLE (`nano`, or `sed -i \"2i SET lock_timeout = '5s';\"`)."
+      - "Ended the migration too? Then run its ALTER TABLE yourself, once nothing holds `orders`."
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+          expect: "0"
+          message: Sessions on db1 are still waiting for a lock.
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SELECT count(delivery_slot) >= 0 FROM orders
+          expect: t
+          message: The migration should have added the column delivery_slot to orders.
+        - type: pgQuery
+          host: db1
+          db: shop
+          sql: SHOW idle_in_transaction_session_timeout
+          expect: 5min
+          message: db1 should run with idle_in_transaction_session_timeout = 5min (postgresql.conf, then a reload).
+        - type: fileContains
+          path: /home/student/shop/migrations/0052_delivery_slot.sql
+          regex: "(^|\\n)\\s*[Ss][Ee][Tt]\\s+(LOCAL\\s+|local\\s+)?lock_timeout\\s*(=|TO|to)\\s*'5s'\\s*;[\\s\\S]*ALTER TABLE orders ADD COLUMN delivery_slot"
+          message: The migration file should set lock_timeout to 5s before its ALTER TABLE.
+    xp: 90
+    solution:
+      - ssh ubuntu@db1
+      - sudo -u postgres psql -d shop -c "SELECT pid, application_name, state, now() - xact_start AS xact_age, pg_blocking_pids(pid) AS blocked_by FROM pg_stat_activity WHERE datname = 'shop' ORDER BY xact_start"
+      - sudo -u postgres psql -d shop -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'order-export'"
+      - echo 'idle_in_transaction_session_timeout = 5min' | sudo tee -a /etc/postgresql/16/main/postgresql.conf
+      - sudo systemctl reload postgresql
+      - sudo -u postgres psql -d shop -c '\d orders'
+      - exit
+      - sed -i "2i SET lock_timeout = '5s';" ~/shop/migrations/0052_delivery_slot.sql
+      - cat ~/shop/migrations/0052_delivery_slot.sql
+    explain: |
+      The export held the weakest lock there is, ACCESS SHARE, and bothered nobody for 40 minutes. `ALTER
+      TABLE` needs ACCESS EXCLUSIVE, so it had to wait, and PostgreSQL's lock queue is fair: everyone who came
+      later waited behind the migration, even plain SELECTs. Ending the migration would have freed checkout
+      but lost the release; ending the export freed both. The two settings cover both halves: a session that
+      forgets to commit is closed after five minutes, and a migration that can't get its lock gives up after
+      five seconds, so the queue behind it stays short and the deploy can simply retry.
+
+  - id: stale-standby
+    title: "16:00: yesterday's numbers"
+    setup:
+      - "ssh ubuntu@db1 \"sudo -u postgres psql -q -d shop -c \\\"INSERT INTO orders (customer_id, status, total, delivery_slot) SELECT n * 3, 'open', 24.5, 'morning' FROM generate_series(1, 80) AS g(n)\\\"\""
+      - sleep 7170
+    prompt: |
+      A customer calls: the order placed this morning is missing from the order history. The web team sends
+      half of that page's reads to `db2`, and there it is slow as well, as if this morning's index did not
+      exist. On `db1` everything is right. The monitoring says replication is fine: `db2` is connected and
+      `streaming`.
+
+      1. Find out why `db2` is behind, and let it **catch up as a standby** of `db1`. Don't promote it.
+      2. Monitoring only looks at `state`. Write **`/usr/local/bin/replica-lag`** on `db1`: an executable
+         script that prints how many **bytes** the standby's replay is behind the primary, as a bare number
+         from `pg_stat_replication`. Monitoring will run it as root every minute.
+    hints:
+      - "Compare on db1: `SELECT state, sent_lsn, replay_lsn, replay_lag FROM pg_stat_replication`. The WAL arrives (`sent_lsn`); it isn't replayed. What does db2's log say (`sudo journalctl -u postgresql`), and what did last night's handover say?"
+      - "On db2, `SELECT pg_get_wal_replay_pause_state()`, then `SELECT pg_wal_replay_resume()`."
+      - "The number is `pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn)`; `psql -tA` prints it without a header. The script starts with `#!/bin/bash`, runs `sudo -u postgres psql -tAc \"SELECT ... FROM pg_stat_replication\"` and needs `chmod +x`."
+      - "Promoted db2? Then it is a second primary. Stop it, empty its data directory and rebuild it with `pg_basebackup -R -S db2` from db1 (role `replicator`, password `rep-pw`)."
+    validator:
+      checks:
+        - type: pgQuery
+          host: db2
+          db: postgres
+          sql: SELECT pg_is_in_recovery()
+          expect: t
+          message: db2 should still be a standby of db1.
+        - type: pgQuery
+          host: db1
+          db: postgres
+          sql: "SELECT count(*) FROM pg_stat_replication WHERE state = 'streaming' AND replay_lsn = sent_lsn"
+          expect: "1"
+          message: db2 receives the WAL but has not replayed all of it.
+        - type: pgQuery
+          host: db2
+          db: shop
+          sql: "SELECT count(*) > 0 FROM pg_indexes WHERE tablename = 'orders' AND indexdef LIKE '%(customer_id%'"
+          expect: t
+          message: db2 should have this morning's index (it comes with the WAL; a standby can't build its own).
+        - type: onHost
+          host: db1
+          check: { type: fileContains, path: /usr/local/bin/replica-lag, regex: pg_stat_replication }
+          message: "`/usr/local/bin/replica-lag` on db1 should read the lag from pg_stat_replication."
+        - type: commandResult
+          command: ssh ubuntu@db1 sudo /usr/local/bin/replica-lag
+          exitCode: 0
+          stdout: "^\\s*\\d+\\s*$"
+          message: "Running `/usr/local/bin/replica-lag` on db1 as root should print one number."
+    xp: 90
+    solution:
+      - ssh ubuntu@db1 "sudo -u postgres psql -c 'SELECT application_name, state, sent_lsn, replay_lsn, replay_lag FROM pg_stat_replication'"
+      - ssh ubuntu@db2 "sudo journalctl -u postgresql -n 3 --no-pager"
+      - ssh ubuntu@db2 "sudo -u postgres psql -c 'SELECT pg_get_wal_replay_pause_state(), pg_last_xact_replay_timestamp()'"
+      - ssh ubuntu@db2 "sudo -u postgres psql -c 'SELECT pg_wal_replay_resume()'"
+      - ssh ubuntu@db1
+      - |-
+        sudo tee /usr/local/bin/replica-lag > /dev/null <<'EOF'
+        #!/bin/bash
+        # Bytes of WAL the standby has not replayed yet.
+        sudo -u postgres psql -tAc "SELECT pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn) FROM pg_stat_replication"
+        EOF
+      - sudo chmod +x /usr/local/bin/replica-lag
+      - sudo /usr/local/bin/replica-lag
+      - exit
+    explain: |
+      Analytics paused the replay for their export, which is a fair way to get numbers that stand still, and
+      nobody resumed it. The WAL kept arriving, so the state stayed `streaming` while the data stayed at last
+      night: no new orders, no index, no `delivery_slot`. One call let `db2` replay it all. "Connected" and
+      "up to date" are two different questions, and only the distance between `pg_current_wal_lsn()` and
+      `replay_lsn` answers the second. Alert when it grows, and also when the script prints nothing: no row
+      means no standby at all.
+
+  - id: postmortem
+    title: "17:00: write it down"
+    setup:
+      - sleep 3570
+    prompt: |
+      Everything is green. Write the day up while you remember it: **`~/incident/postmortem.md`**.
+
+      Your evidence: `before.txt` and `after.txt`, the handover note, and the logs of both servers
+      (`sudo journalctl -u postgresql`: schema changes and reloads on `db1`, the pause on `db2`).
+
+      **Replace every `TODO`.**
+      - **Impact**: what customers noticed, with at least one duration in minutes or hours.
+      - **Timeline**: at least four times (HH:MM), from last night to this afternoon.
+      - **Root causes**: all three. The query without an index (name the column), the transaction left open,
+        the replay left paused.
+      - **Action items**: at least three `- [ ] ...` lines, one per cause.
+
+      Keep it blameless: write about the conditions, not the people.
+    hints:
+      - "`grep -h 'Execution Time' ~/incident/before.txt ~/incident/after.txt` gives the before and after; `ssh ubuntu@db2 \"sudo journalctl -u postgresql --no-pager | grep paused\"` when the replay stopped."
+      - "Say \"idle in transaction\" (or \"open transaction\") and \"paused\" in the root causes: the exact words are what the next person on call will search for."
+      - "Action items that would have prevented each part: a plan check (EXPLAIN on production-sized data) before a page ships; lock_timeout in every migration; an alert on `replica-lag`."
+    validator:
+      checks:
+        - type: not
+          check: { type: fileContains, path: /home/student/incident/postmortem.md, text: TODO }
+          message: Replace every TODO.
+        - type: fileContains
+          path: /home/student/incident/postmortem.md
+          regex: "## Impact\\n[^#]*\\d+\\s?(min|h\\b|hour)"
+          message: The impact should say how long something lasted, in minutes or hours.
+        - type: fileContains
+          path: /home/student/incident/postmortem.md
+          regex: "## Timeline\\n([^#]*\\d{1,2}:\\d{2}){4}"
+          message: The timeline should have at least four times (HH:MM).
+        - type: fileContains
+          path: /home/student/incident/postmortem.md
+          regex: "## Root causes\\n[^#]*customer_id"
+          message: The root causes should name the column that had no index.
+        - type: fileContains
+          path: /home/student/incident/postmortem.md
+          regex: "## Root causes\\n[^#]*([Ii]dle in transaction|[Oo]pen transaction|[Tt]ransaction left open)"
+          message: The root causes should name the transaction left open (idle in transaction).
+        - type: fileContains
+          path: /home/student/incident/postmortem.md
+          regex: "## Root causes\\n[^#]*[Pp]aused"
+          message: The root causes should say that the standby's replay was left paused.
+        - type: fileContains
+          path: /home/student/incident/postmortem.md
+          regex: "- \\[ \\] [^\\n]+\\n+- \\[ \\] [^\\n]+\\n+- \\[ \\] [^\\n]+"
+          message: List at least three action items as "- [ ] ..." lines.
+    xp: 80
+    solution:
+      - grep -h 'Execution Time' ~/incident/before.txt ~/incident/after.txt
+      - ssh ubuntu@db1 "sudo journalctl -u postgresql --no-pager | grep -E 'statement|changed'"
+      - ssh ubuntu@db2 "sudo journalctl -u postgresql --no-pager | grep paused"
+      - |-
+        cat > ~/incident/postmortem.md <<'EOF'
+        # Postmortem: the slow database
+
+        ## Summary
+        A new page without an index overloaded db1, a migration queued behind a forgotten transaction, and db2 served data from the night before.
+
+        ## Impact
+        All pages slow for about 40 minutes in the morning. No orders for 4 minutes during the release. Order history on db2 out of date for about 18 hours.
+
+        ## Timeline
+        22:00 replay on db2 paused for the monthly export
+        09:00 support reports slow pages; order history query found doing a sequential scan
+        09:40 index built concurrently on db1
+        14:00 release 5.2 starts, its migration waits, checkout hangs; export session ended four minutes later
+        16:00 customer reports a missing order; replay on db2 resumed, standby caught up
+
+        ## Root causes
+        The order history query filters orders by customer_id, which had no index.
+        An export session sat idle in transaction for 40 minutes and held a lock on orders that the migration had to wait for.
+        WAL replay on db2 stayed paused after the export, and monitoring only checked that it was streaming.
+
+        ## Action items
+        - [ ] Review the plan of new queries on production-sized data before a page ships
+        - [ ] Set lock_timeout in every migration and retry in the deploy job
+        - [ ] Alert when replica-lag grows or prints nothing
+        EOF
+      - cat ~/incident/postmortem.md
+    explain: |
+      Three separate problems in one day, and one pattern: each was invisible to the monitoring until a
+      customer felt it. The query was fast enough to pass every test, the forgotten transaction harmless until
+      something needed a stronger lock, the standby "streaming" all along. That is why the action items are
+      checks and limits rather than "be careful". You now have the whole loop of a database on-call day: see
+      it in `pg_stat_activity`, prove it with a plan, change it without stopping writes, verify the replica,
+      and write it down so it happens only once.

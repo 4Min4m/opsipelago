@@ -327,3 +327,31 @@ describe('transactions roll back (step 180)', () => {
     expect(sql(t, 'SELECT pg_terminate_backend(4321);\nSELECT count(*) FROM orders;').out).toContain('     4\n');
   });
 });
+
+describe('the server log', () => {
+  it('log_statement = ddl records schema changes with their user and database, not queries', () => {
+    const t = world();
+    const log = () => t.run('ssh ubuntu@db1 "sudo journalctl -u postgresql --no-pager | grep statement: || true"').out;
+    sql(t, 'CREATE INDEX a ON orders (status);');
+    expect(log()).toBe('');
+    t.run("ssh ubuntu@db1 \"echo \\\"log_statement = 'ddl'\\\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf && sudo systemctl reload postgresql\"");
+    sql(t, "SELECT 1;\nINSERT INTO orders (status) VALUES ('new');\nCREATE INDEX CONCURRENTLY b ON orders (total);");
+    expect(log().trim().split('\n')).toEqual([expect.stringMatching(/postgres@shop LOG: {2}statement: CREATE INDEX CONCURRENTLY b ON orders \(total\)$/)]);
+    t.run('ssh ubuntu@db1 "sudo sed -i s/ddl/mod/ /etc/postgresql/16/main/postgresql.conf && sudo systemctl reload postgresql"');
+    sql(t, "SELECT 1;\nINSERT INTO orders (status) VALUES ('new');");
+    expect(log()).toContain('statement: INSERT INTO orders');
+    expect(log()).not.toContain('SELECT 1');
+  });
+
+  it('a paused replay says so in the standby\'s log', () => {
+    const t = world();
+    t.setup(`ssh ubuntu@db1 "sudo -u postgres psql -q -c \\"CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD 'rep-pw'\\""`);
+    t.setup(`ssh ubuntu@db1 "echo \\"listen_addresses = '*'\\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf"`);
+    t.setup(`ssh ubuntu@db1 "echo 'host replication replicator 10.0.2.22/32 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf && sudo systemctl restart postgresql"`);
+    t.setup('ssh ubuntu@db2 "sudo systemctl stop postgresql && sudo rm -rf /var/lib/postgresql/16/main"');
+    t.setup('ssh ubuntu@db2 "sudo -u postgres PGPASSWORD=rep-pw pg_basebackup -h db1 -U replicator -D /var/lib/postgresql/16/main -R -C -S db2 && sudo systemctl start postgresql"');
+    sql(t, 'SELECT pg_wal_replay_pause(); SELECT pg_wal_replay_pause();', 'db2');
+    const log = t.run('ssh ubuntu@db2 "sudo journalctl -u postgresql --no-pager | grep -A1 paused"').out.trim().split('\n');
+    expect(log).toEqual([expect.stringContaining('LOG:  recovery has paused'), expect.stringContaining('HINT:  Execute pg_wal_replay_resume() to continue.')]);
+  });
+});

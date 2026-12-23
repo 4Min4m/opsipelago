@@ -26,7 +26,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Free missions | 58 |
 | Boss fights | 85 |
 | Knowledge checks (quizzes) | 116 |
-| Capstone projects | 7 (38 stages) |
+| Capstone projects | 8 (43 stages) |
 | Practice exams | 9 |
 | Exam simulators | 6 (93 tasks) |
 | Practice interviews | 21 |
@@ -166,7 +166,7 @@ Linux, containers, Git, Kubernetes, CI/CD, cloud, infrastructure as code, observ
 
 Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.
 
-33 lessons (3 from its own folder, 30 borrowed from the shared library). Projects: `incident-week`, `build-a-server`, `kube-platform`. Practice exams: `sre-practice`, `observability`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
+33 lessons (3 from its own folder, 30 borrowed from the shared library). Projects: `incident-week`, `build-a-server`, `kube-platform`, `slow-database`. Practice exams: `sre-practice`, `observability`, `lfcs`, `cka`. Exam simulators: `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind reliability. Open any time.
 
@@ -472,7 +472,7 @@ Security built into delivery: secret and image scanning, secrets management, wor
 
 Databases that stay up: the servers they run on, PostgreSQL operations, replication and failover, migrations without downtime, Kafka, managed databases, monitoring and on-call.
 
-38 lessons (3 from its own folder, 35 borrowed from the shared library). Projects: `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
+38 lessons (3 from its own folder, 35 borrowed from the shared library). Projects: `slow-database`, `build-a-server`, `three-tier`. Practice exams: `lfcs`, `aws`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on storage, databases and reliability. Open any time.
 
@@ -649,6 +649,7 @@ Multi-stage projects on one machine that keeps its state between stages.
 |---|---|---|---|
 | Build a landing zone | `landing-zone` | cloud | Remote state first → The network → Roles, not keys → Guardrails → Someone clicked |
 | Ship a three-tier app on AWS | `three-tier` | cloud | Tiers and the database → The app tier → Someone gets paged → Nightly snapshots → Game day |
+| The slow database | `slow-database` | dbre | 09:00: the site is slow → 09:40: an index, with the shop open → 14:00: the release that hangs → 16:00: yesterday's numbers → 17:00: write it down |
 | Stand up a server | `build-a-server` | devops | Accounts and sudo → Lock the doors → Serve the site → HTTPS from the internal CA → Nightly backups → The 2 AM page |
 | Run a Kubernetes platform | `kube-platform` | devops | A namespace for the team → A production-ready deployment → Ingress and isolation → Scale with load, survive maintenance → A ledger that keeps its data → The stuck release |
 | Ship the shop | `ship-the-shop` | devops | Build the image → Publish it from CI → Terraform the infrastructure → Deploy with Argo CD → Add an alert → Survive the incident |

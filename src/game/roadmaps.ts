@@ -190,7 +190,7 @@ const SRE: Roadmap = {
   title: 'Site Reliability Engineer',
   icon: '📈',
   description: 'Linux and Kubernetes operations, observability, SLOs and error budgets, incident response and chaos engineering.',
-  capstones: ['build-a-server', 'kube-platform'],
+  capstones: ['build-a-server', 'kube-platform', 'slow-database'],
   exams: ['lfcs', 'cka'],
   examSims: ['cka-sim'],
   tracks: [
@@ -365,7 +365,7 @@ const DEVSECOPS: Roadmap = {
 /**
  * Database Reliability Engineer (step 179, CONTENT_ROADMAP 1.3): the Linux servers PostgreSQL runs on,
  * PostgreSQL itself, Kafka, managed databases on AWS, then observability and on-call, plus its own
- * lessons in `src/content/dbre/` (replication and failover, migrations without downtime).
+ * lessons in `src/content/dbre/` (replication and failover, migrations without downtime, pgAdmin) and project.
  */
 const DBRE: Roadmap = {
   id: 'dbre',

@@ -37,6 +37,13 @@ function seed(phase: 'before' | 'after', packs: PackId[], state: SimState, spec:
   }
 }
 
+/** Seed more of the world later, with the machines already running (a capstone stage's `postgres`); `between` is that stage's setup. */
+export function seedPostgres(state: SimState, postgres: NonNullable<InitialStateSpec['postgres']>, between: () => void): void {
+  seed('before', ['platform'], state, { postgres });
+  between();
+  seed('after', ['platform'], state, { postgres });
+}
+
 function defaultOwner(state: SimState, path: string): { owner: string; group: string } {
   for (const u of state.users) {
     if (u.name !== 'root' && isWithin(path, u.home)) {

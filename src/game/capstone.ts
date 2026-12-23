@@ -11,7 +11,7 @@ import type { RunResult } from '../sim/shell/types';
 import { decodeSnapshot, encodeSnapshot } from '../sim/snapshot';
 import type { SimState } from '../sim/state';
 import { packOfCheck } from './checkTypes';
-import { buildInitialState } from './initialState';
+import { buildInitialState, seedPostgres } from './initialState';
 import { packsInText } from './packs';
 import { SEED_KEYS } from './packTable';
 import type { RoadmapId } from './roadmaps';
@@ -30,6 +30,8 @@ export interface CapstoneStage {
   xp: number;
   /** Hidden commands run when the stage starts (a colleague's push, an outage...). */
   setup?: string[];
+  /** SQL and client sessions that appear when the stage starts (as `initialState.postgres`): SQL before `setup`, sessions after it. */
+  postgres?: InitialStateSpec['postgres'];
   /** Reference command lines; tested like mission solutions. */
   solution: string[];
   /** Shown once the stage is done. */
@@ -87,6 +89,7 @@ export function packsForCapstone(c: Capstone): PackId[] {
   for (const id of PACK_IDS) if (SEED_KEYS[id].some((k) => c.initialState[k] !== undefined)) packs.add(id);
   const text: string[] = [...(c.initialState.setup ?? [])];
   for (const s of c.stages) {
+    if (s.postgres) packs.add('platform');
     for (const check of [...s.validator.checks, ...(s.validator.guards ?? [])]) collectPacks(check, packs);
     text.push(...(s.setup ?? []), ...s.solution, ...s.hints);
   }
@@ -143,7 +146,15 @@ export class CapstoneSession {
     this.outputs = [];
     this.reportedGuards.clear();
     const state = this.shell.state;
-    if (stage?.setup?.length) {
+    if (stage?.postgres) seedPostgres(state, stage.postgres, () => this.runSetup(stage));
+    else if (stage) this.runSetup(stage);
+    // Checks such as `commandUsed` look at this stage's commands only.
+    state.commandLog = [];
+  }
+
+  private runSetup(stage: CapstoneStage): void {
+    const state = this.shell.state;
+    if (stage.setup?.length) {
       const cwd = state.cwd;
       for (const line of stage.setup) {
         const r = this.shell.run(line);
@@ -154,8 +165,6 @@ export class CapstoneSession {
       state.vars.PWD = cwd;
       state.lastExit = 0;
     }
-    // Checks such as `commandUsed` look at this stage's commands only.
-    state.commandLog = [];
   }
 
   private ctx() {
