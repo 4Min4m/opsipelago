@@ -11,6 +11,11 @@ registerChecks('storage', { describe: (c) => describeStorage(c as StorageCheck),
 registerSeeder('storage', {
   keys: SEED_KEYS.storage,
   before(state, spec) {
-    if (spec.storage) seedStorage(state, spec.storage.disks);
+    // Called twice: first for the workstation, then again once the other machines exist.
+    if (spec.storage && !state.storage) seedStorage(state, spec.storage.disks);
+    for (const m of spec.machines ?? []) {
+      const ms = state.machines?.[m.hostname];
+      if (m.storage && ms && !ms.storage) seedStorage(ms, m.storage.disks);
+    }
   },
 });

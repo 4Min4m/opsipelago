@@ -4,9 +4,10 @@ import type { SimState } from '../state';
 import type { CommandContext, CommandDef } from '../shell/types';
 import type { FileNode } from '../vfs/types';
 import { nodeSize } from '../vfs/vfs';
-import { canonical, device, devices, inUse, mountOf, newFs, parseSize, partDev, refreshDisk, storageOf, syncDev } from './model';
+import { canonical, device, devices, forgetDevice, hexOf, inUse, mdOf, mountOf, newFs, parseSize, partDev, refreshDisk, signature, storageOf, syncDev } from './model';
 import { fstabText } from './mount';
 import { parseFstab } from './model';
+import { mdUuid } from './raid';
 import type { FsType } from './types';
 
 const E2 = 'mke2fs 1.47.0 (5-Feb-2023)';
@@ -26,8 +27,8 @@ function xfsGeometry(dev: string, blocks: number): string {
 /** The signature already on a device (for "contains a ... file system" prompts). */
 function existingSig(state: SimState, dev: string): string | undefined {
   const st = storageOf(state);
-  if (st.fs[dev]) return st.fs[dev].type;
-  if (st.pvs[dev]) return 'LVM2_member';
+  const sig = signature(st, dev);
+  if (sig) return sig;
   const d = device(st, dev);
   if (d?.kind === 'disk' && d.disk!.table) return d.disk!.table === 'gpt' ? 'gpt partition table' : 'dos partition table';
   return undefined;
@@ -93,18 +94,18 @@ function mkfs(ctx: CommandContext, type: FsType, args: string[]): number {
   }
   const d = device(st, dev)!;
   if (d.kind === 'disk') {
-    for (const p of d.disk!.parts) delete st.fs[partDev(d.disk!.name, p.num)];
+    for (const p of d.disk!.parts) forgetDevice(st, partDev(d.disk!.name, p.num));
     d.disk!.parts = [];
     delete d.disk!.table;
   }
-  delete st.pvs[dev];
+  forgetDevice(st, dev);
   const f = newFs(ctx.state, dev, type, size, label);
   const blocks = size * 256;
   if (quiet) {
     // -q: no report, like the real tools.
   } else if (ext) {
     const b = backups(blocks);
-    ctx.out(`${d.kind === 'lvm' ? '' : 'Discarding device blocks: done                            \n'}Creating filesystem with ${blocks} 4k blocks and ${size * 64} inodes\nFilesystem UUID: ${f.uuid}\n${b.length ? `Superblock backups stored on blocks: \n\t${b.join(', ')}\n\n` : '\n'}Allocating group tables: done                            \nWriting inode tables: done                            \nCreating journal (${Math.min(262144, Math.max(1024, blocks >> 6))} blocks): done\nWriting superblocks and filesystem accounting information: done\n\n`);
+    ctx.out(`${d.kind === 'lvm' || d.kind === 'crypt' ? '' : 'Discarding device blocks: done                            \n'}Creating filesystem with ${blocks} 4k blocks and ${size * 64} inodes\nFilesystem UUID: ${f.uuid}\n${b.length ? `Superblock backups stored on blocks: \n\t${b.join(', ')}\n\n` : '\n'}Allocating group tables: done                            \nWriting inode tables: done                            \nCreating journal (${Math.min(262144, Math.max(1024, blocks >> 6))} blocks): done\nWriting superblocks and filesystem accounting information: done\n\n`);
   } else ctx.out(xfsGeometry(dev0, blocks) + 'Discarding blocks...Done.\n');
   syncDev(ctx.state);
   return 0;
@@ -200,7 +201,7 @@ export const mkswap: CommandDef = {
     }
     if (t.file && t.file.mode & 0o077) ctx.note(`mkswap: ${t.key}: insecure permissions 0${(t.file.mode & 0o777).toString(8)}, fix with: chmod 0600 ${t.key}\n`);
     const st = storageOf(ctx.state);
-    delete st.pvs[t.key];
+    forgetDevice(st, t.key);
     const f = newFs(ctx.state, t.key, 'swap', t.sizeMiB, label);
     ctx.out(`Setting up swapspace version 1, size = ${t.sizeMiB} MiB (${t.sizeMiB * 1048576 - 4096} bytes)\n${label ? `LABEL=${label}` : 'no label'}, UUID=${f.uuid}\n`);
     syncDev(ctx.state);
@@ -323,6 +324,10 @@ export const blkid: CommandDef = {
       if (f?.label) out.push(['LABEL', f.label]);
       if (f) out.push(['UUID', f.uuid]);
       else if (st.pvs[dev]) out.push(['UUID', st.pvs[dev].uuid]);
+      const luks = st.luks?.[dev];
+      const raid = mdOf(st, dev)?.array;
+      if (luks) out.push(['UUID', luks.uuid], ...(luks.label ? [['LABEL', luks.label] as [string, string]] : []), ['TYPE', 'crypto_LUKS']);
+      else if (raid || st.mdStale?.[dev]) out.push(['UUID', mdUuid(raid?.uuid ?? st.mdStale![dev])], ...(raid ? [['LABEL', raid.name] as [string, string]] : []), ['TYPE', 'linux_raid_member']);
       if (f && f.type !== 'swap') out.push(['BLOCK_SIZE', f.type === 'xfs' ? '512' : '4096']);
       if (f) out.push(['TYPE', f.type]);
       else if (st.pvs[dev]) out.push(['TYPE', 'LVM2_member']);
@@ -501,7 +506,7 @@ export const e2label: CommandDef = {
 
 // ------------------------------------------------------------------ files of a given size
 
-function makeSized(ctx: CommandContext, prog: string, path: string, bytes: number): number {
+function makeSized(ctx: CommandContext, prog: string, path: string, bytes: number, random = false): number {
   const abs = ctx.resolve(path);
   const disk = mountFor(ctx.state.disks, abs);
   if (disk && diskUsage(ctx.state, disk).availKb * 1024 < bytes) {
@@ -511,6 +516,8 @@ function makeSized(ctx: CommandContext, prog: string, path: string, bytes: numbe
   try {
     ctx.vfs.writeFile(abs, '');
     const node = ctx.vfs.lookup(abs) as FileNode;
+    // Random data (a key file) needs content of its own: two of them must differ.
+    if (random) node.content = hexOf(`random:${ctx.state.clock}:${ctx.state.nextPid++}`, Math.min(bytes, 64));
     node.size = bytes;
   } catch (e) {
     ctx.err(`${prog}: ${prog === 'dd' ? `failed to open '${path}'` : path}: ${(e as Error).message.replace(/^\w+: /, '')}\n`);
@@ -534,6 +541,13 @@ export const fallocate: CommandDef = {
   },
 };
 
+/** dd's human sizes: none below 1 kB, "4.1 kB, 4.0 KiB", then MB and GB. */
+function ddSize(bytes: number): string {
+  if (bytes < 1000) return '';
+  if (bytes >= 1e6) return ` (${bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + ' GB' : (bytes / 1e6).toFixed(0) + ' MB'}, ${(bytes / 1073741824).toFixed(1)} GiB)`;
+  return ` (${(bytes / 1000).toFixed(1)} kB${bytes >= 1024 ? `, ${(bytes / 1024).toFixed(1)} KiB` : ''})`;
+}
+
 export const dd: CommandDef = {
   name: 'dd',
   summary: 'copy blocks (simulated: if=/dev/zero of=FILE bs=1M count=N to make a file of zeros)',
@@ -546,11 +560,10 @@ export const dd: CommandDef = {
     const bs = parseSize(kv.bs ?? '512', 'b') ?? 0;
     const count = Number(kv.count ?? 0);
     const bytes = Math.round(bs * 1048576) * count;
-    const code = makeSized(ctx, 'dd', kv.of, bytes);
+    const code = makeSized(ctx, 'dd', kv.of, bytes, kv.if !== '/dev/zero');
     if (code) return code;
     if (kv.status !== 'none') {
-      const gb = bytes / 1e9;
-      ctx.note(`${count}+0 records in\n${count}+0 records out\n${bytes} bytes (${gb >= 1 ? gb.toFixed(1) + ' GB' : (bytes / 1e6).toFixed(0) + ' MB'}, ${(bytes / 1073741824).toFixed(1)} GiB) copied, ${(bytes / 9e8).toFixed(4)} s, 900 MB/s\n`);
+      ctx.note(`${count}+0 records in\n${count}+0 records out\n${bytes} bytes${ddSize(bytes)} copied, ${(bytes / 9e8).toFixed(4)} s, 900 MB/s\n`);
     }
     return 0;
   },

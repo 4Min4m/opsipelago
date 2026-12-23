@@ -315,7 +315,7 @@ const LINUX: Roadmap = {
     b('lx-services', 'Services & Networks', '🛠️', 'lx-system', ['systemd', 'network-tools']),
     b('lx-performance', 'Performance & Scripting', '📊', 'lx-system', ['performance', 'bash-scripting']),
     b('lx-users', 'Users & Scheduled Jobs', '👥', 'lx-system', ['users-sudo', 'cron-logs']),
-    b('lx-storage', 'Disks, LVM & Swap', '💽', 'lx-system', ['storage-lvm']),
+    b('lx-storage', 'Disks, RAID & NFS', '💽', 'lx-system', ['storage-lvm', 'storage-advanced']),
     b('lx-web', 'Web Servers & HTTPS', '🌍', 'lx-network', ['web-servers', 'https-nginx', 'letsencrypt']),
     b('lx-network', 'Routing, Firewalls & DNS', '🧱', 'lx-network', ['linux-networking', 'firewalls', 'dns-servers']),
     b('lx-automation', 'Configuration Management', '📜', 'lx-automation', ['ansible']),

@@ -119,6 +119,8 @@ export interface SimState {
   containerdRuntimes?: string[];
   /** Block storage: disks, partitions, filesystems, LVM, mounts and swap (the storage pack). */
   storage?: import('./storage/types').StorageState;
+  /** The NFS server's export table (what the kernel serves; /etc/exports is only read by exportfs). */
+  nfs?: { table: import('./storage/nfs').NfsExport[] };
   /** Set when this state is a container's view of the world (docker exec). */
   context?: ContainerContext;
 }

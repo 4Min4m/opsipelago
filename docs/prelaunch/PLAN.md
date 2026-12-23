@@ -1372,9 +1372,20 @@ rest down. Sizes and **Ask first** as above.
   `redis.conf` at start, `redis-cli`: strings, TTLs, lists, hashes, `INFO`, `CONFIG`, RDB/AOF persistence, `maxmemory`
   and eviction policies, a replica); lesson `redis` (cache with TTLs, a full cache evicting the wrong keys, persistence
   after a restart, quiz, the-cache-that-ate-the-RAM boss). On DevOps and DBRE. M.
-- [ ] **192 · NFS, RAID and LUKS** (CONTENT_ROADMAP 2.6): extend `sim/storage/` (`mdadm` RAID 1/5 with a failed disk
+- [x] **192 · NFS, RAID and LUKS** (CONTENT_ROADMAP 2.6): extend `sim/storage/` (`mdadm` RAID 1/5 with a failed disk
   and a rebuild, `cryptsetup` LUKS with `/etc/crypttab`, an NFS server and client with `/etc/exports` and fstab); lesson
   on the Linux path (`lx-storage`), one new task in the LFCS simulator. M.
+  **Done:** `sim/storage/` gained `raid.ts` + `mdadm.ts` (levels 0, 1, 5, 6, 10; fail, remove, add, spares; a resync or
+  rebuild takes simulated time and shows in `/proc/mdstat`; an array is `md127` after the next boot unless its `ARRAY`
+  line is in the initramfs), `luks.ts` (`cryptsetup` with key slots and key files, `/etc/crypttab`,
+  `cryptdisks_start`/`stop`) and `nfs.ts` (`/etc/exports`, `exportfs`, `showmount`, client mounts that share the
+  server's directory). Read-only mounts, read-only exports and root_squash are enforced for every command through a
+  mount policy in `Vfs`. `bootReport` follows the boot's order: RAID, LUKS, LVM, fstab. `machines[].storage` gives a
+  server its own disks. Checks `raidArray`, `luksDevice`, `nfsExport`. Lesson `storage-advanced`
+  (`src/content/linux/01-storage-advanced.yaml`, 6 missions, quiz, the-NAS-after-the-reboot boss) on `lx-storage`
+  (now "Disks, RAID & NFS"); LFCS simulator task 19 (`nfs`; six other weights went down by 1). Not simulated:
+  Kerberos and `idmapd`, NFSv3 options, LUKS1, `mdadm --grow`, and a hanging hard mount (a mount whose server is gone
+  answers `Input/output error`).
 - [ ] **193 · Kafka UI** (CONTENT_ROADMAP 4.4): a web console on `sim/kafka/` (brokers, topics with partitions and ISR,
   consumer groups and lag, messages), its console label, a web-UI lesson on DBRE (`dbre-streaming`) and DevOps: a
   consumer group falling behind, an under-replicated partition after a broker stops, a topic with too few partitions.

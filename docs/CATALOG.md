@@ -21,19 +21,19 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 9 |
-| Lessons in the shared library | 106 |
-| Guided missions | 281 |
-| Free missions | 58 |
-| Boss fights | 85 |
-| Knowledge checks (quizzes) | 116 |
+| Lessons in the shared library | 107 |
+| Guided missions | 286 |
+| Free missions | 59 |
+| Boss fights | 86 |
+| Knowledge checks (quizzes) | 117 |
 | Capstone projects | 7 (38 stages) |
 | Practice exams | 9 |
-| Exam simulators | 6 (93 tasks) |
+| Exam simulators | 6 (94 tasks) |
 | Practice interviews | 21 |
-| Terminal commands | 246 |
+| Terminal commands | 253 |
 | Kubernetes kinds | 61 |
 | Terraform resource types | 52 |
-| Installable packages (apt) | 24 |
+| Installable packages (apt) | 29 |
 
 ## 2. Roadmaps and lessons
 
@@ -355,7 +355,7 @@ AWS accounts done right: IAM least privilege, VPC design, Terraform and golden i
 
 One Linux server end to end: the shell, services, users and scheduled jobs, disks and LVM, web servers, networks, firewalls and DNS, then automation with Ansible.
 
-21 lessons (0 from its own folder, 21 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: `lfcs-sim`.
+22 lessons (1 from its own folder, 21 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: `lfcs-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind running systems. Open any time.
 
@@ -385,6 +385,7 @@ One Linux server end to end: the shell, services, users and scheduled jobs, disk
 | 👥 Users, groups and sudo | `users-sudo` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 👥 Scheduled jobs and log rotation | `cron-logs` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 💽 Disks, LVM & Swap | `storage-lvm` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 💽 RAID, LUKS & NFS | `storage-advanced` | 5 guided, 1 free, 1 boss, 1 quiz |
 
 **Network services** — Web servers, routing, firewalls and DNS
 
@@ -682,7 +683,7 @@ Fixed task sets on kubeadm clusters, scored per task.
 | Kubernetes application developer — exam simulator | `ckad-sim` | CKAD | 18 | 120 | 66% |
 | Kubernetes security specialist — exam simulator | `cks-sim` | CKS | 14 | 120 | 67% |
 | Terraform — exam simulator | `terraform-sim` | Terraform Associate | 12 | 120 | 70% |
-| Linux system administrator — exam simulator | `lfcs-sim` | LFCS | 18 | 120 | 67% |
+| Linux system administrator — exam simulator | `lfcs-sim` | LFCS | 19 | 120 | 67% |
 
 ### Practice interviews
 
@@ -978,9 +979,13 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | Command | What it does |
 |---|---|
 | `blkid` | show block device attributes: UUID, LABEL, TYPE (-s TAG -o value) |
+| `cryptdisks_start` | unlock a device as /etc/crypttab describes it (what the boot does) |
+| `cryptdisks_stop` | lock a device listed in /etc/crypttab |
+| `cryptsetup` | encrypt disks with LUKS (luksFormat, open, close, status, luksDump, luksAddKey, luksRemoveKey) |
 | `dd` | copy blocks (simulated: if=/dev/zero of=FILE bs=1M count=N to make a file of zeros) |
 | `e2fsck` | check an ext4 filesystem (unmounted; -f to force) |
 | `e2label` | show or set the label of an ext4 filesystem |
+| `exportfs` | maintain the table of exported NFS directories (-ra re-reads /etc/exports, -v lists, -o OPTIONS CLIENT:/DIR, -u) |
 | `fallocate` | preallocate a file of a given size (-l 1G FILE) |
 | `fdisk` | list partition tables (-l), or partition a disk from commands on stdin |
 | `findmnt` | list mounted filesystems; --verify checks /etc/fstab |
@@ -994,6 +999,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `lvrename` | not simulated |
 | `lvresize` | resize a logical volume (growing is simulated; -r grows the filesystem) |
 | `lvs` | list logical volumes |
+| `mdadm` | manage Linux software RAID (--create, --detail [--scan], --fail/--remove/--add, --stop, --assemble, --examine, --wait) |
 | `mke2fs` | make an ext2/3/4 filesystem (-t ext4) |
 | `mkfs` | make a filesystem (-t ext4\|xfs) |
 | `mkfs.btrfs` | not simulated (use mkfs.ext4 or mkfs.xfs) |
@@ -1011,9 +1017,11 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `pvremove` | remove the LVM label from a physical volume |
 | `pvs` | list physical volumes |
 | `resize2fs` | grow an ext4 filesystem to the size of its device (works while mounted) |
+| `showmount` | list an NFS server's exports (showmount -e SERVER) |
 | `swapoff` | disable swap (a device, a file, or -a) |
 | `swapon` | enable swap (a device, a file, or -a from /etc/fstab); --show lists it |
 | `umount` | unmount a filesystem (by mount point or device) |
+| `update-initramfs` | rebuild the initramfs (-u): the boot then knows the arrays in /etc/mdadm/mdadm.conf |
 | `vgchange` | not simulated |
 | `vgcreate` | create a volume group from physical volumes |
 | `vgdisplay` | show volume groups in detail |
@@ -1022,7 +1030,7 @@ Loaded on demand, the first time a mission or the sandbox needs it.
 | `vgremove` | remove a volume group |
 | `vgrename` | not simulated |
 | `vgs` | list volume groups |
-| `wipefs` | list (or with -a erase) filesystem, LVM and partition-table signatures |
+| `wipefs` | list (or with -a erase) filesystem, LVM, LUKS, RAID and partition-table signatures |
 | `xfs_growfs` | grow a mounted xfs filesystem to the size of its device |
 
 ## 5. Simulated systems in detail
@@ -1145,6 +1153,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `bind9` | 1:9.18.28-0ubuntu0.24.04.1 | Internet Domain Name Server |
 | `bind9-utils` | 1:9.18.28-0ubuntu0.24.04.1 | Utilities for BIND 9 |
 | `certbot` | 2.9.0-1 | automatically configure HTTPS using Let's Encrypt |
+| `cryptsetup` | 2:2.7.0-1ubuntu4.1 | disk encryption support - startup scripts |
 | `curl` | 8.5.0-2ubuntu10.4 | command line tool for transferring data with URL syntax |
 | `fail2ban` | 1.0.2-3ubuntu0.1 | ban hosts that cause multiple authentication errors |
 | `falco` | 0.39.2 | Falco - Cloud Native Runtime Security |
@@ -1152,6 +1161,9 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `grafana` | 11.3.0 | Grafana (from the Grafana APT repository): dashboards and Explore for Prometheus, Loki and more |
 | `htop` | 3.3.0-4build1 | interactive processes viewer |
 | `jq` | 1.7.1-3build1 | lightweight and flexible command-line JSON processor |
+| `mdadm` | 4.3-1ubuntu2.1 | tool for managing Linux MD devices (software RAID) |
+| `nfs-common` | 1:2.6.4-3ubuntu5.1 | NFS support files common to client and server |
+| `nfs-kernel-server` | 1:2.6.4-3ubuntu5.1 | support for NFS kernel server |
 | `nginx` | 1.24.0-2ubuntu7.1 | small, powerful, scalable web/proxy server |
 | `nginx-common` | 1.24.0-2ubuntu7.1 | small, powerful, scalable web/proxy server - common files |
 | `pgadmin4-web` | 8.14 | pgAdmin 4 in web (server) mode, from the pgAdmin APT repository: a web UI for PostgreSQL |
@@ -1162,6 +1174,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `python3-certbot-nginx` | 2.9.0-1 | Nginx plugin for Certbot |
 | `python3-pip` | 24.0+dfsg-1ubuntu1 | Python package installer |
 | `redis-server` | 5:7.0.15-1build2 | Persistent key-value database with network interface |
+| `rpcbind` | 1.2.6-7ubuntu2 | converts RPC program numbers into universal addresses |
 | `tree` | 2.1.1-2ubuntu3 | displays an indented directory tree, in color |
 | `ufw` | 0.36.2-6 | program for managing a Netfilter firewall |
 | `unzip` | 6.0-28ubuntu4 | De-archiver for .zip files |
@@ -1210,4 +1223,4 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `certbotCert`, `tlsServed`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |
 | platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `pgadminServer`, `pgadminPref`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages` | `vault`, `postgres`, `kafka`, `pgadmin` |
-| storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo` | `storage` |
+| storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo`, `raidArray`, `luksDevice`, `nfsExport` | `storage` |

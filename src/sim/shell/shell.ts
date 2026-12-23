@@ -15,6 +15,7 @@ import { ExpandContext, ExpansionError, expandString, expandWord } from './expan
 import type { GlobFs } from './glob';
 import { homeOf, identityOf } from './identity';
 import { asAssignment, needsMoreInput, parse, ParseError } from './parser';
+import { storageHooks } from '../storagehook';
 import { isPackLoaded, packOfCommand, runTicks } from '../registry';
 import { ExitSignal, LoopLimit, LoopSignal, MAX_ITERATIONS, ReturnSignal } from './signals';
 import type { CommandContext, CommandDef, EditRequest, OutputChunk, RunResult, ShellApi, Stream } from './types';
@@ -590,7 +591,7 @@ export class Shell {
   vfs(): Vfs {
     const state = this.state;
     // Containers have their own filesystem; disk quotas apply to the host's mounts.
-    return new Vfs(state.fs, identityOf(state), () => state.clock, state.context ? undefined : spaceGuard(state));
+    return new Vfs(state.fs, identityOf(state), () => state.clock, state.context ? undefined : spaceGuard(state), state.context ? undefined : storageHooks(state)?.mountPolicy(state));
   }
 
   expandCtx(vfs: Vfs = this.vfs()): ExpandContext {
