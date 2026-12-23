@@ -1566,10 +1566,15 @@ exists, the finished lessons show under Platform Engineer.
   their real defaults and refusals, an htpasswd identity provider read from its secret, self-provisioned projects,
   cluster operators; checks `routeHttp`, `podScc`, `openshiftUser`; sandbox preset `openshift`. Not simulated yet, and
   said so: builds, DeploymentConfigs, operators, machine configuration, upgrades. L.
-- [ ] **210 · Two lessons with bosses**: apps and routes; why won't my container start here (SCC). L.
+- [x] **210 · Two OpenShift lessons with bosses** (2026-12-23): `ocp-routes` (first app, edge route, a 90/10 split, passthrough,
+  a renamed port, quiz, "The address nobody gave back") and `ocp-scc` (root image, fixed user ids, a service account of its
+  own, `nonroot-v2` instead of `privileged`, quiz, "The Friday everybody became root"), in `src/content/platform/`, new track
+  `pe-openshift` on the Platform path; the Red Hat Developer Sandbox among the real places to practise; the OpenShift docs
+  among the similarity sources. Fixed on the way: `oc adm policy add-scc-to-user -z` without `-n` makes a ClusterRoleBinding,
+  as the real tool does. `kubeCanI` takes `resourceName`. L.
 - [ ] **211 · The web console** (own look, labelled "simulated OpenShift") + a lesson played in it. L.
 - [ ] **212 · Builds, image streams and Tekton pipelines**, with a lesson. L.
-- [ ] **213 · Operators, nodes and cluster upgrades**, with a lesson. L.
+- [ ] **213 · Users and groups; operators, nodes and cluster upgrades**, with a lesson. L.
 - [ ] **214 · The path**: its own island (the eight places around Base Camp are taken: the map needs a new layout), Start
   here, a project, a practice exam, three interviews. L.
 - [ ] **215 · Exam simulator** in the style of EX280. L.

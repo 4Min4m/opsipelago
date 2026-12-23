@@ -250,7 +250,7 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       const [type, sub] = check.resource.split('/');
       const info = resourceFor(type);
       if (!info) return false;
-      const req = { verb: check.verb, resource: sub ? `${info.plural}/${sub}` : info.plural, group: groupOf(info), namespace: info.namespaced ? ns(check) : undefined };
+      const req = { verb: check.verb, resource: sub ? `${info.plural}/${sub}` : info.plural, group: groupOf(info), name: check.resourceName, namespace: info.namespaced || check.resourceName ? ns(check) : undefined };
       // An OpenShift user is also in the Groups that list them.
       const groups = [...(check.groups ?? []), ...(ks.openshift && !check.as.startsWith('system:') ? ['system:authenticated:oauth', ...groupsOf(ks, check.as)] : [])];
       return allowed(ks, impersonate(check.as, groups), req) === check.allowed;
@@ -324,7 +324,7 @@ export function describeKube(check: KubeCheck): string {
     case 'kubeToken':
       return `a valid token for ServiceAccount \`${check.serviceAccount}\` (kubectl create token)`;
     case 'kubeCanI':
-      return `\`${check.as}\`${check.groups?.length ? ` (group ${check.groups.join(', ')})` : ''} should ${check.allowed ? '' : 'NOT '}be allowed to ${check.verb} ${check.resource}${check.namespace ? ` in \`${check.namespace}\`` : ''}`;
+      return `\`${check.as}\`${check.groups?.length ? ` (group ${check.groups.join(', ')})` : ''} should ${check.allowed ? '' : 'NOT '}be allowed to ${check.verb} ${check.resource}${check.resourceName ? ` \`${check.resourceName}\`` : ''}${check.namespace ? ` in \`${check.namespace}\`` : ''}`;
     case 'helmRelease':
       if (check.exists === false) return `Helm release \`${check.name}\` should be uninstalled`;
       return `Helm release \`${check.name}\` should be ${check.status ?? 'deployed'}${check.chartVersion ? ` with chart ${check.chartVersion}` : ''}${check.path ? ` (${check.path} = ${check.equals})` : ''}`;

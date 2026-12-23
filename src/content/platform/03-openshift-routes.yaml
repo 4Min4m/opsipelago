@@ -1,0 +1,498 @@
+id: ocp-routes
+title: "OpenShift: projects, apps and routes"
+branch: ocp-routes
+prerequisites: [k8s-troubleshooting]
+reading:
+  - title: OpenShift — routes
+    url: https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/ingress_and_load_balancing/routes
+  - title: OKD (the community OpenShift) — creating applications with the CLI
+    url: https://docs.okd.io/4.20/applications/creating_applications/creating-applications-using-cli.html
+theory: |
+  **OpenShift** is Red Hat's Kubernetes: the same Deployments, Services and pods, plus a login system, a web
+  console, a built-in router and stricter security. Its command is **`oc`**: everything `kubectl` does, and more.
+
+  **Log in first.** `oc login -u NAME -p PASSWORD https://api.CLUSTER:6443` gets you a token. `oc whoami` says who you
+  are.
+
+  **Projects.** A project is a namespace with an owner. `oc new-project shop` creates it, makes you its administrator
+  and switches to it. `oc project shop` switches later.
+
+  **Apps.** `oc new-app --name=web --image=IMAGE` reads the image and creates a Deployment, a Service for the ports
+  the image declares, and an image stream that tracks the image. Nothing is public yet.
+
+  **Routes.** A Route gives a Service an address outside the cluster. The **router** (HAProxy pods) receives all
+  traffic for `*.apps.CLUSTER` and picks the route by host name:
+
+  | Route | Who decrypts HTTPS | Use it for |
+  |---|---|---|
+  | `oc expose service/web` | nobody: plain HTTP | internal tests |
+  | `oc create route edge` | the router | most apps |
+  | `oc create route passthrough` | the pod itself | an app with its own certificate |
+  | `oc create route reencrypt` | the router, then again to the pod | HTTPS on the inside too |
+
+  - `--insecure-policy=Redirect` sends HTTP visitors to HTTPS.
+  - `oc set route-backends web web=90 web-v2=10` splits traffic between Services.
+  - A host belongs to **one** route: the oldest. A later one shows `HostAlreadyClaimed`.
+  - *Application is not available* is the **router** talking: the host has no route, or the route found no pod it can
+    use. Check, in order: route, Service, endpoints, pods.
+learn:
+  concept: |
+    If you know Kubernetes, you know most of OpenShift. What is new is what sits around it.
+
+    **You are somebody.** On a home-made cluster, whoever holds the kubeconfig is usually the administrator. On
+    OpenShift every person logs in with their own name, sees only their own projects, and is refused the rest. When a
+    command says `forbidden`, ask first *who am I, and in which project?*: `oc whoami` and `oc project`.
+
+    **Shortcuts that write ordinary objects.** `oc new-app` and `oc expose` save typing, but they leave plain
+    Kubernetes objects behind. You can read them with `oc get ... -o yaml`, change them, and keep them in Git.
+
+    **The router is a shared front door.** On plain Kubernetes you pick and install an ingress controller. OpenShift
+    ships one, with a wildcard DNS name, so a new route works seconds after you create it. An `Ingress` object works
+    as well: OpenShift turns it into a route.
+
+    **Where HTTPS ends is a decision.** With *edge*, the router holds the certificate and talks plain HTTP to your
+    pod: simplest, and right for most apps. With *passthrough*, the router can't read the traffic: it only looks at
+    the host name in the TLS handshake and passes the bytes on. So path rules and redirects by path don't work there.
+    *Re-encrypt* does both halves.
+
+    **Read the route's status.** A route can exist and still not work. `oc describe route` says whether the router
+    accepted it and which endpoints it found.
+  example:
+    intro: |
+      A developer logs in, starts an app and puts it on the internet, first with HTTP, then with HTTPS.
+    initialState:
+      openshift: {}
+      kubeImages:
+        quay.io/acme/hello:1.0:
+          user: 1001
+          listen: [8080]
+          http: { "/": { body: "hello 1.0\n" } }
+    steps:
+      - cmd: oc login -u developer -p developer https://api.ocp4.example.com:6443
+        output: |-
+          Login successful.
+
+          You don't have any projects. You can try to create a new project, by running
+
+              oc new-project <projectname>
+
+          Welcome! See 'oc help' to get started.
+        note: The cluster's address is needed once; after that `oc` remembers it.
+      - cmd: oc new-project demo
+        output: |-
+          Now using project "demo" on server "https://api.ocp4.example.com:6443".
+
+          You can add applications to this project with the 'new-app' command. For example, try:
+
+              oc new-app rails-postgresql-example
+
+          to build a new example application in Ruby. Or use kubectl to deploy a simple Kubernetes application:
+
+              kubectl create deployment hello-node --image=registry.k8s.io/e2e-test-images/agnhost:2.43 -- /agnhost serve-hostname
+      - cmd: oc new-app --name=hello --image=quay.io/acme/hello:1.0
+        output: |-
+          --> Found container image 758ed8a (4 months old) from quay.io for "quay.io/acme/hello:1.0"
+
+              * An image stream tag will be created as "hello:1.0" that will track this image
+              * Port 8080/tcp will be load balanced by service "hello"
+                * Other containers can access this service through the hostname "hello"
+
+          --> Creating resources ...
+              imagestream.image.openshift.io "hello" created
+              deployment.apps "hello" created
+              service "hello" created
+          --> Success
+              Application is not exposed. You can expose services to the outside world by executing one or more of the commands below:
+               'oc expose service/hello'
+              Run 'oc status' to view your app.
+        note: Three objects from one command. "Application is not exposed" means there is no route yet.
+      - cmd: oc rollout status deployment/hello
+        output: |-
+          Waiting for deployment "hello" rollout to finish: 0 of 1 updated replicas are available...
+          deployment "hello" successfully rolled out
+      - cmd: oc expose service/hello
+        output: |-
+          route.route.openshift.io/hello exposed
+      - cmd: oc get route hello
+        output: |-
+          NAME    HOST/PORT                          PATH   SERVICES   PORT       TERMINATION   WILDCARD
+          hello   hello-demo.apps.ocp4.example.com          hello      8080-tcp                 None
+        note: The host is `NAME-PROJECT.apps.CLUSTER` unless you choose one with `--hostname`.
+      - cmd: curl -s http://hello-demo.apps.ocp4.example.com
+        output: |-
+          hello 1.0
+      - cmd: oc delete route hello
+        output: |-
+          route.route.openshift.io "hello" deleted
+      - cmd: oc create route edge hello --service=hello --insecure-policy=Redirect
+        output: |-
+          route.route.openshift.io/hello created
+        note: The same host, now with HTTPS that ends at the router.
+      - cmd: curl -sI http://hello-demo.apps.ocp4.example.com
+        output: |-
+          HTTP/1.1 302 Found
+          Content-Length: 0
+          cache-control: no-cache
+          location: https://hello-demo.apps.ocp4.example.com/
+        note: Plain HTTP only gets a redirect.
+      - cmd: curl -sk https://hello-demo.apps.ocp4.example.com
+        output: |-
+          hello 1.0
+        note: "`-k` because this practice cluster's certificate is signed by its own authority."
+  cheatsheet:
+    - cmd: oc login -u NAME https://api.CLUSTER:6443
+      does: log in; the token lands in your kubeconfig
+    - cmd: oc whoami
+      does: which user this terminal is
+    - cmd: oc new-project NAME
+      does: create a project and switch to it
+    - cmd: oc status
+      does: apps, services and routes of the project in one view
+    - cmd: oc new-app --name=NAME --image=IMAGE
+      does: a Deployment, a Service and an image stream from an image
+    - cmd: oc expose service/NAME
+      does: a plain HTTP route
+    - cmd: oc create route edge NAME --service=NAME --insecure-policy=Redirect
+      does: HTTPS at the router, HTTP redirected
+    - cmd: oc set route-backends NAME A=90 B=10
+      does: split a route's traffic between two Services
+    - cmd: oc describe route NAME
+      does: accepted or rejected, and the endpoints behind it
+  mistakes:
+    - mistake: Reading "Application is not available" as an error of the app.
+      fix: "The app never saw the request. Follow the chain: route, Service, endpoints, pods."
+    - mistake: Exposing the Deployment and expecting an address.
+      fix: "`oc expose deployment/x` makes a Service; `oc expose service/x` makes the route."
+    - mistake: An edge route in front of a pod that speaks HTTPS itself.
+      fix: The router sends it plain HTTP. Use passthrough or re-encrypt.
+    - mistake: Creating a second route for a host that is already taken.
+      fix: The oldest route keeps the host. Remove or change that one first.
+missions:
+  - id: ocpr-first-app
+    title: Your first app on OpenShift
+    type: guided
+    prompt: |
+      First week at a company that runs OpenShift. The cluster's API is `https://api.ocp4.example.com:6443`; your
+      account is `developer`, password `developer`.
+
+      **Log in, create the project `shop`, run the image `quay.io/acme/storefront:1.4` there as `storefront`, and make
+      it answer on `http://storefront-shop.apps.ocp4.example.com`.**
+    initialState:
+      openshift: {}
+      kubeImages: &images
+        quay.io/acme/storefront:1.4:
+          user: 1001
+          listen: [8080]
+          http: { "/": { body: "storefront 1.4\n" } }
+          logs: ["storefront listening on :8080"]
+        quay.io/acme/storefront:2.0: { user: 1001, listen: [8080], http: { "/": { body: "storefront 2.0\n" } }, logs: ["storefront listening on :8080"] }
+        quay.io/acme/storefront:3.0: { user: 1001, listen: [8080], http: { "/": { body: "storefront 3.0\n" } }, logs: ["storefront listening on :8080"] }
+        quay.io/acme/tickets:1.2: { user: 1001, listen: [8080], http: { "/": { body: "tickets 1.2\n" } }, logs: ["tickets listening on :8080"] }
+        quay.io/acme/orders:5.1: { user: 1001, listen: [8080], http: { "/": { body: "orders 5.1\n" } }, logs: ["orders listening on :8080"] }
+        quay.io/acme/payments:2.1:
+          user: 1001
+          listen: [8443]
+          tls: { port: 8443, cert: /etc/tls/private/tls.crt }
+          requireFiles: [/etc/tls/private/tls.crt]
+          http: { "/": { body: "payments 2.1\n" } }
+          logs: ["payments listening on :8443 (TLS)"]
+    hints:
+      - text: "`oc login -u developer -p developer https://api.ocp4.example.com:6443`, then `oc new-project shop`."
+        cost: 5
+      - text: "`oc new-app --name=storefront --image=quay.io/acme/storefront:1.4` creates the Deployment and the Service."
+        cost: 5
+      - text: "`oc expose service/storefront` creates the route. `oc get route` shows its host."
+        cost: 5
+    validator:
+      checks:
+        - { type: kubeRollout, name: storefront, namespace: shop, image: "quay.io/acme/storefront:1.4" }
+        - { type: routeHttp, url: "http://storefront-shop.apps.ocp4.example.com/", contains: "storefront 1.4" }
+    xp: 50
+    par: 6
+    solution:
+      - oc login -u developer -p developer https://api.ocp4.example.com:6443
+      - oc new-project shop
+      - oc new-app --name=storefront --image=quay.io/acme/storefront:1.4
+      - oc rollout status deployment/storefront
+      - oc expose service/storefront
+      - curl -s http://storefront-shop.apps.ocp4.example.com
+    explain: |
+      Five objects now exist: the project, an image stream, a Deployment, a Service and a route. The address was made
+      from the route's name, the project and the cluster's wildcard domain. Nobody had to touch DNS or a load balancer:
+      `*.apps.ocp4.example.com` already points at the router.
+
+  - id: ocpr-https
+    title: Put the padlock on
+    type: guided
+    prompt: |
+      The storefront (project `shop`) is live, but only over plain HTTP. The app itself knows nothing about
+      certificates.
+
+      **Serve `storefront-shop.apps.ocp4.example.com` over HTTPS, with the router doing the encryption, and send HTTP
+      visitors to HTTPS.**
+    initialState:
+      openshift: { login: developer }
+      kubeImages: *images
+      setup:
+        - oc new-project shop
+        - oc new-app --name=storefront --image=quay.io/acme/storefront:1.4
+        - oc expose service/storefront
+        - sleep 60
+    hints:
+      - text: HTTPS that ends at the router is an **edge** route.
+        cost: 5
+      - text: "The host has a route already. Delete it (`oc delete route storefront`) and create the new one with the same name."
+        cost: 5
+      - text: "`oc create route edge storefront --service=storefront --insecure-policy=Redirect`"
+        cost: 10
+    validator:
+      checks:
+        - { type: routeHttp, url: "https://storefront-shop.apps.ocp4.example.com/", contains: "storefront 1.4" }
+        - { type: routeHttp, url: "http://storefront-shop.apps.ocp4.example.com/", status: 302 }
+    xp: 50
+    par: 5
+    solution:
+      - oc get route
+      - oc delete route storefront
+      - oc create route edge storefront --service=storefront --insecure-policy=Redirect
+      - curl -sI http://storefront-shop.apps.ocp4.example.com
+      - curl -sk https://storefront-shop.apps.ocp4.example.com
+    explain: |
+      Without a certificate of your own, an edge route uses the router's wildcard certificate, which covers every
+      `*.apps` host. Without the redirect policy, HTTP visitors would have met *Application is not available*. You could
+      also have patched the live route: `oc patch route storefront -p
+      '{"spec":{"tls":{"termination":"edge","insecureEdgeTerminationPolicy":"Redirect"}}}'`, with no gap at all.
+
+  - id: ocpr-canary
+    title: One customer in ten
+    type: guided
+    prompt: |
+      Version 2.0 of the storefront is ready, but the last big release went badly. This time only one visitor in ten
+      should see it first. Version 1.4 already runs in the project `shop`, behind the route `storefront`.
+
+      **Run `quay.io/acme/storefront:2.0` as a second app named `storefront-v2`, and let the existing route send 90 % of
+      the traffic to `storefront` and 10 % to `storefront-v2`** (weights 90 and 10).
+    initialState:
+      openshift: { login: developer }
+      kubeImages: *images
+      setup:
+        - oc new-project shop
+        - oc new-app --name=storefront --image=quay.io/acme/storefront:1.4
+        - oc expose service/storefront
+        - sleep 60
+    hints:
+      - text: "Start the second app like the first: `oc new-app --name=storefront-v2 --image=quay.io/acme/storefront:2.0`. It needs no route of its own."
+        cost: 5
+      - text: "`oc set route-backends storefront storefront=90 storefront-v2=10`"
+        cost: 10
+    validator:
+      checks:
+        - { type: kubeRollout, name: storefront-v2, namespace: shop, image: "quay.io/acme/storefront:2.0" }
+        - { type: kubeResource, kind: Route, name: storefront, namespace: shop, path: spec.to.weight, equals: "90" }
+        - { type: kubeResource, kind: Route, name: storefront, namespace: shop, path: spec.alternateBackends.0.name, equals: storefront-v2 }
+        - { type: kubeResource, kind: Route, name: storefront, namespace: shop, path: spec.alternateBackends.0.weight, equals: "10" }
+        - { type: routeHttp, url: "http://storefront-shop.apps.ocp4.example.com/", contains: storefront }
+    xp: 60
+    par: 5
+    solution:
+      - oc new-app --name=storefront-v2 --image=quay.io/acme/storefront:2.0
+      - oc rollout status deployment/storefront-v2
+      - oc set route-backends storefront storefront=90 storefront-v2=10
+      - oc get route storefront
+      - for i in $(seq 10); do curl -s http://storefront-shop.apps.ocp4.example.com; done
+    explain: |
+      The split happens in the router, so the number of pods doesn't matter: one pod of 2.0 still gets a tenth of the
+      requests. If the errors stay flat, raise the share with `oc set route-backends storefront --adjust
+      storefront-v2=50%`. If not, `storefront-v2=0` is an instant way back, and nothing had to be redeployed.
+
+  - id: ocpr-passthrough
+    title: Encrypted all the way
+    type: guided
+    prompt: |
+      Card data may not cross the cluster unencrypted, so `payments` (project `shop`) speaks HTTPS itself, on port
+      8443, with its own certificate. A colleague gave it an edge route, and visitors now get *400 Bad Request*.
+
+      **Make `https://payments.apps.ocp4.example.com` reach the app with the encryption intact from the visitor to the
+      pod.** The app's certificate is also in `~/payments.crt`, so you can verify it.
+    initialState:
+      openshift: { login: developer }
+      kubeImages: *images
+      setup:
+        - oc new-project shop
+        - openssl req -x509 -newkey rsa:2048 -nodes -days 365 -keyout payments.key -out payments.crt -subj "/CN=payments.apps.ocp4.example.com" -addext "subjectAltName=DNS:payments.apps.ocp4.example.com"
+        - oc create secret tls payments-tls --cert=payments.crt --key=payments.key
+        - rm payments.key
+        - oc new-app --name=payments --image=quay.io/acme/payments:2.1
+        - oc set volume deployment/payments --add --name=tls -t secret --secret-name=payments-tls --mount-path=/etc/tls/private --read-only
+        - oc create route edge payments --service=payments --hostname=payments.apps.ocp4.example.com
+        - sleep 60
+    hints:
+      - text: "Read the page: `curl -k https://payments.apps.ocp4.example.com`. Who sent plain HTTP to an HTTPS port?"
+        cost: 5
+      - text: "The router must not decrypt anything: that is a **passthrough** route. Replace the edge route."
+        cost: 5
+      - text: "`oc create route passthrough payments --service=payments --hostname=payments.apps.ocp4.example.com`"
+        cost: 10
+    validator:
+      checks:
+        - { type: routeHttp, url: "https://payments.apps.ocp4.example.com/", contains: "payments 2.1" }
+        - { type: kubeResource, kind: Route, name: payments, namespace: shop, path: spec.tls.termination, equals: passthrough }
+    xp: 60
+    par: 5
+    solution:
+      - curl -sk https://payments.apps.ocp4.example.com
+      - oc delete route payments
+      - oc create route passthrough payments --service=payments --hostname=payments.apps.ocp4.example.com
+      - curl --cacert ~/payments.crt https://payments.apps.ocp4.example.com
+    explain: |
+      The edge route decrypted the request and passed it on as plain HTTP to a port that expects TLS. With passthrough,
+      the certificate the visitor sees is the pod's own: `curl --cacert ~/payments.crt` proves it. The price is that the
+      router can't read the request, so it can't route by path. If you need that as well as encryption inside, use a
+      re-encrypt route.
+
+  - id: ocpr-not-available
+    title: Application is not available
+    type: free
+    prompt: |
+      "The ticket shop is down!" `http://tickets-events.apps.ocp4.example.com` shows *Application is not available*,
+      since somebody "tidied up the Service names" this morning. The pods are fine, and nobody has touched the route.
+
+      **Find out why the router finds no pod, and bring the tickets back** (project `events`).
+    initialState:
+      openshift: { login: developer }
+      kubeImages: *images
+      setup:
+        - oc new-project events
+        - oc new-app --name=tickets --image=quay.io/acme/tickets:1.2
+        - oc expose service/tickets
+        - sleep 1800
+        - oc patch service tickets --type=json -p '[{"op":"replace","path":"/spec/ports/0/name","value":"http"}]'
+        - sleep 600
+    hints: []
+    validator:
+      checks:
+        - { type: routeHttp, url: "http://tickets-events.apps.ocp4.example.com/", contains: "tickets 1.2" }
+    xp: 70
+    par: 5
+    solution:
+      - oc get pods,service,endpoints
+      - oc describe route tickets
+      - oc get service tickets -o yaml
+      - oc patch route tickets -p '{"spec":{"port":{"targetPort":"http"}}}'
+      - curl -s http://tickets-events.apps.ocp4.example.com
+    explain: |
+      `oc expose` stores the **name** of the Service's port in the route: `targetPort: 8080-tcp`. The tidy-up renamed
+      that port to `http`, so the route pointed at a port that no longer exists. The Service still had endpoints, which
+      is why everything else looked healthy. A name in one object is a promise to every object that refers to it.
+
+  - id: quiz-ocp-routes
+    title: "Knowledge check: projects, apps and routes"
+    type: quiz
+    prompt: Five questions on what OpenShift adds to Kubernetes.
+    questions:
+      - kind: single
+        prompt: What is an OpenShift project?
+        options:
+          - A Kubernetes namespace with extra information and an administrator
+          - A separate cluster for one team
+          - A Git repository with manifests
+          - A group of users
+        answer: 0
+        explain: Every project is a namespace, and `kubectl get pods -n shop` works on it. The project adds a display name, an owner and self-service creation.
+      - kind: single
+        prompt: The app speaks plain HTTP. Visitors should use HTTPS. Which route fits?
+        options:
+          - Passthrough
+          - Edge
+          - Re-encrypt
+          - A plain route from `oc expose`
+        answer: 1
+        explain: With an edge route the router decrypts and talks HTTP to the pod. Passthrough and re-encrypt need a pod that speaks TLS.
+      - kind: single
+        prompt: A new route shows `HostAlreadyClaimed`. What does that mean?
+        options:
+          - The DNS name is registered by another company
+          - The certificate belongs to another host
+          - An older route already uses this host
+          - The Service has two routes
+        answer: 2
+        explain: The oldest route keeps a host. Change or remove it, or choose another host. It may live in a project you can't see.
+      - kind: single
+        prompt: "Why can't a passthrough route send `/api` to one Service and `/` to another?"
+        options:
+          - The router never sees the path, because it doesn't decrypt the request
+          - Paths are only allowed for Ingress objects
+          - It can, with `oc set route-backends`
+          - Passthrough routes allow only one pod
+        answer: 0
+        explain: The router reads just the host name from the TLS handshake. The path is inside the encrypted request.
+      - kind: single
+        prompt: "The page *Application is not available* appears. What do you know for certain?"
+        options:
+          - The app crashed
+          - The request reached the router, and the router had no pod to give it to
+          - The cluster is down
+          - The certificate expired
+        answer: 1
+        explain: The router makes that page. The reason can be a missing route, a wrong port, a selector that matches nothing, or pods that aren't ready.
+    xp: 30
+    par: 5
+    explain: |
+      Follow a request in order: DNS brings it to the router, the host name picks the route, the route names a Service
+      and a port, the Service finds ready pods.
+
+  - id: boss-ocpr-moving-day
+    title: "BOSS: The address nobody gave back"
+    type: boss
+    prompt: |
+      Moving day. The storefront moved from the project `shop-old` to `shop`, as version 3.0, and the old one was
+      scaled to zero. Everyone went home. At 20:15 the phone rings: `store.apps.ocp4.example.com` shows *Application is
+      not available*.
+
+      **Bring version 3.0 online at `https://store.apps.ocp4.example.com`, and send HTTP visitors to HTTPS**: the
+      marketing mail with that link goes out at 21:00.
+
+      One thing did **not** move: the warehouse still uses `http://orders-shop-old.apps.ocp4.example.com` day and night.
+      It must keep working.
+    initialState:
+      openshift: { login: developer }
+      kubeImages: *images
+      setup:
+        - oc new-project shop-old
+        - oc new-app --name=storefront --image=quay.io/acme/storefront:2.0
+        - oc expose service/storefront --hostname=store.apps.ocp4.example.com
+        - oc new-app --name=orders --image=quay.io/acme/orders:5.1
+        - oc expose service/orders
+        - sleep 3600
+        - oc new-project shop
+        - oc new-app --name=storefront --image=quay.io/acme/storefront:3.0
+        - oc patch service storefront --type=json -p '[{"op":"replace","path":"/spec/ports/0/targetPort","value":80}]'
+        - oc expose service/storefront --hostname=store.apps.ocp4.example.com
+        - oc scale deployment/storefront --replicas=0 -n shop-old
+        - sleep 600
+    hints: []
+    validator:
+      checks:
+        - { type: routeHttp, url: "https://store.apps.ocp4.example.com/", contains: "storefront 3.0" }
+        - { type: routeHttp, url: "http://store.apps.ocp4.example.com/", status: 302 }
+        - { type: routeHttp, url: "http://orders-shop-old.apps.ocp4.example.com/", contains: "orders 5.1" }
+      guards:
+        - { type: routeHttp, url: "http://orders-shop-old.apps.ocp4.example.com/", contains: "orders 5.1" }
+    xp: 150
+    par: 9
+    solution:
+      - oc get route,service,pods
+      - oc describe route storefront
+      - oc get route -n shop-old
+      - oc delete route storefront -n shop-old
+      - oc patch route storefront -p '{"spec":{"tls":{"termination":"edge","insecureEdgeTerminationPolicy":"Redirect"}}}'
+      - oc describe service storefront
+      - oc patch service storefront --type=json -p '[{"op":"replace","path":"/spec/ports/0/targetPort","value":8080}]'
+      - curl -sk https://store.apps.ocp4.example.com
+      - curl -s http://orders-shop-old.apps.ocp4.example.com
+    explain: |
+      Three faults, one behind the other. The old project's route still held the host, because scaling an app to zero
+      doesn't release its address. Once the new route was accepted, the same page stayed: the new Service sent traffic to
+      port 80 while the app listens on 8080. And the new route had no HTTPS. All three show the same page, so only the
+      route's status and the endpoints tell them apart. Deleting `shop-old` would have been quicker, and would have
+      stopped the warehouse.

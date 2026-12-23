@@ -3,6 +3,9 @@
  * shell commands with snippets (YAML keys, HCL blocks, PromQL, UI paths), alternatives joined by " · ", and
  * fragments that lean on the entry above ("--region eu-west-1"). Load the simulator (`src/sim/index`) first.
  */
+import { buildInitialState } from '../../src/game/initialState';
+import '../../src/game/packs/kube';
+import { createShell } from '../../src/sim/core';
 import { allCommands } from '../../src/sim/registry';
 import { BUILTINS } from '../../src/sim/shell/builtins';
 
@@ -67,3 +70,6 @@ export function cheatsheetEntries(cmd: string): CheatsheetEntry[] {
   }
   return out;
 }
+
+/** A fresh machine to try an entry on: `oc` lines get an OpenShift cluster, everything else the plain workstation. */
+export const cheatsheetShell = (runnable: string) => createShell(/^oc\b/.test(runnable) ? buildInitialState({ openshift: { login: 'admin' } }) : undefined);

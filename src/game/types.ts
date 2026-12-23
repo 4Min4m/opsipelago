@@ -570,7 +570,7 @@ export type Check = CheckBase &
     /** A file inside the volume bound to a PersistentVolumeClaim (data that outlives pods). */
     | { type: 'kubeVolumeFile'; claim: string; namespace?: string; path: string; contains?: string }
     /** RBAC: `kubectl auth can-i VERB RESOURCE --as AS [-n NS]` answers `allowed`. */
-    | { type: 'kubeCanI'; as: string; verb: string; resource: string; namespace?: string; allowed: boolean; /** Groups the user is in (like `--as-group`). */ groups?: string[] }
+    | { type: 'kubeCanI'; as: string; verb: string; resource: string; /** One object by name, e.g. an SCC (`use` on `scc`, asked in `namespace`). */ resourceName?: string; namespace?: string; allowed: boolean; /** Groups the user is in (like `--as-group`). */ groups?: string[] }
     /** A Secret is stored encrypted in etcd (by `provider`, e.g. aescbc), or in plain text with `encrypted: false`. */
     /** The cluster's admission (ValidatingAdmissionPolicies, RuntimeClass) would (allowed: true) or would not admit `manifest` (YAML) created in `namespace`. */
     | { type: 'kubeAdmission'; manifest: string; namespace?: string; allowed: boolean }

@@ -105,7 +105,7 @@ export const kubeView: TopologyView = {
   build(state) {
     const ks = state.kube;
     if (!ks) return [];
-    const namespaces = listObjs(ks, 'Namespace').map((n) => n.metadata.name).filter((n) => !SYSTEM.has(n) && !/^openshift(-|$)|^kube-/.test(n));
+    const namespaces = listObjs(ks, 'Namespace').map((n) => n.metadata.name).filter((n) => !SYSTEM.has(n) && !/^openshift(-|$)|^kube-/.test(n) && !(ks.openshift && (n === 'nfs-client-provisioner' || (n === 'default' && !listObjs(ks, 'Pod', n).length))));
     // The current namespace first.
     namespaces.sort((a, b) => Number(b === ks.namespace) - Number(a === ks.namespace));
     return namespaces.map((ns) => namespaceSection(ks, ns)).filter((s): s is TopoSection => s !== null);

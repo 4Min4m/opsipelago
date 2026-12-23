@@ -131,7 +131,8 @@ function sccCommand(k: KCtx, sub: string, argv: string[]): number {
   const subjects: Subject[] = who === 'group' ? names.map((name) => ({ kind: 'Group', name })) : usersOf(k, f, names, ns);
   if (!subjects.length) throw new KubectlError(`error: you must specify at least one ${who === 'group' ? 'group' : 'user or service account'}\nSee 'oc adm policy ${sub} -h' for help and examples`);
   const role = `system:openshift:scc:${scc}`;
-  const local = f.flags.namespace !== undefined || !!f.multi.serviceaccount?.length;
+  // As in oc: only an explicit -n makes a RoleBinding; without it, even `-z` gets a ClusterRoleBinding.
+  const local = f.flags.namespace !== undefined;
   const dry = dryText(f);
   if (verb === 'add') {
     if (!getObj(k.ks, 'ClusterRole', undefined, role)) {

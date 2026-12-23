@@ -236,6 +236,7 @@ const PLATFORM: Roadmap = {
     t('pe-delivery', 'Delivery & GitOps'),
     t('pe-infra', 'Infrastructure & self-service'),
     t('pe-paved', 'Platform engineering'),
+    t('pe-openshift', 'OpenShift'),
   ],
   branches: [
     b('pe-concepts', 'Core Concepts & Design', '🧭', 'pe-theory', ['first-job', 'foundations', 'system-design']),
@@ -253,6 +254,8 @@ const PLATFORM: Roadmap = {
     b('pe-tenancy', 'Multi-Tenancy', '🏘️', 'pe-paved', ['pe-tenancy']),
     b('pe-golden-paths', 'Golden Paths & Guardrails', '🛤️', 'pe-paved', ['pe-golden-paths']),
     b('pe-policy', 'Policy as Code (Kyverno)', '📏', 'pe-paved', ['policy-as-code']),
+    b('ocp-routes', 'Projects, Apps & Routes', '🚪', 'pe-openshift', ['ocp-routes']),
+    b('ocp-scc', 'Security Context Constraints', '🧱', 'pe-openshift', ['ocp-scc']),
   ],
   capstones: ['kube-platform', 'ship-the-shop'],
   exams: ['cka', 'terraform'],

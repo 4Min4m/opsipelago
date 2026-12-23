@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 9 |
-| Lessons in the shared library | 112 |
-| Guided missions | 304 |
-| Free missions | 64 |
-| Boss fights | 91 |
-| Knowledge checks (quizzes) | 122 |
+| Lessons in the shared library | 114 |
+| Guided missions | 311 |
+| Free missions | 66 |
+| Boss fights | 93 |
+| Knowledge checks (quizzes) | 124 |
 | Capstone projects | 9 (49 stages) |
 | Practice exams | 10 |
 | Exam simulators | 6 (94 tasks) |
@@ -228,7 +228,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-42 lessons (2 from its own folder, 40 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
+44 lessons (4 from its own folder, 40 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -301,6 +301,13 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🏘️ Multi-tenancy — onboard a team onto a shared cluster | `pe-tenancy` | 4 guided, 1 boss, 1 quiz |
 | 🛤️ Golden paths and guardrails | `pe-golden-paths` | 4 guided, 1 boss, 1 quiz |
 | 📏 Policy as code (Kyverno) | `policy-as-code` | 3 guided, 1 free, 1 boss, 1 quiz |
+
+**OpenShift** — Red Hat's Kubernetes: projects, routes and stricter security
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🚪 OpenShift: projects, apps and routes | `ocp-routes` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🧱 OpenShift: why won't my container start here? | `ocp-scc` | 3 guided, 1 free, 1 boss, 1 quiz |
 
 ### ☁️ Cloud Engineer (`cloud`)
 

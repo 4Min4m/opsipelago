@@ -258,6 +258,18 @@ describe('security context constraints', () => {
     expect(run('oc adm policy scc-subject-review -z web-sa deployment/web -n demo').out).toContain('restricted-v2');
   });
 
+  it('binds an SCC in one project only with -n, as oc does', () => {
+    asAdmin();
+    run('oc project demo');
+    run('oc adm policy add-scc-to-user nonroot-v2 -z default');
+    expect(run('oc get clusterrolebinding system:openshift:scc:nonroot-v2 -o jsonpath={.subjects[0].namespace}').out).toBe('demo');
+    expect(run('oc adm policy who-can use scc nonroot-v2').out).toContain('system:serviceaccount:demo:default');
+    expect(run('oc adm policy remove-scc-from-user nonroot-v2 -z default -n demo').code).toBe(1);
+    expect(holds({ type: 'kubeCanI', as: 'system:serviceaccount:demo:default', verb: 'use', resource: 'scc', resourceName: 'nonroot-v2', namespace: 'demo', allowed: true })).toBe(true);
+    expect(run('oc adm policy remove-scc-from-user nonroot-v2 -z default').code).toBe(0);
+    expect(holds({ type: 'kubeCanI', as: 'system:serviceaccount:demo:default', verb: 'use', resource: 'scc', resourceName: 'nonroot-v2', namespace: 'demo', allowed: false })).toBe(true);
+  });
+
   it('refuses a pod that asks for more than any SCC it may use', () => {
     const r = run('oc debug deployment/web --as-root -- id');
     expect(r.code).toBe(1);

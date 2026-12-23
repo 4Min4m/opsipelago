@@ -6,6 +6,10 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Two OpenShift lessons** (Platform Engineer path). *Projects, apps and routes*: put an app online,
+  add HTTPS, send one visitor in ten to a new version, and find out why "Application is not available". *Why won't my
+  container start here?*: images that expect root, pods that never appear, and the smallest exception that works. Each ends
+  in a boss: an address nobody gave back, and the Friday everybody became root.
 - **2026-12-23** · [post] **OpenShift in the sandbox**: a simulated OpenShift 4.22 cluster with the `oc` command. Create projects
   and apps, publish them with routes (HTTPS and traffic splitting included), find out why a container that runs as root
   doesn't start there, manage users, groups and rights, and look inside a node. Lessons, the web console and an exam follow.

@@ -62,6 +62,10 @@ paths:
         note: A paved road for every team, and guardrails the cluster enforces.
       - lesson: policy-as-code
         note: Guardrails as Kyverno policies — audit first, enforce, add defaults, and keep exceptions narrow.
+      - lesson: ocp-routes
+        note: OpenShift, the Kubernetes many large companies run — logging in, projects, and routes instead of an ingress controller.
+      - lesson: ocp-scc
+        note: The OpenShift question every team asks first — why a container that works elsewhere won't start here.
       - capstone: kube-platform
       - exam: cka
       - lesson: ci-github-actions
@@ -155,3 +159,13 @@ reading:
         url: https://kubernetes.io/docs/concepts/security/multi-tenancy/
       - title: CNCF platforms white paper
         url: https://tag-app-delivery.cncf.io/whitepapers/platforms/
+  - track: pe-openshift
+    before: |
+      OpenShift is Kubernetes with a front desk: people log in, work in their own projects, publish apps through a shared
+      router, and can't run containers as root. If you know Deployments and Services, you need to learn only what is
+      different, and that is what these lessons are about.
+    links:
+      - title: OpenShift — routes
+        url: https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/ingress_and_load_balancing/routes
+      - title: OKD — managing security context constraints
+        url: https://docs.okd.io/4.22/authentication/managing-security-context-constraints.html

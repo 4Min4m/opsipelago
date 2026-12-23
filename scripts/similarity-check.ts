@@ -7,7 +7,7 @@
 // states, validators, outputs and URLs are never compared. Rules: scripts/lib/similarity.ts.
 // Report: docs/prelaunch/similarity-report.md. Reviewed exceptions: scripts/similarity-allow.json.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
 import { longestRun, normalize, OVERLAP, overlap, RUN_WORDS, SHINGLE, shingles } from './lib/similarity';
@@ -51,6 +51,7 @@ export const SOURCES: Source[] = [
     paths: (dir) => [newest(dir, 'content/terraform'), newest(dir, 'content/vault'), newest(dir, 'content/packer')],
     licence: 'MPL-2.0 / BUSL-1.1',
   },
+  { repo: 'openshift/openshift-docs', paths: ['/modules/', '/authentication/', '/applications/', '/networking/'], licence: 'Apache-2.0' },
   { repo: 'git/git', paths: ['/Documentation/'], licence: 'GPL-2.0' },
   { repo: 'jenkins-infra/jenkins.io', paths: ['/content/doc/'], licence: 'MIT (code) / CC BY-SA 4.0 (content)' },
 ];
@@ -82,6 +83,7 @@ function walk(dir: string, keep: (f: string) => boolean): string[] {
   return readdirSync(dir).flatMap((name) => {
     if (name.startsWith('.')) return [];
     const path = join(dir, name);
+    if (lstatSync(path).isSymbolicLink()) return []; // openshift-docs links every folder to the same modules
     return statSync(path).isDirectory() ? walk(path, keep) : keep(path) ? [path] : [];
   });
 }
