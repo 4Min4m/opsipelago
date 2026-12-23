@@ -1,0 +1,437 @@
+id: ocp-console
+title: "OpenShift: the web console"
+branch: ocp-console
+prerequisites: [ocp-scc]
+reading:
+  - title: OKD (the community OpenShift) — web console overview
+    url: https://docs.okd.io/4.22/web_console/web-console-overview.html
+  - title: OKD — viewing application composition by using the Topology view
+    url: https://docs.okd.io/4.22/applications/odc-viewing-application-composition-using-topology-view.html
+theory: |
+  Many teams meet OpenShift in a browser, not in a terminal. Its **web console** is part of the platform: it runs as pods
+  in the cluster and has a route like any other app.
+
+  **It is the same API.** Every button sends what `oc` would send, as **you**. What you may not do with `oc`, you may not
+  do here either: menu entries disappear, or the page says *Restricted access*.
+
+  **Logging in** goes through the cluster's OAuth server. Choose an identity provider first: `htpasswd_provider` for
+  normal users here, `kube:admin` only for the temporary administrator of a new cluster.
+
+  | You want to | Go to |
+  |---|---|
+  | see an application and what is wrong with it | **Workloads → Topology** |
+  | run an image | **＋ → Container images** |
+  | read why a pod fails | the pod → **Logs** or **Events** |
+  | change variables | the Deployment → **Environment** |
+  | publish it, or split its traffic | **Networking → Routes** |
+  | let a colleague in | **User Management → RoleBindings** |
+  | use the terminal | your name → **Copy login command** |
+
+  **Topology** draws a ring for each workload, with one piece per pod: green runs, red fails, grey is missing. Click the
+  ring for its pods, Services and routes. The arrow on the ring opens the route.
+
+  **Check the project first.** The selector at the top decides what every page shows and where a new object lands.
+  An empty list often means the wrong project.
+learn:
+  concept: |
+    **What a form makes.** *Deploy Image* is one form and creates up to four objects: an image stream, a Deployment, a
+    Service and a route. They get shared labels, and `app.kubernetes.io/part-of` draws the dashed line around an
+    application in Topology. Nothing about them is special: `oc get` shows them, and you could have written them as YAML.
+
+    **Defaults worth knowing.** The form creates a route, but **Secure Route is off**: your app is on plain HTTP until
+    you tick it. *Insecure traffic* decides what happens to HTTP visitors of a secure route. `None` shows them an error
+    page, `Redirect` sends them to HTTPS.
+
+    **Paused rollouts.** *Actions → Pause rollouts* lets you make several changes and roll them out together. While a
+    Deployment is paused, a new image or variable is saved and **nothing happens**. If a change doesn't arrive, look for
+    the pause.
+
+    **A token instead of a password.** *Copy login command* gives an `oc login --token=…` line for the terminal. It is
+    you, for 24 hours. Treat it like your password: not in chat, not in a script.
+
+    **Clicks leave no trace in Git.** The console is excellent for looking and for a first fix. In a team that keeps its
+    manifests in Git, the fix also has to go there, or the next deployment takes it away.
+  example:
+    intro: |
+      The other side of the console: what its forms create, seen from the terminal. In the 🌐 Browser you would click
+      this together in Topology.
+    initialState:
+      openshift: { login: developer }
+      setup:
+        - oc new-project demo
+    steps:
+      - cmd: oc whoami --show-console
+        output: |-
+          https://console-openshift-console.apps.ocp4.example.com
+        note: The console's address, as any user may ask for it.
+      - cmd: oc new-app --name=hello --image=quay.io/redhattraining/hello-world-nginx:v1.0
+        output: |-
+          --> Found container image e52dd07 (4 months old) from quay.io for "quay.io/redhattraining/hello-world-nginx:v1.0"
+
+              * An image stream tag will be created as "hello:v1.0" that will track this image
+              * Port 8080/tcp will be load balanced by service "hello"
+                * Other containers can access this service through the hostname "hello"
+
+          --> Creating resources ...
+              imagestream.image.openshift.io "hello" created
+              deployment.apps "hello" created
+              service "hello" created
+          --> Success
+              Application is not exposed. You can expose services to the outside world by executing one or more of the commands below:
+               'oc expose service/hello'
+              Run 'oc status' to view your app.
+      - cmd: oc create route edge hello --service=hello --insecure-policy=Redirect
+        output: |-
+          route.route.openshift.io/hello created
+        note: The same as Secure Route, Edge and Redirect in the form.
+      - cmd: oc label deployment/hello app.kubernetes.io/part-of=website
+        output: |-
+          deployment.apps/hello labeled
+        note: Topology now draws the ring inside an application called website.
+      - cmd: oc rollout pause deployment/hello
+        output: |-
+          deployment.apps/hello paused
+        note: Actions → Pause rollouts. The ring stays green, and changes wait.
+      - cmd: oc rollout resume deployment/hello
+        output: |-
+          deployment.apps/hello resumed
+      - cmd: oc create rolebinding support-view --clusterrole=view --user=support
+        output: |-
+          rolebinding.rbac.authorization.k8s.io/support-view created
+        note: User Management → RoleBindings → Create RoleBinding.
+      - cmd: oc whoami -t | cut -c1-7
+        output: |-
+          sha256~
+        note: The start of the token that Copy login command would show you.
+  cheatsheet:
+    - cmd: oc whoami --show-console
+      does: the address of the web console
+    - cmd: oc whoami -t
+      does: your token, as in Copy login command
+    - cmd: oc login --token=TOKEN --server=https://api.ocp4.example.com:6443
+      does: log the terminal in with a token from the console
+    - cmd: oc rollout pause deployment/NAME
+      does: Actions → Pause rollouts
+    - cmd: oc rollout resume deployment/NAME
+      does: Actions → Resume rollouts
+    - cmd: oc logs deployment/NAME --previous
+      does: the Previous log of a container that restarted
+    - cmd: oc create rolebinding NAME --clusterrole=view --user=USER
+      does: let someone look at the project
+  mistakes:
+    - mistake: Ticking nothing in the Deploy Image form and sending the link around.
+      fix: Secure Route is off by default. Tick it, choose Edge, and redirect insecure traffic.
+    - mistake: Typing a password into the Environment tab as a plain value.
+      fix: Everyone who may view the Deployment can read it. Use Add Secret to workload.
+    - mistake: Looking for an app in an empty list.
+      fix: Check the project selector at the top first.
+    - mistake: Giving a colleague `admin` so that they can read logs.
+      fix: "`view` is enough to read logs and events, and it can't read Secrets."
+missions:
+  - id: ocpc-first-app
+    title: No terminal needed
+    type: guided
+    prompt: |
+      The library wants its new website, `bookshelf`, online. The image is ready: `quay.io/acme/bookshelf:1.0`. Do it
+      in the browser this time.
+
+      Open **🌐 Browser → OpenShift**, choose `htpasswd_provider` and log in as `developer` with password `developer`.
+
+      **Create the project `library`, and deploy the image there as `bookshelf`, with a route over HTTPS that sends
+      HTTP visitors to HTTPS.** Watch the ring in Topology turn green, then open the site with its arrow.
+    initialState:
+      openshift: {}
+      kubeImages: &images
+        quay.io/acme/bookshelf:1.0: { user: 1001, listen: [8080], http: { "/": { body: "bookshelf 1.0\n" } }, logs: ["bookshelf listening on :8080"] }
+        quay.io/acme/storefront:2.0: { user: 1001, listen: [8080], http: { "/": { body: "storefront 2.0\n" } }, logs: ["storefront 2.0 listening on :8080"] }
+        quay.io/acme/storefront:3.0: { user: 1001, listen: [8080], http: { "/": { body: "storefront 3.0\n" } }, logs: ["storefront 3.0 listening on :8080"] }
+        quay.io/acme/checkout:2.4:
+          user: 1001
+          listen: [8080]
+          http: { "/": { body: "checkout 2.4\n" } }
+          requireEnv: [PAYMENT_TOKEN]
+          requireEnvMessage: "checkout 2.4 starting\nFATAL: PAYMENT_TOKEN is not set, can't reach the payment provider"
+          logs: ["checkout 2.4 starting", "payment provider: connected", "checkout listening on :8080"]
+        quay.io/acme/sale:3.0: { user: 1001, listen: [8080], http: { "/": { body: "sale 3.0: everything at full price\n" } }, logs: ["sale 3.0 listening on :8080"] }
+        quay.io/acme/sale:3.1: { user: 1001, listen: [8080], http: { "/": { body: "sale 3.1: everything 30% off\n" } }, logs: ["sale 3.1 listening on :8080"] }
+        quay.io/acme/sale:2.9: { user: 1001, listen: [8080], http: { "/": { body: "sale 2.9: see you next summer\n" } }, logs: ["sale 2.9 listening on :8080"] }
+        quay.io/acme/cart:1.8:
+          user: 1001
+          listen: [8080]
+          http: { "/": { body: "cart 1.8\n" } }
+          requireEnv: [CART_STORE]
+          requireEnvMessage: "cart 1.8 starting\nFATAL: CART_STORE is empty, no place to keep the carts"
+          logs: ["cart 1.8 starting", "keeping carts in ${CART_STORE}", "cart listening on :8080"]
+    hints:
+      - text: "After the login you are on **Projects**. **Create Project**, name `library`."
+        cost: 5
+      - text: "**＋ → Container images**. Enter the image name, press **Validate**, and the rest of the form appears. The name is already right."
+        cost: 5
+      - text: "Under Advanced options: tick **Secure Route**, TLS termination **Edge**, Insecure traffic **Redirect**. Then **Create**."
+        cost: 5
+    validator:
+      checks:
+        - { type: kubeRollout, name: bookshelf, namespace: library }
+        - { type: routeHttp, url: "https://bookshelf-library.apps.ocp4.example.com/", contains: "bookshelf 1.0" }
+        - { type: routeHttp, url: "http://bookshelf-library.apps.ocp4.example.com/", status: 302 }
+    xp: 50
+    par: 6
+    solution:
+      - oc login -u developer -p developer https://api.ocp4.example.com:6443
+      - oc new-project library
+      - oc new-app --name=bookshelf --image=quay.io/acme/bookshelf:1.0
+      - oc create route edge bookshelf --service=bookshelf --insecure-policy=Redirect
+      - oc rollout status deployment/bookshelf
+      - curl -sk https://bookshelf-library.apps.ocp4.example.com
+    explain: |
+      One form, four objects: image stream, Deployment, Service and route. Without the tick at Secure Route the site
+      would have been on plain HTTP. In the terminal the same work is `oc new-app` and `oc create route edge`.
+
+  - id: ocpc-red-ring
+    title: The red ring
+    type: guided
+    prompt: |
+      Nobody can pay. In the project `shop`, the ring of `checkout` is red.
+
+      Log in to the console as `developer` (password `developer`), open **Workloads → Topology**, and click the ring.
+
+      **Find out what `checkout` is missing, and give it that from the Secret that is already in the project.** Don't
+      type the value into the Deployment: everyone who may look at it would see it.
+    initialState:
+      openshift: { login: developer }
+      kubeImages: *images
+      setup:
+        - oc new-project shop
+        - oc new-app --name=storefront --image=quay.io/acme/storefront:2.0
+        - oc new-app --name=checkout --image=quay.io/acme/checkout:2.4
+        - oc create secret generic payment-provider --from-literal=TOKEN=lab-token-4471
+        - oc expose service/checkout
+        - sleep 600
+    hints:
+      - text: "In the side panel, **View logs** next to the pod. If the container is just restarting, choose **Previous log**."
+        cost: 5
+      - text: "Under **Workloads → Secrets**, `payment-provider` has a key `TOKEN`. The app reads `PAYMENT_TOKEN`. **Add Secret to workload** has a field for that difference."
+        cost: 5
+      - text: "**Add Secret to workload** → `checkout`, as environment variables, with the prefix `PAYMENT_`. Save."
+        cost: 10
+    validator:
+      checks:
+        - { type: kubeRollout, name: checkout, namespace: shop }
+        - { type: kubeResource, kind: Deployment, name: checkout, namespace: shop, path: spec.template.spec.containers.0, regex: 'secret(Ref|KeyRef)":\{[^}]*"name":"payment-provider"' }
+        - { type: kubeResource, kind: Deployment, name: checkout, namespace: shop, path: spec.template.spec, regex: '^(?!.*lab-token-4471)' }
+        - { type: routeHttp, url: "http://checkout-shop.apps.ocp4.example.com/", contains: "checkout 2.4" }
+    xp: 60
+    par: 5
+    solution:
+      - oc logs deployment/checkout --previous
+      - oc describe secret payment-provider
+      - oc set env deployment/checkout --from=secret/payment-provider --prefix=PAYMENT_
+      - oc rollout status deployment/checkout
+      - curl -s http://checkout-shop.apps.ocp4.example.com
+    explain: |
+      `FATAL: PAYMENT_TOKEN is not set`: the log says it, and the Secret had the value under another name. With the prefix
+      `PAYMENT_`, its key `TOKEN` becomes `PAYMENT_TOKEN`. The Deployment now only says *where* the value is.
+
+  - id: ocpc-support-looks
+    title: Let support look
+    type: guided
+    prompt: |
+      Every night the support desk wakes you up with "can you look at the log of `storefront`?". They can do that
+      themselves.
+
+      **1.** Log in to the console as `developer` (password `developer`). **Give the user `support` the role `view` in
+      the project `shop`**, and not more. `support` must not be able to change anything or read Secrets.
+
+      **2.** Your terminal isn't logged in. Take the login line from the console (your name → **Copy login command** →
+      **Display Token**), run it in the terminal, and **save the log of `storefront` in `~/storefront.log`** for them.
+    initialState:
+      openshift: { login: developer }
+      kubeImages: *images
+      setup:
+        - oc new-project shop
+        - oc new-app --name=storefront --image=quay.io/acme/storefront:2.0
+        - oc create secret generic payment-provider --from-literal=TOKEN=lab-token-4471
+        - sleep 60
+        - oc logout
+    hints:
+      - text: "**User Management → RoleBindings**, project `shop` at the top, **Create RoleBinding**. Role name `view`, subject User, `support`."
+        cost: 5
+      - text: "Select the whole `oc login --token=…` line on the token page and paste it into the terminal. Your project is still `shop`: `oc project shop` if it isn't."
+        cost: 5
+      - text: "`oc logs deployment/storefront -n shop > ~/storefront.log`"
+        cost: 5
+    validator:
+      checks:
+        - { type: kubeCanI, as: support, verb: get, resource: pods/log, namespace: shop, allowed: true }
+        - { type: kubeCanI, as: support, verb: delete, resource: pods, namespace: shop, allowed: false }
+        - { type: kubeCanI, as: support, verb: get, resource: secrets, namespace: shop, allowed: false }
+        - { type: fileContains, path: /home/student/storefront.log, text: "storefront 2.0 listening" }
+    xp: 60
+    par: 4
+    solution:
+      - oc login -u developer -p developer https://api.ocp4.example.com:6443
+      - oc project shop
+      - oc create rolebinding support-view --clusterrole=view --user=support
+      - oc logs deployment/storefront > ~/storefront.log
+    explain: |
+      `view` reads almost everything in the project except Secrets, because a Secret may open other doors. You could give
+      it away because you made the project, which makes you its `admin`. The token line logged the terminal in as you,
+      without your password in the shell history. It still is a secret: it works for anyone until it expires.
+
+  - id: ocpc-one-in-ten
+    title: One visitor in ten
+    type: free
+    prompt: |
+      Storefront 3.0 is ready, and the team wants real visitors on it, but not all of them. In the project `shop`,
+      `storefront` runs version 2.0 and has the route. `storefront-next` is version 3.0, scaled to zero.
+
+      **Start one pod of `storefront-next`, and let the route `storefront` send 10 % of the visitors there and 90 % to
+      `storefront`** (weights 90 and 10). The address stays the same, and visitors keep HTTPS.
+
+      Console login: `developer` / `developer`.
+    initialState:
+      openshift: { login: developer }
+      kubeImages: *images
+      setup:
+        - oc new-project shop
+        - oc new-app --name=storefront --image=quay.io/acme/storefront:2.0
+        - oc scale deployment/storefront --replicas=3
+        - oc create route edge storefront --service=storefront --insecure-policy=Redirect
+        - oc new-app --name=storefront-next --image=quay.io/acme/storefront:3.0
+        - oc scale deployment/storefront-next --replicas=0
+        - sleep 120
+    hints: []
+    validator:
+      checks:
+        - { type: kubeRollout, name: storefront-next, namespace: shop, replicas: 1 }
+        - { type: kubeResource, kind: Route, name: storefront, namespace: shop, path: spec.to, regex: '(?=.*"name":"storefront")(?=.*"weight":90\b)' }
+        - { type: kubeResource, kind: Route, name: storefront, namespace: shop, path: spec.alternateBackends, regex: '^\[\{(?=[^\]]*"name":"storefront-next")(?=[^\]]*"weight":10\b)[^{]*\}\]$' }
+        - { type: routeHttp, url: "https://storefront-shop.apps.ocp4.example.com/", contains: "storefront" }
+      guards:
+        - { type: kubeRollout, name: storefront, namespace: shop, replicas: 3 }
+    xp: 70
+    par: 4
+    solution:
+      - oc scale deployment/storefront-next --replicas=1
+      - oc rollout status deployment/storefront-next
+      - oc set route-backends storefront storefront=90 storefront-next=10
+      - oc describe route storefront
+    explain: |
+      **Edit Route → Add alternate Service** is the whole trick: one address, two Services, a weight for each. Start the
+      pod **before** you send visitors. If 3.0 disappoints, set its weight to 0 and everyone is back on 2.0 at once.
+
+  - id: quiz-ocp-console
+    title: "Knowledge check: the web console"
+    type: quiz
+    prompt: Five questions on working with OpenShift in the browser.
+    questions:
+      - kind: single
+        prompt: You can't delete a Deployment with `oc`. Can you do it in the console?
+        options:
+          - Yes, the console runs as cluster administrator
+          - No, the console calls the same API with your own rights
+          - Yes, but only from Topology
+          - Only if you log in with `kube:admin` first
+        answer: 1
+        explain: The console has no rights of its own to lend you.
+      - kind: single
+        prompt: You deployed an image with the form and changed nothing under Advanced options. How do visitors reach it?
+        options:
+          - They can't, there is no route
+          - Over HTTPS, HTTP is redirected
+          - Over plain HTTP
+          - Only from inside the cluster
+        answer: 2
+        explain: Create a route is on by default, Secure Route is off.
+      - kind: single
+        prompt: You change the image of a Deployment. It is saved, the ring stays green, and the old version keeps answering. What do you check first?
+        options:
+          - Whether its rollouts are paused
+          - Whether the node is full
+          - Whether the browser is up to date
+          - Whether the project has a quota
+        answer: 0
+        explain: "A paused Deployment stores changes and starts no pods. Actions → Resume rollouts."
+      - kind: single
+        prompt: What does Copy login command give you?
+        options:
+          - Your password in readable form
+          - A token that logs in as you until it expires
+          - A kubeconfig file of the cluster administrator
+          - A service account for scripts
+        answer: 1
+        explain: Whoever has the line is you for the next hours. Scripts should use a service account.
+      - kind: single
+        prompt: Which role lets a colleague read logs but not Secrets?
+        options:
+          - "`admin`"
+          - "`edit`"
+          - "`view`"
+          - "`self-provisioner`"
+        answer: 2
+        explain: "`view` leaves Secrets out on purpose."
+    xp: 30
+    par: 5
+    explain: |
+      In short: same API, same rights, other hands. Check the project, read the ring, and know the defaults of the form.
+
+  - id: boss-ocpc-summer-sale
+    title: "BOSS: The sale that wouldn't start"
+    type: boss
+    prompt: |
+      The summer sale started at 10:00. It is 10:20, and the phone doesn't stop:
+
+      - "The site says **full price**." The team put version 3.1 with the discount online an hour ago. It says *saved*.
+      - "Sometimes I get **last year's page**."
+      - "The link in the newsletter shows **Application is not available**." The newsletter says `http://`.
+      - "My **cart** is gone."
+
+      Everything is in the project `shop`. Console login: `developer` / `developer`.
+
+      **Make `https://sale-shop.apps.ocp4.example.com` show the 30 % discount to everyone, make the newsletter's
+      `http://` link work, and bring `cart` back.** Its settings are still in the project.
+    initialState:
+      openshift: { login: developer }
+      kubeImages: *images
+      setup:
+        - oc new-project shop
+        - oc new-app --name=sale --image=quay.io/acme/sale:3.0
+        - oc new-app --name=sale-2025 --image=quay.io/acme/sale:2.9
+        - oc new-app --name=cart --image=quay.io/acme/cart:1.8
+        - oc create configmap cart-settings --from-literal=CART_STORE=redis://cart-store:6379
+        - oc create route edge sale --service=sale
+        - oc set route-backends sale sale=70 sale-2025=30
+        - oc expose service/cart
+        - oc scale deployment/sale --replicas=3
+        - sleep 60
+        - oc rollout pause deployment/sale
+        - oc set image deployment/sale sale=quay.io/acme/sale:3.1
+        - sleep 3600
+    hints: []
+    validator:
+      checks:
+        - { type: kubeRollout, name: sale, namespace: shop, image: "quay.io/acme/sale:3.1" }
+        - { type: kubeResource, kind: Route, name: sale, namespace: shop, path: spec.alternateBackends, regex: '^((?!sale-2025).)*$|"weight":0\b' }
+        - { type: routeHttp, url: "https://sale-shop.apps.ocp4.example.com/", contains: "30% off" }
+        - { type: routeHttp, url: "http://sale-shop.apps.ocp4.example.com/", status: 302 }
+        - { type: kubeRollout, name: cart, namespace: shop }
+        - { type: routeHttp, url: "http://cart-shop.apps.ocp4.example.com/", contains: "cart 1.8" }
+    xp: 150
+    par: 10
+    solution:
+      - oc get deployment,pods,route
+      - oc rollout resume deployment/sale
+      - oc rollout status deployment/sale
+      - oc set route-backends sale sale=100 sale-2025=0
+      - oc patch route sale -p '{"spec":{"tls":{"insecureEdgeTerminationPolicy":"Redirect"}}}'
+      - oc logs deployment/cart --previous
+      - oc set env deployment/cart --from=configmap/cart-settings
+      - oc rollout status deployment/cart
+      - curl -sk https://sale-shop.apps.ocp4.example.com
+      - curl -s http://cart-shop.apps.ocp4.example.com
+    explain: |
+      Four small things, four places. The Deployment was **paused**, so version 3.1 was saved and never started. The
+      route still gave three in ten visitors to **last year's** Service. Insecure traffic was not set, so HTTP visitors
+      met an error page instead of a redirect. And `cart` had lost its **settings**, which were still there as a
+      ConfigMap. Only the last one was red in Topology: a green ring says that pods run, not that visitors see the right
+      thing.

@@ -459,6 +459,14 @@ commit off the transaction stays open, locks included, until *Commit* or *Rollba
 Role…* and *Tools → Grant Wizard* show the SQL they will run. *File → Preferences* sets the defaults for new Query
 Tools. The DBRE lesson *pgAdmin in the browser* is played there; the sandbox preset `pgadmin` has it ready.
 
+### OpenShift web console (Container Platform Console)
+
+Sandbox → *OpenShift*, then 🌐 Browser → 🧩 **OpenShift**. Choose `htpasswd_provider` and log in as `developer` /
+`developer`, or `admin` / `redhatocp` for the cluster pages. **Topology** shows each workload as a ring (green runs, red
+fails); click it for pods, Services and routes. **＋ → Container images** deploys an image. Every button calls the cluster's
+API as you, so the console and `oc` always agree. *Your name → Copy login command* logs the terminal in. Search, the
+catalogs, builds and the monitoring pages say that they are not simulated.
+
 ### Kafka UI (Event Streaming Console)
 
 The lab's `kafka-ui.service` reads `/etc/kafka-ui/config.yml` (each cluster's name and `bootstrapServers`) when it

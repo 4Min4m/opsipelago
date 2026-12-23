@@ -711,7 +711,7 @@ export function kubectlSet(k: KCtx, argv: string[]): number {
     return 0;
   }
   if (what === 'env') {
-    const f = parseFlags('set env', rest, { bool: ['list', 'all', 'overwrite'], value: ['c', 'containers', 'from', 'l', 'selector', 'e', 'env'], alias: { c: 'containers', l: 'selector', e: 'env' } });
+    const f = parseFlags('set env', rest, { bool: ['list', 'all', 'overwrite'], value: ['c', 'containers', 'from', 'prefix', 'keys', 'l', 'selector', 'e', 'env'], alias: { c: 'containers', l: 'selector', e: 'env' } });
     const assigns = [...f.args.filter((a) => /^[A-Za-z_][\w]*=|^[A-Za-z_][\w]*-$/.test(a)), ...(f.multi.env ?? [])];
     f.args = f.args.filter((a) => !/^[A-Za-z_][\w]*=|^[A-Za-z_][\w]*-$/.test(a));
     for (const o of workload(k, f, 'set env')) {
@@ -743,8 +743,10 @@ export function kubectlSet(k: KCtx, argv: string[]): number {
           const secret = type.startsWith('secret');
           const src = getObj(k.ks, secret ? 'Secret' : 'ConfigMap', o.metadata.namespace, name);
           if (!src) throw new KubectlError(`error: ${secret ? 'secrets' : 'configmaps'} "${name}" not found`);
+          const only = typeof f.flags.keys === 'string' ? f.flags.keys.split(',') : undefined;
           for (const key of Object.keys(src.data ?? {})) {
-            const envName = key.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+            if (only && !only.includes(key)) continue;
+            const envName = (typeof f.flags.prefix === 'string' ? f.flags.prefix : '') + key.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
             c.env = c.env.filter((e: J) => e.name !== envName);
             c.env.push({ name: envName, valueFrom: { [secret ? 'secretKeyRef' : 'configMapKeyRef']: { key, name } } });
           }

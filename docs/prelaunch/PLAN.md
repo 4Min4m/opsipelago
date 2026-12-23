@@ -1572,7 +1572,13 @@ exists, the finished lessons show under Platform Engineer.
   `pe-openshift` on the Platform path; the Red Hat Developer Sandbox among the real places to practise; the OpenShift docs
   among the similarity sources. Fixed on the way: `oc adm policy add-scc-to-user -z` without `-n` makes a ClusterRoleBinding,
   as the real tool does. `kubeCanI` takes `resourceName`. L.
-- [ ] **211 · The web console** (own look, labelled "simulated OpenShift") + a lesson played in it. L.
+- [x] **211 · The web console and a lesson played in it** (2026-12-23): `src/sim/openshift/console/` (sign-in through the OAuth
+  server, page models, the API as the signed-in user) and `src/ui/browser/apps/openshift/` ("Container Platform Console"):
+  Topology, Deploy Image, routes with weights, environment editor, logs, RoleBindings, YAML, cluster operators and settings,
+  Copy login command. Lesson `ocp-console` (deploy without a terminal, the red ring, let support look, one visitor in ten,
+  quiz, "The sale that wouldn't start"). Fixed on the way: `replace` and saved YAML now remove fields of custom kinds; a new
+  template restarts a rollout's progress deadline; `oc version` and the cluster's version need rights; `set env` takes
+  `--prefix` and `--keys`. Not simulated, and says so: search, catalogs, builds, monitoring pages, the console's terminal. L.
 - [ ] **212 · Builds, image streams and Tekton pipelines**, with a lesson. L.
 - [ ] **213 · Users and groups; operators, nodes and cluster upgrades**, with a lesson. L.
 - [ ] **214 · The path**: its own island (the eight places around Base Camp are taken: the map needs a new layout), Start

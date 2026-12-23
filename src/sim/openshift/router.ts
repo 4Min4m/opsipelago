@@ -307,7 +307,9 @@ export function wireRouter(): void {
     if (!routerPods(ks).length) return refused(req);
     if (req.port === 80 && https) return { kind: 'error', code: 35, message: 'OpenSSL/3.0.13: error:0A00010B:SSL routines::wrong version number' };
     if (req.port === 443 && !https) return { kind: 'error', code: 52, message: 'Empty reply from server' };
-    if (https && !req.insecure) {
+    // The browser asked about the unknown certificate once, and was told to go on.
+    const browser = !!req.headers?.['user-agent']?.startsWith('Opsipelago-Browser');
+    if (https && !req.insecure && !browser) {
       const err = verifyCert(state, certFor(ks, name), req.host, req.cacert);
       if (err) return { kind: 'error', code: err.code, message: curlTlsMessage(err, req.host) };
     }

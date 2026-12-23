@@ -23,6 +23,7 @@ import { isOpenShift } from './cluster';
 import { config, session } from './kubeconfig';
 import { NOT_SIMULATED, registerOpenShiftKinds, setKindsClock } from './kinds';
 import { mayRead, projectsOf, syncProjects } from './projects';
+import { wireOpenShiftConsole } from './console/server';
 import { routeController, wireRouter } from './router';
 import { wireScc } from './scc';
 import { apiServer } from './types';
@@ -210,6 +211,7 @@ export function wireOpenShift(): void {
   registerUnsimulatedKinds('routes.route.openshift.io', NOT_SIMULATED);
   wireScc();
   wireRouter();
+  wireOpenShiftConsole();
   registerDistribution(openshift);
   registerController((_host, ks, now) => {
     if (!isOpenShift(ks)) return;

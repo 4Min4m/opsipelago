@@ -21,6 +21,7 @@ Type `help` in any terminal for one line about each, or add `--help` to a comman
 - Cloud Console (simulated AWS Management Console)
 - GitOps Console (simulated Argo CD)
 - Cluster Explorer Console (simulated Headlamp)
+- Container Platform Console (simulated OpenShift)
 - Secrets Console (simulated Vault)
 - Code Hosting Console (simulated GitHub)
 - Pipelines Console (simulated GitLab)

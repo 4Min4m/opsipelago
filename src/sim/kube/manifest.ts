@@ -458,7 +458,7 @@ function keepControllerFields(current: unknown, next: unknown, prev: unknown): u
   return out;
 }
 
-function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
+function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj, whole = false): KObj {
   const kind = o.kind;
   const namespaced = infoOf(kind).namespaced;
   const ns = namespaced ? (o.metadata.namespace ?? ks.namespace) : undefined;
@@ -638,14 +638,14 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
       break;
   }
   if (extKind(kind)) {
-    // Like kubectl's three-way merge: fields controllers added (not in the previous apply) survive.
+    // Like kubectl's three-way merge (a replace, `whole`, takes the new object as it is): fields controllers added (not in the previous apply) survive.
     let prev: J | undefined;
     try {
       prev = JSON.parse(existing?.metadata.annotations?.['kubectl.kubernetes.io/last-applied-configuration'] ?? 'null') ?? undefined;
     } catch {
       prev = undefined;
     }
-    for (const [k, v] of Object.entries(o)) if (!['apiVersion', 'kind', 'metadata', 'status'].includes(k)) out[k] = existing ? keepControllerFields(existing[k], v, prev?.[k]) : v;
+    for (const [k, v] of Object.entries(o)) if (!['apiVersion', 'kind', 'metadata', 'status'].includes(k)) out[k] = existing && !whole ? keepControllerFields(existing[k], v, prev?.[k]) : v;
     if (existing) {
       for (const [k, v] of Object.entries(existing.metadata.annotations ?? {})) {
         if (k.startsWith('crossplane.io/') && !(k in (meta.annotations ?? {}))) meta.annotations = { ...(meta.annotations ?? {}), [k]: v };
@@ -792,7 +792,7 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
   }
   if (existing) {
     immutableChecks(existing, o);
-    const next = withDefaults(ks, o, now, existing);
+    const next = withDefaults(ks, o, now, existing, opts.mode === 'replace');
     // Annotations set by controllers survive an apply.
     for (const k of ['deployment.kubernetes.io/revision']) if (existing.metadata.annotations?.[k]) next.metadata.annotations = { ...(next.metadata.annotations ?? {}), [k]: existing.metadata.annotations[k] };
     if (kind === 'Pod') {

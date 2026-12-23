@@ -26,6 +26,8 @@ export interface OpenShiftState {
   uidBlock: number;
   /** Requests answered by routes with several backends (route uid), so weights spread exactly. */
   turns?: Record<string, number>;
+  /** The web console: one-time codes of the sign-in, the OAuth server's own sessions, and the project each user looked at last. */
+  web?: { codes: Record<string, string>; sso: Record<string, string>; last: Record<string, string> };
   /** The OAuth server's configuration: what it runs with, and what the operator is rolling out. */
   oauth: { providers: LoadedProvider[]; hash: string; pending?: { providers: LoadedProvider[]; hash: string }; error?: string };
 }

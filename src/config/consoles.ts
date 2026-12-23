@@ -25,6 +25,7 @@ export const CONSOLES: Record<string, ConsoleLabel> = {
   'aws-console': { name: 'Cloud', simulates: 'AWS Management Console', owner: 'Amazon Web Services' },
   argocd: { name: 'GitOps', simulates: 'Argo CD', owner: `the Argo project or ${CNCF}` },
   headlamp: { name: 'Cluster Explorer', simulates: 'Headlamp', owner: `the Headlamp project or ${CNCF}` },
+  'openshift-console': { name: 'Container Platform', simulates: 'OpenShift', owner: 'Red Hat' },
   vault: { name: 'Secrets', simulates: 'Vault', owner: 'HashiCorp' },
   forge: { name: 'Code Hosting', simulates: 'GitHub', owner: 'GitHub' },
   gitlab: { name: 'Pipelines', simulates: 'GitLab', owner: 'GitLab Inc.' },

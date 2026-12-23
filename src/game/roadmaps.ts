@@ -256,6 +256,7 @@ const PLATFORM: Roadmap = {
     b('pe-policy', 'Policy as Code (Kyverno)', '📏', 'pe-paved', ['policy-as-code']),
     b('ocp-routes', 'Projects, Apps & Routes', '🚪', 'pe-openshift', ['ocp-routes']),
     b('ocp-scc', 'Security Context Constraints', '🧱', 'pe-openshift', ['ocp-scc']),
+    b('ocp-console', 'The Web Console', '🧩', 'pe-openshift', ['ocp-console']),
   ],
   capstones: ['kube-platform', 'ship-the-shop'],
   exams: ['cka', 'terraform'],

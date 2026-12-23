@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 9 |
-| Lessons in the shared library | 114 |
-| Guided missions | 311 |
-| Free missions | 66 |
-| Boss fights | 93 |
-| Knowledge checks (quizzes) | 124 |
+| Lessons in the shared library | 115 |
+| Guided missions | 314 |
+| Free missions | 67 |
+| Boss fights | 94 |
+| Knowledge checks (quizzes) | 125 |
 | Capstone projects | 9 (49 stages) |
 | Practice exams | 10 |
 | Exam simulators | 6 (94 tasks) |
@@ -228,7 +228,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-44 lessons (4 from its own folder, 40 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
+45 lessons (5 from its own folder, 40 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -308,6 +308,7 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 |---|---|---|
 | 🚪 OpenShift: projects, apps and routes | `ocp-routes` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 🧱 OpenShift: why won't my container start here? | `ocp-scc` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🧩 OpenShift: the web console | `ocp-console` | 3 guided, 1 free, 1 boss, 1 quiz |
 
 ### ☁️ Cloud Engineer (`cloud`)
 
@@ -1235,6 +1236,7 @@ The Browser view opens web UIs over the simulated network: the page only loads w
 | 🔀 GitHub | `forge` |
 | ⛓️ GitLab | `gitlab` |
 | 🔦 Headlamp | `headlamp` |
+| 🧩 OpenShift | `openshift-console` |
 | ☁️ AWS Console | `aws-console` |
 | 📈 Prometheus | `prometheus` |
 | 🔔 Alertmanager | `alertmanager` |

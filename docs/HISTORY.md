@@ -6,6 +6,13 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **The OpenShift web console, in the Browser**: log in, see your applications as rings that turn green
+  or red, deploy an image with a form, split traffic between two versions, change variables, read logs, give a colleague
+  access, and copy a login for the terminal. Cluster administrators also get nodes, operators and settings.
+- **2026-12-23** · [post] **New lesson: OpenShift, the web console** (Platform Engineer path), played in the browser. The boss: a
+  summer sale that shows full prices, last year's page and an error, all at once.
+- **2026-12-23** · **Closer to the real tools**: saving a changed route or other custom object now also removes what you took
+  out; a fixed Deployment no longer reports the old "exceeded its progress deadline"; `set env` knows `--prefix` and `--keys`.
 - **2026-12-23** · [post] **Two OpenShift lessons** (Platform Engineer path). *Projects, apps and routes*: put an app online,
   add HTTPS, send one visitor in ten to a new version, and find out why "Application is not available". *Why won't my
   container start here?*: images that expect root, pods that never appear, and the smallest exception that works. Each ends

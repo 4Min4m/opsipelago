@@ -122,12 +122,12 @@ function roles(ks: KubeState, t0: number): void {
     if (o) o.rules = [...(o.rules as unknown as J[]), ...rules];
     else putObj(ks, { apiVersion: 'rbac.authorization.k8s.io/v1', kind: 'ClusterRole', metadata: newMeta(ks, t0, name, undefined, {}), rules: rules as unknown as J[] });
   };
-  add('admin', [R(ROUTES, ['routes', 'routes/custom-host'], WRITE), R(['image.openshift.io'], ['imagestreams'], WRITE), R(['project.openshift.io'], ['projects'], ['delete', 'get', 'patch', 'update']), R([''], ['serviceaccounts/token'], ['create'])]);
-  add('edit', [R(ROUTES, ['routes', 'routes/custom-host'], WRITE), R(['image.openshift.io'], ['imagestreams'], WRITE), R(['project.openshift.io'], ['projects'], ['get']), R([''], ['serviceaccounts/token'], ['create'])]);
+  add('admin', [R(ROUTES, ['routes', 'routes/custom-host'], WRITE), R(['image.openshift.io'], ['imagestreams', 'imagestreamimports'], WRITE), R(['project.openshift.io'], ['projects'], ['delete', 'get', 'patch', 'update']), R([''], ['serviceaccounts/token'], ['create'])]);
+  add('edit', [R(ROUTES, ['routes', 'routes/custom-host'], WRITE), R(['image.openshift.io'], ['imagestreams', 'imagestreamimports'], WRITE), R(['project.openshift.io'], ['projects'], ['get']), R([''], ['serviceaccounts/token'], ['create'])]);
   add('view', [R(ROUTES, ['routes'], READ), R(['image.openshift.io'], ['imagestreams'], READ), R(['project.openshift.io'], ['projects'], ['get'])]);
   add('basic-user', [R(['user.openshift.io'], ['users'], ['get']), R(['project.openshift.io'], ['projects'], ['list', 'watch']), R(['storage.k8s.io'], ['storageclasses'], ['get', 'list'])]);
   add('self-provisioner', [R(['project.openshift.io'], ['projectrequests'], ['create'])]);
-  add('cluster-status', [R(['config.openshift.io'], ['clusterversions', 'clusteroperators'], ['get', 'list'])]);
+  add('cluster-status', [{ nonResourceURLs: ['/healthz', '/healthz/', '/readyz', '/version', '/version/*'], verbs: ['get'] }]);
   add('cluster-reader', [R(['*'], ['*'], READ)]);
   for (const s of DEFAULT_SCCS) add(`system:openshift:scc:${s}`, [{ ...R(['security.openshift.io'], ['securitycontextconstraints'], ['use']), resourceNames: [s] }]);
   const bind = (name: string, role: string, groups: string[], users: string[] = [], annotations?: Record<string, string>) =>

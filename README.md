@@ -46,15 +46,15 @@ Counted from the content when the README is generated (`npm run readme`), never 
 | | |
 |---|---|
 | Career paths | 9 |
-| Lessons (one shared library) | 114 |
-| Hands-on missions | 377 |
-| Boss fights (a broken system, no hints) | 93 |
-| Knowledge checks | 124 |
+| Lessons (one shared library) | 115 |
+| Hands-on missions | 381 |
+| Boss fights (a broken system, no hints) | 94 |
+| Knowledge checks | 125 |
 | Capstone projects | 9 |
 | Practice exams | 10 |
 | Exam simulators | 6 |
 | Simulated commands | 258 |
-| Simulated web consoles | 13 |
+| Simulated web consoles | 14 |
 <!-- /generated:numbers -->
 
 Paths share one library of lessons, so a lesson can belong to more than one path:
@@ -62,7 +62,7 @@ Paths share one library of lessons, so a lesson can belong to more than one path
 <!-- generated:paths -->
 - **DevOps Engineer**: 79 lessons
 - **Site Reliability Engineer**: 33 lessons
-- **Platform Engineer**: 44 lessons
+- **Platform Engineer**: 45 lessons
 - **Cloud Engineer**: 29 lessons
 - **Linux System Administrator**: 22 lessons
 - **DevSecOps Engineer**: 34 lessons
@@ -74,7 +74,7 @@ Paths share one library of lessons, so a lesson can belong to more than one path
 Every console is labelled as a simulation:
 
 <!-- generated:consoles -->
-- In the Browser: Metrics Console (simulated Prometheus), Alert Routing Console (simulated Alertmanager), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Pipelines Console (simulated GitLab), Automation Server Console (simulated Jenkins), Database Console (simulated pgAdmin 4), Event Streaming Console (simulated Kafka UI), Experiment Tracking Console (simulated MLflow).
+- In the Browser: Metrics Console (simulated Prometheus), Alert Routing Console (simulated Alertmanager), Dashboards Console (simulated Grafana), Cloud Console (simulated AWS Management Console), GitOps Console (simulated Argo CD), Cluster Explorer Console (simulated Headlamp), Container Platform Console (simulated OpenShift), Secrets Console (simulated Vault), Code Hosting Console (simulated GitHub), Pipelines Console (simulated GitLab), Automation Server Console (simulated Jenkins), Database Console (simulated pgAdmin 4), Event Streaming Console (simulated Kafka UI), Experiment Tracking Console (simulated MLflow).
 - Beside the terminal: Containers Console (simulated Docker), Cluster Console (simulated Kubernetes), Cloud Network Console (simulated AWS), Chart Console (simulated Prometheus queries).
 <!-- /generated:consoles -->
 

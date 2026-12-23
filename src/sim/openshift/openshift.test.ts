@@ -402,3 +402,20 @@ describe('without OpenShift', () => {
     expect(shell.run('oc project -q', '').output.map((c) => c.text).join('')).toBe('keep\n');
   });
 });
+
+describe('environment from a Secret', () => {
+  it('takes all keys or some, with a prefix that keeps its case', () => {
+    run('oc new-project shop');
+    run('oc create deployment web --image=' + HELLO);
+    run('oc create secret generic pay --from-literal=token=x1 --from-literal=api.url=x2');
+    expect(run('oc set env deployment/web --from=secret/pay --prefix=PAY_ --keys=api.url')).toMatchObject({ code: 0, out: 'deployment.apps/web env updated\n' });
+    expect(run('oc set env deployment/web --list').out).toContain('# PAY_API_URL from secret pay, key api.url');
+    expect(run('oc set env deployment/web --list').out).not.toContain('TOKEN');
+  });
+
+  it('tells only who may read the ClusterVersion which OpenShift this is', () => {
+    expect(run('oc version').out).not.toContain('Server Version');
+    asAdmin();
+    expect(run('oc version').out).toContain('Server Version: 4.22');
+  });
+});

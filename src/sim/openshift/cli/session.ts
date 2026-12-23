@@ -219,6 +219,7 @@ export const CLIENT = `Client Version: ${OCP_VERSION}\nKustomize Version: v5.7.1
 export function version(k: KCtx, tool: string): number {
   const v = getObj(k.ks, 'ClusterVersion', undefined, 'version')?.status?.history?.[0]?.version ?? OCP_VERSION;
   if (tool === 'kubectl') k.out(`Client Version: ${OCP_K8S}\nKustomize Version: v5.7.1\nServer Version: ${OCP_K8S}\n`);
-  else k.out(`${CLIENT}Server Version: ${v}\nKubernetes Version: ${OCP_K8S}\n`);
+  // Only who may read the ClusterVersion is told OpenShift's own version.
+  else k.out(`${CLIENT}${allowed(k.ks, k.id, { verb: 'get', resource: 'clusterversions', group: 'config.openshift.io', name: 'version' }) ? `Server Version: ${v}\n` : ''}Kubernetes Version: ${OCP_K8S}\n`);
   return 0;
 }

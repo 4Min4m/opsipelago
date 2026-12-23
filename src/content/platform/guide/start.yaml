@@ -66,6 +66,8 @@ paths:
         note: OpenShift, the Kubernetes many large companies run — logging in, projects, and routes instead of an ingress controller.
       - lesson: ocp-scc
         note: The OpenShift question every team asks first — why a container that works elsewhere won't start here.
+      - lesson: ocp-console
+        note: The same platform in the browser, where many teams spend their day — Topology, forms, and a login for your terminal.
       - capstone: kube-platform
       - exam: cka
       - lesson: ci-github-actions

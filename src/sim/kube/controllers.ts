@@ -258,7 +258,8 @@ function deploymentStatus(ks: KubeState, now: number): void {
     const maxUnavailable = d.spec.strategy?.type === 'Recreate' ? desired : intOrPercent(ru.maxUnavailable, desired, false, '25%');
     const prev = d.status ?? {};
     const complete = updated === desired && replicas === desired && available === desired && (newRs?.status?.availableReplicas ?? 0) === desired;
-    const sig = `${updated}/${available}/${ready}/${replicas}`;
+    const sig = `${hash}/${updated}/${available}/${ready}/${replicas}`;
+    // A new template is progress too: the deadline starts again.
     const lastProgress = prev._progressSig === sig ? (prev._lastProgress ?? now) : now;
     const deadline = (d.spec.progressDeadlineSeconds ?? 600) * SEC;
     let progressing: J;
