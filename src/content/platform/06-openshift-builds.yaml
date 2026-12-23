@@ -1,0 +1,859 @@
+id: ocp-builds
+title: "OpenShift: builds, image streams and pipelines"
+branch: ocp-builds
+prerequisites: [ocp-routes]
+reading:
+  - title: OKD (the community OpenShift) — understanding image builds
+    url: https://docs.okd.io/4.22/cicd/builds/understanding-image-builds.html
+  - title: OKD — managing image streams
+    url: https://docs.okd.io/4.22/openshift_images/image-streams-manage.html
+  - title: Tekton — Pipelines
+    url: https://tekton.dev/docs/pipelines/pipelines/
+theory: |
+  So far you deployed images that somebody else had made. OpenShift can also **make** them, inside the cluster, from a
+  Git address.
+
+  **Three objects between code and app:**
+
+  | Object | Its job |
+  |---|---|
+  | **BuildConfig** | the recipe: which repository, which branch, how to build, where to put the image |
+  | **Build** | one run of that recipe, with a number and a log: `web-1`, `web-2`, … |
+  | **ImageStream** | names for the images that came out: `web:latest`, `web:prod` |
+
+  **Two ways to build.** *Source-to-image* (S2I) takes a **builder image** for your language, puts your code in it and
+  installs its packages. You write no Dockerfile. If your repository has a Dockerfile, OpenShift can use that instead.
+
+  **What happens by itself.** A new image under `web:latest` makes the Deployment that follows this tag roll out. That
+  is an **image change trigger**. A push to Git starts a build only if the Git host calls the BuildConfig's **webhook**.
+
+  **Where to look when nothing new appears:**
+
+  1. `oc get builds`: is there a new build, and did it end with *Complete*?
+  2. `oc logs build/web-2`: why not? The reason is near the end.
+  3. `oc describe build web-2`: which **commit** did it build?
+  4. `oc describe is/web`: which image does the tag name now?
+  5. `oc set triggers deployment/web`: does the Deployment follow the tag?
+
+  **A build is not a release process.** As soon as you want tests first, or a rule about what may go online, you need a
+  **pipeline**. OpenShift Pipelines is **Tekton**: a `Pipeline` is a list of tasks, each task runs in its own pod, and
+  every start makes a `PipelineRun`. The command is `tkn`, and the console draws the tasks as a graph.
+
+  **Tasks run at the same time unless you say otherwise.** `runAfter: [test]` makes a task wait. Forget it, and the new
+  version is online before its tests have failed.
+learn:
+  concept: |
+    **A tag is a pointer.** An image has a fixed name: its digest, `sha256:…`. A tag such as `web:prod` only points to
+    one. `oc tag shop/web:latest shop-prod/web:prod` moves a pointer and copies nothing. That is a good way to release:
+    production runs **exactly the bytes** that were tested, not a second build of the same code. Going back is moving
+    the pointer back.
+
+    **Who may take the image?** Images live in the registry of the cluster, per project. A pod in `shop-prod` that needs
+    an image from `shop` is refused until its service account may pull there: the role `system:image-puller`, given in
+    the project that **owns** the image.
+
+    **A pipeline in one picture.** Tasks have their own pods, so they share nothing by themselves. Files travel through a
+    **workspace** (usually a volume that all tasks mount). Small values travel as **results**: the build task writes the
+    image's digest, and the deploy task reads `$(tasks.build.results.IMAGE_DIGEST)`. Using a result also makes the task
+    wait for the other one.
+
+    **Three words that decide what runs:**
+
+    - `runAfter`: wait for these tasks. If one fails, the tasks behind it never start.
+    - `when`: run only if a condition holds. Otherwise the task counts as *skipped*, and the run is still fine.
+    - `finally`: run at the end in any case, for reports and cleaning up.
+
+    **Whose rights?** Builds run as the service account `builder`, pipelines as `pipeline`. Both exist in every project
+    and may push and change things there, but not in other projects.
+  example:
+    intro: |
+      A build from a Dockerfile of two lines, without any repository. You then give the image a second name, and
+      run a very small pipeline.
+    initialState:
+      openshift: { login: developer }
+      files:
+        /home/student/Dockerfile: |
+          FROM registry.access.redhat.com/ubi9/ubi-minimal
+          RUN echo "open until six" > /etc/motd
+        /home/student/hello.yaml: |
+          apiVersion: tekton.dev/v1
+          kind: Pipeline
+          metadata:
+            name: hello
+          spec:
+            params:
+              - { name: who, default: world }
+            tasks:
+              - name: greet
+                taskSpec:
+                  steps:
+                    - name: say
+                      image: registry.access.redhat.com/ubi9/ubi-minimal
+                      script: echo "hello $(params.who)"
+              - name: count
+                runAfter: [greet]
+                taskSpec:
+                  steps:
+                    - name: letters
+                      image: registry.access.redhat.com/ubi9/ubi-minimal
+                      script: echo "that was $(params.who), right?"
+      setup:
+        - oc new-project demo
+    steps:
+      - cmd: oc new-build --name=motd --dockerfile="$(cat Dockerfile)"
+        output: |-
+          --> Found container image 2f3c0c0 (4 months old) from registry.access.redhat.com for "registry.access.redhat.com/ubi9/ubi-minimal"
+
+              * An image stream tag will be created as "ubi-minimal:latest" that will track the source image
+              * A Docker build using a predefined Dockerfile will be created
+                * The resulting image will be pushed to image stream tag "motd:latest"
+                * Every time "ubi-minimal:latest" changes a new build will be triggered
+
+          --> Creating resources with label build=motd ...
+              imagestream.image.openshift.io "ubi-minimal" created
+              imagestream.image.openshift.io "motd" created
+              buildconfig.build.openshift.io "motd" created
+          --> Success
+              Build configuration "motd" created and build triggered.
+              Run 'oc logs -f buildconfig/motd' to stream the build progress.
+        note: Makes the image stream and the BuildConfig, and starts the first build.
+      - cmd: oc logs -f buildconfig/motd | tail -3
+        output: |-
+          Writing manifest to image destination
+          Successfully pushed image-registry.openshift-image-registry.svc:5000/demo/motd@sha256:b021308566a947f3808974ab32d8ad26384b388879d04b088e4863663a12b90a
+          Push successful
+        note: "`-f` follows the newest build until it ends."
+      - cmd: oc get builds
+        output: |-
+          NAME     TYPE     FROM         STATUS     STARTED          DURATION
+          motd-1   Docker   Dockerfile   Complete   11 seconds ago   10s
+      - cmd: oc start-build motd --wait
+        output: |-
+          build.build.openshift.io/motd-2 started
+        note: The same recipe again. The second build gets the number 2.
+      - cmd: oc tag motd:latest motd:friday
+        output: |-
+          Tag demo/motd:friday set to demo/motd@sha256:9431b36c7cc449538ca059c780f26a22ab45c070849b4a558e016ac55f7db731.
+        note: A second name for the image of this moment. Later builds move `latest`, and `friday` stays.
+      - cmd: oc get imagestream motd -o jsonpath='{.status.tags[*].tag}'
+        output: |-
+          friday latest
+      - cmd: oc apply -f hello.yaml
+        output: |-
+          pipeline.tekton.dev/hello created
+      - cmd: tkn pipeline start hello -p who=Friday --showlog
+        output: |-
+          PipelineRun started: hello-run-kpznf
+          Waiting for logs to be available...
+          [greet : say] hello Friday
+
+          [count : letters] that was Friday, right?
+        note: In front of each line stand the task and the step that wrote it.
+      - cmd: tkn pipelinerun list
+        output: |-
+          NAME              STARTED          DURATION   STATUS
+          hello-run-kpznf   11 seconds ago   10s        Succeeded
+  cheatsheet:
+    - cmd: oc new-app nodejs~https://github.com/ORG/REPO.git
+      does: build from Git with a builder image, and deploy
+    - cmd: oc start-build NAME --follow
+      does: a new build, with its log
+    - cmd: oc logs buildconfig/NAME
+      does: the log of the newest build
+    - cmd: oc describe build NAME-2
+      does: the commit, the reason of a failure, the image
+    - cmd: oc set triggers deployment/NAME
+      does: which image stream tag it follows, and whether by itself
+    - cmd: oc describe imagestream NAME
+      does: every tag with the images it had
+    - cmd: oc tag PROJECT/NAME:latest OTHER/NAME:prod
+      does: promote an image by moving a tag
+    - cmd: oc policy add-role-to-user system:image-puller system:serviceaccount:PROJECT:default -n OWNER
+      does: let another project pull these images
+    - cmd: tkn pipeline start NAME -p KEY=VALUE --showlog
+      does: run a pipeline and follow it
+    - cmd: tkn pipelinerun describe --last
+      does: how each task of the newest run ended
+  mistakes:
+    - mistake: Waiting for the new version after `git push`.
+      fix: Without a webhook nobody tells OpenShift. Run `oc start-build`, or set the webhook up.
+    - mistake: Building again for production.
+      fix: Two builds of one commit can differ, because packages move on. Tag the image you tested.
+    - mistake: Reading only the first line of a failed build.
+      fix: Start at the end of the log. The last `error:` lines name the cause.
+    - mistake: Putting `deploy` after `test` in the file and expecting it to wait.
+      fix: The order in the file means nothing. Use `runAfter`, or a result of the other task.
+missions:
+  - id: ocpb-from-git
+    title: Code, but no image
+    type: guided
+    prompt: |
+      The canteen has a small app that shows today's menu, and nobody has made an image of it. There is only the code:
+      `https://github.com/acme/menu-board.git` (Node.js, listening on 8080).
+
+      **Create the project `canteen`, let OpenShift build the app from that repository as `menu-board`, and publish it
+      at `http://menu-board-canteen.apps.ocp4.example.com`.**
+
+      You may do it in the terminal or in the web console (**＋ → Import from Git**, `developer` / `developer`).
+    initialState:
+      openshift: { login: developer }
+      gitHosted:
+        - url: https://github.com/acme/menu-board.git
+          message: Show the menu of the day
+          files:
+            package.json: |
+              {
+                "name": "menu-board",
+                "version": "1.0.0",
+                "main": "server.js",
+                "scripts": { "start": "node server.js" },
+                "dependencies": { "express": "^4.19.0" }
+              }
+            server.js: |
+              const express = require('express');
+              const app = express();
+
+              app.get('/', (req, res) => res.send('Today: lentil soup\n'));
+              app.listen(8080, () => console.log('menu-board listening on :8080'));
+    hints:
+      - text: "`oc new-project canteen` first. `oc new-app` takes a builder image and a repository with a `~` between them."
+        cost: 5
+      - text: "`oc new-app nodejs~https://github.com/acme/menu-board.git`. Follow the build with `oc logs -f buildconfig/menu-board`."
+        cost: 10
+      - text: "`oc expose service/menu-board` gives it the address. Visitors see it when the build has ended and the pod runs."
+        cost: 5
+    validator:
+      checks:
+        - { type: openshiftBuild, config: menu-board, namespace: canteen }
+        - { type: kubeRollout, name: menu-board, namespace: canteen }
+        - { type: routeHttp, url: "http://menu-board-canteen.apps.ocp4.example.com/", contains: "lentil soup" }
+    xp: 50
+    par: 7
+    solution:
+      - oc new-project canteen
+      - oc new-app nodejs~https://github.com/acme/menu-board.git
+      - oc logs -f buildconfig/menu-board
+      - oc rollout status deployment/menu-board
+      - oc expose service/menu-board
+      - curl -s http://menu-board-canteen.apps.ocp4.example.com
+    explain: |
+      One command made four objects: an image stream, a BuildConfig, a Deployment and a Service. The Deployment had no
+      image at first and waited. When the build pushed `menu-board:latest`, the image change trigger filled it in and
+      the pod started. You never wrote a Dockerfile, because the `nodejs` builder image knows how to install and start a
+      Node.js app.
+
+  - id: ocpb-red-build
+    title: The build that stopped
+    type: guided
+    prompt: |
+      Yesterday someone put tomorrow's menu into the code and pushed. The site in the project `canteen` still shows
+      yesterday's soup, and the newest build is **Failed**.
+
+      **Find the reason in the build's log, correct the code in `~/menu-board`, commit and push, and build again** until
+      the site shows the **pumpkin curry**.
+    initialState:
+      openshift: { login: developer }
+      cwd: /home/student
+      gitHosted:
+        - url: https://github.com/acme/menu-board.git
+          message: Show the menu of the day
+          files: &menu
+            package.json: |
+              {
+                "name": "menu-board",
+                "version": "1.0.0",
+                "main": "server.js",
+                "scripts": { "start": "node server.js" },
+                "dependencies": {
+                  "express": "^4.19.0"
+                }
+              }
+            server.js: |
+              const express = require('express');
+              const app = express();
+
+              app.get('/', (req, res) => res.send('Today: lentil soup\n'));
+              app.listen(8080, () => console.log('menu-board listening on :8080'));
+      setup:
+        - git clone https://github.com/acme/menu-board.git
+        - oc new-project canteen
+        - oc new-app nodejs~https://github.com/acme/menu-board.git
+        - oc expose service/menu-board
+        - sleep 240
+        - cd menu-board && sed -i 's/"express"/"expres"/' package.json && sed -i 's/lentil soup/pumpkin curry/' server.js && git commit -am "Menu for tomorrow" && git push
+        - oc start-build menu-board
+        - sleep 7200
+    hints:
+      - text: "`oc get builds` shows two. Read the log of the red one: `oc logs build/menu-board-2`. The reason is close to the end."
+        cost: 5
+      - text: "npm can't find a package. Compare its name in `package.json` with the name that `server.js` asks for."
+        cost: 5
+      - text: "After the correction: `git commit -am '…'`, `git push`, then `oc start-build menu-board --follow`. A push alone starts nothing here."
+        cost: 5
+    validator:
+      checks:
+        - { type: openshiftBuild, config: menu-board, namespace: canteen }
+        - { type: kubeRollout, name: menu-board, namespace: canteen }
+        - { type: routeHttp, url: "http://menu-board-canteen.apps.ocp4.example.com/", contains: "pumpkin curry" }
+    xp: 60
+    par: 9
+    solution:
+      - oc get builds
+      - oc logs build/menu-board-2 | tail -15
+      - cd ~/menu-board
+      - sed -i 's/"expres"/"express"/' package.json
+      - git commit -am "Correct the package name"
+      - git push
+      - oc start-build menu-board --follow
+      - oc rollout status deployment/menu-board
+      - curl -s http://menu-board-canteen.apps.ocp4.example.com
+    explain: |
+      One letter was missing from `express`, so npm looked for a package that doesn't exist. Note what did **not**
+      happen: the site never went down. A failed build pushes no image, the tag stays where it was, and the Deployment
+      keeps running the old version. That is also why nobody noticed.
+
+  - id: ocpb-two-projects
+    title: Same bytes in production
+    type: guided
+    prompt: |
+      The testers are happy with `storefront` in the project `shop-test`. It should go to production in the project
+      `shop-prod`, which is still empty.
+
+      The last release was built a second time for production, and that build picked up a newer library that broke it.
+      So this time there is a rule: **no second build. Production runs the tested image.**
+
+      **1.** Let the pods of `shop-prod` (service account `default`) pull images from `shop-test`.
+
+      **2.** Tag `shop-test/storefront:latest` as `storefront:live` in `shop-prod`, and start it there as `storefront`,
+      with a route at `http://storefront-shop-prod.apps.ocp4.example.com`.
+    initialState:
+      openshift: { login: developer }
+      gitHosted:
+        - url: https://github.com/acme/storefront.git
+          message: Storefront 4.0
+          files:
+            package.json: |
+              {
+                "name": "storefront",
+                "version": "4.0.0",
+                "main": "server.js",
+                "scripts": { "start": "node server.js" },
+                "dependencies": { "express": "^4.19.0" }
+              }
+            server.js: |
+              const express = require('express');
+              const app = express();
+
+              app.get('/', (req, res) => res.send('storefront 4.0\n'));
+              app.listen(8080, () => console.log('storefront 4.0 listening on :8080'));
+      setup:
+        - oc new-project shop-prod
+        - oc new-project shop-test
+        - oc new-app nodejs~https://github.com/acme/storefront.git
+        - oc expose service/storefront
+        - sleep 3600
+    hints:
+      - text: "The right belongs to the project that owns the image. `oc policy add-role-to-user system:image-puller system:serviceaccount:shop-prod:default -n shop-test`"
+        cost: 10
+      - text: "`oc tag shop-test/storefront:latest shop-prod/storefront:live` names source and target with their projects."
+        cost: 5
+      - text: "`oc project shop-prod`, then `oc new-app --name=storefront --image-stream=storefront:live` and `oc expose service/storefront`."
+        cost: 5
+    validator:
+      checks:
+        - { type: kubeCanI, as: "system:serviceaccount:shop-prod:default", verb: get, resource: imagestreams/layers, namespace: shop-test, allowed: true }
+        - { type: imageTag, tag: "storefront:live", namespace: shop-prod, sameAs: "shop-test/storefront:latest" }
+        - { type: kubeRollout, name: storefront, namespace: shop-prod }
+        - { type: routeHttp, url: "http://storefront-shop-prod.apps.ocp4.example.com/", contains: "storefront 4.0" }
+      guards:
+        - { type: kubeResource, kind: BuildConfig, name: storefront, namespace: shop-prod, exists: false }
+        - { type: kubeCanI, as: "system:serviceaccount:shop-prod:default", verb: delete, resource: imagestreams, namespace: shop-test, allowed: false }
+    xp: 60
+    par: 7
+    solution:
+      - oc policy add-role-to-user system:image-puller system:serviceaccount:shop-prod:default -n shop-test
+      - oc tag shop-test/storefront:latest shop-prod/storefront:live
+      - oc project shop-prod
+      - oc new-app --name=storefront --image-stream=storefront:live
+      - oc rollout status deployment/storefront
+      - oc expose service/storefront
+      - curl -s http://storefront-shop-prod.apps.ocp4.example.com
+    explain: |
+      `oc tag` wrote down the digest that `latest` had at this moment. When the testers build version 4.1, `live` stays
+      on 4.0 until somebody moves it. The next release is that one command again: the Deployment follows `storefront:live`
+      and rolls out by itself. Without the pull role the pod would have stopped at `ImagePullBackOff`.
+
+  - id: ocpb-test-first
+    title: Red test, still online
+    type: guided
+    prompt: |
+      Three candles for 30 euros each cost 90 euros. Since this morning the shop says **93**. The test for exactly this
+      failed, and the pipeline put the version online anyway.
+
+      In the project `shop`, look at the last run (`tkn pipelinerun describe --last`, or **Pipelines** in the console).
+      The pipeline is in `~/pipeline.yaml`.
+
+      **1.** Change the pipeline so that **nothing is built or deployed unless the test has passed**.
+
+      **2.** Prove it: run it for `revision=main`, where the bug still is. The test must fail, and `build` and `deploy`
+      must not start.
+
+      **3.** A colleague corrected the sum on the branch `fix-total`. Run the pipeline for `revision=fix-total`, and the
+      shop is right again.
+
+      Start a run with `tkn pipeline start storefront -p revision=NAME -w name=code,volumeClaimTemplateFile=pvc.yaml --showlog`.
+    initialState:
+      openshift: { login: developer }
+      projects: &tests
+        storefront:
+          tests:
+            - suite: total.test.js
+              name: "total › three candles cost 90 euros"
+              file: server.js
+              regex: "= 90 euros"
+              failure: "Expected: 90\nReceived: 93"
+      gitHosted:
+        - url: https://github.com/acme/storefront.git
+          branch: main
+          message: Faster checkout
+          files: &shop
+            package.json: |
+              {
+                "name": "storefront",
+                "version": "4.1.0",
+                "main": "server.js",
+                "scripts": { "start": "node server.js", "test": "jest" },
+                "dependencies": { "express": "^4.19.0" },
+                "devDependencies": { "jest": "^29.7.0" }
+              }
+            server.js: |
+              const express = require('express');
+              const app = express();
+
+              app.get('/', (req, res) => res.send('3 candles x 30 = 93 euros\n'));
+              app.listen(8080, () => console.log('storefront listening on :8080'));
+          branches:
+            - name: fix-total
+              message: Correct the total
+              files:
+                server.js: |
+                  const express = require('express');
+                  const app = express();
+
+                  app.get('/', (req, res) => res.send('3 candles x 30 = 90 euros\n'));
+                  app.listen(8080, () => console.log('storefront listening on :8080'));
+      files:
+        /home/student/pvc.yaml: &pvc
+          owner: student
+          content: |
+            spec:
+              accessModes: [ReadWriteOnce]
+              resources:
+                requests:
+                  storage: 1Gi
+        /home/student/pipeline.yaml:
+          owner: student
+          content: |
+            apiVersion: tekton.dev/v1
+            kind: Pipeline
+            metadata:
+              name: storefront
+            spec:
+              params:
+                - name: revision
+                  type: string
+                  default: main
+              workspaces:
+                - name: code
+              tasks:
+                - name: fetch
+                  taskRef:
+                    resolver: cluster
+                    params:
+                      - { name: kind, value: task }
+                      - { name: name, value: git-clone }
+                      - { name: namespace, value: openshift-pipelines }
+                  params:
+                    - { name: URL, value: "https://github.com/acme/storefront.git" }
+                    - { name: REVISION, value: $(params.revision) }
+                  workspaces:
+                    - { name: output, workspace: code }
+                - name: test
+                  runAfter: [fetch]
+                  workspaces:
+                    - { name: source, workspace: code }
+                  taskSpec:
+                    workspaces:
+                      - name: source
+                    steps:
+                      - name: npm-test
+                        image: registry.access.redhat.com/ubi9/nodejs-22:latest
+                        workingDir: $(workspaces.source.path)
+                        script: |
+                          npm install
+                          npm test
+                - name: build
+                  runAfter: [fetch]
+                  taskRef:
+                    resolver: cluster
+                    params:
+                      - { name: kind, value: task }
+                      - { name: name, value: s2i-nodejs }
+                      - { name: namespace, value: openshift-pipelines }
+                  params:
+                    - { name: IMAGE, value: "image-registry.openshift-image-registry.svc:5000/shop/storefront:latest" }
+                  workspaces:
+                    - { name: source, workspace: code }
+                - name: deploy
+                  runAfter: [build]
+                  taskRef:
+                    resolver: cluster
+                    params:
+                      - { name: kind, value: task }
+                      - { name: name, value: openshift-client }
+                      - { name: namespace, value: openshift-pipelines }
+                  params:
+                    - name: SCRIPT
+                      value: |
+                        oc set image deployment/storefront '*=image-registry.openshift-image-registry.svc:5000/shop/storefront@$(tasks.build.results.IMAGE_DIGEST)'
+                        oc rollout status deployment/storefront
+      setup:
+        - oc new-project shop
+        - oc create deployment storefront --image=quay.io/redhattraining/hello-world-nginx:v1.0 --port=8080
+        - oc expose deployment/storefront
+        - oc expose service/storefront
+        - oc apply -f pipeline.yaml
+        - tkn pipeline start storefront -p revision=main -w name=code,volumeClaimTemplateFile=pvc.yaml
+        - sleep 3600
+    hints:
+      - text: "Look at `runAfter` of `build`. It waits for the code, and for nothing else."
+        cost: 5
+      - text: "In `pipeline.yaml`, `build` gets `runAfter: [test]`. `deploy` already waits for `build`. Then `oc apply -f pipeline.yaml`: a run uses the pipeline of the moment it starts."
+        cost: 10
+      - text: "Now the two runs, first `revision=main`, then `revision=fix-total`. The first one is supposed to fail."
+        cost: 5
+    validator:
+      checks:
+        - { type: pipelineRun, pipeline: storefront, namespace: shop, status: Failed, params: { revision: main }, tasks: { test: Failed, build: Skipped, deploy: Skipped } }
+        - { type: pipelineRun, pipeline: storefront, namespace: shop, params: { revision: fix-total }, tasks: { test: Succeeded, build: Succeeded, deploy: Succeeded } }
+        - { type: routeHttp, url: "http://storefront-shop.apps.ocp4.example.com/", contains: "= 90 euros" }
+    xp: 80
+    par: 7
+    solution:
+      - tkn pipelinerun describe --last
+      - "sed -i '/name: build$/,/runAfter/ s/runAfter: .*/runAfter: [test]/' pipeline.yaml"
+      - oc apply -f pipeline.yaml
+      - tkn pipeline start storefront -p revision=main -w name=code,volumeClaimTemplateFile=pvc.yaml --showlog || true
+      - tkn pipeline start storefront -p revision=fix-total -w name=code,volumeClaimTemplateFile=pvc.yaml --showlog
+      - curl -s http://storefront-shop.apps.ocp4.example.com
+    explain: |
+      `build` waited for `fetch` only, so it ran **beside** the test, not after it. The test was right and had no power.
+      With `runAfter: [test]`, a red test stops everything behind it: those tasks count as *skipped*, and the old version
+      stays online. The first of your two runs was a test of the pipeline itself. Do that whenever you build a gate: try
+      to walk through it.
+
+  - id: ocpb-only-main
+    title: Only main goes live
+    type: free
+    prompt: |
+      The team likes the pipeline and now runs it for every branch. That built an unfinished banner straight into the
+      live shop.
+
+      Extend `~/pipeline.yaml` in the project `shop`:
+
+      - The task `deploy` runs **only when the parameter `revision` is `main`**. Other branches are still tested and
+        built.
+      - A task `report` runs **at the end of every run, also after a failure**, and prints how the task `test` ended.
+
+      Then run the pipeline once for `revision=idea-banner` and once for `revision=main`. Afterwards the live shop must
+      show **no banner**.
+
+      Start a run with `tkn pipeline start storefront -p revision=NAME -w name=code,volumeClaimTemplateFile=pvc.yaml --showlog`.
+    initialState:
+      openshift: { login: developer }
+      projects: *tests
+      gitHosted:
+        - url: https://github.com/acme/storefront.git
+          branch: main
+          message: Correct the total
+          files:
+            package.json: |
+              {
+                "name": "storefront",
+                "version": "4.1.1",
+                "main": "server.js",
+                "scripts": { "start": "node server.js", "test": "jest" },
+                "dependencies": { "express": "^4.19.0" },
+                "devDependencies": { "jest": "^29.7.0" }
+              }
+            server.js: |
+              const express = require('express');
+              const app = express();
+
+              app.get('/', (req, res) => res.send('3 candles x 30 = 90 euros\n'));
+              app.listen(8080, () => console.log('storefront listening on :8080'));
+          branches:
+            - name: idea-banner
+              message: Try a banner
+              files:
+                server.js: |
+                  const express = require('express');
+                  const app = express();
+
+                  app.get('/', (req, res) => res.send('BANNER TEXT HERE -- 3 candles x 30 = 90 euros\n'));
+                  app.listen(8080, () => console.log('storefront listening on :8080'));
+      files:
+        /home/student/pvc.yaml: *pvc
+        /home/student/pipeline.yaml:
+          owner: student
+          content: |
+            apiVersion: tekton.dev/v1
+            kind: Pipeline
+            metadata:
+              name: storefront
+            spec:
+              params:
+                - name: revision
+                  type: string
+                  default: main
+              workspaces:
+                - name: code
+              tasks:
+                - name: fetch
+                  taskRef:
+                    resolver: cluster
+                    params:
+                      - { name: kind, value: task }
+                      - { name: name, value: git-clone }
+                      - { name: namespace, value: openshift-pipelines }
+                  params:
+                    - { name: URL, value: "https://github.com/acme/storefront.git" }
+                    - { name: REVISION, value: $(params.revision) }
+                  workspaces:
+                    - { name: output, workspace: code }
+                - name: test
+                  runAfter: [fetch]
+                  workspaces:
+                    - { name: source, workspace: code }
+                  taskSpec:
+                    workspaces:
+                      - name: source
+                    steps:
+                      - name: npm-test
+                        image: registry.access.redhat.com/ubi9/nodejs-22:latest
+                        workingDir: $(workspaces.source.path)
+                        script: |
+                          npm install
+                          npm test
+                - name: build
+                  runAfter: [test]
+                  taskRef:
+                    resolver: cluster
+                    params:
+                      - { name: kind, value: task }
+                      - { name: name, value: s2i-nodejs }
+                      - { name: namespace, value: openshift-pipelines }
+                  params:
+                    - { name: IMAGE, value: "image-registry.openshift-image-registry.svc:5000/shop/storefront:$(params.revision)" }
+                  workspaces:
+                    - { name: source, workspace: code }
+                - name: deploy
+                  runAfter: [build]
+                  taskRef:
+                    resolver: cluster
+                    params:
+                      - { name: kind, value: task }
+                      - { name: name, value: openshift-client }
+                      - { name: namespace, value: openshift-pipelines }
+                  params:
+                    - name: SCRIPT
+                      value: |
+                        oc set image deployment/storefront '*=image-registry.openshift-image-registry.svc:5000/shop/storefront@$(tasks.build.results.IMAGE_DIGEST)'
+                        oc rollout status deployment/storefront
+      setup:
+        - oc new-project shop
+        - oc create deployment storefront --image=quay.io/redhattraining/hello-world-nginx:v1.0 --port=8080
+        - oc expose deployment/storefront
+        - oc expose service/storefront
+        - oc apply -f pipeline.yaml
+        - tkn pipeline start storefront -p revision=idea-banner -w name=code,volumeClaimTemplateFile=pvc.yaml
+        - sleep 3600
+    hints: []
+    validator:
+      checks:
+        - { type: pipelineRun, pipeline: storefront, namespace: shop, params: { revision: idea-banner }, tasks: { test: Succeeded, build: Succeeded, deploy: Skipped, report: Succeeded } }
+        - { type: pipelineRun, pipeline: storefront, namespace: shop, params: { revision: main }, tasks: { test: Succeeded, deploy: Succeeded, report: Succeeded } }
+        - { type: kubeResource, kind: Pipeline, name: storefront, namespace: shop, path: spec.finally, regex: '"name":"report".*tasks\.(test\.)?status' }
+        - { type: routeHttp, url: "http://storefront-shop.apps.ocp4.example.com/", contains: "3 candles x 30 = 90 euros" }
+        - { type: commandResult, command: "curl -s http://storefront-shop.apps.ocp4.example.com | grep -c BANNER", exitCode: 1, stdout: "^0" }
+    xp: 90
+    par: 6
+    solution:
+      - |
+        sed -i '/- name: deploy/a\      when:\n        - { input: "$(params.revision)", operator: in, values: ["main"] }' pipeline.yaml
+      - |
+        cat >> pipeline.yaml <<'EOF'
+          finally:
+            - name: report
+              taskSpec:
+                steps:
+                  - name: print
+                    image: registry.access.redhat.com/ubi9/ubi-minimal
+                    script: echo "the tests ended with $(tasks.test.status)"
+        EOF
+      - oc apply -f pipeline.yaml
+      - tkn pipeline start storefront -p revision=idea-banner -w name=code,volumeClaimTemplateFile=pvc.yaml --showlog
+      - tkn pipeline start storefront -p revision=main -w name=code,volumeClaimTemplateFile=pvc.yaml --showlog
+      - curl -s http://storefront-shop.apps.ocp4.example.com
+    explain: |
+      `when` compares a value with a list. If it doesn't fit, the task is skipped **without** making the run red, which is
+      the right message: nothing went wrong, this branch just doesn't go live. A task under `finally` runs in any case, so
+      it can tell you about failures too. It may read `$(tasks.test.status)`, which a normal task may not.
+
+  - id: quiz-ocp-builds
+    title: "Knowledge check: builds and pipelines"
+    type: quiz
+    prompt: Five questions on the way from code to a running pod.
+    questions:
+      - kind: single
+        prompt: A build of `web` fails. What do visitors of the site notice?
+        options:
+          - The site is down until the next good build
+          - Nothing, the old version keeps running
+          - They get an empty page
+          - The pods restart in a loop
+        answer: 1
+        explain: No image is pushed, so the tag and the Deployment stay as they were.
+      - kind: single
+        prompt: You pushed a commit to Git, and `oc get builds` shows no new build. What is the most likely reason?
+        options:
+          - The registry is full
+          - The builder image is too old
+          - No webhook tells the BuildConfig about pushes
+          - The route has no TLS
+        answer: 2
+        explain: OpenShift doesn't watch the repository. The Git host has to call, or you start the build.
+      - kind: single
+        prompt: Why promote with `oc tag` instead of building again in the production project?
+        options:
+          - Because production then runs exactly the image that was tested
+          - Because builds are not allowed in production projects
+          - Because `oc tag` makes the image smaller
+          - Because a second build deletes the first image
+        answer: 0
+        explain: A second build may pick up other package versions. The digest is the same only if it is the same image.
+      - kind: single
+        prompt: In a Tekton Pipeline, `deploy` stands below `test` in the file, and neither has `runAfter`. What happens?
+        options:
+          - "`deploy` waits, because it comes later in the file"
+          - The Pipeline is refused
+          - They run at the same time
+          - "`deploy` is skipped"
+        answer: 2
+        explain: Only `runAfter` or the use of another task's result creates an order.
+      - kind: single
+        prompt: A task should clean up a test database, even if an earlier task failed. Where does it go?
+        options:
+          - Under `finally`
+          - Behind the last task with `runAfter`
+          - Into a second pipeline
+          - Into the task that may fail, as its last step
+        answer: 0
+        explain: Everything behind a failed task is skipped, and so are the later steps of the failed task itself.
+    xp: 30
+    par: 5
+    explain: |
+      In short: a BuildConfig makes images, a tag names one, a Deployment follows a tag, and a pipeline decides in which
+      order things may happen.
+
+  - id: boss-ocpb-old-release
+    title: "BOSS: The release that shipped last month's code"
+    type: boss
+    prompt: |
+      The theatre's spring programme goes on sale tonight at 20:00. The press release is out. Everything was "released"
+      two hours ago, and the site still shows the **winter** programme.
+
+      - The developers: "It's on `main` since noon. We started a build, and it was **green**."
+      - The night shift: "I started one more. Same result."
+      - The boss: "I don't want an excuse, I want the spring programme."
+
+      Everything is in the project `theatre`: BuildConfig, image stream and Deployment are called `tickets`. The code is
+      at `https://github.com/acme/tickets.git`.
+
+      **Get `http://tickets-theatre.apps.ocp4.example.com` to show the spring programme, built by the BuildConfig from
+      `main`.** The build ends with a check that the programme file is really in the image. That check has caught two bad
+      releases, so **it has to keep doing its job**. From now on a new image must also **roll out by itself**.
+    initialState:
+      openshift: { login: developer }
+      gitHosted:
+        - url: https://github.com/acme/tickets.git
+          branch: release-winter
+          message: Winter programme
+          files:
+            package.json: |
+              {
+                "name": "tickets",
+                "version": "7.0.0",
+                "main": "server.js",
+                "scripts": { "start": "node server.js" },
+                "dependencies": { "express": "^4.19.0" }
+              }
+            programme.json: |
+              { "season": "winter", "shows": 12 }
+            server.js: |
+              const express = require('express');
+              const app = express();
+
+              app.get('/', (req, res) => res.send('Winter programme: 12 shows\n'));
+              app.listen(8080, () => console.log('tickets listening on :8080'));
+          branches:
+            - name: main
+              message: Spring programme
+              files:
+                programme.json: null
+                data/programme.json: |
+                  { "season": "spring", "shows": 15 }
+                server.js: |
+                  const express = require('express');
+                  const app = express();
+
+                  app.get('/', (req, res) => res.send('Spring programme: 15 shows\n'));
+                  app.listen(8080, () => console.log('tickets listening on :8080'));
+      setup:
+        - oc new-project theatre
+        - oc new-app nodejs~https://github.com/acme/tickets.git#release-winter
+        - oc set build-hook buildconfig/tickets --post-commit --script="test -f programme.json"
+        - oc expose service/tickets
+        - sleep 240
+        - oc set triggers deployment/tickets --manual
+        - oc start-build tickets
+        - sleep 3600
+        - oc start-build tickets
+        - sleep 3600
+    hints: []
+    validator:
+      checks:
+        - { type: openshiftBuild, config: tickets, namespace: theatre, commit: Spring programme }
+        - { type: kubeResource, kind: BuildConfig, name: tickets, namespace: theatre, path: spec.postCommit, regex: 'data/programme\.json' }
+        - { type: kubeRollout, name: tickets, namespace: theatre }
+        - { type: routeHttp, url: "http://tickets-theatre.apps.ocp4.example.com/", contains: "Spring programme" }
+        - { type: kubeResource, kind: Deployment, name: tickets, namespace: theatre, path: 'metadata.annotations.image\.openshift\.io/triggers', regex: '^(?=.*tickets:latest)(?!.*"paused":\s*"?true)' }
+    xp: 150
+    par: 11
+    solution:
+      - oc get builds
+      - oc describe buildconfig tickets
+      - oc set triggers deployment/tickets
+      - oc patch buildconfig tickets -p '{"spec":{"source":{"git":{"ref":"main"}}}}'
+      - oc start-build tickets --follow || true
+      - oc set build-hook buildconfig/tickets --post-commit --script="test -f data/programme.json"
+      - oc set triggers deployment/tickets --auto
+      - oc start-build tickets --follow
+      - oc rollout status deployment/tickets
+      - curl -s http://tickets-theatre.apps.ocp4.example.com
+    explain: |
+      Three things stood between `main` and the visitors. The BuildConfig was tied to the branch **release-winter**, so
+      every build was green and old: `oc describe build` names the commit, and nobody had read it. On `main` the
+      programme had moved to `data/`, so the **post-commit check** looked in the wrong place and stopped the build. And
+      the Deployment's trigger was set to **manual**, so even a new image would not have rolled out. *Complete* says that
+      a build worked. It doesn't say what was in it.

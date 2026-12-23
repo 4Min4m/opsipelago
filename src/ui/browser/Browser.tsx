@@ -29,6 +29,7 @@ const RENDERERS: Record<string, ComponentType<AppPageProps>> = {
   'aws-console': lazyChunk(() => import('./apps/aws')),
   argocd: lazyChunk(() => import('./apps/argocd')),
   headlamp: lazyChunk(() => import('./apps/headlamp')),
+  'openshift-console': lazyChunk(() => import('./apps/openshift')),
   vault: lazyChunk(() => import('./apps/vault')),
   forge: lazyChunk(() => import('./apps/forge')),
   gitlab: lazyChunk(() => import('./apps/gitlab')),

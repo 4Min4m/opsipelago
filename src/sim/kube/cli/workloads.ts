@@ -9,7 +9,7 @@ import { clean, kyaml } from '../printers';
 import type { J, KObj } from '../types';
 import { createExtra, CREATE_EXTRA_FLAGS, setCreator } from './admin';
 import { kubectlSetSelector } from './patch';
-import { runAdmission } from '../extensions';
+import { deferWait, requester, runAdmission } from '../extensions';
 import { violations } from '../podsecurity';
 import { createToken, DEFAULT_TOKEN_SECONDS, parseGoDuration, TokenError } from '../tokens';
 import { KustomizeError, kustomizeBuild, kustomizeYaml } from '../kustomize';
@@ -175,7 +175,7 @@ export function kubectlReplace(k: KCtx, argv: string[]): number {
 
 // ------------------------------------------------------------------ create
 
-function dumpOrCreate(k: KCtx, f: Flags, manifest: J, verb = 'created'): number {
+export function dumpOrCreate(k: KCtx, f: Flags, manifest: J, verb = 'created'): number {
   if (dryRun(f)) {
     if (f.flags.output === 'yaml') k.out(kyaml(manifest));
     else if (f.flags.output === 'json') k.out(JSON.stringify(manifest, null, 4) + '\n');
@@ -202,7 +202,7 @@ function dumpOrCreate(k: KCtx, f: Flags, manifest: J, verb = 'created'): number 
 
 const imageName = (img: string) => img.replace(/@.*$/, '').replace(/:[^/:]*$/, '').split('/').pop()!;
 
-function literalPairs(k: KCtx, f: Flags, decode: boolean): Record<string, string> {
+export function literalPairs(k: KCtx, f: Flags, decode: boolean): Record<string, string> {
   const data: Record<string, string> = {};
   for (const lit of f.multi['from-literal'] ?? []) {
     const eq = lit.indexOf('=');
@@ -531,6 +531,13 @@ export function kubectlDelete(k: KCtx, argv: string[]): number {
 }
 
 export function deleteObject(k: KCtx, obj: KObj, force = false): void {
+  if (obj.kind === 'Project') {
+    // OpenShift: a project is a view of its namespace.
+    const n = getObj(k.ks, 'Namespace', undefined, obj.metadata.name);
+    if (n) deleteObject(k, n);
+    removeObj(k.ks, obj);
+    return;
+  }
   if (obj.kind === 'Pod') {
     if (force) removeObj(k.ks, obj);
     else if (!isTerminating(obj)) obj.metadata.deletionTimestamp = new Date(k.now).toISOString().replace(/\.\d+Z$/, 'Z');
@@ -603,7 +610,9 @@ export function kubectlExpose(k: KCtx, argv: string[]): number {
   const ns = namespaceOf(k, f);
   const t = targets(f.args)[0];
   if (!t || !t.names.length) throw new KubectlError('error: You must provide one or more resources by argument or filename.');
+  authorize(k, 'get', t.res, ns, t.names[0]);
   const src = findOne(k, t.res, ns, t.names[0]);
+  if (!dryRun(f)) authorize(k, 'create', infoOf('Service'), ns);
   if (!['Pod', 'Deployment', 'ReplicaSet', 'Service'].includes(src.kind)) throw new KubectlError(`error: cannot expose a ${src.kind}`);
   const containers = src.kind === 'Pod' ? src.spec.containers : src.spec.template?.spec?.containers ?? [];
   const introspected = containers.flatMap((c: J) => c.ports ?? [])[0]?.containerPort;
@@ -634,7 +643,7 @@ export function kubectlExpose(k: KCtx, argv: string[]): number {
   return 0;
 }
 
-function workload(k: KCtx, f: Flags, verb: string): KObj[] {
+export function workload(k: KCtx, f: Flags, verb: string): KObj[] {
   const ns = namespaceOf(k, f);
   if (!f.args.length && !f.flags.selector) throw new KubectlError(`error: required resource not specified\nSee 'kubectl ${verb} -h' for help and examples`);
   const out: KObj[] = [];
@@ -662,13 +671,13 @@ export function kubectlScale(k: KCtx, argv: string[]): number {
   return 0;
 }
 
-function templateOf(o: KObj): J {
+export function templateOf(o: KObj): J {
   if (o.kind === 'Pod') return { spec: o.spec };
   if (!o.spec.template) throw new KubectlError(`error: ${o.kind.toLowerCase()} "${o.metadata.name}" has no pod template`);
   return o.spec.template;
 }
 
-function changed(o: KObj, cause?: string): void {
+export function changed(o: KObj, cause?: string): void {
   o.metadata.generation = (o.metadata.generation ?? 1) + 1;
   if (cause) o.metadata.annotations = { ...(o.metadata.annotations ?? {}), 'kubernetes.io/change-cause': cause };
 }
@@ -689,7 +698,7 @@ export function kubectlSet(k: KCtx, argv: string[]): number {
         if (!cs.length) throw new KubectlError(`error: unable to find container named "${cname}"`);
         for (const c of cs) c.image = image;
       }
-      const v = runAdmission(k.ks, { operation: 'UPDATE', obj: next, old: o, user: 'kubernetes-admin' });
+      const v = runAdmission(k.ks, { operation: 'UPDATE', obj: next, old: o, ...requester() });
       for (const w of v.warnings ?? []) k.note(`Warning: ${w}\n`);
       if (v.deny) {
         const r = infoOf(o.kind);
@@ -702,7 +711,7 @@ export function kubectlSet(k: KCtx, argv: string[]): number {
     return 0;
   }
   if (what === 'env') {
-    const f = parseFlags('set env', rest, { bool: ['list', 'all', 'overwrite'], value: ['c', 'containers', 'from', 'l', 'selector', 'e', 'env'], alias: { c: 'containers', l: 'selector', e: 'env' } });
+    const f = parseFlags('set env', rest, { bool: ['list', 'all', 'overwrite'], value: ['c', 'containers', 'from', 'prefix', 'keys', 'l', 'selector', 'e', 'env'], alias: { c: 'containers', l: 'selector', e: 'env' } });
     const assigns = [...f.args.filter((a) => /^[A-Za-z_][\w]*=|^[A-Za-z_][\w]*-$/.test(a)), ...(f.multi.env ?? [])];
     f.args = f.args.filter((a) => !/^[A-Za-z_][\w]*=|^[A-Za-z_][\w]*-$/.test(a));
     for (const o of workload(k, f, 'set env')) {
@@ -734,8 +743,10 @@ export function kubectlSet(k: KCtx, argv: string[]): number {
           const secret = type.startsWith('secret');
           const src = getObj(k.ks, secret ? 'Secret' : 'ConfigMap', o.metadata.namespace, name);
           if (!src) throw new KubectlError(`error: ${secret ? 'secrets' : 'configmaps'} "${name}" not found`);
+          const only = typeof f.flags.keys === 'string' ? f.flags.keys.split(',') : undefined;
           for (const key of Object.keys(src.data ?? {})) {
-            const envName = key.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+            if (only && !only.includes(key)) continue;
+            const envName = (typeof f.flags.prefix === 'string' ? f.flags.prefix : '') + key.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
             c.env = c.env.filter((e: J) => e.name !== envName);
             c.env.push({ name: envName, valueFrom: { [secret ? 'secretKeyRef' : 'configMapKeyRef']: { key, name } } });
           }
@@ -866,7 +877,7 @@ function stsRolloutStatus(k: KCtx, ns: string, name: string): number {
   return 1;
 }
 
-function rolloutState(d: KObj): { done: boolean; msg: string; failed?: boolean } {
+export function rolloutState(d: KObj): { done: boolean; msg: string; failed?: boolean } {
   const s = d.status ?? {};
   const desired = d.spec.replicas ?? 1;
   const name = d.metadata.name;
@@ -906,6 +917,8 @@ export function kubectlRollout(k: KCtx, argv: string[]): number {
         return 0;
       }
       if (d.kind === 'StatefulSet') return stsRolloutStatus(k, ns, d.metadata.name);
+      // In a pipeline step the step itself waits, and prints the result.
+      if (deferWait({ kind: 'rollout', namespace: ns, name: d.metadata.name })) return 0;
       let last = '';
       const limit = timeoutSecs(f.flags.timeout);
       for (let i = 0; i <= (limit ?? 120); i++) {

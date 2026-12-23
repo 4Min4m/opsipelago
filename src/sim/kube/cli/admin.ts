@@ -21,7 +21,7 @@ function nodesFrom(k: KCtx, f: Flags, verb: string): KObj[] {
   });
 }
 
-function setUnschedulable(k: KCtx, node: KObj, on: boolean): string {
+export function setUnschedulable(k: KCtx, node: KObj, on: boolean): string {
   const name = node.metadata.name;
   if (!!node.spec.unschedulable === on) return `node/${name} already ${on ? 'cordoned' : 'uncordoned'}`;
   if (on) {

@@ -164,6 +164,12 @@ describe('expansion', () => {
     expect(t.run('echo $ "a$"').out).toBe('$ a$\n');
   });
 
+  it("reads the escapes of $'...'", () => {
+    const t = makeShell();
+    expect(t.run("echo $'a\\tb\\nit\\'s \\x41 $HOME'").out).toBe("a\tb\nit's A $HOME\n");
+    expect(t.run("echo x$'y'z").out).toBe('xyz\n');
+  });
+
   it('sets shell variables and prefix assignments', () => {
     const t = makeShell();
     t.run('GREETING="hi there"');

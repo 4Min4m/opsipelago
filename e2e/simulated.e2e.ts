@@ -1,4 +1,4 @@
-import { browser, expect, sandbox, test } from './fixtures';
+import { browser, expect, openMission, sandbox, screen, sh, test } from './fixtures';
 
 // Every simulated console names what it simulates, carries the SIMULATED badge and says who it is not affiliated with.
 test('consoles are labelled as simulations @phone', async ({ page }) => {
@@ -31,4 +31,19 @@ test('exams open with the practice notice @phone', async ({ page }) => {
     await expect(box).toContainText(notice);
     await expect(box).toContainText('CKA is a trademark of The Linux Foundation');
   }
+});
+
+test('OpenShift sandbox: an app gets a route, and the browser opens it', async ({ page }) => {
+  await sandbox(page, 'openshift');
+  await sh(page, 'oc new-project shop');
+  await sh(page, 'oc new-app --name=hello --image=openshift/hello-openshift && sleep 20 && oc expose service/hello');
+  await sh(page, 'curl -s http://hello-shop.apps.ocp4.example.com');
+  expect(await screen(page)).toContain('Hello OpenShift!');
+});
+
+test('OpenShift lesson: HTTPS on a route solves the mission', async ({ page }) => {
+  await openMission(page, 'ocp-routes', 2);
+  await sh(page, 'oc delete route storefront');
+  await sh(page, 'oc create route edge storefront --service=storefront --insecure-policy=Redirect');
+  await expect(page.getByText('Mission complete').first()).toBeVisible();
 });

@@ -89,6 +89,15 @@ function skipDouble(input: string, i: number): number {
   throw eofMatching('"');
 }
 
+const ANSI: Record<string, string> = { n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', e: '\x1b', E: '\x1b', f: '\f', v: '\v' };
+/** The text of `$'...'`: backslash escapes as in C. */
+const ansiC = (s: string): string =>
+  s.replace(/\\(?:x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})|([0-7]{1,3})|([^]))/g, (all, hex?: string, uni?: string, oct?: string, c?: string) => {
+    if (hex ?? uni) return String.fromCharCode(parseInt((hex ?? uni)!, 16));
+    if (oct) return String.fromCharCode(parseInt(oct, 8));
+    return ANSI[c!] ?? ('\\\'"?'.includes(c!) ? c! : all);
+  });
+
 /** Index just after the closing backtick. */
 function skipBacktick(input: string, i: number): number {
   while (i < input.length) {
@@ -317,6 +326,11 @@ export function tokenize(input: string, parseSub: ParseSub): LexResult {
       op('\n');
     } else if (c === '#' && !word) {
       while (i < input.length && input[i] !== '\n') i++;
+    } else if (c === '$' && next === "'") {
+      const m = /^(?:[^'\\]|\\[^])*(?=')/.exec(input.slice(i + 2));
+      if (!m) throw eofMatching("'");
+      cur().push(ansiC(m[0]), 'literal');
+      i += m[0].length + 3;
     } else if (c === "'") {
       const end = input.indexOf("'", i + 1);
       if (end < 0) throw eofMatching("'");

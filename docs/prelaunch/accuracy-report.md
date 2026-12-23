@@ -5,18 +5,18 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## ShellCheck
 
-669 scripts (3714 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
+701 scripts (3962 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
 
 | Level | Findings |
 |---|---|
 | error | 0 |
-| warning | 66 |
-| info | 236 |
+| warning | 67 |
+| info | 237 |
 | style | 0 |
 
 ### warning
 
-**SC2046** (61×): Quote this to prevent word splitting.
+**SC2046** (62×): Quote this to prevent word splitting.
 
 - cl-elb / alb-unhealthy: `curl -s http://$(aws elbv2 describe-load-balancers --names shop --query 'LoadBalancers[0].DNSName' --output text)`
 - cl-elb / alb-path-routing: `aws elbv2 register-targets --target-group-arn $API --targets Id=$(aws ec2 describe-instances --filters Name=tag:Name,Values=api --query 'Res`
@@ -59,6 +59,7 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - k8s-debugging / boss-pod-wont-talk: `kubectl debug -it $(kubectl get pod -l app=checkout -o name | head -n 1) --image=busybox:1.37 --target=checkout`
 - alertmanager-ui / am-silence-too-much: `amtool silence expire $(amtool silence query -q severity=critical)`
 - gitlab-ui / glui-rollback: `glab api -X POST projects/:id/jobs/$(glab api projects/:id/deployments | jq '[.[] | select(.environment.name == "production")] | sort_by(.ii`
+- ocp-admin / ocpa-next-minor: `oc patch installplan $(oc get installplan -n openshift-file-integrity -o jsonpath='{.items[?(@.spec.approved==false)].metadata.name}') -n op`
 - landing-zone / drift: `aws ec2 replace-route --route-table-id $(aws ec2 describe-route-tables --filters Name=tag:Name,Values=landing-private --query 'RouteTables[0`
 - landing-zone / drift: `aws ec2 replace-route --route-table-id $(aws ec2 describe-route-tables --filters Name=tag:Name,Values=landing-private --query 'RouteTables[0`
 - three-tier / app: `aws elbv2 wait target-in-service --target-group-arn $(aws elbv2 describe-target-groups --names shop --query 'TargetGroups[0].TargetGroupArn'`
@@ -113,12 +114,12 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - dbre-replication / dbre-standby: `sudo rm -rf /var/lib/postgresql/16/main`
 - … and 56 more
 
-**SC2016** (8×): Expressions don't expand in single quotes, use double quotes for that.
+**SC2016** (9×): Expressions don't expand in single quotes, use double quotes for that.
 
 - cl-elb / asg-create: `aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-siz`
 - pipeline-design-gitlab / gl-rules: `sed -i 's/^  environment: staging/  environment: staging\n  rules:\n    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH/' .gitlab-ci.yml`
 - pipeline-design-gitlab / boss-release-day: `sed -i 's/web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA /web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA /' .gitlab-ci.yml`
-- … and 5 more
+- … and 6 more
 
 **SC2013** (2×): To read lines rather than words, pipe/redirect to a 'while read' loop.
 
@@ -136,7 +137,7 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## Cheatsheets
 
-608 entries are shell commands, 193 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
+653 entries are shell commands, 193 are snippets (YAML, HCL, PromQL, LogQL, Dockerfile lines, UI paths). Each shell command ran on a fresh workstation with every pack loaded.
 
 ### Answered with a `opsipelago:` note (9)
 
@@ -251,6 +252,8 @@ Versions no command prints there, read from the simulator code:
 | nginx (Ubuntu package) | 1.24.0 | `src/sim/web/nginx.ts` |
 | Ubuntu (servers reached by ssh) | 24.04.1 LTS | `src/sim/machines/ssh.ts` |
 | containerd (cluster nodes) | 1.7.18 | `src/sim/kube/cluster.ts` |
+| OpenShift Container Platform (`oc` and the cluster) | 4.22.3 | `src/sim/openshift/types.ts` |
+| Kubernetes inside OpenShift | v1.35.2 | `src/sim/openshift/types.ts` |
 | etcd | 3.5.15 | `src/sim/kube/nodes/tools.ts` |
 | ingress-nginx controller | v1.11.3 | `src/sim/kube/cluster.ts` |
 | Gateway API (Envoy Gateway) | v1.2.1 | `src/sim/gateway/kinds.ts` |

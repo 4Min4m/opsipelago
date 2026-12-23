@@ -3,7 +3,7 @@ import { section, Status, TopoEdge, TopoNode, TopologyView, TopoSection } from '
 import { listObjs } from './cluster';
 import { isPodReady } from './controllers';
 import { podStatusText } from './printers';
-import type { KObj, KubeState } from './types';
+import type { J, KObj, KubeState } from './types';
 
 const SYSTEM = new Set(['kube-system', 'kube-public', 'kube-node-lease', 'local-path-storage', 'ingress-nginx']);
 const WORKLOADS = ['Deployment', 'StatefulSet', 'DaemonSet', 'Job', 'CronJob'];
@@ -82,6 +82,15 @@ function namespaceSection(ks: KubeState, ns: string): TopoSection | null {
       }
     }
   }
+  for (const r of listObjs(ks, 'Route', ns)) {
+    const id = `Route/${r.metadata.name}`;
+    nodes.push({ id, kind: 'Route', label: r.metadata.name, layer: 0, detail: r.spec.host ?? '' });
+    for (const b of [r.spec.to, ...(r.spec.alternateBackends ?? [])] as J[]) {
+      const target = `Service/${b.name}`;
+      if (!nodes.some((n) => n.id === target)) nodes.push({ id: target, kind: 'Service', label: b.name, layer: 1, status: 'bad', detail: 'not found' });
+      edges.push({ from: id, to: target, dashed: b.weight === 0 || nodes.find((n) => n.id === target)?.status === 'bad' });
+    }
+  }
   if (!nodes.length) return null;
   return section(`namespace ${ns}`, ['Ingress', 'Services', 'Pods', 'Workloads'], nodes, edges);
 }
@@ -96,7 +105,7 @@ export const kubeView: TopologyView = {
   build(state) {
     const ks = state.kube;
     if (!ks) return [];
-    const namespaces = listObjs(ks, 'Namespace').map((n) => n.metadata.name).filter((n) => !SYSTEM.has(n));
+    const namespaces = listObjs(ks, 'Namespace').map((n) => n.metadata.name).filter((n) => !SYSTEM.has(n) && !/^openshift(-|$)|^kube-/.test(n) && !(ks.openshift && (n === 'nfs-client-provisioner' || (n === 'default' && !listObjs(ks, 'Pod', n).length))));
     // The current namespace first.
     namespaces.sort((a, b) => Number(b === ks.namespace) - Number(a === ks.namespace));
     return namespaces.map((ns) => namespaceSection(ks, ns)).filter((s): s is TopoSection => s !== null);

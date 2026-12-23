@@ -40,6 +40,8 @@ export function status(code: number, reason: string, message: string): J {
 function fromKubectl(e: KubectlError): StatusError {
   const m = /^Error from server \((\w+)\): (?:error when \w+ "[^"]*": )?([\s\S]*)$/.exec(e.message.trim());
   if (m) return new StatusError(REASONS[m[1]] ?? 500, m[1], m[2]);
+  const invalid = /^The \w+ "[^"]*" is invalid: /.test(e.message.trim());
+  if (invalid) return new StatusError(422, 'Invalid', e.message.trim().replace(/^The /, ''));
   return new StatusError(400, 'BadRequest', e.message.trim().replace(/^error: /, ''));
 }
 

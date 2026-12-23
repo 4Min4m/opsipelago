@@ -40,6 +40,8 @@
 | nginx (Ubuntu package) | 1.24.0 |
 | Ubuntu (servers reached by ssh) | 24.04.1 LTS |
 | containerd (cluster nodes) | 1.7.18 |
+| OpenShift Container Platform (`oc` and the cluster) | 4.22.3 |
+| Kubernetes inside OpenShift | v1.35.2 |
 | etcd | 3.5.15 |
 | ingress-nginx controller | v1.11.3 |
 | Gateway API (Envoy Gateway) | v1.2.1 |

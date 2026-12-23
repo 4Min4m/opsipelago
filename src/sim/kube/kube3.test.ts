@@ -17,6 +17,16 @@ function strategies() {
 }
 
 describe('kubectl patch and set selector', () => {
+  it('closes and opens a node with a patch, taint included', () => {
+    const t = makeShell();
+    const node = t.run("kubectl get nodes -o jsonpath='{.items[0].metadata.name}'").out;
+    expect(t.run(`kubectl patch node ${node} -p '{"spec":{"unschedulable":true}}'`).out).toBe(`node/${node} patched\n`);
+    expect(t.run(`kubectl get node ${node}`).out).toContain('Ready,SchedulingDisabled');
+    expect(t.run(`kubectl describe node ${node}`).out).toContain('node.kubernetes.io/unschedulable:NoSchedule');
+    t.run(`kubectl patch node ${node} --type merge -p '{"spec":{"unschedulable":null}}'`);
+    expect(t.run(`kubectl describe node ${node}`).out).not.toContain('node.kubernetes.io/unschedulable:NoSchedule');
+  });
+
   it('merge-, strategic- and json-patches objects', () => {
     const t = strategies();
     const curl = () => t.run('kubectl run c --rm -i --restart=Never --image=curlimages/curl -- curl -s http://shop').out;

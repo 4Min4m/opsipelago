@@ -50,7 +50,7 @@ export function kubectlGet(k: KCtx, argv: string[]): number {
     );
   }
   const ns = namespaceOf(k, f);
-  const args = f.args[0] === 'all' ? [ALL.map((x) => RESOURCES.find((r) => r.kind === x)!.plural).join(','), ...f.args.slice(1)] : f.args;
+  const args = f.args[0] === 'all' ? [[...ALL.map((x) => RESOURCES.find((r) => r.kind === x)!.plural), ...(k.ks.openshift ? ['buildconfigs', 'builds', 'imagestreams', 'routes'] : [])].join(','), ...f.args.slice(1)] : f.args;
   const wanted = targets(args);
   const groups: { res: ResourceInfo; objs: KObj[]; named: boolean }[] = [];
   let code = 0;

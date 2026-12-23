@@ -1,3 +1,10 @@
+import { bundleOf } from '../sim/openshift/admin/catalog';
+import { versionOf } from '../sim/openshift/admin/machineconfig';
+import { isTrue } from '../sim/openshift/admin/operators';
+import { nodesOfPool } from '../sim/openshift/admin/pools';
+import { completed } from '../sim/openshift/admin/upgrade';
+import { nodeRoot } from '../sim/kube/nodefs';
+import type { FsNode } from '../sim/vfs/types';
 import { tokenIdentity } from '../sim/kube/tokens';
 import { gatewayRequest } from '../sim/gateway';
 import { verifyCert } from '../sim/security/tls';
@@ -17,6 +24,13 @@ import type { J } from '../sim/kube/types';
 import type { SimState } from '../sim/state';
 import { Vfs } from '../sim/vfs/vfs';
 import { parse as parseYaml } from 'yaml';
+import { routeRequest } from '../sim/openshift/router';
+import { groupsOf, mayLogin } from '../sim/openshift/auth';
+import { buildsOf } from '../sim/openshift/build/controller';
+import { latestImage } from '../sim/openshift/build/streams';
+import { taskNameOf, taskRunsOf } from '../sim/openshift/tekton/engine';
+import { runsOf } from '../sim/openshift/tekton/logs';
+import { ended, succeeded } from '../sim/openshift/tekton/model';
 import { runAdmission } from '../sim/kube/extensions';
 import { bindHost } from '../sim/kyverno/verify';
 import type { Check } from './types';
@@ -24,7 +38,7 @@ import { KUBE_CHECK_TYPES } from './checkTypes';
 
 export { KUBE_CHECK_TYPES };
 
-export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' | 'kubeToken' | 'kyvernoResult' }>;
+export type KubeCheck = Extract<Check, { type: 'kubeResource' | 'kubePods' | 'kubeRollout' | 'kubeEndpoints' | 'kubeAvailability' | 'meshSplit' | 'meshSidecars' | 'kubeHttp' | 'kubeIngress' | 'gatewayHttp' | 'kubeCanI' | 'kubeSecretEncrypted' | 'kubeAdmission' | 'helmRelease' | 'kubeVolumeFile' | 'argoApp' | 'argoPassword' | 'kubeToken' | 'kyvernoResult' | 'routeHttp' | 'podScc' | 'openshiftUser' | 'openshiftBuild' | 'imageTag' | 'pipelineRun' | 'clusterVersion' | 'machineConfigPool' | 'operatorInstalled' | 'nodeFile' }>;
 
 
 const ns = (c: { namespace?: string }) => c.namespace ?? 'default';
@@ -233,12 +247,73 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       if (check.result === 'none') return !rows.length;
       return rows.length > 0 && rows.every((r) => r.result === check.result);
     }
+    case 'routeHttp': {
+      if (!ks.openshift) return false;
+      const r = routeRequest(state, ks, check.url);
+      return r.kind === 'response' && r.res.status === (check.status ?? 200) && (!check.contains || r.res.body.includes(check.contains));
+    }
+    case 'podScc': {
+      const pods = listObjs(ks, 'Pod', ns(check)).filter((p) => selectorMatch(p.metadata.labels, check.selector) && !p.metadata.deletionTimestamp);
+      return pods.length > 0 && pods.every((p) => p.metadata.annotations?.['openshift.io/scc'] === check.scc);
+    }
+    case 'openshiftUser':
+      return !!ks.openshift && mayLogin(ks, check.user, check.password) === (check.exists ?? true);
+    case 'openshiftBuild': {
+      const bc = getObj(ks, 'BuildConfig', ns(check), check.config);
+      const b = bc && buildsOf(ks, bc)[0];
+      return !!b && b.status?.phase === (check.status ?? 'Complete') && (!check.commit || String(b.spec.revision?.git?.message ?? '').includes(check.commit));
+    }
+    case 'clusterVersion': {
+      if (!ks.openshift || ks.openshift.update) return false;
+      const fits = (v: string) => v === check.version || v.startsWith(`${check.version}.`);
+      const pools = listObjs(ks, 'MachineConfigPool');
+      return fits(completed(ks)) && (!check.nodes || pools.every((p) => fits(versionOf(getObj(ks, 'MachineConfig', undefined, p.status?.configuration?.name))) && isTrue(p, 'Updated')));
+    }
+    case 'machineConfigPool': {
+      const pool = getObj(ks, 'MachineConfigPool', undefined, check.name);
+      return !!pool && isTrue(pool, 'Updated') === (check.updated ?? true) && (check.paused === undefined || !!pool.spec.paused === check.paused);
+    }
+    case 'operatorInstalled':
+      return listObjs(ks, 'ClusterServiceVersion', check.namespace).some((c) => {
+        const b = bundleOf(c.metadata.name);
+        return c.status?.phase === 'Succeeded' && !c.metadata.labels?.['olm.copiedFrom'] && b?.pkg.name === check.name && (!check.version || b.bundle.version === check.version);
+      });
+    case 'nodeFile': {
+      const pool = check.pool ? getObj(ks, 'MachineConfigPool', undefined, check.pool) : undefined;
+      const nodes = check.node ? [check.node] : pool ? nodesOfPool(ks, pool).map((n) => n.metadata.name) : [];
+      return nodes.length > 0 && nodes.every((n) => {
+        const node = check.path.split('/').filter(Boolean).reduce<FsNode | undefined>((d, k) => (d?.type === 'dir' ? d.children[k] : undefined), nodeRoot(state, ks, n, state.clock));
+        return check.contains === null ? !node : node?.type === 'file' && node.content.includes(check.contains);
+      });
+    }
+    case 'imageTag': {
+      if (!ks.openshift) return false;
+      const item = latestImage(ks, ns(check), check.tag);
+      if (!item || !check.sameAs) return !!item;
+      const [at, ref] = check.sameAs.split('/');
+      return latestImage(ks, at, ref)?.image === item.image;
+    }
+    case 'pipelineRun':
+      return runsOf(ks, ns(check), 'PipelineRun', check.pipeline).some((r) => {
+        if (!ended(r) || succeeded(r) !== ((check.status ?? 'Succeeded') === 'Succeeded')) return false;
+        const given = (r.spec.params ?? []) as J[];
+        const declared = (r.status?.pipelineSpec?.params ?? []) as J[];
+        if (!Object.entries(check.params ?? {}).every(([k, v]) => String((given.find((p) => p.name === k)?.value ?? declared.find((p) => p.name === k)?.default) ?? '') === v)) return false;
+        const runs = taskRunsOf(ks, r);
+        const skipped = ((r.status?.skippedTasks ?? []) as J[]).map((t) => t.name);
+        return Object.entries(check.tasks ?? {}).every(([t, want]) => {
+          const tr = runs.find((x) => taskNameOf(x) === t);
+          return want === (tr ? (succeeded(tr) ? 'Succeeded' : 'Failed') : skipped.includes(t) ? 'Skipped' : 'none');
+        });
+      });
     case 'kubeCanI': {
       const [type, sub] = check.resource.split('/');
       const info = resourceFor(type);
       if (!info) return false;
-      const req = { verb: check.verb, resource: sub ? `${info.plural}/${sub}` : info.plural, group: groupOf(info), namespace: info.namespaced ? ns(check) : undefined };
-      return allowed(ks, impersonate(check.as, check.groups ?? []), req) === check.allowed;
+      const req = { verb: check.verb, resource: sub ? `${info.plural}/${sub}` : info.plural, group: groupOf(info), name: check.resourceName, namespace: info.namespaced || check.resourceName ? ns(check) : undefined };
+      // An OpenShift user is also in the Groups that list them.
+      const groups = [...(check.groups ?? []), ...(ks.openshift && !check.as.startsWith('system:') ? ['system:authenticated:oauth', ...groupsOf(ks, check.as)] : [])];
+      return allowed(ks, impersonate(check.as, groups), req) === check.allowed;
     }
     case 'kubeToken': {
       const namespace = ns(check);
@@ -300,10 +375,33 @@ export function describeKube(check: KubeCheck): string {
       return check.result === 'none'
         ? `Kyverno's report for ${check.kind} \`${check.name}\` should have no result for policy \`${check.policy}\``
         : `Kyverno's report for ${check.kind} \`${check.name}\`${check.namespace ? ` in \`${check.namespace}\`` : ''} should say **${check.result}** for policy \`${check.policy}\`${check.rule ? ` (rule ${check.rule})` : ''}`;
+    case 'routeHttp':
+      return `\`${check.url}\` should answer ${check.status ?? 200}${check.contains ? ` with "${check.contains}"` : ''} through the router`;
+    case 'podScc':
+      return `the pods with \`${check.selector}\`${check.namespace ? ` in \`${check.namespace}\`` : ''} should run under the **${check.scc}** security context constraint`;
+    case 'openshiftUser':
+      return `\`${check.user}\` should ${check.exists === false ? 'NOT ' : ''}be able to log in`;
+    case 'openshiftBuild':
+      return `the newest build of \`${check.config}\`${check.namespace ? ` in \`${check.namespace}\`` : ''} should be **${check.status ?? 'Complete'}**${check.commit ? ` and hold the commit "${check.commit}"` : ''}`;
+    case 'clusterVersion':
+      return `the cluster should run **${check.version}**${check.nodes ? ', and all of its nodes too' : ''}`;
+    case 'machineConfigPool':
+      return `the machine config pool \`${check.name}\` should ${check.updated === false ? 'NOT ' : ''}be up to date${check.paused === undefined ? '' : check.paused ? ' and paused' : ' and not paused'}`;
+    case 'operatorInstalled':
+      return `the operator \`${check.name}\`${check.version ? ` ${check.version}` : ''} should run${check.namespace ? ` in \`${check.namespace}\`` : ''} (its cluster service version **Succeeded**)`;
+    case 'nodeFile':
+      return `\`${check.path}\` on ${check.node ? `the node \`${check.node}\`` : `every node of the pool \`${check.pool}\``} should ${check.contains === null ? 'not exist' : `contain "${check.contains}"`}`;
+    case 'imageTag':
+      return `the image stream tag \`${check.tag}\`${check.namespace ? ` in \`${check.namespace}\`` : ''} should ${check.sameAs ? `hold the same image as \`${check.sameAs}\`` : 'hold an image'}`;
+    case 'pipelineRun': {
+      const params = Object.entries(check.params ?? {}).map(([k, v]) => `${k}=${v}`).join(', ');
+      const tasks = Object.entries(check.tasks ?? {}).map(([k, v]) => `${k}: ${v}`).join(', ');
+      return `a run of the pipeline \`${check.pipeline}\`${params ? ` with ${params}` : ''} should end as **${check.status ?? 'Succeeded'}**${tasks ? ` (${tasks})` : ''}`;
+    }
     case 'kubeToken':
       return `a valid token for ServiceAccount \`${check.serviceAccount}\` (kubectl create token)`;
     case 'kubeCanI':
-      return `\`${check.as}\`${check.groups?.length ? ` (group ${check.groups.join(', ')})` : ''} should ${check.allowed ? '' : 'NOT '}be allowed to ${check.verb} ${check.resource}${check.namespace ? ` in \`${check.namespace}\`` : ''}`;
+      return `\`${check.as}\`${check.groups?.length ? ` (group ${check.groups.join(', ')})` : ''} should ${check.allowed ? '' : 'NOT '}be allowed to ${check.verb} ${check.resource}${check.resourceName ? ` \`${check.resourceName}\`` : ''}${check.namespace ? ` in \`${check.namespace}\`` : ''}`;
     case 'helmRelease':
       if (check.exists === false) return `Helm release \`${check.name}\` should be uninstalled`;
       return `Helm release \`${check.name}\` should be ${check.status ?? 'deployed'}${check.chartVersion ? ` with chart ${check.chartVersion}` : ''}${check.path ? ` (${check.path} = ${check.equals})` : ''}`;

@@ -16,6 +16,11 @@ describe('sed', () => {
     expect(t.run("echo 'Hello' | sed 's/hello/bye/I'").out).toBe('bye\n');
   });
 
+  it('appends indented lines, with \\n between them', () => {
+    const t = makeShell();
+    expect(t.run("echo a | sed '/a/a\\  - b\\n    c'").out).toBe('a\n  - b\n    c\n');
+  });
+
   it('supports other delimiters, & and groups', () => {
     const t = makeShell();
     expect(t.run("echo /usr/bin | sed 's#/usr#/opt#'").out).toBe('/opt/bin\n');

@@ -36,6 +36,13 @@
       "needs": "Free; needs minikube on your computer."
     },
     {
+      "id": "openshift-sandbox",
+      "name": "Red Hat Developer Sandbox",
+      "url": "https://developers.redhat.com/developer-sandbox",
+      "what": "A project of your own on a real, shared OpenShift cluster, with the web console and oc.",
+      "needs": "Free for 30 days at a time; needs a Red Hat account."
+    },
+    {
       "id": "github-skills",
       "name": "GitHub Skills",
       "url": "https://skills.github.com/",
@@ -173,6 +180,9 @@
     "pe-paved": [
       "iximiuz",
       "minikube"
+    ],
+    "pe-openshift": [
+      "openshift-sandbox"
     ],
     "cl-linux": [
       "killercoda",

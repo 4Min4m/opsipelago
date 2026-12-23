@@ -15,7 +15,8 @@ import type { CommandContext, CommandDef } from '../shell/types';
 import { settle } from './controllers';
 import { KubectlError, kctx } from './cli/common';
 import { impersonate, kubectlAuth, kubectlAutoscale, kubectlCordon, kubectlDrain, kubectlTaint, takeImpersonation } from './cli/admin';
-import { ADMIN } from './rbac';
+import { ADMIN, allowed } from './rbac';
+import { distributionOf, setRequester } from './extensions';
 import { tokenIdentity } from './tokens';
 import { kubectlPatch } from './cli/patch';
 import { kubectlDebug } from './cli/debug';
@@ -90,6 +91,71 @@ Usage:
   kubectl [flags] [options]
 `;
 
+const OC_ONLY = new Set(['login', 'logout', 'whoami', 'project', 'projects', 'new-project', 'new-app', 'status', 'adm', 'policy', 'rsh', 'extract']);
+
+const OC_HELP = `OpenShift Client
+
+This client helps you develop, build, deploy, and run your applications on any
+OpenShift or Kubernetes cluster. It also includes the administrative
+commands for managing a cluster under the 'adm' subcommand.
+
+Basic Commands:
+  login             Log in to a server
+  new-project       Request a new project
+  new-app           Create a new application
+  status            Show an overview of the current project
+  project           Switch to another project
+  projects          Display existing projects
+  explain           Get documentation for a resource
+
+Build and Deploy Commands:
+  rollout           Manage the rollout of one of the supported resources
+
+Application Management Commands:
+  create            Create a resource from a file or from stdin
+  apply             Apply a configuration to a resource by file name or stdin
+  get               Display one or many resources
+  describe          Show details of a specific resource or group of resources
+  edit              Edit a resource on the server
+  set               Commands that help set specific features on objects
+  label             Update the labels on a resource
+  annotate          Update the annotations on a resource
+  expose            Expose a replicated application as a service or route
+  delete            Delete resources by file names, stdin, resources and names, or by resources and label selector
+  scale             Set a new size for a deployment, replica set, or replication controller
+  autoscale         Autoscale a deployment config, deployment, replica set, stateful set, or replication controller
+
+Troubleshooting and Debugging Commands:
+  logs              Print the logs for a container in a pod
+  rsh               Start a shell session in a container
+  port-forward      Forward one or more local ports to a pod
+  debug             Launch a new instance of a pod for debugging
+  exec              Execute a command in a container
+  cp                Copy files and directories to and from containers
+
+Advanced Commands:
+  adm               Tools for managing a cluster
+  replace           Replace a resource by file name or stdin
+  patch             Update fields of a resource
+  extract           Extract secrets or config maps to disk
+  auth              Inspect authorization
+  wait              Wait for a specific condition on one or many resources
+  kustomize         Build a kustomization target from a directory or URL
+
+Settings Commands:
+  logout            End the current server session
+  config            Modify kubeconfig files
+  whoami            Return information about the current session
+
+Other Commands:
+  api-resources     Print the supported API resources on the server
+  cluster-info      Display cluster information
+  version           Print the client and server version information
+
+Usage:
+  oc [flags]
+`;
+
 /** The simulated commands, for "Did you mean this?". */
 const KUBECTL_COMMANDS = 'annotate api-resources apply auth autoscale cluster-info config cordon cp create debug delete describe diff drain edit exec explain expose get kustomize label logs patch port-forward replace rollout run scale set taint top uncordon version wait'.split(' ');
 
@@ -112,10 +178,23 @@ function takeContext(args: string[]): { context?: string; rest: string[] } {
   return { context, rest };
 }
 
+/** `oc` says its own name where kubectl's messages say kubectl. */
+const asOc = (t: string) => t.replace(/\bkubectl\b(?!\.kubernetes|-)/g, 'oc');
+
 export const kubectl: CommandDef = {
   name: 'kubectl',
   summary: 'control the (simulated) Kubernetes cluster',
-  run(ctx) {
+  run: (ctx) => runTool(ctx, 'kubectl'),
+};
+
+/** OpenShift's command: kubectl's commands and its own (`src/sim/openshift/`). */
+export const oc: CommandDef = {
+  name: 'oc',
+  summary: 'control the (simulated) OpenShift cluster',
+  run: (ctx) => runTool({ ...ctx, err: (t) => ctx.err(asOc(t)), note: (t) => ctx.note(asOc(t)) }, 'oc'),
+};
+
+function runTool(ctx: CommandContext, tool: 'kubectl' | 'oc'): number {
     // --context NAME (anywhere) runs this one command against another cluster of the kubeconfig.
     const { context, rest: all } = takeContext(ctx.args);
     // Global flags may come before the subcommand (`kubectl -n prod get pods`): move them after it.
@@ -130,17 +209,24 @@ export const kubectl: CommandDef = {
     const dash = afterSub.indexOf('--');
     const rest = dash < 0 ? [...afterSub, ...lead] : [...afterSub.slice(0, dash), ...lead, ...afterSub.slice(dash)];
     if (!sub || sub === 'help' || sub === '--help' || sub === '-h') {
-      ctx.out(HELP);
+      ctx.out(tool === 'oc' ? OC_HELP : HELP);
       return 0;
     }
     if (sub === 'version' && rest.includes('--client')) {
-      ctx.out('Client Version: v1.31.2\nKustomize Version: v5.4.2\n');
+      ctx.out(tool === 'oc' ? 'Client Version: 4.22.3\nKustomize Version: v5.7.1\n' : 'Client Version: v1.31.2\nKustomize Version: v5.4.2\n');
       return 0;
+    }
+    const cluster = ctx.state.context?.host?.kube ?? ctx.state.kube;
+    const dist = cluster && distributionOf(cluster);
+    if (tool === 'oc' && !dist && OC_ONLY.has(sub)) {
+      ctx.err(`opsipelago: 'oc ${sub}' needs an OpenShift cluster, and this machine has ${cluster ? 'a plain Kubernetes one (kubectl works)' : 'none'}. The sandbox's OpenShift preset starts one.\n`);
+      return 1;
     }
     let switched: string | undefined;
     try {
       if (context !== undefined) {
         if (!context) throw new KubectlError('error: flag needs an argument: --context');
+        if (dist) throw new KubectlError(`opsipelago: --context is not simulated on OpenShift; use ${tool} config use-context ${context}`);
         switched = clusterOf(ctx.state.context?.host ?? ctx.state).currentContext;
         if (switched === context) switched = undefined;
         else {
@@ -152,7 +238,7 @@ export const kubectl: CommandDef = {
           }
         }
       }
-      return dispatch(ctx, sub, rest);
+      return dispatch(ctx, sub, rest, tool);
     } catch (e) {
       if (e instanceof KubectlError) {
         ctx.err(e.message.endsWith('\n') ? e.message : e.message + '\n');
@@ -160,11 +246,11 @@ export const kubectl: CommandDef = {
       }
       throw e;
     } finally {
+      setRequester();
       if (ctx.state.kube || ctx.state.context?.host?.kube) settle(ctx.state);
       if (switched) useContext(ctx.state, switched);
     }
-  },
-};
+}
 
 /** kubectl's global --token flag (a bearer token instead of the kubeconfig's credentials). */
 function takeToken(args: string[]): { args: string[]; token?: string } {
@@ -187,22 +273,33 @@ function takeToken(args: string[]): { args: string[]; token?: string } {
   return { args: out, token };
 }
 
-function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
+function dispatch(ctx: CommandContext, sub: string, rawArgs: string[], tool: 'kubectl' | 'oc'): number {
       const denied = runnerClusterAccess(ctx, 'kubectl');
       if (denied) {
         ctx.err(denied + '\n');
         return 1;
       }
-      const tok = takeToken(rawArgs);
+      const live = clusterOf(ctx.state);
+      const dist = distributionOf(live);
+      // `oc login --token` is the login's own flag.
+      const tok = dist?.open(sub, rawArgs) ? { args: rawArgs, token: undefined } : takeToken(rawArgs);
       const imp = takeImpersonation(tok.args);
       const args = imp.args;
-      let id = imp.as === null ? ADMIN : impersonate(imp.as, imp.groups);
-      if (tok.token !== undefined && sub !== 'config' && sub !== 'kustomize') {
+      const me = !dist ? ADMIN : dist.open(sub, rawArgs) ? { user: '', groups: [] } : (dist.token?.(live, tok.token, ctx.state.clock) ?? dist.session(ctx, live, rawArgs));
+      if (dist && imp.as !== null) {
+        // On a cluster with real users, acting as somebody else is a right of its own.
+        const sa = /^system:serviceaccount:([^:]+):(.+)$/.exec(imp.as);
+        const req = { verb: 'impersonate', resource: sa ? 'serviceaccounts' : 'users', group: '', name: sa ? sa[2] : imp.as, namespace: sa?.[1] };
+        if (!allowed(live, me, req)) throw new KubectlError(`Error from server (Forbidden): ${req.resource} "${req.name}" is forbidden: User "${me.user}" cannot impersonate resource "${req.resource}" in API group "" ${sa ? `in the namespace "${sa[1]}"` : 'at the cluster scope'}`);
+      }
+      let id = imp.as === null ? me : impersonate(imp.as, imp.groups);
+      if (tok.token !== undefined && !dist?.token?.(live, tok.token, ctx.state.clock) && sub !== 'config' && sub !== 'kustomize') {
         // A bearer token replaces the kubeconfig's client certificate: the request runs as its ServiceAccount.
         const who = tokenIdentity(clusterOf(ctx.state), tok.token, ctx.state.clock);
         if (!who) throw new KubectlError('error: You must be logged in to the server (Unauthorized)');
         if (imp.as === null) id = who;
       }
+      if (dist) setRequester(id);
       const k = kctx(ctx, id);
       // A kubeadm cluster whose API server (or etcd) is down refuses every request.
       // kubectl kustomize only reads files: it works with the API server down.
@@ -211,6 +308,8 @@ function dispatch(ctx: CommandContext, sub: string, rawArgs: string[]): number {
         if (sub === 'version') ctx.out('Client Version: v1.31.2\nKustomize Version: v5.4.2\n');
         throw new KubectlError(`The connection to the server ${controlPlaneNode(k.ks).ip}:6443 was refused - did you specify the right host or port?`);
       }
+      const own = dist?.command(k, sub, args, tool);
+      if (own !== undefined) return own;
       switch (sub) {
         case 'get':
           return kubectlGet(k, args);
@@ -289,4 +388,4 @@ const meant = closest(sub, KUBECTL_COMMANDS, 2);
       return 1;
 }
 
-export const kubeCommands = [kubectl, istioctl, kustomize, falco, ...nodeCommands];
+export const kubeCommands = [kubectl, oc, istioctl, kustomize, falco, ...nodeCommands];

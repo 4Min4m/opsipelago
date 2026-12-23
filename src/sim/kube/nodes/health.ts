@@ -24,6 +24,8 @@ export const apiUp = (ks: KubeState) => componentUp(ks, 'kube-apiserver') && com
 
 /** Is the kubelet of this node running? (Pods on a node without a kubelet don't change.) */
 export function kubeletUp(host: SimState, ks: KubeState, node: string): boolean {
+  // An OpenShift node that restarts into a new configuration.
+  if (ks.openshift) return ks.openshift.mco?.nodes[node]?.phase !== 'reboot';
   if (!isKubeadm(ks)) return true;
   const m = host.machines?.[node];
   return !m || m.systemd?.units['kubelet.service']?.active === 'active';

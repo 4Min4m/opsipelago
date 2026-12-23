@@ -27,6 +27,7 @@ export const TRACK_DESCRIPTIONS: Record<string, string> = {
   'pe-delivery': 'From a commit to a running service',
   'pe-infra': 'Cloud, Terraform, secrets and Crossplane',
   'pe-paved': 'Tenants, golden paths and guardrails',
+  'pe-openshift': "Red Hat's Kubernetes: projects, routes, stricter security and running the cluster",
   'cl-theory': 'Knowledge checks on the ideas behind cloud architecture. Open any time.',
   'cl-linux': 'The servers and networks every cloud runs on',
   'cl-aws': 'Accounts, identity, networks and cost',

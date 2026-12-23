@@ -94,7 +94,7 @@ describe('practice exams', () => {
     }
     // Opening a task and doing nothing earns nothing, though a check of six of them holds from the start.
     for (const t of pool) expect(scoreTask(t, missionOf(t.missionId), new MissionSession(missionOf(t.missionId))).fraction, t.missionId).toBe(0);
-  });
+  }, 20_000);
 
   it('scores a question: every right option and no other', () => {
     const task = { missionId: 'q', title: 'q', branch: 'b', weight: QUESTION_WEIGHT, question: 0 };

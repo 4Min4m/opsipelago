@@ -2,9 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../../src/sim/index';
-import { createShell } from '../../src/sim/core';
 import { lessons } from '../../src/content/index';
-import { cheatsheetEntries } from './cheatsheet';
+import { cheatsheetEntries, cheatsheetShell } from './cheatsheet';
 
 const allow = JSON.parse(readFileSync(join(__dirname, '..', 'cheatsheet-allow.json'), 'utf8')) as { notes: string[]; unknown: string[] };
 
@@ -30,7 +29,7 @@ describe('Learn cheatsheets', () => {
         if (e.kind === 'unknown') seen.unknown.push(key);
         if (e.kind !== 'shell') continue;
         it(`${key} is accepted by the simulator`, () => {
-          const out = createShell().run(e.runnable).output.map((o) => o.text).join('');
+          const out = cheatsheetShell(e.runnable).run(e.runnable).output.map((o) => o.text).join('');
           const note = /^opsipelago: .*$/m.exec(out)?.[0];
           if (note && !allow.notes.includes(key)) throw new Error(`${key}\n  ${note}\n  (simulate it, change the entry, or add it to scripts/cheatsheet-allow.json after review)`);
           // Node tools (kubeadm, etcdctl) are only installed on cluster nodes, so "command not found" on the

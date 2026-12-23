@@ -105,7 +105,7 @@
       "name": "Tool output formats, help screens and error messages",
       "where": "src/sim/** (every simulated command)",
       "license": "-",
-      "detail": "The fidelity rule makes simulated tools print what the real ones print: short help screens, table headers, error messages and status lines of kubectl, docker, git, terraform, aws, vault, helm and others. These are short functional strings rewritten by hand, not copied source code.",
+      "detail": "The fidelity rule makes simulated tools print what the real ones print: short help screens, table headers, error messages and status lines of kubectl, docker, git, terraform, aws, vault, helm, oc and others. These are short functional strings rewritten by hand, not copied source code. The page the simulated OpenShift router shows when an application is not available follows openshift/router (Apache-2.0).",
       "flag": "",
       "proposal": "No action. The similarity check (step 109) covers lesson prose, not simulator output."
     },

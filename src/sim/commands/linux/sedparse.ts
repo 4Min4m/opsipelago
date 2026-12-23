@@ -139,7 +139,7 @@ export function parseScript(script: string, extended: boolean): SedCmd[] {
     while (i < script.length && script[i] !== '\n') {
       if (script[i] === '\\' && i + 1 < script.length) {
         const n = script[i + 1];
-        out += n === '\n' ? '\n' : n === 't' ? '\t' : n;
+        out += n === '\n' || n === 'n' ? '\n' : n === 't' ? '\t' : n;
         i += 2;
       } else out += script[i++];
     }

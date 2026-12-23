@@ -1,9 +1,9 @@
 /** Admission: validate manifests (strict fields, required values, types) and apply API-server defaults. */
 import { validateChaos } from './chaos';
-import { extKind, syncKinds } from './extensions';
+import { extKind, requester, syncKinds } from './extensions';
 import { injectSidecar, MESH_KINDS, MESH_VERSIONS, validateMesh } from './mesh';
 import { allocateClusterIP, allocateNodePort, qosClass, templateHash } from './controllers';
-import { getObj, infoOf, iso, listObjs, newMeta, nextSeq, uid } from './cluster';
+import { getObj, infoOf, iso, listObjs, newMeta, nextSeq, suffix, uid } from './cluster';
 import { parseCron } from './cron';
 import { validQuantity, memBytes, cpuMilli } from './quantity';
 import type { J, KObj, KubeState } from './types';
@@ -458,7 +458,7 @@ function keepControllerFields(current: unknown, next: unknown, prev: unknown): u
   return out;
 }
 
-function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
+function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj, whole = false): KObj {
   const kind = o.kind;
   const namespaced = infoOf(kind).namespaced;
   const ns = namespaced ? (o.metadata.namespace ?? ks.namespace) : undefined;
@@ -638,14 +638,14 @@ function withDefaults(ks: KubeState, o: J, now: number, existing?: KObj): KObj {
       break;
   }
   if (extKind(kind)) {
-    // Like kubectl's three-way merge: fields controllers added (not in the previous apply) survive.
+    // Like kubectl's three-way merge (a replace, `whole`, takes the new object as it is): fields controllers added (not in the previous apply) survive.
     let prev: J | undefined;
     try {
       prev = JSON.parse(existing?.metadata.annotations?.['kubectl.kubernetes.io/last-applied-configuration'] ?? 'null') ?? undefined;
     } catch {
       prev = undefined;
     }
-    for (const [k, v] of Object.entries(o)) if (!['apiVersion', 'kind', 'metadata', 'status'].includes(k)) out[k] = existing ? keepControllerFields(existing[k], v, prev?.[k]) : v;
+    for (const [k, v] of Object.entries(o)) if (!['apiVersion', 'kind', 'metadata', 'status'].includes(k)) out[k] = existing && !whole ? keepControllerFields(existing[k], v, prev?.[k]) : v;
     if (existing) {
       for (const [k, v] of Object.entries(existing.metadata.annotations ?? {})) {
         if (k.startsWith('crossplane.io/') && !(k in (meta.annotations ?? {}))) meta.annotations = { ...(meta.annotations ?? {}), [k]: v };
@@ -722,6 +722,10 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
   if (typeErr) throw new AdmissionError(`Error from server (BadRequest): error when creating "${opts.source}": ${kind} in version "${doc.apiVersion.split('/').pop()}" cannot be handled as a ${kind}: ${typeErr}`);
   const o = JSON.parse(JSON.stringify(doc));
   o.metadata ??= {};
+  if (!o.metadata.name && o.metadata.generateName) {
+    if (opts.mode === 'apply') throw new AdmissionError(`error: from ${o.metadata.generateName}: cannot use generate name with apply`);
+    o.metadata.name = o.metadata.generateName + suffix(`${o.metadata.generateName}/${nextSeq(ks)}`, 5);
+  }
   const nsWanted = opts.namespace;
   if (infoOf(kind).namespaced) {
     if (o.metadata.namespace && nsWanted && o.metadata.namespace !== nsWanted) {
@@ -737,6 +741,11 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
     if (bad.length) throw new AdmissionError(`Error from server: error when creating "${opts.source}": admission webhook "validation.istio.io" denied the request: configuration is invalid: ${bad.join(', ')}`);
   }
   const errs = [...validate(o), ...(extKind(kind)?.validate?.(o, ks) ?? [])];
+  const hook = errs.length ? extKind(kind)?.webhook : undefined;
+  if (hook) {
+    const own = errs.find((e) => e.startsWith('opsipelago:'));
+    throw new AdmissionError(own ?? `Error from server (BadRequest): error when ${opts.mode === 'create' || !getObj(ks, kind, o.metadata.namespace, o.metadata.name) ? 'creating' : 'applying patch to'} "${opts.source}": admission webhook "${hook.name}" denied the request: ${hook.prefix}${errs.join('\n')}`);
+  }
   if (errs.length) {
     const head = `The ${kind} "${o.metadata.name ?? ''}" is invalid: `;
     throw new AdmissionError(errs.length === 1 ? head + errs[0] : head + '\n' + errs.map((e) => `* ${e}`).join('\n'));
@@ -744,13 +753,13 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
   // Pod Security Admission (namespace labels pod-security.kubernetes.io/*).
   const warnings: string[] = [];
   if (infoOf(kind).namespaced && o.metadata.namespace) {
-    if (kind === 'Pod') {
+    if (kind === 'Pod' && !ks.openshift) {
       const ps = podSecurity(ks, o.metadata.namespace, o.spec);
       if (ps.enforce && !getObj(ks, 'Pod', o.metadata.namespace, o.metadata.name)) {
         throw new AdmissionError(`Error from server (Forbidden): error when creating "${opts.source}": pods "${o.metadata.name}" is forbidden: violates PodSecurity ${ps.enforce}`);
       }
       if (ps.warn) warnings.push(`would violate PodSecurity ${ps.warn}`);
-    } else {
+    } else if (kind !== 'Pod') {
       const tpl = templateOf(o);
       if (tpl) {
         const ps = podSecurity(ks, o.metadata.namespace, tpl);
@@ -761,7 +770,7 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
   }
   {
     const before = getObj(ks, kind, o.metadata.namespace, o.metadata.name);
-    const v = runAdmission(ks, { operation: before ? 'UPDATE' : 'CREATE', obj: o, old: before, user: 'kubernetes-admin' });
+    const v = runAdmission(ks, { operation: before ? 'UPDATE' : 'CREATE', obj: o, old: before, ...requester() });
     warnings.push(...(v.warnings ?? []));
     if (v.deny) {
       const r = infoOf(kind);
@@ -770,7 +779,13 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
       throw new AdmissionError(`The ${r.plural} "${o.metadata.name}" is invalid: : ${v.deny.message}`);
     }
   }
-  if (kind === 'Ingress') {
+  // On OpenShift the SCC admission fills the pod in first; what Pod Security sees is the result.
+  if (kind === 'Pod' && ks.openshift && !getObj(ks, 'Pod', o.metadata.namespace, o.metadata.name)) {
+    const ps = podSecurity(ks, o.metadata.namespace, o.spec);
+    if (ps.enforce) throw new AdmissionError(`Error from server (Forbidden): error when creating "${opts.source}": pods "${o.metadata.name}" is forbidden: violates PodSecurity ${ps.enforce}`);
+    if (ps.warn) warnings.push(`would violate PodSecurity ${ps.warn}`);
+  }
+  if (kind === 'Ingress' && !ks.openshift) {
     const conflict = ingressConflict(ks, o);
     if (conflict) throw new AdmissionError(`Error from server (BadRequest): error when ${opts.mode === 'create' ? 'creating' : 'applying patch to'} "${opts.source}": admission webhook "validate.nginx.ingress.kubernetes.io" denied the request: ${conflict}`);
   }
@@ -786,7 +801,7 @@ function admitObject(ks: KubeState, doc: J, now: number, opts: { source: string;
   }
   if (existing) {
     immutableChecks(existing, o);
-    const next = withDefaults(ks, o, now, existing);
+    const next = withDefaults(ks, o, now, existing, opts.mode === 'replace');
     // Annotations set by controllers survive an apply.
     for (const k of ['deployment.kubernetes.io/revision']) if (existing.metadata.annotations?.[k]) next.metadata.annotations = { ...(next.metadata.annotations ?? {}), [k]: existing.metadata.annotations[k] };
     if (kind === 'Pod') {

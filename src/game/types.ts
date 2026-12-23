@@ -570,7 +570,7 @@ export type Check = CheckBase &
     /** A file inside the volume bound to a PersistentVolumeClaim (data that outlives pods). */
     | { type: 'kubeVolumeFile'; claim: string; namespace?: string; path: string; contains?: string }
     /** RBAC: `kubectl auth can-i VERB RESOURCE --as AS [-n NS]` answers `allowed`. */
-    | { type: 'kubeCanI'; as: string; verb: string; resource: string; namespace?: string; allowed: boolean; /** Groups the user is in (like `--as-group`). */ groups?: string[] }
+    | { type: 'kubeCanI'; as: string; verb: string; resource: string; /** One object by name, e.g. an SCC (`use` on `scc`, asked in `namespace`). */ resourceName?: string; namespace?: string; allowed: boolean; /** Groups the user is in (like `--as-group`). */ groups?: string[] }
     /** A Secret is stored encrypted in etcd (by `provider`, e.g. aescbc), or in plain text with `encrypted: false`. */
     /** The cluster's admission (ValidatingAdmissionPolicies, RuntimeClass) would (allowed: true) or would not admit `manifest` (YAML) created in `namespace`. */
     | { type: 'kubeAdmission'; manifest: string; namespace?: string; allowed: boolean }
@@ -579,6 +579,29 @@ export type Check = CheckBase &
      * (and `rule`, e.g. `autogen-check-team`); `result: none` = no result for that policy at all.
      */
     | { type: 'kyvernoResult'; kind: string; name: string; namespace?: string; policy: string; rule?: string; result: 'pass' | 'fail' | 'warn' | 'error' | 'skip' | 'none' }
+    /** OpenShift: a request through the router to `url` (http or https) answers `status` (default 200), with `contains` in its body. */
+    | { type: 'routeHttp'; url: string; status?: number; contains?: string }
+    /** OpenShift: every pod matching `selector` was admitted by the security context constraint `scc` (at least one pod). */
+    | { type: 'podScc'; selector: string; namespace?: string; scc: string }
+    /** OpenShift: this name and password can (or, `exists: false`, can't) log in. */
+    | { type: 'openshiftUser'; user: string; password: string; exists?: boolean }
+    /** OpenShift: the newest build of a BuildConfig ended in `status` (default Complete); `commit` = text in the message of the commit it built. */
+    | { type: 'openshiftBuild'; config: string; namespace?: string; status?: string; commit?: string }
+    /** OpenShift: the image stream tag (`name:tag`) holds an image; `sameAs` (`project/name:tag`) = the very same image. */
+    | { type: 'imageTag'; tag: string; namespace?: string; sameAs?: string }
+    /** OpenShift: the cluster runs `version` (or a release that starts with it, like `4.22`) completely; `nodes` = every node of every pool does too. */
+    | { type: 'clusterVersion'; version: string; nodes?: boolean }
+    /** OpenShift: every node of the machine config pool has its newest configuration (`updated`, default true), and whether the pool is paused. */
+    | { type: 'machineConfigPool'; name: string; updated?: boolean; paused?: boolean }
+    /** OpenShift: an operator of the catalogue (package name) runs (its cluster service version Succeeded), at `version` when given. */
+    | { type: 'operatorInstalled'; name: string; namespace?: string; version?: string }
+    /** OpenShift: this file on every node of the pool (or on `node`) contains the text (`contains: null` = no such file). */
+    | { type: 'nodeFile'; path: string; pool?: string; node?: string; contains: string | null }
+    /**
+     * Tekton: a finished run of `pipeline` with these parameters ended in `status` (default Succeeded) and its tasks
+     * as given (Succeeded, Failed, Skipped; `none` = the pipeline has no such task).
+     */
+    | { type: 'pipelineRun'; pipeline: string; namespace?: string; status?: 'Succeeded' | 'Failed'; params?: Record<string, string>; tasks?: Record<string, 'Succeeded' | 'Failed' | 'Skipped' | 'none'> }
     | { type: 'kubeSecretEncrypted'; name: string; namespace?: string; provider?: string; encrypted?: boolean }
     /** A Helm release: its latest revision's status (default deployed), revision, chart version, or a computed value. */
     /** A token issued by `kubectl create token` for this ServiceAccount is still valid (not expired, account not deleted). */
@@ -808,6 +831,14 @@ export interface InitialStateSpec {
    * kube-node-lease and kyverno, and ReplicaSets, as in its default resource filters.
    */
   kyverno?: boolean;
+  /**
+   * The workstation's cluster is OpenShift (`oc`; 3 control plane nodes, 2 workers): projects, routes under
+   * `apps.ocp4.example.com`, security context constraints and an htpasswd identity provider with `users`
+   * (default: `admin`/`redhatocp`, a cluster admin, and `developer`/`developer`; `[]` = only kubeadmin).
+   * `login` logs the workstation in as that user, after the manifests; the installer's files are in
+   * `~/ocp4/auth/` (`KUBECONFIG=~/ocp4/auth/kubeconfig` = system:admin).
+   */
+  openshift?: import('../sim/openshift/cluster').OpenShiftSeed;
   /** Argo CD Applications to create once it is installed (YAML). */
   argoApps?: string;
   /** Mission-defined container images in the cluster registry, by reference. */

@@ -6,6 +6,34 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-23** · [post] **Run an OpenShift cluster, not just apps on it**: upgrade the cluster and watch operators and nodes
+  follow one by one, install operators from a catalogue, change a file on every node with one object, and see what blocks each
+  of them. In the terminal with `oc`, and in the web console: Software Catalog, Installed Operators, Cluster Settings.
+- **2026-12-23** · [post] **New lesson: OpenShift users, operators, nodes and upgrades** (Platform Engineer path). A colleague who
+  left but can still log in, an operator that notices a changed file, and a boss: the upgrade is "done", and the workers
+  never started.
+- **2026-12-23** · **`kubectl patch node`** works, for example to close a node for new pods.
+- **2026-12-23** · [post] **Builds and pipelines on OpenShift**: give the simulated cluster a Git address and it builds the
+  image, deploys it and publishes it. Promote images between projects by tag, and run Tekton pipelines with `tkn`: your own
+  scripts really run, and a red test really stops the release. All of it also in the web console, with the pipeline as a graph.
+- **2026-12-23** · [post] **New lesson: OpenShift builds, image streams and pipelines** (Platform Engineer path). A build that
+  stopped, a test that failed and changed nothing, and a boss: every build is green, and visitors still see last month's page.
+- **2026-12-23** · **The shell understands `$'…'`** (with `\n`, `\t` and friends), and `sed` can append several lines at once.
+- **2026-12-23** · [post] **The OpenShift web console, in the Browser**: log in, see your applications as rings that turn green
+  or red, deploy an image with a form, split traffic between two versions, change variables, read logs, give a colleague
+  access, and copy a login for the terminal. Cluster administrators also get nodes, operators and settings.
+- **2026-12-23** · [post] **New lesson: OpenShift, the web console** (Platform Engineer path), played in the browser. The boss: a
+  summer sale that shows full prices, last year's page and an error, all at once.
+- **2026-12-23** · **Closer to the real tools**: saving a changed route or other custom object now also removes what you took
+  out; a fixed Deployment no longer reports the old "exceeded its progress deadline"; `set env` knows `--prefix` and `--keys`.
+- **2026-12-23** · [post] **Two OpenShift lessons** (Platform Engineer path). *Projects, apps and routes*: put an app online,
+  add HTTPS, send one visitor in ten to a new version, and find out why "Application is not available". *Why won't my
+  container start here?*: images that expect root, pods that never appear, and the smallest exception that works. Each ends
+  in a boss: an address nobody gave back, and the Friday everybody became root.
+- **2026-12-23** · [post] **OpenShift in the sandbox**: a simulated OpenShift 4.22 cluster with the `oc` command. Create projects
+  and apps, publish them with routes (HTTPS and traffic splitting included), find out why a container that runs as root
+  doesn't start there, manage users, groups and rights, and look inside a node. Lessons, the web console and an exam follow.
+- **2026-12-23** · **`oc`, `htpasswd` and `chroot`** are new commands; on a plain Kubernetes cluster `oc` works like `kubectl`.
 - **2026-12-23** · **Ask the community**: a link next to *Report a mistake* opens the project's GitHub Discussions.
 - **2026-12-23** · **Fresh preview pictures**: when a share image changes, its address changes too, so LinkedIn and others
   stop showing the old one.

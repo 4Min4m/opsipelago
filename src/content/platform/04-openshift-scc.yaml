@@ -1,0 +1,526 @@
+id: ocp-scc
+title: "OpenShift: why won't my container start here?"
+branch: ocp-scc
+prerequisites: [ocp-routes]
+reading:
+  - title: OKD (the community OpenShift) — managing security context constraints
+    url: https://docs.okd.io/4.22/authentication/managing-security-context-constraints.html
+  - title: Kubernetes — configure a security context for a pod
+    url: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+theory: |
+  An image that runs everywhere else crashes on OpenShift with *Permission denied*. It is the most common surprise
+  here, and it is on purpose: OpenShift doesn't let containers run as **root**, or as a user they picked themselves.
+
+  **Security context constraints (SCCs)** decide what a pod may ask for. For every new pod, OpenShift takes the SCCs
+  its **service account** may use, puts them in order, and lets the pod in under the first that fits. The strictest comes
+  first, except that `anyuid` has a priority and jumps the queue. The answer is written on the pod: annotation
+  `openshift.io/scc`.
+
+  | SCC | Which user | Who has it |
+  |---|---|---|
+  | `restricted-v2` | a high number from the project's range | everyone, by default |
+  | `nonroot-v2` | any user except root, named in the pod | only who you give it to |
+  | `anyuid` | any, root included | only who you give it to |
+  | `privileged` | anything, the host too | almost nobody |
+
+  **Two ways to fail, two places to look:**
+
+  - The pod **starts and crashes**: the image expected root. The reason is in `oc logs`.
+  - There is **no pod at all**, and the Deployment shows `0/1`: the pod asked for something no SCC allows. The reason is
+    in `oc get events` or `oc describe replicaset` (`unable to validate against any security context constraint`).
+
+  **Fixes, best first:**
+
+  1. Use an image that runs as any user (it listens above port 1024 and writes only where group 0 may).
+  2. Remove fixed values such as `runAsUser: 1000` from the manifest. OpenShift fills them in.
+  3. Give **one** service account the smallest SCC that works, as a cluster administrator:
+     `oc adm policy add-scc-to-user nonroot-v2 -z my-sa`. Never to `default`: every pod without its own service account
+     uses that one.
+
+  SCCs are read when a pod is **created**. After a change, restart the pods: `oc rollout restart deployment/NAME`.
+learn:
+  concept: |
+    A container is a process on the node. If it runs as root and breaks out, it is root on the node, next to everyone
+    else's containers. Plain Kubernetes leaves that risk to you. OpenShift is built to be shared, so it starts from the
+    safe side.
+
+    **A number instead of a name.** Each project gets its own block of user ids, for example 1000660000 to 1000669999.
+    A pod runs as the first number of its project's block, whatever the image says. Two projects never share a user, so
+    a process that escapes owns nobody else's files. The number has no name (`whoami` complains) and always belongs to
+    **group 0**. That is the trick behind OpenShift-friendly images: files the app writes to are writable for group 0.
+
+    **The constraint follows the service account.** Not you, not the image: the account the pod runs with. That is why a
+    cluster administrator who starts a Deployment still sees it refused, and why the fix is a role for a service account.
+
+    **`Forbidden: not usable by user or serviceaccount`** fills most of the long error. Those are SCCs you simply don't
+    have. Look for the parts that give a value: `.containers[0].runAsUser: Invalid value: 1000`. That is what the pod
+    asked for and the SCC refused.
+
+    **Ask before you give.** `oc adm policy scc-subject-review -z SA -f pod.yaml` tells you which SCC would let a pod
+    in, without starting anything.
+  example:
+    intro: |
+      The ordinary `nginx` image on OpenShift: it crashes, says why, and an image made for any user takes its place.
+    initialState:
+      openshift: { login: developer }
+      setup:
+        - oc new-project demo
+    steps:
+      - cmd: oc new-app --name=site --image=nginx:1.27
+        output: |-
+          --> Found container image 8279d89 (4 months old) from Docker Hub for "nginx:1.27"
+
+              * An image stream tag will be created as "site:1.27" that will track this image
+              * Port 80/tcp will be load balanced by service "site"
+                * Other containers can access this service through the hostname "site"
+              * WARNING: Image "nginx:1.27" runs as the 'root' user which may not be permitted by your cluster administrator
+
+          --> Creating resources ...
+              imagestream.image.openshift.io "site" created
+              deployment.apps "site" created
+              service "site" created
+          --> Success
+              Application is not exposed. You can expose services to the outside world by executing one or more of the commands below:
+               'oc expose service/site'
+              Run 'oc status' to view your app.
+        note: "`oc new-app` warns you already: the image runs as root."
+      - cmd: sleep 60
+        output: ''
+      - cmd: oc get pods
+        output: |-
+          NAME                    READY   STATUS             RESTARTS      AGE
+          site-6cglvht6w5-7jvh9   0/1     CrashLoopBackOff   2 (30s ago)   62s
+      - cmd: oc logs deployment/site --tail=1
+        output: |-
+          nginx: [emerg] mkdir() "/var/cache/nginx/client_temp" failed (13: Permission denied)
+        note: nginx wants to create folders that belong to root.
+      - cmd: "oc debug deployment/site -- id"
+        output: |-
+          Starting pod/site-debug-bq6cl, command was: id
+          uid=1000280000 gid=0(root) groups=0(root)
+
+          Removing debug pod ...
+        note: The same pod with another command. The user is a number from the project's range, in group 0.
+      - cmd: "oc get pod -l deployment=site -o jsonpath='{.items[0].metadata.annotations.openshift\\.io/scc}{\"\\n\"}'"
+        output: |-
+          restricted-v2
+      - cmd: oc delete all -l app=site
+        output: |-
+          service "site" deleted
+          deployment.apps "site" deleted
+          imagestream.image.openshift.io "site" deleted
+      - cmd: oc new-app --name=site --image=nginxinc/nginx-unprivileged
+        output: |-
+          --> Found container image ee00284 (4 months old) from Docker Hub for "nginxinc/nginx-unprivileged"
+
+              * An image stream tag will be created as "site:latest" that will track this image
+              * Port 8080/tcp will be load balanced by service "site"
+                * Other containers can access this service through the hostname "site"
+
+          --> Creating resources ...
+              imagestream.image.openshift.io "site" created
+              deployment.apps "site" created
+              service "site" created
+          --> Success
+              Application is not exposed. You can expose services to the outside world by executing one or more of the commands below:
+               'oc expose service/site'
+              Run 'oc status' to view your app.
+        note: The same web server, built to run as any user. It listens on 8080.
+      - cmd: oc rollout status deployment/site
+        output: |-
+          Waiting for deployment "site" rollout to finish: 0 of 1 updated replicas are available...
+          deployment "site" successfully rolled out
+  cheatsheet:
+    - cmd: oc logs deployment/NAME
+      does: why a pod that started crashed
+    - cmd: oc get events
+      does: why a pod was never created
+    - cmd: "oc get pod POD -o yaml | grep openshift.io/scc"
+      does: the SCC a pod runs under
+    - cmd: oc debug deployment/NAME -- id
+      does: which user its containers get
+    - cmd: oc adm policy scc-subject-review -z SA deployment/NAME
+      does: the SCC that would let it in with that service account
+    - cmd: oc adm policy add-scc-to-user SCC -z SA
+      does: allow one service account to use an SCC (cluster administrator)
+    - cmd: oc set serviceaccount deployment/NAME SA
+      does: run a Deployment with its own service account
+    - cmd: oc adm policy who-can use scc anyuid
+      does: everyone who may use an SCC
+    - cmd: oc rollout restart deployment/NAME
+      does: new pods, judged by the SCCs of now
+  mistakes:
+    - mistake: Giving `anyuid` to the `default` service account because it "fixes it".
+      fix: Every other pod in the project gets it too. Make a service account for the one app.
+    - mistake: Going straight to `privileged`.
+      fix: It switches off every protection. Ask `scc-subject-review` what the pod really needs.
+    - mistake: Looking for logs when the Deployment shows 0/1 and there are no pods.
+      fix: No pod, no logs. Read the events.
+    - mistake: Taking a right away and believing it is gone.
+      fix: Running pods keep the SCC they started with. Restart them.
+missions:
+  - id: ocps-root-image
+    title: It works on my laptop
+    type: guided
+    prompt: |
+      The team's website is the plain `nginx:1.27` image. On every laptop it works. On OpenShift (project `web`, app
+      `site`) it crashes again and again.
+
+      **Find out why. Then run the site without asking for extra rights: `nginxinc/nginx-unprivileged` is the same web
+      server, built for any user, on port 8080. It must answer on `http://site-web.apps.ocp4.example.com`.**
+    initialState:
+      openshift: { login: developer }
+      setup:
+        - oc new-project web
+        - oc new-app --name=site --image=nginx:1.27
+        - oc expose service/site
+        - sleep 300
+    hints:
+      - text: "The pod started, so the reason is in its logs: `oc logs deployment/site`."
+        cost: 5
+      - text: "The port changes with the image, so start clean: `oc delete all -l app=site` removes the Deployment, the Service, the image stream and the route."
+        cost: 5
+      - text: "`oc new-app --name=site --image=nginxinc/nginx-unprivileged`, then `oc expose service/site`."
+        cost: 5
+    validator:
+      checks:
+        - { type: kubeRollout, name: site, namespace: web }
+        - { type: podScc, selector: "deployment=site", namespace: web, scc: restricted-v2 }
+        - { type: routeHttp, url: "http://site-web.apps.ocp4.example.com/", contains: "Welcome to nginx" }
+    xp: 50
+    par: 7
+    solution:
+      - oc get pods
+      - oc logs deployment/site
+      - oc delete all -l app=site
+      - oc new-app --name=site --image=nginxinc/nginx-unprivileged
+      - oc rollout status deployment/site
+      - oc expose service/site
+      - curl -s http://site-web.apps.ocp4.example.com
+    explain: |
+      `mkdir() "/var/cache/nginx/client_temp" failed (13: Permission denied)`: the image keeps its working folders where
+      only root may write, and it wants port 80. The unprivileged image moves both. Changing the image is the best of
+      the three fixes: no rights were given, and it is the safer choice on plain Kubernetes too.
+
+  - id: ocps-no-pods
+    title: No pod, no logs
+    type: guided
+    prompt: |
+      `~/tickets.yaml` comes from the old Kubernetes cluster, where it ran for years. On OpenShift, `oc apply` accepted
+      it, but the Deployment `tickets` (project `events`) stays at **0/1** and there isn't even a pod to look at.
+
+      **Find what was refused, change the file so that it fits OpenShift's default rules, and apply it.** No extra
+      rights: the image runs as any user.
+    initialState:
+      openshift: { login: developer }
+      kubeImages: &images
+        quay.io/acme/tickets:1.2:
+          user: 1001
+          listen: [8080]
+          http: { "/": { body: "tickets 1.2\n" } }
+          logs: ["tickets listening on :8080"]
+        quay.io/acme/storefront:3.0: { user: 1001, listen: [8080], http: { "/": { body: "storefront 3.0\n" } }, logs: ["storefront listening on :8080"] }
+        quay.io/acme/ledger-proxy:7.2: { user: 1001, listen: [8080], http: { "/": { body: "ledger-proxy 7.2\n" } }, logs: ["ledger-proxy listening on :8080"] }
+        quay.io/acme/reports:4.0:
+          listen: [8080]
+          http: { "/": { body: "reports 4.0\n" } }
+          logs: ["reports listening on :8080"]
+          needsRoot: ["reports: cannot open /var/lib/reports/spool: Permission denied", "reports: this program must run as root"]
+      files: &ticketsfile
+        /home/student/tickets.yaml: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: tickets
+            labels: { app: tickets }
+          spec:
+            replicas: 1
+            selector:
+              matchLabels: { app: tickets }
+            template:
+              metadata:
+                labels: { app: tickets }
+              spec:
+                securityContext:
+                  runAsUser: 1000
+                  fsGroup: 2000
+                containers:
+                - name: tickets
+                  image: quay.io/acme/tickets:1.2
+                  ports:
+                  - containerPort: 8080
+          ---
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: tickets
+            labels: { app: tickets }
+          spec:
+            selector: { app: tickets }
+            ports:
+            - name: http
+              port: 8080
+      setup:
+        - oc new-project events
+        - oc apply -f tickets.yaml
+        - sleep 120
+    hints:
+      - text: "Nothing started, so nothing logged. `oc get events`, or `oc describe replicaset`."
+        cost: 5
+      - text: "In the long message, find the parts with `Invalid value`: a user and a group the project may not choose."
+        cost: 5
+      - text: "Remove `runAsUser` and `fsGroup` (the whole pod `securityContext`) from `~/tickets.yaml` with `nano`, then `oc apply -f ~/tickets.yaml`."
+        cost: 10
+    validator:
+      checks:
+        - { type: kubeRollout, name: tickets, namespace: events }
+        - { type: podScc, selector: "app=tickets", namespace: events, scc: restricted-v2 }
+    xp: 60
+    par: 6
+    solution:
+      - oc get deployment,pods
+      - oc get events
+      - sed -i '/securityContext:/d;/runAsUser:/d;/fsGroup:/d' ~/tickets.yaml
+      - oc apply -f ~/tickets.yaml
+      - oc rollout status deployment/tickets
+      - oc get pods -l app=tickets -o yaml | grep openshift.io/scc
+    explain: |
+      `restricted-v2` picks the user itself, from the project's range, so a manifest that insists on user 1000 is
+      refused before a container exists. That is why there was nothing to log. Without the fixed numbers the same file
+      works on both platforms. Many charts have a switch for exactly this.
+
+  - id: ocps-own-account
+    title: The vendor says it needs root
+    type: guided
+    prompt: |
+      `reports` (project `finance`) is a vendor's program that only runs as root. The vendor promises a better image
+      "next quarter"; finance needs it today. Security agrees to an exception, for this one app only.
+
+      **Create the service account `reports-sa`, let it use the SCC `anyuid`, and run the Deployment `reports` with it.
+      The `default` service account must not get the right.**
+
+      Giving SCCs is a cluster administrator's job: user `admin`, password `redhatocp`. You are logged in as
+      `developer`.
+    initialState:
+      openshift: { login: developer }
+      kubeImages: *images
+      setup:
+        - oc new-project finance
+        - oc new-app --name=reports --image=quay.io/acme/reports:4.0
+        - oc new-app --name=storefront --image=quay.io/acme/storefront:3.0
+        - sleep 300
+    hints:
+      - text: "As `developer`: `oc create serviceaccount reports-sa`. Then `oc login -u admin -p redhatocp` and `oc project finance`."
+        cost: 5
+      - text: "`oc adm policy add-scc-to-user anyuid -z reports-sa`: `-z` means a service account of the current project."
+        cost: 5
+      - text: "`oc set serviceaccount deployment/reports reports-sa` starts a new rollout."
+        cost: 5
+    validator:
+      checks:
+        - { type: kubeResource, kind: Deployment, name: reports, namespace: finance, path: spec.template.spec.serviceAccountName, equals: reports-sa }
+        - { type: podScc, selector: "deployment=reports", namespace: finance, scc: anyuid }
+        - { type: kubeRollout, name: reports, namespace: finance }
+        - { type: kubeCanI, as: "system:serviceaccount:finance:default", verb: use, resource: scc, resourceName: anyuid, namespace: finance, allowed: false }
+    xp: 60
+    par: 7
+    solution:
+      - oc logs deployment/reports
+      - oc create serviceaccount reports-sa
+      - oc login -u admin -p redhatocp
+      - oc project finance
+      - oc adm policy add-scc-to-user anyuid -z reports-sa
+      - oc set serviceaccount deployment/reports reports-sa
+      - oc rollout status deployment/reports
+    explain: |
+      The exception now has a name, an owner and a border: one service account, used by one Deployment. The storefront in
+      the same project still runs under `restricted-v2`. When the vendor delivers, `oc adm policy
+      remove-scc-from-user anyuid -z reports-sa` takes the right back.
+
+  - id: ocps-smallest
+    title: The smallest exception
+    type: free
+    prompt: |
+      The certified database proxy `ledger-proxy` (project `ledger`) must run as user 1001, or the vendor gives no
+      support. A colleague made that work by giving its service account `ledger-sa` the SCC **`privileged`**: full access
+      to the node, for a program that only wants a number.
+
+      **Keep it running as user 1001, under the strictest SCC that allows it, and take `privileged` away from
+      `ledger-sa`.** You are logged in as `admin`.
+    initialState:
+      openshift: { login: admin }
+      kubeImages: *images
+      files:
+        /home/student/ledger-proxy.yaml: &ledger |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: ledger-proxy
+            labels: { app: ledger-proxy }
+          spec:
+            replicas: 2
+            selector:
+              matchLabels: { app: ledger-proxy }
+            template:
+              metadata:
+                labels: { app: ledger-proxy }
+              spec:
+                serviceAccountName: ledger-sa
+                containers:
+                - name: proxy
+                  image: quay.io/acme/ledger-proxy:7.2
+                  ports:
+                  - containerPort: 8080
+                  securityContext:
+                    runAsUser: 1001
+      setup:
+        - oc new-project ledger
+        - oc create serviceaccount ledger-sa
+        - oc adm policy add-scc-to-user privileged -z ledger-sa
+        - oc apply -f ledger-proxy.yaml
+        - sleep 600
+    hints: []
+    validator:
+      checks:
+        - { type: podScc, selector: "app=ledger-proxy", namespace: ledger, scc: nonroot-v2 }
+        - { type: kubeRollout, name: ledger-proxy, namespace: ledger, replicas: 2 }
+        - { type: kubeResource, kind: Deployment, name: ledger-proxy, namespace: ledger, path: spec.template.spec.containers.0.securityContext.runAsUser, equals: "1001" }
+        - { type: kubeCanI, as: "system:serviceaccount:ledger:ledger-sa", verb: use, resource: scc, resourceName: privileged, namespace: ledger, allowed: false }
+        - { type: kubeCanI, as: "system:serviceaccount:ledger:ledger-sa", verb: use, resource: scc, resourceName: anyuid, namespace: ledger, allowed: false }
+    xp: 80
+    par: 7
+    solution:
+      - oc get pods -o yaml | grep -E "openshift.io/scc|runAsUser"
+      - oc get scc
+      - oc adm policy add-scc-to-user nonroot-v2 -z ledger-sa
+      - oc adm policy remove-scc-from-user privileged -z ledger-sa
+      - oc rollout restart deployment/ledger-proxy
+      - oc rollout status deployment/ledger-proxy
+      - oc get pods -o yaml | grep openshift.io/scc
+    explain: |
+      `nonroot-v2` allows any user id except 0, and nothing else that `restricted-v2` forbids. `anyuid` would have worked
+      too, but it also allows root. Giving the new right before taking the old one away means no moment without a valid
+      rule, and the restart matters: until then both pods kept running as `privileged`.
+
+  - id: quiz-ocp-scc
+    title: "Knowledge check: security context constraints"
+    type: quiz
+    prompt: Five questions on what OpenShift lets a container do.
+    questions:
+      - kind: single
+        prompt: Which user does an ordinary container get on OpenShift?
+        options:
+          - The one from the image's `USER` line
+          - root, but without capabilities
+          - A high user id from its project's own range
+          - The user who created the Deployment
+        answer: 2
+        explain: "`restricted-v2` takes the number from the project's range and ignores the image's choice."
+      - kind: single
+        prompt: A Deployment shows 0/1 and has no pods. Where is the reason?
+        options:
+          - In the pod's logs
+          - In the ReplicaSet's events
+          - In the image stream
+          - On the node, in the kubelet's log
+        answer: 1
+        explain: The ReplicaSet tried to create the pod and was refused. No pod exists, so nothing could log.
+      - kind: single
+        prompt: Whose rights decide which SCC a Deployment's pod may use?
+        options:
+          - Those of the pod's service account
+          - Those of the person who ran `oc apply`
+          - Those of the node
+          - Those of the registry account
+        answer: 0
+        explain: The ReplicaSet controller creates the pods, so your own rights don't count. The pod's service account does.
+      - kind: single
+        prompt: "Why is `add-scc-to-user anyuid -z default` a bad idea?"
+        options:
+          - The `default` service account can't use SCCs
+          - It works only for one hour
+          - It changes the SCC for the whole cluster
+          - Every pod in the project without its own service account may then run as root
+        answer: 3
+        explain: "`default` is what pods use when nothing else is set. Make a service account for the one app that needs the right."
+      - kind: single
+        prompt: You took `anyuid` away from a service account. What happens to its running pods?
+        options:
+          - They are stopped at once
+          - Nothing, until they are created again
+          - They switch to `restricted-v2` while running
+          - They lose their network
+        answer: 1
+        explain: SCCs are checked when a pod is created. Restart the Deployment, and find out today whether it still starts.
+    xp: 30
+    par: 5
+    explain: |
+      In short: the service account decides which SCCs a pod may try, the first one that fits wins, and the answer is
+      given once, at creation.
+
+  - id: boss-ocps-friday
+    title: "BOSS: The Friday everybody became root"
+    type: boss
+    prompt: |
+      Friday, 17:40: nothing in the project `shop` would start, so somebody typed until the errors stopped. Monday, 09:00:
+      the auditor is here, and finds that **everybody who can log in** may now run containers as root, in every project,
+      and that the `default` service account of `shop` is **privileged**.
+
+      **Take both rights away, and leave the project so that:**
+
+      - `storefront` and `tickets` run under the normal `restricted-v2` rules;
+      - `reports`, which really needs root until the vendor fixes it, runs under `anyuid` with a service account of its
+        own;
+      - all three still answer: `storefront-shop`, `tickets-shop` and `reports-shop` on `.apps.ocp4.example.com`.
+
+      You are logged in as `admin`. The manifest of `tickets` is in `~/tickets.yaml`.
+    initialState:
+      openshift: { login: admin }
+      kubeImages: *images
+      files: *ticketsfile
+      setup:
+        - oc new-project shop
+        - oc adm policy add-scc-to-group anyuid system:authenticated
+        - oc adm policy add-scc-to-user privileged -z default
+        - oc new-app --name=storefront --image=quay.io/acme/storefront:3.0
+        - oc new-app --name=reports --image=quay.io/acme/reports:4.0
+        - oc apply -f tickets.yaml
+        - oc expose service/storefront
+        - oc expose service/reports
+        - oc expose service/tickets
+        - sleep 228000
+        - oc login -u admin -p redhatocp
+    hints: []
+    validator:
+      checks:
+        - { type: kubeCanI, as: developer, verb: use, resource: scc, resourceName: anyuid, namespace: shop, allowed: false, groups: ["system:authenticated"] }
+        - { type: kubeCanI, as: "system:serviceaccount:shop:default", verb: use, resource: scc, resourceName: privileged, namespace: shop, allowed: false, groups: ["system:authenticated"] }
+        - { type: kubeCanI, as: "system:serviceaccount:shop:default", verb: use, resource: scc, resourceName: anyuid, namespace: shop, allowed: false, groups: ["system:authenticated"] }
+        - { type: podScc, selector: "deployment=storefront", namespace: shop, scc: restricted-v2 }
+        - { type: podScc, selector: "app=tickets", namespace: shop, scc: restricted-v2 }
+        - { type: podScc, selector: "deployment=reports", namespace: shop, scc: anyuid }
+        - { type: routeHttp, url: "http://storefront-shop.apps.ocp4.example.com/", contains: "storefront 3.0" }
+        - { type: routeHttp, url: "http://tickets-shop.apps.ocp4.example.com/", contains: "tickets 1.2" }
+        - { type: routeHttp, url: "http://reports-shop.apps.ocp4.example.com/", contains: "reports 4.0" }
+    xp: 160
+    par: 16
+    solution:
+      - oc get pods -o yaml | grep -E "^    name:|openshift.io/scc"
+      - oc get clusterrolebindings -o wide | grep scc
+      - oc create serviceaccount reports-sa
+      - oc adm policy add-scc-to-user anyuid -z reports-sa
+      - oc set serviceaccount deployment/reports reports-sa
+      - oc adm policy remove-scc-from-group anyuid system:authenticated
+      - oc adm policy remove-scc-from-user privileged -z default
+      - oc rollout restart deployment/storefront
+      - sed -i '/securityContext:/d;/runAsUser:/d;/fsGroup:/d' ~/tickets.yaml
+      - oc apply -f ~/tickets.yaml
+      - oc rollout status deployment/storefront
+      - oc rollout status deployment/tickets
+      - oc rollout status deployment/reports
+      - oc get pods -o yaml | grep openshift.io/scc
+    explain: |
+      Removing the two rights changed nothing you could see: every pod kept running with what it got on Friday. The
+      restart is the real test, and it would have failed at the worst moment, during the next node update. `reports` got
+      its exception first, so it never went down. `tickets` had been hiding a fixed user id behind `privileged`. And the
+      storefront needed nothing at all: on Friday the rights were given to three apps, for the sake of one.

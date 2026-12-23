@@ -65,7 +65,7 @@ export interface Row {
   status?: 'ok' | 'warn' | 'error';
 }
 
-function podTone(p: KObj): Row['status'] {
+export function podTone(p: KObj): Row['status'] {
   const s = podStatusText(p);
   if (s === 'Running' && podReadyText(p).split('/')[0] === podReadyText(p).split('/')[1]) return 'ok';
   if (s === 'Completed' || s === 'Succeeded') return 'ok';
@@ -182,7 +182,7 @@ export function overviewPage(ks: KubeState, id: Identity, nsFilter: string[], no
 
 // ------------------------------------------------------------------ detail
 
-function containersOf(p: KObj): J[] {
+export function containersOf(p: KObj): J[] {
   const st: J[] = p.status?.containerStatuses ?? [];
   return (p.spec.containers ?? []).map((c: J) => {
     const s = st.find((x) => x.name === c.name) ?? {};
@@ -194,7 +194,7 @@ function containersOf(p: KObj): J[] {
 
 const kv = (o: Record<string, unknown> | undefined) => Object.entries(o ?? {}).map(([k, v]) => `${k}=${v}`);
 
-function fieldsOf(o: KObj, now: number): [string, string][] {
+export function fieldsOf(o: KObj, now: number): [string, string][] {
   const s = o.status ?? {};
   switch (o.kind) {
     case 'Pod':
@@ -281,7 +281,7 @@ export function detailPage(ks: KubeState, id: Identity, plural: string, ns: stri
   return data;
 }
 
-function decode(v: string): string {
+export function decode(v: string): string {
   try {
     return decodeURIComponent(escape(atob(v)));
   } catch {

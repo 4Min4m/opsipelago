@@ -1553,6 +1553,55 @@ stays parked until then. If time runs short, 206 moves after the launch first, t
   Discussions); the link checker asks again with GET before it calls a link dead (Kaggle answers HEAD with 404). The drift
   failure was the About text, changed by the owner after the run: rerun, green, its issue closed. S.
 
+### OpenShift plan (steps 209–215)
+
+Asked for by the owner: OpenShift is in many Dutch job adverts. Based on OpenShift 4.22, the version of Red Hat's EX280 and
+EX288. 209–211 before the freeze of 7 January, the rest until the freeze or after launch. Until the path of step 214
+exists, the finished lessons show under Platform Engineer.
+
+- [x] **209 · The OpenShift simulator** (2026-12-23): `src/sim/openshift/` on the Kubernetes core, `initialState.openshift`:
+  `oc` (kubectl's commands + login, projects, `new-app`, `status`, routes, `set volume/probe/serviceaccount/data/
+  route-backends`, `extract`, `rsh`, `debug` for pods and nodes, `adm policy/groups/new-project`), the router (edge,
+  passthrough and re-encrypt TLS, weights, `HostAlreadyClaimed`, Ingress → Route), security context constraints with
+  their real defaults and refusals, an htpasswd identity provider read from its secret, self-provisioned projects,
+  cluster operators; checks `routeHttp`, `podScc`, `openshiftUser`; sandbox preset `openshift`. Not simulated yet, and
+  said so: builds, DeploymentConfigs, operators, machine configuration, upgrades. L.
+- [x] **210 · Two OpenShift lessons with bosses** (2026-12-23): `ocp-routes` (first app, edge route, a 90/10 split, passthrough,
+  a renamed port, quiz, "The address nobody gave back") and `ocp-scc` (root image, fixed user ids, a service account of its
+  own, `nonroot-v2` instead of `privileged`, quiz, "The Friday everybody became root"), in `src/content/platform/`, new track
+  `pe-openshift` on the Platform path; the Red Hat Developer Sandbox among the real places to practise; the OpenShift docs
+  among the similarity sources. Fixed on the way: `oc adm policy add-scc-to-user -z` without `-n` makes a ClusterRoleBinding,
+  as the real tool does. `kubeCanI` takes `resourceName`. L.
+- [x] **211 · The web console and a lesson played in it** (2026-12-23): `src/sim/openshift/console/` (sign-in through the OAuth
+  server, page models, the API as the signed-in user) and `src/ui/browser/apps/openshift/` ("Container Platform Console"):
+  Topology, Deploy Image, routes with weights, environment editor, logs, RoleBindings, YAML, cluster operators and settings,
+  Copy login command. Lesson `ocp-console` (deploy without a terminal, the red ring, let support look, one visitor in ten,
+  quiz, "The sale that wouldn't start"). Fixed on the way: `replace` and saved YAML now remove fields of custom kinds; a new
+  template restarts a rollout's progress deadline; `oc version` and the cluster's version need rights; `set env` takes
+  `--prefix` and `--keys`. Not simulated, and says so: search, catalogs, builds, monitoring pages, the console's terminal. L.
+- [x] **212 · Builds, image streams and Tekton pipelines, and a lesson** (2026-12-23): `src/sim/openshift/build/` (BuildConfigs
+  with source-to-image, Dockerfile and custom sources that read the real files of the simulated repository, triggers, webhooks,
+  post-commit hooks, image stream tags with history) and `src/sim/openshift/tekton/` (Pipelines, tasks with workspaces,
+  results, `when`, `finally`, retries; the steps run in the simulated shell; `tkn`). In the web console: Import from Git,
+  Builds, ImageStreams, the pipeline graph with logs, Start and Rerun. Lesson `ocp-builds` (from Git to a page, the build that
+  stopped, same bytes in production, red test still online, only main goes live, quiz, "The release that shipped last month's
+  code"). New checks `openshiftBuild`, `imageTag`, `pipelineRun`. Fixed on the way: the shell reads `$'…'`, `sed`'s `a`
+  text knows `\n`. L.
+- [x] **213 · Users and groups; operators, nodes and cluster upgrades, and a lesson** (2026-12-23): `src/sim/openshift/admin/`:
+  releases and channels, the Cluster Version Operator (`oc adm upgrade`, `status`, `channel`, conditional updates, what blocks a
+  minor version), the Machine Config Operator (rendered configs, pools, one node at a time through cordon, drain, restart;
+  budgets that block, pause, drift), OLM (catalogue, Subscription → InstallPlan → ClusterServiceVersion, approvals, operator
+  groups) and the File Integrity Operator, which finds files changed on a node. In the web console: Software Catalog,
+  Installed Operators with Approve and Uninstall, Cluster Settings with channel, update and progress, node pools, *Mark as
+  unschedulable*, OAuth with an HTPasswd provider. Lesson `ocp-admin` (one joins and one leaves, an operator that watches files,
+  the right time on every worker, to 4.22 if the cluster lets you, quiz, "The upgrade that stopped"). New checks
+  `clusterVersion`, `machineConfigPool`, `operatorInstalled`, `nodeFile`. Fixed on the way: `kubectl patch node` works; a console
+  page starts at its top after a click far down in the menu. Not simulated, and says so: `oc adm upgrade recommend`,
+  `accept` and `rollback`, other identity providers. L.
+- [ ] **214 · The path**: its own island (the eight places around Base Camp are taken: the map needs a new layout), Start
+  here, a project, a practice exam, three interviews. L.
+- [ ] **215 · Exam simulator** in the style of EX280. L.
+
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.
 

@@ -14,9 +14,8 @@ import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import '../src/sim/index';
-import { createShell } from '../src/sim/core';
 import { capstones, examSims, lessons } from '../src/content/index';
-import { cheatsheetEntries } from './lib/cheatsheet';
+import { cheatsheetEntries, cheatsheetShell } from './lib/cheatsheet';
 import { FROM_CODE, versionRows, versionsPage, VERSIONS_PAGE } from './lib/versions';
 
 const ROOT = join(__dirname, '..');
@@ -86,7 +85,7 @@ function cheatsheets() {
         else if (e.kind === 'unknown') unknown.push(`${l.id}: \`${e.text}\``);
         else {
           shell++;
-          const r = createShell().run(e.runnable);
+          const r = cheatsheetShell(e.runnable).run(e.runnable);
           const t = r.output.map((o) => o.text).join('');
           const m = /^opsipelago: .*$/m.exec(t);
           if (m) notSimulated.push(`${l.id}: \`${e.text}\` — ${m[0]}`);

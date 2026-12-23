@@ -567,3 +567,112 @@ test('dbre-streaming boss: the order that stopped the warehouse', async ({ page 
   await sh(page, 'sleep 900');
   await solved(page);
 });
+
+/** Log in to the OpenShift console as the developer, on the page of the project's topology. */
+async function topology(page: Page, project: string, app?: RegExp) {
+  const web = await browser(page, app);
+  await web.getByRole('button', { name: 'htpasswd_provider' }).click();
+  await web.getByLabel('Username').fill('developer');
+  await web.getByLabel('Password').fill('developer');
+  await web.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(web.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  const nav = async (name: string) => {
+    const menu = web.getByRole('button', { name: 'Menu', exact: true });
+    if (await menu.isVisible()) await menu.click();
+    await web.getByRole('navigation', { name: 'Container Platform' }).getByRole('button', { name, exact: true }).click();
+  };
+  await nav('Topology');
+  await web.getByLabel('Project', { exact: true }).selectOption(project);
+  return { web, nav };
+}
+
+test('ocp-builds 1: from a Git address to a page, in the import form', async ({ page }) => {
+  await openMission(page, 'ocp-builds', 1);
+  await sh(page, 'oc new-project canteen');
+  const { web } = await topology(page, 'canteen', /OpenShift/);
+  await web.getByRole('button', { name: 'Add to Project' }).click();
+  await web.getByRole('button', { name: /Import from Git/ }).click();
+  await web.getByLabel('Git Repo URL').fill('https://github.com/acme/menu-board.git');
+  await web.getByRole('button', { name: 'Validate' }).click();
+  await expect(web.getByText('Builder Image(s) detected: Node.js')).toBeVisible();
+  await web.getByRole('button', { name: 'Create', exact: true }).click();
+  await solved(page);
+});
+
+test('ocp-console 2: the red ring gets its Secret', async ({ page }) => {
+  await openMission(page, 'ocp-console', 2);
+  const { web, nav } = await topology(page, 'shop');
+  await web.getByRole('button', { name: /^Deployment checkout, 0 of 1 Pod/ }).click();
+  await web.getByRole('button', { name: 'View logs' }).click();
+  await web.getByLabel('Log', { exact: true }).first().selectOption('Previous log');
+  await expect(web.getByText(/PAYMENT_TOKEN is not set/)).toBeVisible();
+  await nav('Secrets');
+  await web.getByRole('button', { name: 'payment-provider' }).click();
+  await web.getByRole('button', { name: 'Add Secret to workload' }).click();
+  await web.getByLabel('Add this secret to workload').selectOption('Deployment checkout');
+  await web.getByLabel('Prefix').fill('PAYMENT_');
+  await web.getByRole('button', { name: 'Save' }).click();
+  await solved(page);
+});
+
+test("ocp-console boss: the sale that wouldn't start", async ({ page }) => {
+  await openMission(page, 'ocp-console', 6);
+  const { web, nav } = await topology(page, 'shop');
+  // Green, and still the old version: its rollouts are paused.
+  await web.getByRole('button', { name: /^Deployment sale, 3 of 3/ }).click();
+  await web.getByRole('complementary').getByRole('button', { name: 'sale', exact: true }).first().click();
+  await expect(web.getByText('sale is paused')).toBeVisible();
+  await web.getByRole('button', { name: 'Actions' }).click();
+  await web.getByRole('menuitem', { name: 'Resume rollouts' }).click();
+  await nav('Routes');
+  await web.getByRole('button', { name: 'sale', exact: true }).first().click();
+  await web.getByRole('button', { name: 'Actions' }).click();
+  await web.getByRole('menuitem', { name: 'Edit Route' }).click();
+  await web.getByRole('button', { name: 'Remove alternate Service 1' }).click();
+  await web.getByLabel('Insecure traffic').selectOption('Redirect');
+  await web.getByRole('button', { name: 'Save' }).click();
+  await expect(web.getByText('Accepted')).toBeVisible();
+  await nav('Deployments');
+  await web.getByRole('button', { name: 'cart', exact: true }).click();
+  await web.getByRole('tab', { name: 'Environment' }).click();
+  await web.getByLabel('Add all from ConfigMap or Secret').selectOption('ConfigMap cart-settings');
+  await web.getByRole('button', { name: 'Save' }).click();
+  await solved(page);
+});
+
+test('ocp-console 3: support may look, and the terminal gets its login from the console', async ({ page }) => {
+  await openMission(page, 'ocp-console', 3);
+  const { web } = await topology(page, 'shop');
+  await web.getByLabel('Address').fill('https://console-openshift-console.apps.ocp4.example.com/k8s/ns/shop/rolebindings');
+  await web.getByRole('button', { name: 'Go', exact: true }).click();
+  await web.getByRole('button', { name: 'Create RoleBinding' }).click();
+  await web.getByLabel('Name', { exact: true }).fill('support-view');
+  await web.getByLabel('Role name').selectOption({ label: 'view' });
+  await web.getByLabel('Subject name').fill('support');
+  await web.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(web.getByText('support-view')).toBeVisible();
+  await web.getByRole('button', { name: 'User menu' }).click();
+  await web.getByRole('menuitem', { name: 'Copy login command' }).click();
+  await web.getByRole('button', { name: 'Display Token' }).click();
+  await sh(page, (await web.getByLabel('Login command').textContent())!);
+  await sh(page, 'oc logs deployment/storefront -n shop > ~/storefront.log');
+  await solved(page);
+});
+
+test('ocp-console 4: one visitor in ten, by the weights of the route form', async ({ page }) => {
+  await openMission(page, 'ocp-console', 4);
+  const { web, nav } = await topology(page, 'shop');
+  await web.getByRole('button', { name: /^Deployment storefront-next, Scaled to 0/ }).click();
+  await web.getByRole('tab', { name: 'Details' }).click();
+  await web.getByRole('button', { name: 'Increase the Pod count' }).click();
+  await nav('Routes');
+  await web.getByRole('button', { name: 'storefront', exact: true }).first().click();
+  await web.getByRole('button', { name: 'Actions' }).click();
+  await web.getByRole('menuitem', { name: 'Edit Route' }).click();
+  await web.getByRole('button', { name: 'Add alternate Service' }).click();
+  await web.getByLabel('Alternate Service 1', { exact: true }).selectOption('storefront-next');
+  await web.getByLabel('Weight', { exact: true }).fill('90');
+  await web.getByLabel('Alternate Service 1 weight').fill('10');
+  await web.getByRole('button', { name: 'Save' }).click();
+  await solved(page);
+});

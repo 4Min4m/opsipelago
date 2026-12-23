@@ -7,6 +7,7 @@ import { installArgo } from '../../sim/kube/argocd';
 import { installChaosMesh } from '../../sim/kube/chaos';
 import { installCertManager, isrgRootPem } from '../../sim/certmanager';
 import { installGatewayApi } from '../../sim/gateway';
+import { installOpenShift, loginAs, seededPassword } from '../../sim/openshift/cluster';
 import { installKyverno } from '../../sim/kyverno';
 import { Vfs } from '../../sim/vfs/vfs';
 import { installIstio } from '../../sim/kube/mesh';
@@ -64,6 +65,10 @@ registerSeeder('kube', {
       if (spec.kubeRegistries) ks.registryHosts = { ...(ks.registryHosts ?? {}), ...spec.kubeRegistries };
       if (spec.kubeNodeFiles) seedNodeFiles(state, ks, spec.kubeNodeFiles, state.clock);
     }
+    if (spec.openshift) {
+      installOpenShift(state, spec.openshift);
+      reconcile(state);
+    }
     if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi || spec.kyverno) {
       const ks = clusterOf(state);
       Object.assign(ks.images, spec.kubeImages ?? {});
@@ -103,6 +108,7 @@ registerSeeder('kube', {
         reconcile(state);
       }
     }
+    if (spec.openshift?.login) loginAs(state, clusterOf(state), spec.openshift.login, seededPassword(spec.openshift, spec.openshift.login));
   },
   after(state, spec) {
     // After setup: setup commands may push the branches these pull requests come from.
