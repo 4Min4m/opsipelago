@@ -1471,6 +1471,7 @@ rest down. Sizes and **Ask first** as above.
   20 s (`dbre-backfill` hit Vitest's 5 s on a busy machine). `npm run accuracy` rerun.
 - [ ] **197 · Placeholder theory of lessons 50–53** (CONTENT_ROADMAP 2.7). **Ask first:** it rewrites lesson content,
   from the owner's notes; the owner shares them (or says which vault chapters) before the step starts. S.
+  **Skipped by the owner on 2026-12-23**; it can be picked up whenever the notes are shared.
 
 Recommended order: as numbered. 188 first, because every later step adds to the first load; 189–190 finish the two
 newest paths; 191–195 are new simulators by job relevance; 196–197 whenever convenient (197 waits for the notes).
