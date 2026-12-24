@@ -1,0 +1,884 @@
+id: openshift-admin-sim
+title: OpenShift administrator — exam simulator
+modelledOn: EX280, OpenShift
+summary: >-
+  Three hours alone with an OpenShift cluster that nobody has set up yet: 17 weighted tasks on users and permissions,
+  quotas and project templates, deploying with templates, Kustomize and Helm, routes and network policies, security
+  context constraints, an operator and a cluster update.
+minutes: 180
+passPercent: 70
+xp: 450
+intro: |
+  This is an exam-style practice sitting for people who prepare for **EX280**, the OpenShift administrator exam. There
+  are no hints and no checks while the clock runs, and the tasks are new: you have not seen them in a lesson.
+
+  **Your environment**
+
+  - One OpenShift 4.21 cluster with three control plane nodes and two workers. You are logged in as `kubeadmin`, the
+    temporary administrator. Should you ever lose that login: its password is in `~/ocp4/auth/kubeadmin-password`.
+  - The files that the tasks mention are in `~/exam`. When a task asks for an answer in a file, write it to `~/answers/`.
+  - Use `oc`, or the web console (🌐 Browser → OpenShift), or both. Only the result counts.
+  - Each task names its **project**. Apart from that the order is free, so start with what you find easy.
+  - Time inside the cluster is simulated: every command takes a second, and `sleep 600` lets ten minutes pass at once
+    without costing you exam time. Use it when something has to roll out or restart.
+
+  **Scoring**
+
+  Each task shows its weight. Every requirement you meet earns its share, and breaking something that a task tells you
+  to keep halves that task. You pass at **70%**. Your sitting is saved in this browser.
+initialState:
+  openshift:
+    login: kubeadmin
+    users: []
+    version: 4.21.14
+    channel: stable-4.21
+    paused: [worker]
+  kubeImages:
+    quay.io/acme/notes:1.4:
+      user: 1001
+      listen: [8080]
+      http: { /: { body: "notes 1.4\n" } }
+      logs: ["notes listening on :8080"]
+    quay.io/acme/greeter:1.0:
+      user: 1001
+      listen: [8080]
+      http: { /: { body: "greeter 1.0\n" } }
+    quay.io/acme/greeter:1.1:
+      user: 1001
+      listen: [8080]
+      http: { /: { body: "greeter 1.1\n" } }
+    quay.io/acme/status-page:2.0:
+      user: 1001
+      listen: [8080]
+      http: { /: { body: "all systems normal\n" } }
+    quay.io/acme/crm:9.1:
+      user: 1500
+      listen: [8080]
+      http: { /: { body: "crm 9.1\n" } }
+    quay.io/acme/helpdesk:3.0:
+      user: 1001
+      listen: [8080]
+      http: { /: { body: "helpdesk 3.0\n" }, /healthz: { body: "ok\n" } }
+    quay.io/acme/stock:5.2:
+      user: 1001
+      listen: [8080]
+      http: { /: { body: "stock 5.2\n" } }
+    quay.io/acme/shop:7.0:
+      user: 1001
+      listen: [8080]
+      http: { /: { body: "shop 7.0\n" } }
+  files:
+    /home/student/exam/users.txt: |
+      # name    first password
+      ines      Tulip-4471
+      jonas     Canal-8812
+      priya     Bridge-3095
+    /home/student/exam/project-defaults.yaml: |
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata:
+        name: project-budget
+      spec:
+        hard:
+          pods: "15"
+          limits.memory: 6Gi
+      ---
+      apiVersion: v1
+      kind: LimitRange
+      metadata:
+        name: container-defaults
+      spec:
+        limits:
+          - type: Container
+            defaultRequest: { cpu: 50m, memory: 64Mi }
+            default: { cpu: 300m, memory: 256Mi }
+    /home/student/exam/notes-template.yaml: |
+      apiVersion: template.openshift.io/v1
+      kind: Template
+      metadata:
+        name: notes
+        annotations:
+          openshift.io/display-name: Notes
+          description: A shared notebook with a Service and a Route
+      message: Your notebook is called ${NAME}.
+      labels:
+        template: notes
+      objects:
+        - apiVersion: v1
+          kind: Secret
+          metadata:
+            name: ${NAME}
+          stringData:
+            admin-password: ${ADMIN_PASSWORD}
+        - apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: ${NAME}
+          spec:
+            replicas: ${{REPLICAS}}
+            selector:
+              matchLabels: { app: "${NAME}" }
+            template:
+              metadata:
+                labels: { app: "${NAME}" }
+              spec:
+                containers:
+                  - name: notes
+                    image: quay.io/acme/notes:1.4
+                    ports:
+                      - containerPort: 8080
+        - apiVersion: v1
+          kind: Service
+          metadata:
+            name: ${NAME}
+          spec:
+            selector: { app: "${NAME}" }
+            ports:
+              - port: 8080
+        - apiVersion: route.openshift.io/v1
+          kind: Route
+          metadata:
+            name: ${NAME}
+          spec:
+            to: { kind: Service, name: "${NAME}" }
+            port: { targetPort: 8080 }
+      parameters:
+        - name: NAME
+          description: The name of everything that is created
+          required: true
+        - name: REPLICAS
+          description: How many copies run
+          value: "1"
+        - name: ADMIN_PASSWORD
+          description: Password of the notebook's administrator
+          generate: expression
+          from: "[a-zA-Z0-9]{16}"
+    /home/student/exam/greeter/base/kustomization.yaml: |
+      resources:
+        - deployment.yaml
+        - service.yaml
+    /home/student/exam/greeter/base/deployment.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: greeter
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: greeter }
+        template:
+          metadata:
+            labels: { app: greeter }
+          spec:
+            containers:
+              - name: greeter
+                image: quay.io/acme/greeter:1.0
+                ports:
+                  - containerPort: 8080
+    /home/student/exam/greeter/base/service.yaml: |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: greeter
+      spec:
+        selector: { app: greeter }
+        ports:
+          - port: 8080
+    /home/student/exam/charts/status-page/Chart.yaml: |
+      apiVersion: v2
+      name: status-page
+      description: Tells customers whether everything works
+      version: 0.4.0
+      appVersion: "2.0"
+    /home/student/exam/charts/status-page/values.yaml: |
+      replicaCount: 1
+      image: quay.io/acme/status-page:2.0
+      route:
+        enabled: false
+        host: ""
+    /home/student/exam/charts/status-page/templates/app.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: {{ .Release.Name }}
+      spec:
+        replicas: {{ .Values.replicaCount }}
+        selector:
+          matchLabels:
+            app: {{ .Release.Name }}
+        template:
+          metadata:
+            labels:
+              app: {{ .Release.Name }}
+          spec:
+            containers:
+              - name: status-page
+                image: {{ .Values.image }}
+                ports:
+                  - containerPort: 8080
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: {{ .Release.Name }}
+      spec:
+        selector:
+          app: {{ .Release.Name }}
+        ports:
+          - port: 8080
+      {{- if .Values.route.enabled }}
+      ---
+      apiVersion: route.openshift.io/v1
+      kind: Route
+      metadata:
+        name: {{ .Release.Name }}
+      spec:
+        host: {{ .Values.route.host }}
+        to:
+          kind: Service
+          name: {{ .Release.Name }}
+        port:
+          targetPort: 8080
+      {{- end }}
+    /tmp/exam-setup.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: poster, namespace: campaign }
+      spec:
+        replicas: 2
+        selector: { matchLabels: { app: poster } }
+        template:
+          metadata: { labels: { app: poster } }
+          spec: { containers: [{ name: poster, image: "quay.io/redhattraining/hello-world-nginx:v1.0" }] }
+      ---
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata: { name: finance-budget, namespace: finance }
+      spec: { hard: { pods: "6", limits.cpu: "2", limits.memory: 2Gi } }
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: reports, namespace: finance }
+      spec:
+        replicas: 2
+        selector: { matchLabels: { app: reports } }
+        template:
+          metadata: { labels: { app: reports } }
+          spec: { containers: [{ name: reports, image: "quay.io/redhattraining/hello-world-nginx:v1.0" }] }
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: crm, namespace: sales }
+      spec:
+        replicas: 1
+        selector: { matchLabels: { app: crm } }
+        template:
+          metadata: { labels: { app: crm } }
+          spec:
+            containers:
+              - name: crm
+                image: quay.io/acme/crm:9.1
+                ports: [{ containerPort: 8080 }]
+                securityContext: { runAsUser: 1500 }
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: wiki, namespace: intranet }
+      spec:
+        replicas: 1
+        selector: { matchLabels: { app: wiki } }
+        template:
+          metadata: { labels: { app: wiki } }
+          spec: { containers: [{ name: wiki, image: "quay.io/redhattraining/hello-world-nginx:v1.0", ports: [{ containerPort: 8080 }] }] }
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: shop, namespace: storefront }
+      spec:
+        replicas: 2
+        selector: { matchLabels: { app: shop } }
+        template:
+          metadata: { labels: { app: shop, tier: web } }
+          spec: { containers: [{ name: shop, image: "quay.io/acme/shop:7.0", ports: [{ containerPort: 8080 }] }] }
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata: { name: shop, namespace: storefront }
+      spec: { selector: { app: shop }, ports: [{ port: 8080 }] }
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: banner, namespace: storefront }
+      spec:
+        replicas: 1
+        selector: { matchLabels: { app: banner } }
+        template:
+          metadata: { labels: { app: banner, tier: ads } }
+          spec: { containers: [{ name: banner, image: "quay.io/redhattraining/hello-world-nginx:v1.0" }] }
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: stock, namespace: warehouse }
+      spec:
+        replicas: 1
+        selector: { matchLabels: { app: stock } }
+        template:
+          metadata: { labels: { app: stock } }
+          spec: { containers: [{ name: stock, image: "quay.io/acme/stock:5.2", ports: [{ containerPort: 8080 }] }] }
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata: { name: stock, namespace: warehouse }
+      spec: { selector: { app: stock }, ports: [{ port: 8080 }] }
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: scanner, namespace: warehouse }
+      spec:
+        replicas: 1
+        selector: { matchLabels: { app: scanner } }
+        template:
+          metadata: { labels: { app: scanner } }
+          spec: { containers: [{ name: scanner, image: "quay.io/redhattraining/hello-world-nginx:v1.0" }] }
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: helpdesk, namespace: support }
+      spec:
+        replicas: 2
+        selector: { matchLabels: { app: helpdesk } }
+        template:
+          metadata: { labels: { app: helpdesk } }
+          spec:
+            containers:
+              - name: helpdesk
+                image: quay.io/acme/helpdesk:3.0
+                ports: [{ containerPort: 8080 }]
+                readinessProbe: { httpGet: { path: /health, port: 8080 }, periodSeconds: 5 }
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata: { name: helpdesk, namespace: support }
+      spec: { selector: { app: help-desk }, ports: [{ name: web, port: 8080 }] }
+      ---
+      apiVersion: route.openshift.io/v1
+      kind: Route
+      metadata: { name: helpdesk, namespace: support }
+      spec: { host: help.apps.ocp4.example.com, to: { kind: Service, name: helpdesk }, port: { targetPort: web }, tls: { termination: edge, insecureEdgeTerminationPolicy: Redirect } }
+  setup:
+    - for p in campaign press finance sales intranet storefront warehouse support staging operations; do oc adm new-project $p > /dev/null; done
+    - oc label namespace campaign press department=marketing > /dev/null
+    - oc apply -f /tmp/exam-setup.yaml > /dev/null 2>&1
+    - mkdir -p ~/exam/tls
+    - openssl req -x509 -newkey rsa:2048 -nodes -days 365 -keyout ~/exam/tls/shop.key -out ~/exam/tls/shop.crt -subj "/CN=shop.example.com" -addext "subjectAltName=DNS:shop.apps.ocp4.example.com" > /dev/null 2>&1
+    - rm /tmp/exam-setup.yaml
+    - sleep 120
+tasks:
+  - id: identity-provider
+    title: Let people log in
+    weight: 7
+    domain: Users and permissions
+    prompt: |
+      So far only `kubeadmin` can log in. The file `~/exam/users.txt` lists three people and their first passwords.
+
+      1. Set up an **HTPasswd identity provider** named `staff`. Its file is in the secret `staff-htpasswd` in the
+         project `openshift-config`.
+      2. `ines`, `jonas` and `priya` can log in with the passwords of the file.
+
+      Leave `kubeadmin` as it is.
+    validator:
+      checks:
+        - { type: kubeResource, kind: OAuth, name: cluster, path: spec.identityProviders, regex: '"name":"staff"' , message: "The OAuth configuration `cluster` should have an identity provider named `staff`." }
+        - { type: kubeResource, kind: OAuth, name: cluster, path: spec.identityProviders, regex: 'staff-htpasswd', message: "The provider should read the secret `staff-htpasswd`." }
+        - { type: openshiftUser, user: ines, password: Tulip-4471 }
+        - { type: openshiftUser, user: jonas, password: Canal-8812 }
+        - { type: openshiftUser, user: priya, password: Bridge-3095 }
+      guards:
+        - { type: kubeResource, kind: Secret, name: kubeadmin, namespace: kube-system, message: "`kubeadmin` should still exist." }
+    solution:
+      - htpasswd -c -B -b ~/exam/htpasswd ines Tulip-4471 2> /dev/null
+      - htpasswd -B -b ~/exam/htpasswd jonas Canal-8812 2> /dev/null
+      - htpasswd -B -b ~/exam/htpasswd priya Bridge-3095 2> /dev/null
+      - oc create secret generic staff-htpasswd --from-file=htpasswd=$HOME/exam/htpasswd -n openshift-config
+      - >-
+        oc patch oauth cluster --type=merge -p '{"spec":{"identityProviders":[{"name":"staff","mappingMethod":"claim","type":"HTPasswd","htpasswd":{"fileData":{"name":"staff-htpasswd"}}}]}}'
+      - sleep 120
+      - oc get pods -n openshift-authentication
+    explain: |
+      The key in the secret must be called `htpasswd`, whatever your local file is called. After the change the
+      OAuth pods restart one by one, so a new login works after a minute or two, not at once. The console can do all
+      of this in one form: Administration → Cluster Settings → Configuration → OAuth.
+  - id: roles
+    title: Who may do what
+    weight: 6
+    domain: Users and permissions
+    prompt: |
+      Give these permissions. They are about names, so you can do this before anybody has logged in.
+
+      1. `ines` administers the **whole cluster**.
+      2. The group `web-team` exists, with the members `jonas` and `priya`. The **group** may change things in the
+         project `storefront`, but it may not hand out permissions there.
+      3. `priya` may also look at the project `warehouse`, without changing anything.
+    validator:
+      checks:
+        - { type: kubeCanI, as: ines, verb: '*', resource: nodes, allowed: true }
+        - { type: kubeResource, kind: Group, name: web-team, path: users, regex: 'jonas.*priya|priya.*jonas', message: "The group `web-team` should have the members jonas and priya." }
+        - { type: kubeCanI, as: somebody, groups: [web-team], verb: create, resource: deployments, namespace: storefront, allowed: true }
+        - { type: kubeCanI, as: jonas, verb: create, resource: rolebindings, namespace: storefront, allowed: false }
+        - { type: kubeCanI, as: priya, verb: list, resource: pods, namespace: warehouse, allowed: true }
+        - { type: kubeCanI, as: priya, verb: delete, resource: pods, namespace: warehouse, allowed: false }
+        - { type: kubeCanI, as: jonas, verb: list, resource: pods, namespace: warehouse, allowed: false }
+    solution:
+      - oc adm policy add-cluster-role-to-user cluster-admin ines 2> /dev/null
+      - oc adm groups new web-team jonas priya
+      - oc policy add-role-to-group edit web-team -n storefront 2> /dev/null
+      - oc policy add-role-to-user view priya -n warehouse 2> /dev/null
+      - oc auth can-i delete pods -n warehouse --as priya || true
+    explain: |
+      `edit` may change almost everything in a project except permissions; `admin` may change those too. `view` reads.
+      The commands warn that a user does not exist yet: that is fine, the binding waits for the first login.
+  - id: self-provisioning
+    title: Not everybody makes projects
+    weight: 5
+    domain: Users and permissions
+    prompt: |
+      On a new OpenShift cluster everybody who logs in may create projects. Change that:
+
+      1. Only members of the group `web-team` may request projects (and cluster administrators, of course).
+      2. The change is still there after the API servers restart: the role binding `self-provisioners` must not
+         be repaired automatically.
+    validator:
+      checks:
+        - { type: kubeCanI, as: somebody, groups: ['system:authenticated:oauth', 'system:authenticated'], verb: create, resource: projectrequests, allowed: false }
+        - { type: kubeCanI, as: somebody, groups: ['system:authenticated:oauth', 'system:authenticated', web-team], verb: create, resource: projectrequests, allowed: true }
+        - { type: kubeResource, kind: ClusterRoleBinding, name: self-provisioners, path: 'metadata.annotations.rbac\.authorization\.kubernetes\.io/autoupdate', equals: 'false', message: "`self-provisioners` should carry the annotation that turns automatic repair off." }
+    solution:
+      - oc describe clusterrolebinding self-provisioners
+      - oc annotate clusterrolebinding self-provisioners rbac.authorization.kubernetes.io/autoupdate=false --overwrite
+      - >-
+        oc patch clusterrolebinding self-provisioners -p '{"subjects":[{"apiGroup":"rbac.authorization.k8s.io","kind":"Group","name":"web-team"}]}'
+    explain: |
+      The API server repairs its default role bindings at every start, unless the annotation
+      `rbac.authorization.kubernetes.io/autoupdate` says `false`. Without it your change lasts until the next restart, and
+      this cluster restarts its API servers in two other tasks.
+  - id: project-template
+    title: What every new project gets
+    weight: 8
+    domain: Self-service and quotas
+    prompt: |
+      `~/exam/project-defaults.yaml` holds a ResourceQuota and a LimitRange. From now on **every new project that is
+      requested** gets both of them, with the names and values of the file, next to what a new project gets anyway.
+
+      Then request a project named `sandbox` to show that it works.
+    validator:
+      checks:
+        - { type: kubeResource, kind: ProjectConfig, name: cluster, path: spec.projectRequestTemplate.name, regex: '.+', message: "The cluster's project configuration should name a template for new projects." }
+        - { type: kubeResource, kind: ResourceQuota, name: project-budget, namespace: sandbox, path: spec.hard.pods, equals: '15' }
+        - { type: kubeResource, kind: ResourceQuota, name: project-budget, namespace: sandbox, path: 'spec.hard.limits\.memory', equals: 6Gi }
+        - { type: kubeResource, kind: LimitRange, name: container-defaults, namespace: sandbox, path: spec.limits.0.default.memory, equals: 256Mi }
+        - { type: kubeResource, kind: Namespace, name: sandbox, path: 'metadata.annotations.openshift\.io/requester', regex: '.+', message: "`sandbox` should have been requested (`oc new-project`), so it carries the name of its requester." }
+        - { type: kubeResource, kind: RoleBinding, name: admin, namespace: sandbox, path: roleRef.name, equals: admin, message: "The requester of `sandbox` should be its administrator, as in every project." }
+    solution:
+      - oc adm create-bootstrap-project-template -o yaml > ~/exam/template.yaml
+      - |-
+        cat > ~/exam/extra.yaml <<'EOF'
+        - apiVersion: v1
+          kind: ResourceQuota
+          metadata: { name: project-budget, namespace: "${PROJECT_NAME}" }
+          spec: { hard: { pods: "15", limits.memory: 6Gi } }
+        - apiVersion: v1
+          kind: LimitRange
+          metadata: { name: container-defaults, namespace: "${PROJECT_NAME}" }
+          spec:
+            limits:
+              - type: Container
+                defaultRequest: { cpu: 50m, memory: 64Mi }
+                default: { cpu: 300m, memory: 256Mi }
+        EOF
+      - >-
+        { grep -B 1000 '^parameters' ~/exam/template.yaml | head -n -1; cat ~/exam/extra.yaml; grep -A 1000 '^parameters' ~/exam/template.yaml; } > ~/exam/project-request.yaml
+      - oc create -f ~/exam/project-request.yaml -n openshift-config
+      - >-
+        oc patch projects.config.openshift.io cluster --type=merge -p '{"spec":{"projectRequestTemplate":{"name":"project-request"}}}'
+      - sleep 90
+      - oc new-project sandbox
+      - oc get resourcequota,limitrange -n sandbox
+    explain: |
+      `oc adm create-bootstrap-project-template` prints what a project gets today; add your objects to its `objects`
+      list with an editor, with `${PROJECT_NAME}` as their namespace, and store the result in `openshift-config`. The
+      configuration object is `projects.config.openshift.io/cluster`: `oc edit project cluster` would open something else.
+      The API servers restart for it, so a project that you request in the first minute still comes out the old way.
+      `oc adm new-project` never uses the template.
+  - id: marketing-quota
+    title: One budget for a department
+    weight: 6
+    domain: Self-service and quotas
+    prompt: |
+      The projects of the marketing department carry the label `department=marketing`. There are two today, and there
+      will be more. Make sure that **all of them together** have at most **10 pods**, **5 services** and
+      **4 persistent volume claims**. Name the quota `marketing`.
+    validator:
+      checks:
+        - { type: kubeResource, kind: ClusterResourceQuota, name: marketing, path: spec.selector.labels.matchLabels.department, equals: marketing }
+        - { type: kubeResource, kind: ClusterResourceQuota, name: marketing, path: spec.quota.hard.pods, equals: '10' }
+        - { type: kubeResource, kind: ClusterResourceQuota, name: marketing, path: spec.quota.hard.services, equals: '5' }
+        - { type: kubeResource, kind: ClusterResourceQuota, name: marketing, path: spec.quota.hard.persistentvolumeclaims, equals: '4' }
+        - { type: kubeResource, kind: AppliedClusterResourceQuota, name: marketing, namespace: press, message: "The quota should apply to the project `press`." }
+    solution:
+      - oc create clusterresourcequota marketing --project-label-selector=department=marketing --hard=pods=10,services=5,persistentvolumeclaims=4
+      - oc describe clusterresourcequota marketing
+    explain: |
+      A ResourceQuota belongs to one project. A **ClusterResourceQuota** counts every project that its selector picks, by
+      label or by annotation (`openshift.io/requester=NAME` gives one budget to everything a person requested). The people
+      in those projects see it with `oc describe appliedclusterresourcequota`.
+  - id: finance-reports
+    title: The reports that never start
+    weight: 6
+    domain: Self-service and quotas
+    prompt: |
+      In the project `finance` the Deployment `reports` should have **two** running pods. It has none. Find out why and
+      repair it, **without touching the quota** `finance-budget`.
+    validator:
+      checks:
+        - { type: kubeRollout, name: reports, namespace: finance, replicas: 2 }
+      guards:
+        - { type: kubeResource, kind: ResourceQuota, name: finance-budget, namespace: finance, path: spec.hard, regex: '"limits.cpu":"2","limits.memory":"2Gi","pods":"6"', message: "The quota `finance-budget` should be unchanged." }
+    solution:
+      - oc get events -n finance | tail -3
+      - oc set resources deployment/reports -n finance --limits=cpu=200m,memory=128Mi --requests=cpu=50m,memory=64Mi
+      - sleep 30
+      - oc get pods -n finance
+    explain: |
+      The Deployment is fine and its ReplicaSet says why nothing happens: `must specify limits.cpu … limits.memory`.
+      As soon as a quota counts limits, every container needs them. Set them on the workload, or add a LimitRange that
+      fills them in. With a LimitRange you also have to wait for the next attempt of the ReplicaSet, or restart the rollout.
+  - id: notes-template
+    title: A template for everybody
+    weight: 6
+    domain: Deploying applications
+    prompt: |
+      `~/exam/notes-template.yaml` describes a small notebook application.
+
+      1. Make the template available to **every user of the cluster**, under its own name.
+      2. In the project `intranet`, create an application from it: it is called `handbook` and runs **two** copies.
+         Let the cluster make up the password.
+    validator:
+      checks:
+        - { type: kubeResource, kind: Template, name: notes, namespace: openshift, message: "The template `notes` should be in the project that everybody reads templates from." }
+        - { type: kubeRollout, name: handbook, namespace: intranet, replicas: 2, image: 'quay.io/acme/notes:1.4' }
+        - { type: kubeResource, kind: Secret, name: handbook, namespace: intranet, path: data.admin-password, regex: '^[A-Za-z0-9+/]{22}==$', message: "The secret `handbook` should hold a generated password of 16 characters." }
+        - { type: routeHttp, url: 'http://handbook-intranet.apps.ocp4.example.com', contains: notes 1.4 }
+    solution:
+      - oc create -f ~/exam/notes-template.yaml -n openshift
+      - oc process notes -n openshift --parameters
+      - oc new-app --template=notes -p NAME=handbook -p REPLICAS=2 -n intranet
+      - sleep 30
+    explain: |
+      Everybody may read the templates of the project `openshift`, so that is where shared ones live; the console shows
+      them in its catalogue. `oc process notes -n openshift -p NAME=handbook -p REPLICAS=2 | oc apply -n intranet -f -`
+      does the same as `oc new-app`.
+  - id: greeter-overlay
+    title: The same application, for staging
+    weight: 5
+    domain: Deploying applications
+    prompt: |
+      `~/exam/greeter/base` is a Kustomize base. Do **not** change it. Write an overlay in
+      `~/exam/greeter/overlays/staging` that
+
+      - puts everything into the project `staging`,
+      - runs **3** replicas,
+      - uses the image tag **1.1** instead of 1.0,
+
+      and deploy it.
+    validator:
+      checks:
+        - { type: fileContains, path: /home/student/exam/greeter/overlays/staging/kustomization.yaml, regex: 'base' }
+        - { type: kubeRollout, name: greeter, namespace: staging, replicas: 3, image: 'quay.io/acme/greeter:1.1' }
+        - { type: kubeHttp, service: greeter, namespace: staging, contains: greeter 1.1 }
+      guards:
+        - { type: fileContains, path: /home/student/exam/greeter/base/deployment.yaml, regex: 'replicas: 1[\s\S]*greeter:1\.0', message: "The base should be unchanged." }
+    solution:
+      - mkdir -p ~/exam/greeter/overlays/staging
+      - |-
+        cat > ~/exam/greeter/overlays/staging/kustomization.yaml <<'EOF'
+        namespace: staging
+        resources:
+          - ../../base
+        images:
+          - name: quay.io/acme/greeter
+            newTag: "1.1"
+        replicas:
+          - name: greeter
+            count: 3
+        EOF
+      - oc kustomize ~/exam/greeter/overlays/staging
+      - oc apply -k ~/exam/greeter/overlays/staging 2> /dev/null
+      - sleep 30
+    explain: |
+      `images` and `replicas` cover the common changes without a patch. `oc kustomize DIR` shows the result before
+      `oc apply -k DIR` sends it.
+  - id: status-chart
+    title: A chart with other values
+    weight: 5
+    domain: Deploying applications
+    prompt: |
+      Install the Helm chart `~/exam/charts/status-page` in the project `operations`, as the release `status`, with
+
+      - **2** replicas,
+      - a route at the address `status.apps.ocp4.example.com`.
+
+      Do not edit the chart; look into its `values.yaml` for the settings.
+    validator:
+      checks:
+        - { type: helmRelease, name: status, namespace: operations, path: replicaCount, equals: '2' }
+        - { type: kubeRollout, name: status, namespace: operations, replicas: 2 }
+        - { type: routeHttp, url: 'http://status.apps.ocp4.example.com', contains: all systems normal }
+    solution:
+      - cat ~/exam/charts/status-page/values.yaml
+      - helm install status ~/exam/charts/status-page -n operations --set replicaCount=2 --set route.enabled=true --set route.host=status.apps.ocp4.example.com
+      - sleep 30
+      - helm list -n operations
+    explain: |
+      `helm show values CHART` prints the settings of a chart, also of one you have not downloaded. For more than two or
+      three of them, put yours into a file and use `-f my-values.yaml`: then the next upgrade gets the same ones.
+  - id: nightly-job
+    title: Every night at half past two
+    weight: 5
+    domain: Deploying applications
+    prompt: |
+      In the project `operations`, create a CronJob named `tidy-up`:
+
+      - it runs every day at **02:30**,
+      - with the image `registry.access.redhat.com/ubi9/ubi-minimal` and the command `date`,
+      - a run is **skipped** while the one before it is still busy,
+      - only the last **2** successful runs are kept.
+
+      Do not wait for the night: start one Job named `tidy-up-now` **from the CronJob** and let it finish.
+    validator:
+      checks:
+        - { type: kubeResource, kind: CronJob, name: tidy-up, namespace: operations, path: spec.schedule, equals: '30 2 * * *' }
+        - { type: kubeResource, kind: CronJob, name: tidy-up, namespace: operations, path: spec.concurrencyPolicy, equals: Forbid }
+        - { type: kubeResource, kind: CronJob, name: tidy-up, namespace: operations, path: spec.successfulJobsHistoryLimit, equals: '2' }
+        - { type: kubeResource, kind: Job, name: tidy-up-now, namespace: operations, path: status.succeeded, equals: '1' }
+    solution:
+      - oc create cronjob tidy-up -n operations --image=registry.access.redhat.com/ubi9/ubi-minimal --schedule='30 2 * * *' -- date 2> /dev/null
+      - >-
+        oc patch cronjob tidy-up -n operations --type=merge -p '{"spec":{"concurrencyPolicy":"Forbid","successfulJobsHistoryLimit":2}}'
+      - oc create job tidy-up-now -n operations --from=cronjob/tidy-up 2> /dev/null
+      - sleep 30
+      - oc get jobs -n operations
+    explain: |
+      `oc create cronjob` knows the schedule and the command; the rest is a patch or `oc edit`. The schedule counts in
+      the time zone of the controller (UTC), unless `spec.timeZone` names another one.
+  - id: crm-user
+    title: A program that insists on its user
+    weight: 7
+    domain: Security
+    prompt: |
+      In the project `sales` the Deployment `crm` has no pods. The vendor says: the program must run as user **1500**,
+      and it needs no other privilege.
+
+      Make it run. Use a service account named `crm` that only this program uses, and give it the **smallest** of the
+      cluster's own security context constraints that will do. The other programs in `sales` get nothing new.
+    validator:
+      checks:
+        - { type: kubeRollout, name: crm, namespace: sales, replicas: 1 }
+        - { type: podScc, selector: app=crm, namespace: sales, scc: nonroot-v2 }
+        - { type: kubeResource, kind: Deployment, name: crm, namespace: sales, path: spec.template.spec.serviceAccountName, equals: crm }
+      guards:
+        - { type: kubeResource, kind: Deployment, name: crm, namespace: sales, path: spec.template.spec.containers.0.securityContext.runAsUser, equals: '1500', message: "The program should still run as user 1500." }
+        - { type: kubeCanI, as: 'system:serviceaccount:sales:default', verb: use, resource: scc, resourceName: nonroot-v2, namespace: sales, allowed: false }
+        - { type: kubeCanI, as: 'system:serviceaccount:sales:crm', verb: use, resource: scc, resourceName: anyuid, namespace: sales, allowed: false }
+    solution:
+      - oc get events -n sales | tail -2
+      - oc create serviceaccount crm -n sales
+      - oc adm policy add-scc-to-user nonroot-v2 -z crm -n sales
+      - oc set serviceaccount deployment/crm crm -n sales 2> /dev/null
+      - sleep 30
+      - oc get pods -n sales
+    explain: |
+      `restricted-v2`, which everybody gets, only allows ids from the project's own range. `nonroot-v2` allows any id
+      except 0, and nothing more. `anyuid` would work too, but it also allows root. To compare:
+      `oc get deployment crm -n sales -o yaml | oc adm policy scc-subject-review -f -`.
+  - id: wiki-storage
+    title: A wiki that forgets
+    weight: 5
+    domain: Deploying applications
+    prompt: |
+      The Deployment `wiki` in the project `intranet` loses its pages whenever its pod is replaced.
+
+      1. Give it a persistent volume claim named `wiki-pages` of **2 GiB**, mounted at `/var/lib/wiki`.
+      2. A pod only gets visitors once `GET /` on port **8080** answers.
+    validator:
+      checks:
+        - { type: kubeResource, kind: PersistentVolumeClaim, name: wiki-pages, namespace: intranet, path: status.phase, equals: Bound }
+        - { type: kubeResource, kind: PersistentVolumeClaim, name: wiki-pages, namespace: intranet, path: spec.resources.requests.storage, equals: 2Gi }
+        - { type: kubeResource, kind: Deployment, name: wiki, namespace: intranet, path: spec.template.spec.volumes, regex: '"claimName":"wiki-pages"', message: "The Deployment `wiki` should use the claim `wiki-pages`." }
+        - { type: kubeResource, kind: Deployment, name: wiki, namespace: intranet, path: spec.template.spec.containers.0.volumeMounts, regex: '"mountPath":"/var/lib/wiki/?"', message: "The claim should be mounted at `/var/lib/wiki`." }
+        - { type: kubeResource, kind: Deployment, name: wiki, namespace: intranet, path: spec.template.spec.containers.0.readinessProbe.httpGet.port, equals: '8080' }
+        - { type: kubeRollout, name: wiki, namespace: intranet }
+    solution:
+      - oc set volume deployment/wiki -n intranet --add --name=pages --type=pvc --claim-name=wiki-pages --claim-size=2Gi --mount-path=/var/lib/wiki 2> /dev/null
+      - oc set probe deployment/wiki -n intranet --readiness --get-url=http://:8080/ 2> /dev/null
+      - sleep 45
+      - oc get pods,pvc -n intranet
+    explain: |
+      `oc set volume --add --type=pvc --claim-size=…` makes the claim and the mount in one go. Without `--claim-class`
+      the claim uses the default storage class.
+  - id: shop-certificate
+    title: The shop gets its padlock
+    weight: 7
+    domain: Networking
+    prompt: |
+      The Service `shop` in the project `storefront` has no address yet. Create a route named `shop`:
+
+      - at `https://shop.apps.ocp4.example.com`,
+      - encrypted up to the router, with the certificate `~/exam/tls/shop.crt` and the key `~/exam/tls/shop.key`,
+      - a visitor who types `http://` is sent on to `https://`.
+    validator:
+      checks:
+        - { type: kubeResource, kind: Route, name: shop, namespace: storefront, path: spec.host, equals: shop.apps.ocp4.example.com }
+        - { type: kubeResource, kind: Route, name: shop, namespace: storefront, path: spec.tls.termination, equals: edge }
+        - { type: kubeResource, kind: Route, name: shop, namespace: storefront, path: spec.tls.certificate, regex: BEGIN CERTIFICATE, message: "The route should present the certificate of `~/exam/tls`." }
+        - { type: kubeResource, kind: Route, name: shop, namespace: storefront, path: spec.tls.insecureEdgeTerminationPolicy, equals: Redirect }
+        - { type: routeHttp, url: 'https://shop.apps.ocp4.example.com', contains: shop 7.0 }
+    solution:
+      - oc create route edge shop -n storefront --service=shop --hostname=shop.apps.ocp4.example.com --cert=$HOME/exam/tls/shop.crt --key=$HOME/exam/tls/shop.key --insecure-policy=Redirect
+      - curl -sk https://shop.apps.ocp4.example.com
+      - curl -sI http://shop.apps.ocp4.example.com
+    explain: |
+      **Edge** ends the encryption at the router, so the router needs the certificate. With **passthrough** the program
+      itself would hold it, and with **reencrypt** there are two encrypted legs.
+  - id: warehouse-policy
+    title: Who may ask the warehouse
+    weight: 7
+    domain: Networking
+    prompt: |
+      Today every pod in the cluster can reach the Service `stock` in the project `warehouse`. Change that with network
+      policies in `warehouse`:
+
+      - only pods with the label `app=shop` **in the project `storefront`** reach the `stock` pods, and only on port **8080**,
+      - nobody else does: not the other pods of `storefront`, and not the pods of `warehouse` itself.
+    validator:
+      checks:
+        - { type: kubeHttp, service: stock, namespace: warehouse, fromSelector: app=shop, fromNamespace: storefront, contains: stock 5.2 }
+        - { type: kubeHttp, service: stock, namespace: warehouse, fromSelector: app=banner, fromNamespace: storefront, blocked: true }
+        - { type: kubeHttp, service: stock, namespace: warehouse, fromSelector: app=scanner, blocked: true }
+        - { type: kubeHttp, service: stock, namespace: warehouse, fromSelector: app=poster, fromNamespace: campaign, blocked: true }
+    solution:
+      - |-
+        cat <<'EOF' | oc apply -f -
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        metadata:
+          name: stock-for-shop
+          namespace: warehouse
+        spec:
+          podSelector:
+            matchLabels: { app: stock }
+          policyTypes: [Ingress]
+          ingress:
+            - from:
+                - namespaceSelector:
+                    matchLabels: { kubernetes.io/metadata.name: storefront }
+                  podSelector:
+                    matchLabels: { app: shop }
+              ports:
+                - { protocol: TCP, port: 8080 }
+        EOF
+    explain: |
+      As soon as one policy picks a pod, everything that no policy allows is refused: a separate "deny all" is not needed
+      for `stock`. Mind the YAML: `namespaceSelector` and `podSelector` in **one** list item mean "both"; as two items they
+      mean "either", and then every pod of `storefront` would get in.
+  - id: helpdesk-down
+    title: Application is not available
+    weight: 4
+    domain: Networking
+    prompt: |
+      `https://help.apps.ocp4.example.com` shows "Application is not available". The program in the project `support` is
+      healthy: it answers `ok` at `/healthz`. Repair the address. The program has to keep a readiness probe.
+    validator:
+      checks:
+        - { type: routeHttp, url: 'https://help.apps.ocp4.example.com', contains: helpdesk 3.0 }
+        - { type: kubeRollout, name: helpdesk, namespace: support, replicas: 2 }
+      guards:
+        - { type: kubeResource, kind: Deployment, name: helpdesk, namespace: support, path: spec.template.spec.containers.0.readinessProbe, regex: '.+', message: "The Deployment should keep a readiness probe." }
+    solution:
+      - oc describe service helpdesk -n support
+      - oc get pods -n support --show-labels
+      - oc set selector service/helpdesk app=helpdesk -n support
+      - oc set probe deployment/helpdesk -n support --readiness --get-url=http://:8080/healthz 2> /dev/null
+      - sleep 45
+      - curl -sk https://help.apps.ocp4.example.com
+    explain: |
+      Two faults on one road. The Service looks for `app=help-desk` while the pods say `app=helpdesk`, and the readiness
+      probe asks for `/health`, which does not exist, so no pod ever becomes ready. `oc get endpoints` tells you after
+      each repair whether the road is open.
+  - id: file-integrity
+    title: Watch the nodes' files
+    weight: 6
+    domain: Cluster operations
+    prompt: |
+      Install the **File Integrity Operator** from the catalogue `redhat-operators`, in its own project
+      `openshift-file-integrity`, from the channel `stable`. It may update itself.
+    validator:
+      checks:
+        - { type: operatorInstalled, name: file-integrity-operator, namespace: openshift-file-integrity }
+        - { type: kubeResource, kind: Subscription, name: file-integrity-operator, namespace: openshift-file-integrity, path: spec.installPlanApproval, regex: '^(Automatic)?$', message: "The subscription should approve updates automatically." }
+    solution:
+      - oc get packagemanifests -n openshift-marketplace
+      - oc create namespace openshift-file-integrity
+      - |-
+        cat <<'EOF' | oc apply -f -
+        apiVersion: operators.coreos.com/v1
+        kind: OperatorGroup
+        metadata:
+          name: file-integrity
+          namespace: openshift-file-integrity
+        spec:
+          targetNamespaces: [openshift-file-integrity]
+        ---
+        apiVersion: operators.coreos.com/v1alpha1
+        kind: Subscription
+        metadata:
+          name: file-integrity-operator
+          namespace: openshift-file-integrity
+        spec:
+          name: file-integrity-operator
+          source: redhat-operators
+          sourceNamespace: openshift-marketplace
+          channel: stable
+          installPlanApproval: Automatic
+        EOF
+      - sleep 180
+      - oc get csv -n openshift-file-integrity
+    explain: |
+      Three objects: the project, an **OperatorGroup** (without one the subscription waits for ever) and the
+      **Subscription**. The console makes the first two for you when you choose the recommended project.
+  - id: cluster-update
+    title: Bring the cluster up to date
+    weight: 5
+    domain: Cluster operations
+    prompt: |
+      Update the cluster to **4.21.17**. Stay in the channel `stable-4.21`. At the end **every node** runs the new version,
+      the workers too.
+
+      An update takes about an hour of the cluster's time (`sleep 3600`).
+    validator:
+      checks:
+        - { type: clusterVersion, version: 4.21.17 }
+        - { type: clusterVersion, version: 4.21.17, nodes: true }
+        - { type: machineConfigPool, name: worker, updated: true, paused: false }
+      guards:
+        - { type: kubeResource, kind: ClusterVersion, name: version, path: spec.channel, equals: stable-4.21, message: "The channel should still be `stable-4.21`." }
+    solution:
+      - oc adm upgrade
+      - oc get machineconfigpools
+      - oc patch machineconfigpool worker --type=merge -p '{"spec":{"paused":false}}'
+      - oc adm upgrade --to=4.21.17
+      - oc adm wait-for-stable-cluster --minimum-stable-period=1m --timeout=3h
+      - sleep 3600
+      - oc get clusterversion,nodes
+    explain: |
+      Somebody had **paused** the pool `worker`. The control plane updates anyway, and then the workers stay behind without
+      an error message, so look at `oc get machineconfigpools` before and after an update.

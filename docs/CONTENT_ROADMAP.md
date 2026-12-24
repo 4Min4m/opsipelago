@@ -8,13 +8,13 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 117 lessons in one library across 10 roadmaps (DevOps 79, SRE 33, Platform 44, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, OpenShift 32, ML 15,
-Junior 25); 390 hands-on missions, 96 boss fights, 127 knowledge checks; 10 capstones; 11 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
+Junior 25); 390 hands-on missions, 96 boss fights, 127 knowledge checks; 10 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
 style and Cloud operations, AWS-style); 14 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI, OpenShift web console). Interview Mode offers authored practice interviews (24, steps 164–165, 173 and 214) next to a replay of 3 missions you already solved.
 
 Known thin spots (from Checkpoints 7–12): the ML roadmap (4 of 15 lessons are theory only since step 176), placeholder theory in
-DevOps lessons 50–53 (needs the owner's notes), ~~no SRE capstone~~ (✅ steps 181 and 190), no exam simulator for the Linux, Cloud or Terraform
-paths, AWS only (no Azure/GCP),
+DevOps lessons 50–53 (needs the owner's notes), ~~no SRE capstone~~ (✅ steps 181 and 190), ~~no exam simulator for the Linux, Cloud or Terraform
+paths~~ (✅ steps 174, 185, 186), AWS only (no Azure/GCP),
 Learn prose never reviewed.
 
 ## 1. New roadmaps (each is mostly a `roadmaps.ts` entry that borrows lessons)

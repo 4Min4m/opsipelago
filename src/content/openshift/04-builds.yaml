@@ -120,7 +120,7 @@ learn:
       - cmd: oc logs -f buildconfig/motd | tail -3
         output: |-
           Writing manifest to image destination
-          Successfully pushed image-registry.openshift-image-registry.svc:5000/demo/motd@sha256:b021308566a947f3808974ab32d8ad26384b388879d04b088e4863663a12b90a
+          Successfully pushed image-registry.openshift-image-registry.svc:5000/demo/motd@sha256:4f86b921f195491689afc4a804f1659ef9b7ee76b9c1442983b6d48737c9e888
           Push successful
         note: "`-f` follows the newest build until it ends."
       - cmd: oc get builds
@@ -133,7 +133,7 @@ learn:
         note: The same recipe again. The second build gets the number 2.
       - cmd: oc tag motd:latest motd:friday
         output: |-
-          Tag demo/motd:friday set to demo/motd@sha256:9431b36c7cc449538ca059c780f26a22ab45c070849b4a558e016ac55f7db731.
+          Tag demo/motd:friday set to demo/motd@sha256:7e3b97f6d9d04b9681b2b3d03bea812b3be395b93e7e43a28d6c83fbc33be3f3.
         note: A second name for the image of this moment. Later builds move `latest`, and `friday` stays.
       - cmd: oc get imagestream motd -o jsonpath='{.status.tags[*].tag}'
         output: |-
@@ -143,7 +143,7 @@ learn:
           pipeline.tekton.dev/hello created
       - cmd: tkn pipeline start hello -p who=Friday --showlog
         output: |-
-          PipelineRun started: hello-run-kpznf
+          PipelineRun started: hello-run-q256p
           Waiting for logs to be available...
           [greet : say] hello Friday
 
@@ -152,7 +152,7 @@ learn:
       - cmd: tkn pipelinerun list
         output: |-
           NAME              STARTED          DURATION   STATUS
-          hello-run-kpznf   11 seconds ago   10s        Succeeded
+          hello-run-q256p   11 seconds ago   10s        Succeeded
   cheatsheet:
     - cmd: oc new-app nodejs~https://github.com/ORG/REPO.git
       does: build from Git with a builder image, and deploy

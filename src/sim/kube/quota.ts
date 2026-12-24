@@ -5,7 +5,7 @@
  * object that would go over a hard limit — or a pod that does not say what it needs.
  */
 import { listObjs } from './cluster';
-import { registerAdmission, registerController, registerKind } from './extensions';
+import { registerAdmission, registerController, registerKind, type AdmissionVerdict } from './extensions';
 import { cpuMilli, memBytes, validQuantity } from './quantity';
 import type { J, KObj, KubeState } from './types';
 
@@ -25,14 +25,17 @@ const COUNTED: Record<string, string[]> = {
   Job: ['count/jobs.batch'],
   CronJob: ['count/cronjobs.batch'],
   Ingress: ['count/ingresses.networking.k8s.io'],
+  Route: ['count/routes.route.openshift.io'],
+  ImageStream: ['openshift.io/imagestreams', 'count/imagestreams.image.openshift.io'],
+  BuildConfig: ['count/buildconfigs.build.openshift.io'],
 };
-const STANDARD = new Set(['pods', 'services', 'configmaps', 'secrets', 'persistentvolumeclaims', 'resourcequotas', 'replicationcontrollers', 'services.nodeports', 'services.loadbalancers', 'cpu', 'memory', 'storage', 'requests.storage', 'requests.ephemeral-storage', 'limits.ephemeral-storage', ...COMPUTE]);
+const STANDARD = new Set(['pods', 'services', 'configmaps', 'secrets', 'persistentvolumeclaims', 'resourcequotas', 'replicationcontrollers', 'services.nodeports', 'services.loadbalancers', 'cpu', 'memory', 'storage', 'requests.storage', 'requests.ephemeral-storage', 'limits.ephemeral-storage', 'openshift.io/imagestreams', ...COMPUTE]);
 
 const isCpu = (key: string) => key.endsWith('cpu');
 const isMem = (key: string) => key.endsWith('memory') || key.endsWith('storage');
 
 /** A quantity in the base unit of its resource (millicores, bytes, or a count). */
-function amount(key: string, q: unknown): number {
+export function amount(key: string, q: unknown): number {
   if (isCpu(key)) return cpuMilli(q as string);
   if (isMem(key)) return memBytes(q as string);
   return Number(q);
@@ -93,12 +96,17 @@ export function quotaUsed(ks: KubeState, ns: string, keys: string[]): Record<str
 
 // ------------------------------------------------------------------ kinds
 
-function validateQuota(o: J): string[] {
+export function hardErrors(hard: J | undefined, at = 'spec.hard'): string[] {
   const errs: string[] = [];
-  for (const [k, v] of Object.entries(o.spec?.hard ?? {})) {
-    if (!STANDARD.has(k) && !/^count\/[a-z0-9-]+(\.[a-z0-9.-]+)?$/.test(k)) errs.push(`spec.hard[${k}]: Invalid value: "${k}": must be a standard resource type or fully qualified`);
-    else if (!validQuantity(v)) errs.push(`spec.hard[${k}]: Invalid value: "${String(v)}": quantities must match the regular expression '^([+-]?[0-9.]+)([eEinumkKMGTP]*[-+]?[0-9]*)$'`);
+  for (const [k, v] of Object.entries(hard ?? {})) {
+    if (!STANDARD.has(k) && !/^count\/[a-z0-9-]+(\.[a-z0-9.-]+)?$/.test(k)) errs.push(`${at}[${k}]: Invalid value: "${k}": must be a standard resource type or fully qualified`);
+    else if (!validQuantity(v)) errs.push(`${at}[${k}]: Invalid value: "${String(v)}": quantities must match the regular expression '^([+-]?[0-9.]+)([eEinumkKMGTP]*[-+]?[0-9]*)$'`);
   }
+  return errs;
+}
+
+function validateQuota(o: J): string[] {
+  const errs = hardErrors(o.spec?.hard);
   if (o.spec?.scopes || o.spec?.scopeSelector) errs.push('opsipelago: quota scopes (BestEffort, NotTerminating, PriorityClass) are not simulated');
   return errs;
 }
@@ -161,12 +169,18 @@ registerKind({
   describe: (o) => describeLimitRange(o),
 });
 
+/** A quota's status over the namespaces it counts: what is allowed and what is used. */
+export function quotaStatus(ks: KubeState, namespaces: string[], hard: Record<string, string>): { hard: Record<string, string>; used: Record<string, string> } {
+  const keys = Object.keys(hard);
+  const all = namespaces.map((ns) => quotaUsed(ks, ns, keys));
+  return { hard: { ...hard }, used: Object.fromEntries(keys.map((k) => [k, fmt(ALIAS[k] ?? k, all.reduce((n, u) => n + u[k], 0))])) };
+}
+
 /** Keep status.hard / status.used (and the get columns) current. */
 registerController((_host, ks) => {
   for (const q of Object.values(ks.objects.ResourceQuota ?? {})) {
     const hard: Record<string, string> = q.spec?.hard ?? {};
-    const used = quotaUsed(ks, q.metadata.namespace!, Object.keys(hard));
-    q.status = { hard: { ...hard }, used: Object.fromEntries(Object.keys(hard).map((k) => [k, fmt(ALIAS[k] ?? k, used[k])])) };
+    q.status = quotaStatus(ks, [q.metadata.namespace!], hard);
   }
 });
 
@@ -248,16 +262,10 @@ registerAdmission((ks, req) => {
   return { deny: { message: errors.length === 1 ? errors[0] : `[${errors.join(', ')}]`, reason: 'Forbidden' } };
 }, 'mutating');
 
-/** ResourceQuota: refuse what does not fit (or does not say what it needs). */
-registerAdmission((ks, req) => {
-  const o = req.obj;
-  const ns = o.metadata?.namespace;
-  if (!ns || req.operation !== 'CREATE') return undefined;
-  const quotas = listObjs(ks, 'ResourceQuota', ns);
-  if (!quotas.length) return undefined;
+/** Refuse what does not fit a quota (or does not say what it needs); each quota counts its `namespaces` together. */
+export function quotaVerdict(ks: KubeState, o: J, quotas: { name: string; hard: Record<string, string>; namespaces: string[] }[]): AdmissionVerdict | undefined {
   const add = usageOf(o);
-  for (const q of quotas) {
-    const hard: Record<string, string> = q.spec?.hard ?? {};
+  for (const { name, hard, namespaces } of quotas) {
     const keys = Object.keys(hard);
     if (o.kind === 'Pod') {
       const missing: string[] = [];
@@ -268,9 +276,10 @@ registerAdmission((ks, req) => {
         const without = containersOf(o.spec).filter((c) => c.resources?.[kind]?.[res] === undefined).map((c) => c.name);
         if (without.length) missing.push(`${k} for: ${without.join(',')}`);
       }
-      if (missing.length) return { deny: { message: `failed quota: ${q.metadata.name}: must specify ${missing.join('; ')}`, reason: 'Forbidden' } };
+      if (missing.length) return { deny: { message: `failed quota: ${name}: must specify ${missing.join('; ')}`, reason: 'Forbidden' } };
     }
-    const used = quotaUsed(ks, ns, keys);
+    const all = namespaces.map((ns) => quotaUsed(ks, ns, keys));
+    const used = Object.fromEntries(keys.map((k) => [k, all.reduce((n, u) => n + u[k], 0)]));
     const over = [...keys].sort().filter((k) => {
       const inc = add[ALIAS[k] ?? k] ?? add[k] ?? 0;
       return inc > 0 && used[k] + inc > amount(ALIAS[k] ?? k, hard[k]);
@@ -279,12 +288,17 @@ registerAdmission((ks, req) => {
       const f = (pick: (k: string) => string) => over.map((k) => `${k}=${pick(k)}`).join(',');
       return {
         deny: {
-          message: `exceeded quota: ${q.metadata.name}, requested: ${f((k) => fmt(ALIAS[k] ?? k, add[ALIAS[k] ?? k] ?? add[k]))}, used: ${f((k) => fmt(ALIAS[k] ?? k, used[k]))}, limited: ${f((k) => String(hard[k]))}`,
+          message: `exceeded quota: ${name}, requested: ${f((k) => fmt(ALIAS[k] ?? k, add[ALIAS[k] ?? k] ?? add[k]))}, used: ${f((k) => fmt(ALIAS[k] ?? k, used[k]))}, limited: ${f((k) => String(hard[k]))}`,
           reason: 'Forbidden',
         },
       };
     }
   }
   return undefined;
-});
+}
 
+registerAdmission((ks, req) => {
+  const ns = req.obj.metadata?.namespace;
+  if (!ns || req.operation !== 'CREATE') return undefined;
+  return quotaVerdict(ks, req.obj, listObjs(ks, 'ResourceQuota', ns).map((q) => ({ name: q.metadata.name, hard: q.spec?.hard ?? {}, namespaces: [ns] })));
+});

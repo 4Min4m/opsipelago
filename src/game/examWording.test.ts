@@ -81,7 +81,7 @@ describe('exam wording', () => {
     }
     for (const file of simFiles) {
       const on = /^modelledOn:\s*(.+)$/m.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
-      expect(examTrademark(on), file).toMatch(/is a trademark of (The Linux Foundation|Amazon.com, Inc. or its affiliates|HashiCorp, Inc.)/);
+      expect(examTrademark(on), file).toMatch(/is a trademark of (The Linux Foundation|Amazon.com, Inc. or its affiliates|HashiCorp, Inc.|Red Hat, Inc.)/);
     }
   });
 

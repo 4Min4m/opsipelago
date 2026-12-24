@@ -7,6 +7,9 @@ import { clean } from '../printers';
 import type { J } from '../types';
 import { authorize, findOne, KCtx, KubectlError, namespaceOf, parseFlags, targets } from './common';
 
+/** Lists of named objects that a strategic patch replaces as a whole: the API gives them no merge key. */
+export const ATOMIC_LISTS = new Set(['subjects', 'httpHeaders', 'sysctls']);
+
 /** JSON merge patch (RFC 7386); `strategic` also merges lists of named objects by name. */
 export function mergePatch(target: J, patch: J, strategic: boolean): J {
   if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
@@ -26,7 +29,7 @@ export function mergePatch(target: J, patch: J, strategic: boolean): J {
   const out: J = target && typeof target === 'object' && !Array.isArray(target) ? { ...target } : {};
   for (const [k, v] of Object.entries(patch)) {
     if (v === null) delete out[k];
-    else out[k] = mergePatch(out[k], v, strategic);
+    else out[k] = ATOMIC_LISTS.has(k) ? v : mergePatch(out[k], v, strategic);
   }
   return out;
 }

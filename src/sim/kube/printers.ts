@@ -197,6 +197,9 @@ export function kyaml(v: unknown): string {
   return stringify(v, { lineWidth: 0, indentSeq: false, aliasDuplicateObjects: false }).replace(/^(\s*(?:- )?[\w.\/-]+: )(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)$/gm, '$1"$2"');
 }
 
+/** Kinds whose manifests carry another name (`ResourceInfo.shownKind`); filled when they are registered. */
+export const SHOWN: Record<string, string> = {};
+
 /** Strip simulator-internal fields (they start with "_"). */
 export function clean(o: J): J {
   if (Array.isArray(o)) return o.map(clean);
@@ -204,7 +207,7 @@ export function clean(o: J): J {
     const out: J = {};
     for (const k of Object.keys(o).sort()) {
       if (k.startsWith('_') || o[k] === undefined) continue;
-      out[k] = clean(o[k]);
+      out[k] = k === 'kind' && SHOWN[o[k]] ? SHOWN[o[k]] : clean(o[k]);
     }
     return out;
   }

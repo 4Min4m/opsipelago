@@ -28,10 +28,10 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Knowledge checks (quizzes) | 127 |
 | Capstone projects | 10 (55 stages) |
 | Practice exams | 11 |
-| Exam simulators | 6 (94 tasks) |
+| Exam simulators | 7 (111 tasks) |
 | Practice interviews | 24 |
 | Terminal commands | 259 |
-| Kubernetes kinds | 88 |
+| Kubernetes kinds | 92 |
 | Terraform resource types | 62 |
 | Installable packages (apt) | 30 |
 
@@ -552,7 +552,7 @@ Databases that stay up: the servers they run on, PostgreSQL operations, replicat
 
 The Kubernetes many large companies run: projects, routes and stricter security, the web console, builds and pipelines, then users, operators and cluster upgrades.
 
-32 lessons (5 from its own folder, 27 borrowed from the shared library). Projects: `moving-in`, `kube-platform`. Practice exams: `openshift-practice`, `cka`. Exam simulators: `cka-sim`.
+32 lessons (5 from its own folder, 27 borrowed from the shared library). Projects: `moving-in`, `kube-platform`. Practice exams: `openshift-practice`, `cka`. Exam simulators: `openshift-admin-sim`, `cka-sim`.
 
 **Theory & interviews** — Knowledge checks on operations, networks and design. Open any time.
 
@@ -762,6 +762,7 @@ Fixed task sets on kubeadm clusters, scored per task.
 | Kubernetes security specialist — exam simulator | `cks-sim` | CKS | 14 | 120 | 67% |
 | Terraform — exam simulator | `terraform-sim` | Terraform Associate | 12 | 120 | 70% |
 | Linux system administrator — exam simulator | `lfcs-sim` | LFCS | 19 | 120 | 67% |
+| OpenShift administrator — exam simulator | `openshift-admin-sim` | EX280, OpenShift | 17 | 180 | 70% |
 
 ### Practice interviews
 
@@ -1198,6 +1199,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | ClusterOperator | `config.openshift.io/v1` | co | cluster (CRD) |
 | ClusterVersion | `config.openshift.io/v1` |  | cluster (CRD) |
 | OAuth | `config.openshift.io/v1` |  | cluster (CRD) |
+| ProjectConfig | `config.openshift.io/v1` |  | cluster (CRD) |
 | FileIntegrity | `fileintegrity.openshift.io/v1alpha1` |  | namespaced (CRD) |
 | FileIntegrityNodeStatus | `fileintegrity.openshift.io/v1alpha1` |  | namespaced (CRD) |
 | Gateway | `gateway.networking.k8s.io/v1` | gtw | namespaced (CRD) |
@@ -1226,6 +1228,8 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | Provider | `pkg.crossplane.io/v1` |  | cluster (CRD) |
 | PodDisruptionBudget | `policy/v1` | pdb | namespaced |
 | Project | `project.openshift.io/v1` |  | cluster (CRD) |
+| AppliedClusterResourceQuota | `quota.openshift.io/v1` |  | namespaced (CRD) |
+| ClusterResourceQuota | `quota.openshift.io/v1` | clusterquota | cluster (CRD) |
 | ClusterRole | `rbac.authorization.k8s.io/v1` |  | cluster |
 | ClusterRoleBinding | `rbac.authorization.k8s.io/v1` |  | cluster |
 | Role | `rbac.authorization.k8s.io/v1` |  | namespaced |
@@ -1240,6 +1244,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | PipelineRun | `tekton.dev/v1` | pr, prs | namespaced (CRD) |
 | Task | `tekton.dev/v1` |  | namespaced (CRD) |
 | TaskRun | `tekton.dev/v1` | tr, trs | namespaced (CRD) |
+| Template | `template.openshift.io/v1` |  | namespaced (CRD) |
 | Group | `user.openshift.io/v1` |  | cluster (CRD) |
 | Identity | `user.openshift.io/v1` |  | cluster (CRD) |
 | User | `user.openshift.io/v1` |  | cluster (CRD) |

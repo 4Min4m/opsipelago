@@ -3,7 +3,7 @@
  * result of a server-side dry run. Exit 0: no differences, 1: differences, >1: kubectl failed.
  */
 import { diffLines, unified } from '../../commands/linux/diff';
-import { getObj, resourceFor } from '../cluster';
+import { getObj, resourceFor, storedKind } from '../cluster';
 import { admit, AdmissionError } from '../manifest';
 import { clean, kyaml } from '../printers';
 import type { J } from '../types';
@@ -34,7 +34,7 @@ export function kubectlDiff(k: KCtx, argv: string[]): number {
   // The dry run works on a copy of the cluster: nothing is written.
   const shadow = JSON.parse(JSON.stringify(k.ks));
   for (const { source, doc } of docs) {
-    const res = typeof doc?.kind === 'string' ? resourceFor(doc.kind) : undefined;
+    const res = typeof doc?.kind === 'string' ? resourceFor(storedKind(doc)) : undefined;
     if (!res || typeof doc.metadata?.name !== 'string') continue;
     const ns = res.namespaced ? (doc.metadata.namespace ?? (f.flags.namespace as string | undefined) ?? k.ks.namespace) : undefined;
     const name = doc.metadata.name;

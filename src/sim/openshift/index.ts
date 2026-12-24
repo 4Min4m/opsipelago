@@ -43,9 +43,12 @@ import { versionController } from './admin/upgrade';
 import { registerOlmKinds, olmController } from './admin/olm';
 import { registerIntegrityKinds, integrityController } from './admin/integrity';
 import { RELEASES } from './admin/versions';
+import { clusterQuotaController, createClusterQuota, registerClusterQuota } from './selfservice/clusterquota';
+import { noSamples, processCommand, registerTemplates } from './selfservice/templates';
+import { bootstrapCommand, projectConfigController, registerProjectConfig } from './selfservice/projectrequest';
 
 const NOT_YET: Record<string, string> = {
-  image: 'image mirroring', registry: 'the integrated registry', rollback: 'DeploymentConfigs (use oc rollout undo)', idle: 'idling', process: 'templates', secrets: 'linking secrets', rsync: 'rsync (use oc cp)', observe: 'observe', 'get-token': 'external logins', plugin: 'plugins', proxy: 'the API proxy', attach: 'attach', completion: 'completion', events: 'oc events (use oc get events)', certificate: 'certificate requests',
+  image: 'image mirroring', registry: 'the integrated registry', rollback: 'DeploymentConfigs (use oc rollout undo)', idle: 'idling', secrets: 'linking secrets', rsync: 'rsync (use oc cp)', observe: 'observe', 'get-token': 'external logins', plugin: 'plugins', proxy: 'the API proxy', attach: 'attach', completion: 'completion', events: 'oc events (use oc get events)', certificate: 'certificate requests',
 };
 
 function adm(k: KCtx, args: string[]): number {
@@ -68,6 +71,8 @@ function adm(k: KCtx, args: string[]): number {
       return kubectlTaint(k, rest);
     case 'upgrade':
       return upgrade(k, rest);
+    case 'create-bootstrap-project-template':
+      return bootstrapCommand(k, rest);
     case 'wait-for-stable-cluster':
       return waitForStable(k, rest);
     case undefined:
@@ -76,7 +81,7 @@ function adm(k: KCtx, args: string[]): number {
       k.out('Administrative Commands\n\n Actions for administering an OpenShift cluster are exposed here.\n\nUsage:\n  oc adm [flags]\n\nCluster Management:\n  upgrade                   Upgrade a cluster or adjust the upgrade channel\n  top                       Show usage statistics of resources on the server\n  wait-for-stable-cluster   Wait for the platform operators to become stable\n\nNode Management:\n  cordon        Mark node as unschedulable\n  drain         Drain node in preparation for maintenance\n  taint         Update the taints on one or more nodes\n  uncordon      Mark node as schedulable\n\nSecurity and Policy:\n  groups        Manage groups\n  new-project   Create a new project\n  policy        Manage cluster authorization and security policy\n');
       return 0;
   }
-  if (['must-gather', 'inspect', 'node-logs', 'release', 'prune', 'certificate', 'create-bootstrap-project-template', 'pod-network', 'catalog', 'ocp-certificates', 'reboot-machine-config-pool', 'migrate'].includes(sub)) throw new KubectlError(`opsipelago: 'oc adm ${sub}' is real, but not simulated yet`);
+  if (['must-gather', 'inspect', 'node-logs', 'release', 'prune', 'certificate', 'pod-network', 'catalog', 'ocp-certificates', 'reboot-machine-config-pool', 'migrate'].includes(sub)) throw new KubectlError(`opsipelago: 'oc adm ${sub}' is real, but not simulated yet`);
   throw new KubectlError(`error: unknown command "${sub}"\nSee 'oc adm -h' for help and examples`);
 }
 
@@ -144,6 +149,7 @@ const openshift: Distribution = {
         return 0;
       case 'get':
         if (isProject(args.find((a) => !a.startsWith('-')))) return getProjects(k, args);
+        noSamples(k, args);
         return undefined;
       case 'label':
       case 'annotate':
@@ -186,6 +192,8 @@ const openshift: Distribution = {
         return importImage(k, args);
       case 'status':
         return status(k, args);
+      case 'process':
+        return processCommand(k, args);
       case 'expose':
         return expose(k, args);
       case 'rsh':
@@ -200,6 +208,7 @@ const openshift: Distribution = {
         return policy(k, args);
       case 'create': {
         if (args[0] === 'route') return createRouteCommand(k, args.slice(1));
+        if (args[0] === 'clusterresourcequota' || args[0] === 'clusterquota') return createClusterQuota(k, args.slice(1));
         if (args[0] === 'user' || args[0] === 'identity') return createUser(k, args);
         if (args[0] === 'imagestream' || args[0] === 'is') return createImageStream(k, args.slice(1));
         if (args[0] === 'deploymentconfig' || args[0] === 'build' || args[0] === 'imagestreamtag' || args[0] === 'istag') throw new KubectlError(`opsipelago: 'oc create ${args[0]}' is not simulated yet`);
@@ -251,6 +260,9 @@ export function wireOpenShift(): void {
   registerOlmKinds();
   registerIntegrityKinds();
   registerBuildKinds();
+  registerClusterQuota();
+  registerTemplates();
+  registerProjectConfig();
   wireStreams();
   wireBuilds();
   wireWebhooks();
@@ -267,6 +279,7 @@ export function wireOpenShift(): void {
     setBuildClock(now);
     setTektonClock(now);
     syncProjects(ks);
+    projectConfigController(ks, now);
     streamController(ks, now);
     buildController(ks, now);
     tektonController(host, ks, now);
@@ -278,5 +291,6 @@ export function wireOpenShift(): void {
     versionController(ks, now);
     machineConfigController(host, ks, now);
     integrityController(host, ks, now);
+    clusterQuotaController(ks);
   });
 }

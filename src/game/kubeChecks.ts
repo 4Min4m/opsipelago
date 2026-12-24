@@ -16,7 +16,7 @@ import { containerPort, isPodReady, podHttp, reconcile } from '../sim/kube/contr
 import { ingressRequest, viaService } from '../sim/kube/net';
 import { underChaos } from '../sim/kube/chaos';
 import { hasSidecar } from '../sim/kube/mesh';
-import { allowed, groupOf, impersonate } from '../sim/kube/rbac';
+import { allowed, impersonate, rbacResource } from '../sim/kube/rbac';
 import { clean, podStatusText } from '../sim/kube/printers';
 import { argoInstalled } from '../sim/kube/argocd';
 import { passwordOk } from '../sim/argocd/web';
@@ -308,9 +308,9 @@ export function evaluateKube(check: KubeCheck, state: SimState): boolean {
       });
     case 'kubeCanI': {
       const [type, sub] = check.resource.split('/');
-      const info = resourceFor(type);
+      const info = rbacResource(type);
       if (!info) return false;
-      const req = { verb: check.verb, resource: sub ? `${info.plural}/${sub}` : info.plural, group: groupOf(info), name: check.resourceName, namespace: info.namespaced || check.resourceName ? ns(check) : undefined };
+      const req = { verb: check.verb, resource: sub ? `${info.plural}/${sub}` : info.plural, group: info.group, name: check.resourceName, namespace: info.namespaced || check.resourceName ? ns(check) : undefined };
       // An OpenShift user is also in the Groups that list them.
       const groups = [...(check.groups ?? []), ...(ks.openshift && !check.as.startsWith('system:') ? ['system:authenticated:oauth', ...groupsOf(ks, check.as)] : [])];
       return allowed(ks, impersonate(check.as, groups), req) === check.allowed;

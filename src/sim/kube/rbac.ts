@@ -1,5 +1,5 @@
 /** RBAC authorization: who may do what, from Roles, ClusterRoles and their bindings. */
-import { getObj, listObjs, ResourceInfo } from './cluster';
+import { getObj, listObjs, ResourceInfo, resourceFor } from './cluster';
 import type { J, KubeState } from './types';
 
 export interface Identity {
@@ -61,6 +61,20 @@ export function rulesFor(ks: KubeState, id: Identity, ns?: string): J[] {
 
 export function allowed(ks: KubeState, id: Identity, req: Request): boolean {
   return rulesFor(ks, id, req.namespace).some((r) => ruleAllows(r, req));
+}
+
+/** Resources one can only create, as a request: nothing is stored under their name, so they have no `ResourceInfo`. */
+const REQUESTS: Record<string, { plural: string; group: string; namespaced: boolean }> = {
+  projectrequests: { plural: 'projectrequests', group: 'project.openshift.io', namespaced: false },
+};
+
+/** What RBAC calls a resource type that a person names (plural, singular, short name or `plural.group`). */
+export function rbacResource(type: string): { plural: string; group: string; namespaced: boolean } | undefined {
+  const [word, ...group] = type.toLowerCase().split('.');
+  const request = REQUESTS[word] ?? REQUESTS[`${word}s`];
+  if (request && (!group.length || group.join('.') === request.group)) return request;
+  const info = resourceFor(type);
+  return info && { plural: info.plural, group: groupOf(info), namespaced: info.namespaced };
 }
 
 export const groupOf = (r: ResourceInfo) => (r.apiVersion.includes('/') ? r.apiVersion.split('/')[0] : '');

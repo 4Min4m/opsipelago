@@ -12,7 +12,7 @@ import { utf8 } from '../git/sha1';
 import { joinPath, normalize, resolvePath } from '../vfs/path';
 import type { CommandDef } from '../shell/types';
 import type { Vfs } from '../vfs/vfs';
-import { jsonPatch } from './cli/patch';
+import { ATOMIC_LISTS, jsonPatch } from './cli/patch';
 import { infoOf } from './cluster';
 import type { J } from './types';
 
@@ -178,7 +178,7 @@ function strategicPatch(target: J, patch: J): J {
     const out: J = t && typeof t === 'object' && !Array.isArray(t) ? { ...t } : {};
     for (const [k, v] of Object.entries(p)) {
       if (v === null) delete out[k];
-      else if (k !== '$patch') out[k] = merge(out[k], v);
+      else if (k !== '$patch') out[k] = ATOMIC_LISTS.has(k) ? v : merge(out[k], v);
     }
     return out;
   };

@@ -133,3 +133,21 @@ describe('cluster settings', () => {
     expect(run(`${LOGIN} -u nadia -p welcome-2026`)).toContain('Login successful.');
   });
 });
+
+describe('quotas in the console', () => {
+  it('lists cluster quotas with the project ones, for administrators and for a project', () => {
+    const { open, run, call } = admin();
+    run(`${LOGIN} -u developer -p developer`);
+    run('oc new-project shop');
+    const quota = { apiVersion: 'quota.openshift.io/v1', kind: 'ClusterResourceQuota', metadata: { name: 'per-user' }, spec: { quota: { hard: { services: '1' } }, selector: { annotations: { 'openshift.io/requester': 'developer' } } } };
+    expect(call('POST', `${K}/quota.openshift.io/v1/clusterresourcequotas`, quota)).toMatchObject({ ok: true });
+    run('oc create quota own --hard=pods=5');
+    run('oc create service clusterip a --tcp=80');
+    const all = open('/k8s/all-namespaces/resourcequotas').rows.find((r: any) => r.name === 'per-user');
+    expect(all).toMatchObject({ link: '/k8s/cluster/clusterresourcequotas/per-user', tone: 'warn' });
+    expect(all.cells[2].text).toBe('1 resource reached quota');
+    expect(open(all.link).name).toBe('per-user');
+    expect(open('/k8s/ns/shop/resourcequotas').rows.map((r: any) => r.name)).toContain('per-user');
+    expect(open('/k8s/ns/shop/import').kinds.filter((k: any) => k.kind === 'Project').map((k: any) => k.group)).toEqual(['project.openshift.io', 'config.openshift.io']);
+  });
+});

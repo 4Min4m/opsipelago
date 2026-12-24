@@ -24,6 +24,7 @@ describe('exam simulator catalog', () => {
       })),
     );
     expect(examSimsOf('devops').map((e) => e.id)).toEqual(['cka-sim', 'ckad-sim', 'cks-sim', 'terraform-sim', 'lfcs-sim']);
+    expect(examSimsOf('openshift').map((e) => e.id)).toEqual(['openshift-admin-sim', 'cka-sim']);
     expect(examSimsOf('linux').map((e) => e.id)).toEqual(['lfcs-sim']);
     expect(examSimsOf('cloud').map((e) => e.id)).toEqual(['cloud-ops-sim', 'terraform-sim', 'lfcs-sim']);
   });
@@ -75,6 +76,16 @@ describe.each(examSims.map((e) => [e.id, e] as const))('exam simulator %s', (_id
     withOnlyPacks(packs, () => {
       const s = new ExamSimSession(exam, undefined, 1000);
       const stdout = (r: { output: { stream: string; text: string }[] }) => r.output.filter((c) => c.stream === 'stdout').map((c) => c.text).join('');
+      if (exam.initialState.openshift) {
+        // An OpenShift cluster: the login, the projects and what was made in them come back.
+        s.run('oc new-project kept-across-a-save');
+        s.flagged.add(exam.tasks[1].id);
+        const r = new ExamSimSession(exam, JSON.parse(JSON.stringify(s.snapshot(new Date(5000)))));
+        expect([...r.flagged]).toEqual([exam.tasks[1].id]);
+        expect(stdout(r.run('oc project -q'))).toBe('kept-across-a-save\n');
+        expect(stdout(r.run('oc get nodes'))).toBe(stdout(s.run('oc get nodes')));
+        return;
+      }
       if (!exam.initialState.kubeClusters?.length && !exam.initialState.machines?.length) {
         // A cloud exam: the account comes back with what was done in it.
         s.run('aws s3 mb s3://kept-across-a-save');

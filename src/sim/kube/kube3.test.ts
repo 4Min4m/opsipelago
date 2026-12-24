@@ -43,6 +43,10 @@ describe('kubectl patch and set selector', () => {
     expect(t.run(`kubectl patch deployment shop-blue -p '{"spec":{"template":{"spec":{"containers":[{"name":"app","image":"ghcr.io/acme/shop:2"}]}}}}'`).out).toBe('deployment.apps/shop-blue patched\n');
     expect(t.run('kubectl get deploy shop-blue -o jsonpath={.spec.template.spec.containers[0].ports[0].containerPort}').out).toBe('8080');
     expect(t.run(`kubectl patch deployment shop-blue -p '{"spec":{"replicas":-1}}'`).err).toMatch(/^Error from server \(Invalid\): The Deployment "shop-blue" is invalid/);
+    // The subjects of a binding have no merge key: a patch replaces them.
+    t.run('kubectl create clusterrolebinding readers --clusterrole=view --group=everybody');
+    t.run(`kubectl patch clusterrolebinding readers -p '{"subjects":[{"apiGroup":"rbac.authorization.k8s.io","kind":"Group","name":"web-team"}]}'`);
+    expect(t.run('kubectl get clusterrolebinding readers -o jsonpath={.subjects[*].name}').out).toBe('web-team');
     expect(t.run('kubectl patch deployment shop-blue').err).toMatch(/^error: must specify --patch or --patch-file/);
   });
 });

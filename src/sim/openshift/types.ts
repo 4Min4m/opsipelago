@@ -22,6 +22,8 @@ export interface OpenShiftState {
   adminConfig?: OpenShiftState['kubeconfig'];
   /** OAuth access tokens: who and until when. */
   tokens: Record<string, { user: string; exp: number }>;
+  /** The project template and refusal the API servers run with, and the ones they are being restarted for. */
+  projectRequest?: { template: string; message: string; next?: { template: string; message: string; at: number } };
   /** Next block of 10 000 user ids a new project gets. */
   uidBlock: number;
   /** Requests answered by routes with several backends (route uid), so weights spread exactly. */

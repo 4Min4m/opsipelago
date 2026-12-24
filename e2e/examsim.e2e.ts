@@ -58,3 +58,15 @@ test('the Terraform simulator: a task directory answers terraform in a sitting @
   await sh(page, 'cd exam/network && terraform init > /dev/null; terraform validate');
   await expect.poll(() => screen(page)).toContain('Reference to undeclared resource');
 });
+
+test('the OpenShift simulator: oc and the web console show the same cluster in a sitting @phone', async ({ page }) => {
+  await page.goto('/exam-sims/openshift-admin-sim');
+  await expect(page.getByText(/OpenShift is a trademark of Red Hat, Inc\./).first()).toBeVisible();
+  await page.getByLabel('I understand this is practice.').check();
+  await page.getByRole('button', { name: 'Start the timer' }).click();
+  await expect(page.locator('.xs-timer')).toHaveText(/^\d\d:\d\d:\d\d$/);
+  await sh(page, 'oc whoami; oc get mcp worker -o jsonpath={.spec.paused}');
+  await expect.poll(() => screen(page)).toMatch(/kube:admin\s+true/);
+  const ui = await browser(page, /OpenShift/);
+  await expect(ui.getByRole('button', { name: /Log in/i }).or(ui.getByText('kubeadmin')).first()).toBeVisible();
+});

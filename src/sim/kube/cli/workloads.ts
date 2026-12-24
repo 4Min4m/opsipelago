@@ -2,7 +2,7 @@ import { unpem, type Cert } from '../../security/tls';
 import { parseAllDocuments } from 'yaml';
 import { joinPath, resolvePath } from '../../vfs/path';
 import { isVfsError } from '../../vfs/types';
-import { getObj, infoOf, listObjs, ownedBy, putObj, qualified, removeObj, ResourceInfo, resourceFor } from '../cluster';
+import { getObj, infoOf, listObjs, ownedBy, putObj, qualified, removeObj, ResourceInfo, resourceFor, storedKind } from '../cluster';
 import { advance, isTerminating, templateHash } from '../controllers';
 import { admit, AdmissionError } from '../manifest';
 import { clean, kyaml } from '../printers';
@@ -106,7 +106,7 @@ function applyDocs(k: KCtx, f: Flags, mode: 'apply' | 'create' | 'replace', give
   const printed: KObj[] = [];
   for (const { source, doc } of docs) {
     try {
-      const res = typeof doc?.kind === 'string' ? resourceFor(doc.kind) : undefined;
+      const res = typeof doc?.kind === 'string' ? resourceFor(storedKind(doc)) : undefined;
       if (res && k.id && typeof doc.metadata?.name === 'string') {
         const targetNs = res.namespaced ? (doc.metadata.namespace ?? ns ?? k.ks.namespace) : undefined;
         const name = doc.metadata.name;
@@ -585,7 +585,7 @@ export function kubectlEdit(k: KCtx, argv: string[]): number {
         if (docs[0]?.errors.length) return `error: ${docs[0].errors[0].message.split('\n')[0]}`;
         const doc = docs[0]?.toJS();
         if (!doc) return 'Edit cancelled, no changes made.';
-        if (doc.metadata?.name !== obj.metadata.name || doc.kind !== obj.kind) return 'error: the name and kind of the object can not be changed';
+        if (doc.metadata?.name !== obj.metadata.name || doc.kind !== shown.kind) return 'error: the name and kind of the object can not be changed';
         admit(ks, doc, now, { source: 'edit', mode: 'replace', namespace: obj.metadata.namespace });
         return null;
       } catch (e) {

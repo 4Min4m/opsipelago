@@ -3,7 +3,7 @@ import { getObj, infoOf, listObjs, qualified, resourceFor } from '../cluster';
 import { advance, deletePod, isTerminating, settle } from '../controllers';
 import { blockingPdbs, goDuration } from '../chaos';
 import { table } from '../printers';
-import { groupOf, impersonate, rulesFor } from '../rbac';
+import { groupOf, impersonate, rbacResource, rulesFor } from '../rbac';
 import type { J, KObj } from '../types';
 import { authorize, findOne, Flags, KCtx, KubectlError, namespaceOf, parseFlags, resolveResource } from './common';
 
@@ -233,14 +233,14 @@ export function kubectlAuth(k: KCtx, argv: string[]): number {
     resource = '*';
     group = '*';
   } else {
-    const info = resourceFor(type);
-    if (!info) {
+    const info = rbacResource(type);
+    if (!info || (info.plural === 'projectrequests' && !k.ks.openshift)) {
       k.err(`Warning: the server doesn't have a resource type '${type}'\n\n`);
       resource = type.split('.')[0];
       group = type.includes('.') ? type.slice(type.indexOf('.') + 1) : '';
     } else {
       resource = info.plural;
-      group = groupOf(info);
+      group = info.group;
       namespaced = info.namespaced;
     }
   }

@@ -1605,7 +1605,16 @@ exists, the finished lessons show under Platform Engineer.
   practice exam `openshift-practice` (6 tasks from four terminal lessons, 8 questions from all five), the interviews
   `nobody-logs-in`, `pool-degraded` and `release-never-arrives`. GitOps is not on the path: OpenShift GitOps isn't simulated, and
   the Argo CD lesson needs three CI/CD lessons before it. L.
-- [ ] **215 · Exam simulator** in the style of EX280. L.
+- [x] **215 · Exam simulator** in the style of EX280 (2026-12-24): `openshift-admin-sim`, "OpenShift administrator — exam
+  simulator" (`src/content/openshift/exams/`): 180 minutes, pass at 70 %, 17 weighted tasks on one 4.21 cluster with only
+  `kubeadmin`: identity provider, roles, self-provisioning, a template for new projects, a quota across projects, a workload a
+  quota blocks, a shared Template, a Kustomize overlay, a Helm chart, a CronJob, an SCC, storage and a probe, an edge route
+  with its own certificate, a network policy, a dead address, an operator, an update with a paused node pool. First built in
+  the simulator (`src/sim/openshift/selfservice/`): ClusterResourceQuota and AppliedClusterResourceQuota, Templates (`oc process`,
+  `oc new-app --template`), `projects.config.openshift.io` with `oc adm create-bootstrap-project-template`, all three in the web
+  console's lists. Fixed on the way: a strategic patch replaces the `subjects` of a binding; `oc auth can-i create
+  projectrequests`; quotas count routes, builds and image streams. No lesson trains quotas across projects and the project
+  template yet. This ends the OpenShift plan (209–215). L.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.

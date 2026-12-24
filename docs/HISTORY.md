@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **New exam simulator: OpenShift administrator**, in the style of EX280. Three hours, 17 weighted tasks and
+  one cluster that nobody has set up yet: log-ins, permissions, quotas, templates, routes with certificates, network policies,
+  an operator, and a cluster update that somebody left half blocked. With `oc` or in the web console.
+- **2026-12-24** · **OpenShift knows quotas across projects, Templates and a template for new projects**: `oc create
+  clusterresourcequota`, `oc process`, `oc new-app --template`, and what every requested project starts with.
+- **2026-12-24** · **`kubectl patch` replaces the members of a role binding**, as a real cluster does; it used to add to them.
 - **2026-12-23** · [post] **New career path: OpenShift Engineer**, with an island of its own. Linux, containers and the Kubernetes
   below OpenShift, then five lessons on OpenShift itself, in the terminal and in the web console. With its own *Start here* (for
   people who know Kubernetes, for beginners, and for those training for EX280 or EX288).

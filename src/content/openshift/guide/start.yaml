@@ -73,6 +73,8 @@ paths:
       - exam: openshift-practice
       - exam: cka
         note: The Kubernetes side, for those who want both.
+      - examSim: openshift-admin-sim
+        note: Three hours alone with a cluster. Take it when the practice exam feels calm.
       - examSim: cka-sim
   - id: kube-to-openshift
     title: I know Kubernetes, show me OpenShift
@@ -136,6 +138,8 @@ paths:
       - capstone: moving-in
       - exam: openshift-practice
         note: Do it again a week later. The tasks are drawn anew each time.
+      - examSim: openshift-admin-sim
+        note: 17 tasks in three hours, in the style of EX280. It also asks for quotas across projects and a template for new projects, which no lesson trains; the review explains them.
 reading:
   - track: ocp-theory
     before: |

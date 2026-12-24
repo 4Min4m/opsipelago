@@ -289,6 +289,8 @@ function Sitting({ exam, session, resumed, onFinish }: SittingProps) {
       ? 'Continuing your saved sitting.\n'
       : contexts.length
         ? `One workstation, clusters ${contexts.join(', ')}: switch context for each task (kubectl config use-context NAME).\n`
+        : exam.initialState.openshift
+          ? 'One OpenShift cluster: oc in this terminal, the web console in the Browser. Each task names its project.\n'
         : servers.length || !exam.initialState.aws
           ? `One workstation${servers.length ? ` and the servers ${servers.join(', ')} (ssh NAME; sudo needs no password)` : ''}. Each task says where it runs.\n`
           : exam.tasks.every((t) => t.prompt.includes('~/exam/'))

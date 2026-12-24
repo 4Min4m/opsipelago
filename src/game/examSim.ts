@@ -194,7 +194,8 @@ export class ExamSimSession {
   private prepare(): void {
     const state = this.shell.state;
     const cwd = state.cwd;
-    const first = state.kube?.currentContext;
+    // An OpenShift cluster keeps its contexts per login (`initialState.openshift.login`); there is nothing to switch back.
+    const first = state.kube?.openshift ? undefined : state.kube?.currentContext;
     const before = state.history.length;
     const run = (line: string, task: string) => {
       const r = this.shell.run(line);
