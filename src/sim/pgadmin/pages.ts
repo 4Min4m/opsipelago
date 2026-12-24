@@ -108,7 +108,7 @@ function tableSql(t: Table): string {
   const grants = privileges(t).map((p) => `GRANT ${p.privileges} ON TABLE public.${t.name} TO ${p.grantee};`);
   const idx = (t.indexes ?? [])
     .filter((i) => !i.constraint)
-    .map((i) => `-- Index: ${i.name}\n\n-- DROP INDEX IF EXISTS public.${i.name};\n\nCREATE ${i.unique ? 'UNIQUE ' : ''}INDEX IF NOT EXISTS ${i.name}\n    ON public.${t.name} USING btree\n    (${i.columns.map((c) => `${c} ASC NULLS LAST`).join(', ')})\n    TABLESPACE pg_default;${i.valid ? '' : '\n-- INVALID: a failed CREATE INDEX CONCURRENTLY left it behind'}`);
+    .map((i) => `-- Index: ${i.name}\n\n-- DROP INDEX IF EXISTS public.${i.name};\n\nCREATE ${i.unique ? 'UNIQUE ' : ''}INDEX IF NOT EXISTS ${i.name}\n    ON public.${t.name} USING ${i.method ?? 'btree'}\n    (${i.columns.map((c) => (i.method ? `${c} ${i.opclass}` : `${c} ASC NULLS LAST`)).join(', ')})${i.options ? `\n    WITH (${Object.entries(i.options).map(([k, v]) => `${k}=${v}`).join(', ')})` : ''}\n    TABLESPACE pg_default;${i.valid ? '' : '\n-- INVALID: a failed CREATE INDEX CONCURRENTLY left it behind'}`);
   return [
     `-- Table: public.${t.name}\n\n-- DROP TABLE IF EXISTS public.${t.name};\n\nCREATE TABLE IF NOT EXISTS public.${t.name}\n(\n${cols.join(',\n')}\n)\n\nTABLESPACE pg_default;\n\nALTER TABLE IF EXISTS public.${t.name}\n    OWNER to ${t.owner};`,
     grants.join('\n'),

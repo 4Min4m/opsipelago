@@ -248,3 +248,43 @@ describe('mission checks', () => {
     expect(c({})).toBe(false);
   });
 });
+
+describe('an embedding model', () => {
+  const WORDS = 'same:\n  - [refund, money back, reimburse]\n  - [parcel, package]\n';
+  const E = '/srv/models/embed';
+  const serve = (words = WORDS) => {
+    const t = world({ [`${E}/config.json`]: '{"max_position_embeddings": 64, "hidden_size": 64}\n', [`${E}/words.yaml`]: words });
+    t.run(`docker run -d --name embed -p 8000:8000 -v ${E}:/models/embed ${IMAGE} /models/embed --served-model-name embed --runner pooling`);
+    return t;
+  };
+  const vectors = (t: T, input: string[]): number[][] => JSON.parse(post(t, { model: 'embed', input }, '/v1/embeddings').out).data.map((d: { embedding: number[] }) => d.embedding);
+  const cos = (a: number[], b: number[]) => a.reduce((n, x, i) => n + x * b[i], 0);
+
+  it('turns texts into vectors of length 1 that are close when the words are', () => {
+    const t = serve();
+    expect(t.run('docker logs embed 2>&1').out).toContain('opsipelago: embeddings of 64 numbers, computed from the word lists in /models/embed/words.yaml. No neural network runs in this lab.');
+    const [q, same, near, far] = vectors(t, ['I want a refund', 'REFUNDS!', 'Can I get my money back?', 'Two blue mugs']);
+    expect(q).toHaveLength(64);
+    expect(cos(q, q)).toBeCloseTo(1, 5);
+    expect(cos(q, same)).toBeGreaterThan(0.75);
+    expect(cos(q, near)).toBeGreaterThan(cos(q, far) + 0.3);
+    expect(vectors(t, ['I want a refund'])[0]).toEqual(q);
+    const r = JSON.parse(post(t, { input: 'refund' }, '/v1/embeddings').out);
+    expect(r).toMatchObject({ object: 'list', model: 'embed', data: [{ index: 0, object: 'embedding' }], usage: { prompt_tokens: 2, total_tokens: 2 } });
+    expect(r.id).toMatch(/^embd-/);
+    const b64 = JSON.parse(post(t, { input: 'I want a refund', encoding_format: 'base64' }, '/v1/embeddings').out).data[0].embedding as string;
+    expect(new Float32Array(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer)[0]).toBeCloseTo(q[0], 5);
+  });
+
+  it('refuses what vLLM refuses, and each kind of model its own work', () => {
+    const t = serve();
+    const error = (body: unknown, path = '/v1/embeddings') => JSON.parse(post(t, body, path).out).error;
+    expect(error({ model: 'embed', input: 'x', dimensions: 16 }).message).toBe("Model 'embed' does not support Matryoshka embeddings; dimensions must be unset (received dimensions=16).");
+    expect(error({ model: 'embed', input: 'word '.repeat(80) }).message).toContain("This model's maximum context length is 64 tokens.");
+    expect(error({ model: 'other', input: 'x' }).code).toBe(404);
+    expect(error({ model: 'embed' }).message).toContain('Field required');
+    expect(error({ messages: [{ role: 'user', content: 'x' }] }, '/v1/chat/completions').message).toBe('The model does not support Chat Completions API');
+    expect(JSON.parse(post(up(), { model: 'harbor', input: 'x' }, '/v1/embeddings').out).error.message).toBe('The model does not support Embeddings API');
+    expect(serve('same: 3\n').run('docker logs embed 2>&1').out).toContain("words.yaml needs a list 'same' of word lists");
+  });
+});

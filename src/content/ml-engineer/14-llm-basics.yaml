@@ -68,6 +68,19 @@ theory: |
   | `usage.prompt_tokens`, `completion_tokens` | what the call cost |
   | `system_fingerprint` | in this lab: `opsipelago-scripted-replies` |
 
+  Programs mostly call a model from Python. In the notebook mission `requests` is the real library, connected
+  to the lab's servers instead of the internet; `psycopg` is a small copy of the PostgreSQL driver with
+  the same calls and errors:
+
+  ```python
+  r = requests.post("http://localhost:8000/v1/chat/completions", json=body, timeout=30)
+  r.raise_for_status()                    # an HTTP error becomes an exception
+  text = r.json()["choices"][0]["message"]["content"]
+
+  with psycopg.connect(DSN) as conn:      # leaving the block commits
+      conn.execute("UPDATE tickets SET reason = %s WHERE id = %s", (reason, id))
+  ```
+
   `POST /tokenize` counts the tokens of a text without asking the model anything. A server on a GPU uses
   the image `vllm/vllm-openai` and loads many gigabytes before it answers; the lab's is ready at once.
 missions:
@@ -407,6 +420,140 @@ missions:
       Temperature 0 makes the answer steady, not right: if the most likely answer is wrong, you get it
       every time. And without a temperature in the request you get the server's default (or the one in the
       model's `generation_config.json`), so always set it yourself.
+
+  - id: llm-from-python
+    title: From the model into the database
+    type: guided
+    prompt: |
+      Tickets now arrive in PostgreSQL: the table `tickets` on `db1` has the columns `id`, `body` and `reason`. Fill
+      in the reasons with a notebook. (The model's replies are scripted; the requests and the database calls
+      are yours.)
+
+      The first cells give you the connection string `DSN`, the JSON schema `SCHEMA` and a function `ask(text)` that
+      sends one ticket and returns the answer of `requests`. Run them.
+
+      1. **Read `id` and `body` of every ticket whose `reason` is `NULL`.**
+      2. **Ask the model for each one, and write its `reason` into the row.** Pass the values as parameters
+         (`%s`), never glued into the SQL.
+      3. The server refuses one ticket. **Leave its reason empty and put its id into a list `skipped`**; the
+         other tickets must still be saved.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+      postgres:
+        - { host: db1, sql: "CREATE ROLE support LOGIN PASSWORD 'support-pw'; CREATE DATABASE support OWNER support;" }
+        - host: db1
+          db: support
+          sql: |
+            CREATE TABLE tickets (id serial PRIMARY KEY, body text NOT NULL, reason text);
+            ALTER TABLE tickets OWNER TO support;
+            INSERT INTO tickets (body, reason) VALUES ('The blue mug has a chip in it.', 'damaged');
+            INSERT INTO tickets (body) VALUES ('The lid of my kettle arrived cracked.');
+            INSERT INTO tickets (body) VALUES ('It''s been nine days and my parcel isn''t here.');
+            INSERT INTO tickets (body) VALUES ('Forwarded chat, 300 messages: ' || repeat('Hello? Is anybody there? I am still waiting for an answer. ', 60));
+            INSERT INTO tickets (body) VALUES ('I ordered green tea and got black tea.');
+      files:
+        /srv/models/harbor-chat/config.json: *config
+        /srv/models/harbor-chat/replies.yaml: |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: [cracked]
+              say:
+                - { text: "damaged", p: 1, data: { reason: damaged } }
+            - ask: [nine days]
+              say:
+                - { text: "late", p: 1, data: { reason: late } }
+            - ask: [green tea]
+              say:
+                - { text: "wrong_item", p: 1, data: { reason: wrong_item } }
+      setup:
+        - ssh ubuntu@db1 "echo \"listen_addresses = '*'\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null"
+        - ssh ubuntu@db1 "echo 'host support support 10.0.0.0/8 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null; sudo systemctl restart postgresql"
+        - "docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat --max-model-len 512 > /dev/null 2>&1"
+    notebook:
+      packages: [requests]
+      setup: &helpers |
+        import json
+        import psycopg
+        import requests
+
+        DSN = "host=db1 dbname=support user=support password=support-pw"
+        SCHEMA = {
+            "type": "object",
+            "properties": {"reason": {"type": "string", "enum": ["damaged", "late", "wrong_item"]}},
+            "required": ["reason"],
+        }
+
+        def ask(text):
+            return requests.post("http://localhost:8000/v1/chat/completions", timeout=30, json={
+                "model": "harbor-chat",
+                "messages": [
+                    {"role": "system", "content": "Why does the customer write? Reply in JSON."},
+                    {"role": "user", "content": text},
+                ],
+                "temperature": 0,
+                "max_tokens": 30,
+                "response_format": {"type": "json_schema", "json_schema": {"name": "ticket", "schema": SCHEMA}},
+            })
+      cells:
+        - *helpers
+        - |
+          r = ask("The lid of my kettle arrived cracked.")
+          print(r.status_code)
+          r.json()["choices"][0]["message"]["content"]
+    hints:
+      - text: "`with psycopg.connect(DSN) as conn:` opens a connection; `conn.execute(\"SELECT ...\").fetchall()` returns a list of tuples. Leaving the block commits."
+        cost: 5
+      - text: "`r.ok` is `False` for an HTTP error, and `r.json()[\"error\"][\"message\"]` says why. The content of a good answer is JSON text: `json.loads(...)[\"reason\"]`."
+        cost: 5
+      - text: "In the loop: `if not r.ok: skipped.append(id); continue`. Otherwise `conn.execute(\"UPDATE tickets SET reason = %s WHERE id = %s\", (reason, id))`."
+        cost: 5
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: support
+          sql: "SELECT count(*) FROM tickets WHERE (id = 2 AND reason = 'damaged') OR (id = 3 AND reason = 'late') OR (id = 5 AND reason = 'wrong_item')"
+          expect: "3"
+          message: Tickets 2, 3 and 5 should have the reason the model found, committed to the database.
+        - type: pgQuery
+          host: db1
+          db: support
+          sql: "SELECT count(*) FROM tickets WHERE id = 4 AND reason IS NULL"
+          expect: "1"
+          message: The refused ticket keeps an empty reason.
+        - type: pyCheck
+          expr: "list(skipped) == [4]"
+          message: "`skipped` should hold the id of the refused ticket."
+    xp: 70
+    par: 5
+    solution:
+      - |
+        with psycopg.connect(DSN) as conn:
+            todo = conn.execute("SELECT id, body FROM tickets WHERE reason IS NULL ORDER BY id").fetchall()
+        [(id, len(body)) for id, body in todo]
+      - |
+        r = ask(todo[2][1])
+        r.status_code, r.json()["error"]["message"]
+      - |
+        skipped = []
+        with psycopg.connect(DSN) as conn:
+            for id, body in todo:
+                r = ask(body)
+                if not r.ok:
+                    skipped.append(id)
+                    continue
+                reason = json.loads(r.json()["choices"][0]["message"]["content"])["reason"]
+                conn.execute("UPDATE tickets SET reason = %s WHERE id = %s", (reason, id))
+        skipped
+    explain: |
+      A call to a model is a network call to a server that may say no. `requests` does not raise an
+      exception for HTTP 400: it hands you an answer without `choices`, and the `KeyError` two lines later
+      hides the real message. So look at `r.ok` (or call `raise_for_status()`) before you read the content.
+
+      In psycopg one `with` block is one transaction. An exception inside it rolls everything back, the
+      tickets that went well included. Skipping the bad ticket on purpose keeps the rest. The parameters
+      matter too: "It's been nine days" would end the SQL string at its apostrophe.
 
   - id: ml-llm-check
     title: "Knowledge check: LLM applications"

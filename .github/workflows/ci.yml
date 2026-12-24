@@ -79,6 +79,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
+      # The notebook mission of the e2e suite needs the self-hosted Python too (same cache as the unit tests).
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .cache
+          key: pyodide-${{ hashFiles('scripts/pyodide-packages.json', 'package-lock.json') }}
+      - run: node scripts/fetch-pyodide.mjs
       - run: npm run e2e
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

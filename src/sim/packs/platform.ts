@@ -2,6 +2,7 @@ import { registerHttpProvider } from '../net';
 import { registerPack } from '../registry';
 import { vault } from '../vault/cli';
 import '../pg/server';
+import '../pg/client';
 import '../kafka/install';
 import '../kafka/traffic';
 import { wireKafkaUi } from '../kafka/ui/web';

@@ -8,7 +8,7 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 117 lessons in one library across 10 roadmaps (DevOps 79, SRE 33, Platform 44, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, OpenShift 32, ML 15,
-Junior 25); 402 hands-on missions, 98 boss fights, 127 knowledge checks; 10 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
+Junior 25); 403 hands-on missions, 98 boss fights, 127 knowledge checks; 10 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
 style and Cloud operations, AWS-style); 14 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI, OpenShift web console). Interview Mode offers authored practice interviews (24, steps 164–165, 173 and 214) next to a replay of 3 missions you already solved.
 
@@ -305,7 +305,7 @@ requests, limits, cost, retrieval, evaluation, tracing, security. Retrieval, sco
 | ✅ `ml-concepts` (step 216) How machine learning works | a baseline to beat; a leak that makes the score too good; overfitting seen in two curves | notebooks, scikit-learn |
 | ✅ `neural-networks` (step 216) | one neuron by hand in NumPy; a learning rate too high; a small network that stops early | NumPy, scikit-learn's `MLPClassifier`. PyTorch is not in the browser Python, and the lesson says so |
 | ✅ `model-serving` (step 216) | a model in a container; a new version for 10 % of the traffic; a rollback on its metrics | the model server and Docker behind nginx weights (Kubernetes was planned; the ML path teaches none), plus a boss |
-| ✅ `llm-basics` (step 217) | counting tokens and answering from a handbook; a reply that is valid JSON; low and high temperature | the scripted vLLM server (block 2, item 1), plus a boss |
+| ✅ `llm-basics` (step 217) | counting tokens and answering from a handbook; a reply that is valid JSON; low and high temperature; from the model into the database in a notebook (step 218) | the scripted vLLM server (block 2, item 1), plus a boss |
 
 ### Block 2: AI Engineer (L)
 
@@ -315,8 +315,9 @@ requests, limits, cost, retrieval, evaluation, tracing, security. Retrieval, sco
    OpenAI-compatible API, and its Prometheus metrics. It fits this app better than imitating a paid service: it is started,
    scraped, scaled and broken like any other server here. Token counts, limits, latency and errors follow rules; replies
    come from the mission's script. A question outside the script says it is not scripted.
-2. **A bridge from the notebooks** to the simulated network (S–M), so real Python code can call that server and PostgreSQL.
-3. **`pgvector` in the PostgreSQL simulator** (M): the `vector` type, distance operators, an HNSW index in `EXPLAIN`.
+2. ✅ **A bridge from the notebooks** to the simulated network (S–M, step 218), so real Python code can call that server and PostgreSQL
+   (`requests` is the real library, `psycopg` a small copy).
+3. ✅ **`pgvector` in the PostgreSQL simulator** (M, step 218): the `vector` type, distance operators, an HNSW index in `EXPLAIN`.
    Embeddings are real numbers from a small classical method, labelled as such.
 
 **Lessons** (each 3–5 missions, a knowledge check, a boss)
@@ -355,7 +356,7 @@ the handover note. Three practice interviews.
 |---|---|---|---|
 | 1 | ✅ Block 1 without `llm-basics` (step 216) | M | — |
 | 2 | ✅ Scripted model server; `llm-basics` hands-on (step 217) | M | — |
-| 3 | Notebook bridge, `pgvector` | M | 2 |
+| 3 | ✅ Notebook bridge, `pgvector` (step 218) | M | 2 |
 | 4 | AI Engineer lessons 1–4 | L | 3 |
 | 5 | AI Engineer lessons 5–7, capstone, interviews; the path opens | L | 4 |
 | 6 | FDE | M | 5 |

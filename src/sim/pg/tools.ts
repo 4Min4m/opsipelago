@@ -1,7 +1,9 @@
 /** pg_dump, pg_restore, createdb, dropdb, createuser, pg_lsclusters. */
 import type { CommandContext, CommandDef } from '../shell/types';
 import { execute, hasTablePriv, Session } from './engine';
+import { VECTOR } from './extensions';
 import { cell } from './format';
+import { indexBody } from './indexes';
 import { connOpts, open, parseFlags, runScript, sessionOf } from './psql';
 import { clusterOf, connect, PG_VERSION, running } from './server';
 import { SqlError } from './sql';
@@ -20,7 +22,7 @@ const scaleOf = (type: string) => {
 };
 
 function colType(t: string): string {
-  return t === 'int' ? 'integer' : t === 'varchar' ? 'character varying' : t.replace(/^varchar\(/, 'character varying(');
+  return t.startsWith('vector') ? `public.${t}` : t === 'int' ? 'integer' : t === 'varchar' ? 'character varying' : t.replace(/^varchar\(/, 'character varying(');
 }
 
 /** pg_dump's plain SQL format. */
@@ -29,6 +31,10 @@ export function dumpSql(db: Database): string {
     `--\n-- PostgreSQL database dump\n--\n\n-- Dumped from database version ${VERSION_LINE}\n-- Dumped by pg_dump version ${VERSION_LINE}\n\n`,
     `SET statement_timeout = 0;\nSET lock_timeout = 0;\nSET client_encoding = 'UTF8';\nSET standard_conforming_strings = on;\nSELECT pg_catalog.set_config('search_path', '', false);\nSET check_function_bodies = false;\nSET client_min_messages = warning;\n\nSET default_tablespace = '';\n\nSET default_table_access_method = heap;\n\n`,
   ];
+  for (const x of Object.keys(db.extensions ?? {}).sort()) {
+    parts.push(`--\n-- Name: ${x}; Type: EXTENSION; Schema: -; Owner: -\n--\n\nCREATE EXTENSION IF NOT EXISTS ${/\W/.test(x) ? `"${x}"` : x} WITH SCHEMA public;\n\n\n`);
+    if (x === 'vector') parts.push(`--\n-- Name: EXTENSION vector; Type: COMMENT; Schema: -; Owner: \n--\n\nCOMMENT ON EXTENSION vector IS '${VECTOR.comment}';\n\n\n`);
+  }
   const tables = Object.values(db.tables).sort((a, b) => (a.name < b.name ? -1 : 1));
   for (const t of tables) {
     parts.push(`--\n-- Name: ${t.name}; Type: TABLE; Schema: public; Owner: ${t.owner}\n--\n\nCREATE TABLE public.${t.name} (\n${t.columns.map((c) => `    ${c.name} ${colType(c.type)}${c.defaultValue !== undefined && !c.sequence ? ` DEFAULT ${c.defaultValue === 'now()' ? 'now()' : typeof c.defaultValue === 'string' ? `'${c.defaultValue}'` : String(c.defaultValue)}` : ''}${c.notNull ? ' NOT NULL' : ''}`).join(',\n')}\n);\n\n\nALTER TABLE public.${t.name} OWNER TO ${t.owner};\n\n`);
@@ -55,7 +61,7 @@ export function dumpSql(db: Database): string {
   // Indexes (pg_dump leaves out invalid ones).
   for (const t of tables) {
     for (const i of [...(t.indexes ?? [])].filter((x) => !x.constraint && x.valid).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-      parts.push(`--\n-- Name: ${i.name}; Type: INDEX; Schema: public; Owner: ${t.owner}\n--\n\nCREATE ${i.unique ? 'UNIQUE ' : ''}INDEX ${i.name} ON public.${t.name} USING btree (${i.columns.join(', ')});\n\n\n`);
+      parts.push(`--\n-- Name: ${i.name}; Type: INDEX; Schema: public; Owner: ${t.owner}\n--\n\nCREATE ${i.unique ? 'UNIQUE ' : ''}INDEX ${i.name} ON public.${t.name} USING ${indexBody(i).replace(/ vector_/, ' public.vector_')};\n\n\n`);
     }
   }
   for (const t of tables) {

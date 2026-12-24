@@ -1631,12 +1631,21 @@ exists, the finished lessons show under Platform Engineer.
   the-tickets-that-never-arrived (context, `max_tokens` and temperature at once). Its knowledge check kept its id and got a sixth
   question; the lesson now needs `ml-model-serving`. Sandbox preset `llm`. Also: `jq` without a filter, `curl -N`, `docker run --gpus`.
   Not simulated: tool calls, embeddings, queueing of parallel requests, GPUs. M.
+- [x] **218 · Notebook bridge, `pgvector`** (2026-12-24; row 3 of the AI sprint): pgvector 0.6.0 (Ubuntu 24.04's version) in the PostgreSQL
+  simulator (`src/sim/pg/vector.ts`, `extensions.ts`), checked against its source: the package, `CREATE EXTENSION`, `vector(n)`, three
+  distance operators, functions, HNSW indexes with their cost in `EXPLAIN`, and `hnsw.ef_search` applied before `WHERE`. Embeddings
+  from the simulated vLLM (`src/sim/llm/embed.ts`: word directions plus lists of words with one meaning; computed, no network).
+  The bridge (`src/sim/pyhost.ts`, `src/py/network.ts`): a notebook mission may have an `initialState`; the real `requests` 2.31 and
+  `urllib` reach the simulated network, a small `psycopg` 3 (`src/py/psycopg.ts`) reaches PostgreSQL, `time` follows the simulated
+  clock, and checks look at the machine too. Fourth mission in `ml-llm-basics` (tickets from PostgreSQL to the model and back),
+  sandbox preset `search`. Also `RETURNING` and `repeat()`. The e2e job in CI fetches the Python runtime. Not simulated: ivfflat,
+  missed neighbours of a real index, `pgvector` for Python, `COPY` and async in psycopg, `ON CONFLICT`. M.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.
 
-**After launch:** the rest of the AI sprint (a notebook bridge and `pgvector`; an AI Engineer path on the scripted,
-labelled model server of step 217; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
+**After launch:** the rest of the AI sprint (an AI Engineer path on the scripted, labelled model server of step 217
+and the search by meaning of step 218; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
 `docs/CONTENT_ROADMAP.md` §8.
 
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in

@@ -1,6 +1,7 @@
 /** vLLM's OpenAI-compatible HTTP API over a scripted model: chat completions, models, tokenize, health, metrics. */
 import type { HttpResult, Request } from '../net';
 import { md5 } from '../ml/md5';
+import { embed, EmbedModel } from './embed';
 import { LlmStats, metricsText, record } from './metrics';
 import { JsonSchema, modelJson, schemaProblem, shape } from './schema';
 import { Candidate, FINGERPRINT, findEntry, NOT_SCRIPTED, sample, Script } from './script';
@@ -15,6 +16,8 @@ export interface LlmServer {
   maxModelLen: number;
   apiKey?: string;
   script: Script;
+  /** An embedding model (words.yaml in its folder): it answers /v1/embeddings and does not chat. */
+  embed?: EmbedModel;
   /** From the model's generation_config.json; a request's own values win. */
   defaults: { temperature?: number; top_p?: number; max_tokens?: number };
   startedAt: number;
@@ -30,6 +33,8 @@ export interface ApiContext {
 /** Speed of the lab's model on a CPU, in tokens per second. */
 const PREFILL = 400;
 const DECODE = 25;
+/** Texts are embedded in one pass, much faster than a chat model reads. */
+const EMBED = 4000;
 
 const HEADERS = { server: 'uvicorn', 'content-type': 'application/json' };
 const json = (status: number, body: unknown, latencyMs?: number): HttpResult => ({ kind: 'response', res: { status, body: JSON.stringify(body), headers: HEADERS, ...(latencyMs ? { latencyMs } : {}) } });
@@ -207,6 +212,36 @@ function stream(head: { id: string; created: number; model: string }, choices: C
   return { kind: 'response', res: { status: 200, body, headers: { server: 'uvicorn', 'content-type': 'text/event-stream; charset=utf-8' }, latencyMs } };
 }
 
+function embeddings(s: LlmServer, b: Body, ctx: ApiContext): HttpResult {
+  if (b.input === undefined) return b.messages !== undefined ? notSimulated('embedding a list of chat messages') : invalid('body.input', 'missing', 'Field required');
+  const input = typeof b.input === 'string' ? [b.input] : b.input;
+  if (!Array.isArray(input) || !input.every((x) => typeof x === 'string')) {
+    if (Array.isArray(input) && input.length && input.every((x) => typeof x === 'number' || Array.isArray(x))) return notSimulated('embedding token ids');
+    return invalid('body.input', 'string_type', 'Input should be a valid string');
+  }
+  if (typeof b.model === 'string' && b.model && b.model !== s.model) return fail(404, `The model \`${b.model}\` does not exist.`, 'NotFoundError', 'model');
+  if (!input.length) return badRequest('opsipelago: `input` is an empty list: there is nothing to embed.', 'input');
+  if (b.dimensions !== undefined && b.dimensions !== null) return badRequest(`Model '${s.model}' does not support Matryoshka embeddings; dimensions must be unset (received dimensions=${String(b.dimensions)}).`, 'dimensions');
+  const format = b.encoding_format ?? 'float';
+  if (format !== 'float' && format !== 'base64') return invalid('body.encoding_format', 'literal_error', "Input should be 'float', 'base64' or 'bytes'");
+  const counts = (input as string[]).map((t) => pieces(t).length + 1);
+  for (const n of counts) {
+    const over = overLimit(s, n);
+    if (over) return over;
+  }
+  const prompt = counts.reduce((a, n) => a + n, 0);
+  ctx.stats.promptTokens += prompt;
+  const shown = (v: number[]) => (format === 'float' ? v : btoa(String.fromCharCode(...new Uint8Array(Float32Array.from(v).buffer))));
+  return json(200, {
+    id: `embd-${md5(`${ctx.salt}/${ctx.stats.seen}/${ctx.now}`).slice(0, 32)}`,
+    object: 'list',
+    created: Math.floor(ctx.now / 1000),
+    model: s.model,
+    data: (input as string[]).map((t, index) => ({ index, object: 'embedding', embedding: shown(embed(s.embed!, t)) })),
+    usage: { prompt_tokens: prompt, total_tokens: prompt, completion_tokens: 0, prompt_tokens_details: null },
+  }, Math.round(8 + (prompt / EMBED) * 1000));
+}
+
 function tokenize(s: LlmServer, b: Body): HttpResult {
   if (typeof b.model === 'string' && b.model && b.model !== s.model) return fail(404, `The model \`${b.model}\` does not exist.`, 'NotFoundError', 'model');
   let toks: string[];
@@ -226,9 +261,9 @@ function models(s: LlmServer): HttpResult {
 }
 
 const GET = ['/v1/models', '/health', '/ping', '/version', '/metrics'];
-const POST = ['/v1/chat/completions', '/tokenize'];
+const POST = ['/v1/chat/completions', '/v1/embeddings', '/tokenize'];
 /** Real routes the lab has no answer for: they say so instead of a 404. */
-const REAL = ['/v1/completions', '/v1/responses', '/v1/messages', '/detokenize', '/v1/embeddings', '/invocations', '/pooling', '/classify', '/score', '/rerank', '/load', '/docs', '/openapi.json'];
+const REAL = ['/v1/completions', '/v1/responses', '/v1/messages', '/detokenize', '/v2/embed', '/invocations', '/pooling', '/classify', '/score', '/rerank', '/load', '/docs', '/openapi.json'];
 
 export function llmHttp(s: LlmServer, path: string, req: Request | undefined, ctx: ApiContext): HttpResult {
   const p = path.split('?')[0];
@@ -244,7 +279,8 @@ export function llmHttp(s: LlmServer, path: string, req: Request | undefined, ct
   const b = parseBody(req);
   if (isResult(b)) return b;
   if (p === '/tokenize') return tokenize(s, b);
-  const res = chat(s, b, ctx);
+  if (!s.embed !== (p === '/v1/chat/completions')) return fail(501, `The model does not support ${s.embed ? 'Chat Completions' : 'Embeddings'} API`, 'NotImplementedError');
+  const res = s.embed ? embeddings(s, b, ctx) : chat(s, b, ctx);
   ctx.stats.seen++;
   return res;
 }

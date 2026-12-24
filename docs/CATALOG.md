@@ -22,7 +22,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 |---|---|
 | Roadmaps (career paths) | 10 |
 | Lessons in the shared library | 117 |
-| Guided missions | 330 |
+| Guided missions | 331 |
 | Free missions | 72 |
 | Boss fights | 98 |
 | Knowledge checks (quizzes) | 127 |
@@ -33,7 +33,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Terminal commands | 259 |
 | Kubernetes kinds | 92 |
 | Terraform resource types | 62 |
-| Installable packages (apt) | 30 |
+| Installable packages (apt) | 31 |
 
 ## 2. Roadmaps and lessons
 
@@ -660,7 +660,7 @@ Python and data foundations, classical machine learning, deep learning concepts,
 
 | Lesson | Id | Missions |
 |---|---|---|
-| 💬 LLM application basics | `ml-llm-basics` | 3 guided, 1 boss, 1 quiz |
+| 💬 LLM application basics | `ml-llm-basics` | 4 guided, 1 boss, 1 quiz |
 
 ### 🌱 Junior / Career changer (`junior`)
 
@@ -1287,6 +1287,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `nginx-common` | 1.24.0-2ubuntu7.1 | small, powerful, scalable web/proxy server - common files |
 | `pgadmin4-web` | 8.14 | pgAdmin 4 in web (server) mode, from the pgAdmin APT repository: a web UI for PostgreSQL |
 | `postgresql` | 16+257build1.1 | object-relational SQL database (supported version) |
+| `postgresql-16-pgvector` | 0.6.0-1 | Open-source vector similarity search for Postgres |
 | `postgresql-client` | 16+257build1.1 | front-end programs for PostgreSQL (supported version) |
 | `prometheus-node-exporter` | 1.7.0-1ubuntu0.2 | Prometheus exporter for machine metrics |
 | `python3-certbot` | 2.9.0-1 | main library for certbot |

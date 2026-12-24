@@ -115,7 +115,7 @@ export interface Mission {
 }
 
 export interface NotebookSpec {
-  /** Pyodide packages to load first (numpy, pandas, scikit-learn, matplotlib). */
+  /** Pyodide packages to load first (numpy, pandas, scikit-learn, matplotlib, requests). `psycopg` is always there. */
   packages?: string[];
   /** Files in Python's file system, e.g. a CSV dataset: path → content. */
   files?: Record<string, string>;

@@ -47,7 +47,7 @@ Counted from the content when the README is generated (`npm run readme`), never 
 |---|---|
 | Career paths | 10 |
 | Lessons (one shared library) | 117 |
-| Hands-on missions | 402 |
+| Hands-on missions | 403 |
 | Boss fights (a broken system, no hints) | 98 |
 | Knowledge checks | 127 |
 | Capstone projects | 10 |

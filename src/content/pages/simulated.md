@@ -13,7 +13,11 @@ that covers, what it doesn't, and how to tell the difference.
   [Sources](/sources) page. Each tool is a subset: the options you need for the work, not every option there is.
 
 One thing does run for real: the Python in the machine learning notebooks is the actual Python interpreter, with NumPy,
-pandas and scikit-learn, running in your browser.
+pandas and scikit-learn, running in your browser. In a notebook that has servers, `requests` is the real library too, but it
+only reaches the simulated ones; `psycopg` is a small copy we wrote.
+
+No AI model runs here and no AI service is called. The replies of the simulated LLM server are written by us and say so. Its
+embeddings are computed, by a small method over lists of words that mean the same.
 
 ## What behaves differently
 

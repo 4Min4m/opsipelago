@@ -5,6 +5,7 @@ import { relOid, sqlFunctions, sqlFunctionTypes } from './expr';
 import { systemRelations } from './select';
 import { SqlError, Stmt } from './sql';
 import type { Index, Table, Value } from './types';
+import { checkHnsw, dimsOf, hnswPages, isVectorType, vectorBytes } from './vector';
 
 /** Every index name in a database, the primary keys' included. */
 function indexNames(s: Session): Map<string, Table> {
@@ -48,9 +49,11 @@ export function createIndex(s: Session, st: Extract<Stmt, { kind: 'createIndex' 
     if (st.ifNotExists) return { tag: 'CREATE INDEX', notice: `relation "${name}" already exists, skipping` };
     throw new SqlError(`relation "${name}" already exists`);
   }
+  const extra = st.method ? { method: st.method, opclass: st.opclass, ...(st.options ? { options: st.options } : {}) } : {};
+  if (st.method) checkHnsw(s, t, { name, columns: st.cols, unique: st.unique, valid: true, ...extra });
   // A plain build blocks writes (SHARE); CONCURRENTLY lets them through but waits for older transactions.
   acquire(s, t.name, st.concurrently ? 'ShareUpdateExclusiveLock' : 'ShareLock');
-  const index: Index = { name, columns: st.cols, unique: st.unique, valid: true, ...(st.constraint ? { constraint: true } : {}) };
+  const index: Index = { name, columns: st.cols, unique: st.unique, valid: true, ...extra, ...(st.constraint ? { constraint: true } : {}) };
   if (st.concurrently) {
     // The index is registered (invalid) before the waits: a failure leaves it behind, INVALID.
     (t.indexes ??= []).push({ ...index, valid: false });
@@ -104,12 +107,16 @@ function allIndexes(t: Table): Index[] {
   return [...(pk.length ? [{ name: `${t.name}_pkey`, columns: pk, unique: true, valid: true }] : []), ...(t.indexes ?? [])];
 }
 
-const indexDef = (t: Table, i: Index) => `CREATE ${i.unique ? 'UNIQUE ' : ''}INDEX ${i.name} ON public.${t.name} USING btree (${i.columns.join(', ')})`;
+/** What follows the table in an index's definition: btree (a, b), hnsw (embedding vector_cosine_ops) WITH (m='16'). */
+export const indexBody = (i: Index) =>
+  i.method ? `${i.method} (${i.columns[0]} ${i.opclass})${i.options ? ` WITH (${Object.entries(i.options).map(([k, v]) => `${k}='${v}'`).join(', ')})` : ''}` : `btree (${i.columns.join(', ')})`;
+const indexDef = (t: Table, i: Index) => `CREATE ${i.unique ? 'UNIQUE ' : ''}INDEX ${i.name} ON public.${t.name} USING ${indexBody(i)}`;
 
 /** Heap pages: rows × (their width + 28 bytes of header) over 8 kB pages, at least one page once written. */
 export function tablePages(t: Table): number {
   if (!t.rows.length) return 0;
   const width = t.columns.reduce((a, c, i) => {
+    if (isVectorType(c.type)) return a + vectorBytes(dimsOf(c.type) ?? String(t.rows[0][i] ?? '').split(',').length);
     const v = t.rows[0][i];
     return a + (typeof v === 'number' ? (/^(bigint|bigserial)/.test(c.type) ? 8 : 4) : v === null ? 0 : String(v).length + 1);
   }, 0);
@@ -117,6 +124,7 @@ export function tablePages(t: Table): number {
 }
 
 export function indexPages(t: Table, i: Index): number {
+  if (i.method === 'hnsw') return hnswPages(t, i);
   return 1 + Math.ceil((t.rows.length * (16 + i.columns.length * 8)) / 8192);
 }
 

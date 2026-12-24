@@ -6,6 +6,14 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **Search by meaning, in the PostgreSQL you practise on.** `pgvector` is here: a `vector` column, distances
+  between texts, and an HNSW index you can watch in `EXPLAIN`, including the surprise that a filter runs after the index and
+  leaves you with fewer rows than you asked for. A new sandbox machine, *Search by meaning*, finds a runbook note that shares no
+  words with your question. The vectors are computed by a small method over word lists; no AI model runs.
+- **2026-12-24** · [post] **Python notebooks can now talk to servers.** In the new mission *From the model into the database* you read
+  tickets from PostgreSQL, ask the model server for the reason, and write it back, with `requests` and `psycopg`. Everything stays
+  in the page: the notebook only reaches the simulated servers.
+- **2026-12-24** · **PostgreSQL knows `RETURNING`**, `repeat()`, and `CREATE EXTENSION` with the checks of a real server.
 - **2026-12-24** · [post] **LLM applications, hands-on.** The last machine learning lesson without missions now has a model server to
   work with: count what a question costs, answer from the team's own handbook, get JSON a program can read, and choose the
   right temperature. Then a boss: tickets that quietly go missing. The server is a simulated vLLM and **its replies are scripted**:

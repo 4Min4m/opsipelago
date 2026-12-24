@@ -171,6 +171,13 @@ export const PACKAGES: Record<string, PackageSpec> = {
     binaries: { [SETUP_WEB]: { name: 'setup-web.sh' } },
     postinst: ['You can now configure pgAdmin 4 in web mode by running /usr/pgadmin4/bin/setup-web.sh'],
   },
+  'postgresql-16-pgvector': {
+    version: '0.6.0-1',
+    size: 423,
+    deps: ['postgresql'],
+    summary: 'Open-source vector similarity search for Postgres',
+    files: { '/usr/share/postgresql/16/extension/vector.control': "comment = 'vector data type and ivfflat and hnsw access methods'\ndefault_version = '0.6.0'\nmodule_pathname = '$libdir/vector'\nrelocatable = true\n" },
+  },
   'postgresql-client': { version: '16+257build1.1', size: 70, summary: 'front-end programs for PostgreSQL (supported version)' },
   htop: { version: '3.3.0-4build1', size: 171, summary: 'interactive processes viewer' },
   tree: { version: '2.1.1-2ubuntu3', size: 47, summary: 'displays an indented directory tree, in color' },

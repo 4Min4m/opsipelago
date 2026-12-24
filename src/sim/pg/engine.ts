@@ -1,12 +1,14 @@
 /** Executes parsed SQL against a cluster as a role, with PostgreSQL's privilege rules and messages. */
 import { evalExpr, Row, stamp, test } from './expr';
+import { createExtension, dropExtension } from './extensions';
 import { createIndex, dropIndex, uniqueViolation } from './indexes';
 import { acquire, checkWriteTime, lockMode, rememberCreated } from './locks';
 import { countScans, explain } from './plan';
 import { backendHooks, endTransaction, LSN0, walHooks } from './txn';
-import { select } from './select';
+import { returning, select } from './select';
 import { parse, Privilege, splitStatements, SqlError, Stmt } from './sql';
 import type { Column, Database, PgCluster, Role, Table, Value } from './types';
+import { checkEfSearch, checkVectorType, EF_SEARCH, isVectorType, toVector } from './vector';
 
 export interface Session {
   cluster: PgCluster;
@@ -44,6 +46,8 @@ export interface Result {
   numeric?: boolean[];
   /** Per column: decimal places of numeric(p,s) columns. */
   scale?: (number | undefined)[];
+  /** Per column: its SQL type, for clients that convert values. */
+  types?: import('./expr').SqlType[];
   rows?: Value[][];
 }
 
@@ -89,6 +93,7 @@ export const GUC_DEFAULTS: Record<string, string> = {
   log_lock_waits: 'off',
   log_statement: 'none',
   deadlock_timeout: '1s',
+  [EF_SEARCH]: '40',
 };
 
 export function showSetting(s: Session, name: string): string | null {
@@ -133,6 +138,7 @@ function coerce(col: Column, v: Value): Value {
     if (['f', 'false', 'no', 'off', '0'].includes(s)) return false;
     throw new SqlError(`invalid input syntax for type boolean: "${v}"`);
   }
+  if (isVectorType(col.type)) return toVector(v, col.type);
   const len = /varying\((\d+)\)|varchar\((\d+)\)/.exec(col.type);
   if (len && String(v).length > Number(len[1] ?? len[2])) throw new SqlError(`value too long for type character varying(${len[1] ?? len[2]})`);
   return String(v);
@@ -207,6 +213,10 @@ function writeTag(st: Stmt): string | null {
     case 'createSequence':
     case 'createDatabase':
       return { createTable: 'CREATE TABLE', createIndex: 'CREATE INDEX', createSequence: 'CREATE SEQUENCE', createDatabase: 'CREATE DATABASE' }[st.kind];
+    case 'createExtension':
+      return 'CREATE EXTENSION';
+    case 'dropExtension':
+      return 'DROP EXTENSION';
     case 'dropIndex':
       return 'DROP INDEX';
     case 'drop':
@@ -257,6 +267,10 @@ function run(s: Session, st: Stmt): Result {
       return createIndex(s, st);
     case 'dropIndex':
       return dropIndex(s, st);
+    case 'createExtension':
+      return createExtension(s, st);
+    case 'dropExtension':
+      return dropExtension(s, st);
     case 'lock': {
       const mode = lockMode(st.mode);
       for (const n of st.tables) {
@@ -285,20 +299,23 @@ function run(s: Session, st: Stmt): Result {
       }
       return { tag: st.tag };
     case 'set':
+      if (st.name === EF_SEARCH) checkEfSearch(st.value.replace(/^- /, '-'));
       (s.settings ??= {})[st.name] = st.value.replace(/^'(.*)'$/, '$1');
       return { tag: 'SET' };
     case 'insert': {
       const t = table(s, st.table);
       need(s, t, 'INSERT');
       acquire(s, t.name, 'RowExclusiveLock');
+      const had = t.rows.length;
+      const back = () => (st.returning ? returning(s, t, t.rows.slice(had), st.returning) : {});
       if (st.select) {
         const res = select(s, st.select);
         const keys = pkSet(t);
         for (const r of res.rows ?? []) insertRow(s, t, st.cols, r, keys);
-        return { tag: `INSERT 0 ${res.rows?.length ?? 0}` };
+        return { tag: `INSERT 0 ${res.rows?.length ?? 0}`, ...back() };
       }
       for (const r of st.rows) insertRow(s, t, st.cols, r.map((e) => evalExpr(s, e)));
-      return { tag: `INSERT 0 ${st.rows.length}` };
+      return { tag: `INSERT 0 ${st.rows.length}`, ...back() };
     }
     case 'update': {
       const t = table(s, st.table);
@@ -319,19 +336,20 @@ function run(s: Session, st: Stmt): Result {
         }
         n++;
       }
-      return { tag: `UPDATE ${n}` };
+      return { tag: `UPDATE ${n}`, ...(st.returning ? returning(s, t, hit, st.returning) : {}) };
     }
     case 'delete': {
       const t = table(s, st.table);
       need(s, t, 'DELETE');
       if (st.where) need(s, t, 'SELECT');
       acquire(s, t.name, 'RowExclusiveLock');
-      const before = t.rows.length;
+      const old = t.rows;
+      const before = old.length;
       const scope = t.columns.map((col) => ({ rel: t.name, table: t.name, col }));
       const kept = t.rows.filter((vals) => st.where && !test(s, st.where, { scope, vals }));
       checkWriteTime(s, before - kept.length);
       t.rows = kept;
-      return { tag: `DELETE ${before - t.rows.length}` };
+      return { tag: `DELETE ${before - t.rows.length}`, ...(st.returning ? returning(s, t, old.filter(((keep) => (r: Value[]) => !keep.has(r))(new Set(kept))), st.returning) : {}) };
     }
     case 'truncate':
       for (const n of st.tables) {
@@ -349,6 +367,7 @@ function run(s: Session, st: Stmt): Result {
       if (!s.role.superuser && s.db.owner !== s.role.name && !s.db.schemaCreate.includes(s.role.name) && !s.db.schemaCreate.includes('PUBLIC')) {
         throw new SqlError('permission denied for schema public');
       }
+      for (const c of st.cols) checkVectorType(s, c.type);
       const cols: Column[] = st.cols.map((c) => ({ name: c.name, type: c.type, notNull: c.notNull || st.pk.includes(c.name), primaryKey: c.primaryKey || st.pk.includes(c.name), defaultValue: c.defaultValue }));
       st.cols.forEach((c, i) => {
         if (c.serial) {
@@ -369,6 +388,7 @@ function run(s: Session, st: Stmt): Result {
         if (st.ifNotExists) return { tag: 'ALTER TABLE', notice: `column "${st.col.name}" of relation "${t.name}" already exists, skipping` };
         throw new SqlError(`column "${st.col.name}" of relation "${t.name}" already exists`);
       }
+      checkVectorType(s, st.col.type);
       acquire(s, t.name, 'AccessExclusiveLock');
       const col: Column = { name: st.col.name, type: st.col.type, notNull: st.col.notNull, primaryKey: false, defaultValue: st.col.defaultValue };
       if (st.col.serial) {

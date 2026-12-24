@@ -264,5 +264,7 @@ Versions no command prints there, read from the simulator code:
 | pgAdmin 4 (server mode) | 8.14 | `src/sim/pgadmin/types.ts` |
 | Kafbat UI (Kafka UI) | 1.4.2 | `src/sim/kafka/ui/service.ts` |
 | vLLM (scripted replies) | 0.35.0 | `src/sim/llm/api.ts` |
+| pgvector | 0.6.0 | `src/sim/pg/extensions.ts` |
+| psycopg (in notebooks; a small part) | 3.2.3 | `src/py/psycopg.ts` |
 | Amazon RDS for PostgreSQL engines | 17.2, 16.6, 16.4, 16.3, 15.10 | `src/sim/aws/rds.ts` |
 | boto3 (in Lambda functions) | 1.34.145 | `src/sim/aws/lambdart.ts` |

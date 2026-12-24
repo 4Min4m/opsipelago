@@ -2,6 +2,7 @@
 import { Program, ProgramContext, readFile, writeFile } from '../docker/programs';
 import { md5 } from '../ml/md5';
 import { llmHttp, LlmServer, VLLM_VERSION } from './api';
+import { parseWords } from './embed';
 import { emptyStats, LlmStats } from './metrics';
 import { parseScript } from './script';
 
@@ -11,7 +12,7 @@ export const CPU_MARK = '/opt/vllm/cpu';
 
 const VALUE_FLAGS: Record<string, string> = { '--model': 'model', '--served-model-name': 'name', '--max-model-len': 'maxLen', '--port': 'port', '--host': 'host', '--api-key': 'apiKey', '--generation-config': 'generation' };
 /** Real options with nothing to change in the lab. */
-const NO_EFFECT = ['--dtype', '--gpu-memory-utilization', '--tensor-parallel-size', '--max-num-seqs', '--max-num-batched-tokens', '--download-dir', '--revision', '--tokenizer', '--quantization', '--kv-cache-dtype', '--load-format', '--uvicorn-log-level'];
+const NO_EFFECT = ['--dtype', '--gpu-memory-utilization', '--tensor-parallel-size', '--max-num-seqs', '--max-num-batched-tokens', '--download-dir', '--revision', '--tokenizer', '--quantization', '--kv-cache-dtype', '--load-format', '--uvicorn-log-level', '--runner', '--convert'];
 const NO_VALUE = ['--trust-remote-code', '--enable-prefix-caching', '--no-enable-prefix-caching', '--disable-log-stats', '--enable-log-requests'];
 
 type Opts = Partial<Record<'model' | 'name' | 'maxLen' | 'port' | 'host' | 'apiKey' | 'generation', string>>;
@@ -74,10 +75,14 @@ function configure(ctx: ProgramContext, args: string[]): LlmServer | { usage: st
   const root = o.model.replace(/\/$/, '');
   const config = jsonFile(ctx, `${root}/config.json`);
   const text = readFile(ctx.container, `${root}/replies.yaml`);
+  const words = readFile(ctx.container, `${root}/words.yaml`);
   if (!root.startsWith('/')) return { error: `opsipelago: '${root}' would be downloaded from Hugging Face, which is not simulated. Serve a model folder of the lab: vllm serve /models/NAME` };
   if (!config) return { error: `ValueError: Invalid repository ID or local directory specified: '${root}'. Please verify the following requirements: 1. Provide a valid Hugging Face repository ID. 2. Specify a local directory that contains a recognized configuration file.` };
-  if (text === null) return { error: `opsipelago: ${root} has no replies.yaml. The lab runs no neural network: a model folder needs scripted replies.` };
-  const script = parseScript(text);
+  const dims = num(config.hidden_size) ?? 64;
+  const embed = words === null ? undefined : parseWords(words, dims);
+  if (typeof embed === 'string') return { error: `opsipelago: ${embed}` };
+  if (!embed && text === null) return { error: `opsipelago: ${root} has no replies.yaml. The lab runs no neural network: a model folder needs scripted replies (or a words.yaml for an embedding model).` };
+  const script = embed ? { replies: [] } : parseScript(text!);
   if (typeof script === 'string') return { error: `opsipelago: ${script}` };
   const derived = num(config.max_position_embeddings) ?? 2048;
   let maxModelLen = derived;
@@ -94,6 +99,7 @@ function configure(ctx: ProgramContext, args: string[]): LlmServer | { usage: st
     maxModelLen,
     apiKey: o.apiKey ?? ctx.env.VLLM_API_KEY,
     script,
+    ...(embed ? { embed } : {}),
     defaults: { temperature: num(g?.temperature), top_p: num(g?.top_p), max_tokens: num(g?.max_new_tokens) },
     startedAt: ctx.container.startedAt || ctx.now,
   };
@@ -124,7 +130,7 @@ export function vllmProgram(argv: string[]): Program {
       writeFile(ctx.container, STATS_PATH, JSON.stringify(emptyStats()));
       info(`vLLM API server version ${VLLM_VERSION}`);
       info(`model ${s.root} served as ${s.model}, max_model_len ${s.maxModelLen}`);
-      info(`opsipelago: scripted replies from ${s.root}/replies.yaml. No neural network runs in this lab.`);
+      info(s.embed ? `opsipelago: embeddings of ${s.embed.dims} numbers, computed from the word lists in ${s.root}/words.yaml. No neural network runs in this lab.` : `opsipelago: scripted replies from ${s.root}/replies.yaml. No neural network runs in this lab.`);
       info(`Starting vLLM server on http://0.0.0.0:${port}`);
       ctx.log('stderr', '(APIServer pid=1) INFO:     Started server process [1]\n(APIServer pid=1) INFO:     Waiting for application startup.\n(APIServer pid=1) INFO:     Application startup complete.\n');
       return { kind: 'running', listen: [port] };

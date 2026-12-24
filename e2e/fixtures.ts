@@ -167,6 +167,8 @@ export async function capture(page: Page, cmd: string): Promise<string> {
 /** Open a sandbox preset and wait until its setup has run. */
 export async function sandbox(page: Page, preset: string): Promise<void> {
   await page.goto(`/sandbox/${preset}`);
+  // A notebook mission has cells instead of a prompt.
+  if (await page.locator('.notebook').count()) return;
   await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
   await expect.poll(async () => PROMPT.test((await screen(page)).split('\n').filter((l) => l.trim()).pop() ?? ''), { timeout: 60_000 }).toBe(true);
 }
@@ -251,11 +253,13 @@ export async function openMission(page: Page, lesson: string, n: number, { intro
   await page.reload();
   await page.goto(`/lessons/${lesson}/${n}`);
   const face = page.getByRole('button', { name: 'Face the boss' });
-  await face.or(page.locator('.xterm').first()).first().waitFor({ state: 'attached', timeout: 60_000 });
+  await face.or(page.locator('.xterm, .notebook').first()).first().waitFor({ state: 'attached', timeout: 60_000 });
   if (await face.isVisible()) {
     if (intro) return;
     await face.click();
   }
+  // A notebook mission has cells instead of a prompt.
+  if (await page.locator('.notebook').count()) return;
   await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
   await expect.poll(async () => PROMPT.test((await screen(page)).split('\n').filter((l) => l.trim()).pop() ?? ''), { timeout: 60_000 }).toBe(true);
 }

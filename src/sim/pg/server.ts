@@ -67,6 +67,9 @@ host    replication     all             127.0.0.1/32            scram-sha-256
 
 const rootVfs = (s: SimState) => new Vfs(s.fs, { name: 'root', groups: ['root'] }, () => s.clock);
 
+/** Is an extension's control file on this server? */
+export const extensionFile = (s: SimState, name: string): boolean => rootVfs(s).exists(`/usr/share/postgresql/16/extension/${name}.control`);
+
 function read(s: SimState, path: string): string | null {
   try {
     return rootVfs(s).readFile(path);

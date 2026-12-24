@@ -47,7 +47,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | Practice interviews for your path: a broken machine and the interviewer's opening line, then follow-up questions, a score, what a strong answer covers and a debrief. Open to everyone. Below them, a timed replay: 3 random missions you've already solved, 10 minutes, no hints; it opens once you have solved three hands-on missions. |
-| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces, Alertmanager and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, an OpenShift cluster (`oc`, projects, routes, security context constraints, builds, pipelines and cluster upgrades), HashiCorp Vault, GitHub pull requests, GitLab pipelines (merge requests, environments, `glab`), Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), an LLM server (a simulated vLLM with scripted replies you can edit), a PostgreSQL server with pgAdmin (the Database Console), or a Kafka cluster with live traffic and Kafka UI (the Event Streaming Console). The web UIs open in the 🌐 Browser view. |
+| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces, Alertmanager and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, an OpenShift cluster (`oc`, projects, routes, security context constraints, builds, pipelines and cluster upgrades), HashiCorp Vault, GitHub pull requests, GitLab pipelines (merge requests, environments, `glab`), Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), an LLM server (a simulated vLLM with scripted replies you can edit), search by meaning (PostgreSQL with pgvector and an embedding model), a PostgreSQL server with pgAdmin (the Database Console), or a Kafka cluster with live traffic and Kafka UI (the Event Streaming Console). The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
 | **Every lesson** (footer) | Every lesson of every path, by stage, with what each holds; a link opens it. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
@@ -177,7 +177,7 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 | Cloud & IaC | a mock AWS account (`aws` CLI: IAM users, policies and roles with real policy evaluation and `sts assume-role`, S3, EC2/VPC with NAT gateways, load balancers and Auto Scaling, RDS for PostgreSQL, CloudWatch metrics/alarms/logs, SNS, Lambda (Python handlers), EventBridge schedules, Cost Explorer, Budgets, tagging) that bills every resource, Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles), Packer golden images, Crossplane (providers, XRDs, Compositions, claims — an internal developer platform) |
 | Observability | Prometheus/PromQL (`promtool`), alert and recording rules, Alertmanager (`amtool`), Loki logs (`logcli`); 31 days of metric history for 30-day SLO windows |
 | Security | `trivy` (images, IaC, secrets, SBOMs), `gitleaks`, `syft` SBOMs, `cosign` signatures and attestations, `openssl` and TLS, `ufw`, `sshd`, key rotation, HashiCorp Vault (KV, policies, AppRole, seal/unseal) |
-| Data & streaming | PostgreSQL operations (joins and grouping, `EXPLAIN` and indexes, locks and `pg_stat_activity`, streaming replication with `pg_basebackup` and promotion), Redis (`redis-cli`, expiry, `maxmemory` and eviction policies, RDB and AOF persistence, replicas), Kafka (topics, partitions, consumer groups and lag, brokers; Kafka UI in the browser) |
+| Data & streaming | PostgreSQL operations (joins and grouping, `EXPLAIN` and indexes, locks and `pg_stat_activity`, streaming replication with `pg_basebackup` and promotion, search by meaning with `pgvector`), Redis (`redis-cli`, expiry, `maxmemory` and eviction policies, RDB and AOF persistence, replicas), Kafka (topics, partitions, consumer groups and lag, brokers; Kafka UI in the browser) |
 | Site Reliability Engineer (roadmap) | the operations lessons of the DevOps roadmap (shared, with shared progress) plus SLOs and error budgets (SLI queries, recording rules, multi-window burn-rate alerts, budget left), on call (triage, rollback, postmortem), distributed tracing, and a project of its own, *A week on call*: five days on one platform (a noisy Grafana alert to tune, a slow page found in Tempo traces, a bad release rolled back with `git revert` through Argo CD, the multi-window burn-rate page that was missing, the postmortem) |
 | Platform Engineer (roadmap) | the Kubernetes, delivery and infrastructure lessons of the DevOps roadmap (shared, with shared progress), its capstones and exams; multi-tenancy (namespaces, quotas, group RBAC, network fences), golden paths (Kustomize) and guardrails (ValidatingAdmissionPolicy, Kyverno) |
 | Cloud Engineer (roadmap) | the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap (shared progress), plus eight lessons of its own (IAM least privilege, VPC design, load balancing and Auto Scaling, RDS, domains and encryption, CloudWatch alarms and Lambda, and two played in the AWS Console) and two Terraform projects: a landing zone (state, network, IAM, budget, drift) and a three-tier shop (RDS, ALB + Auto Scaling, alarms, nightly snapshots, a game day); the Cloud operations exam simulator (12 AWS-style tasks in one account, in the CLI or the AWS Console) |
@@ -455,8 +455,16 @@ with its OpenAI-compatible API: `/v1/chat/completions` (also `stream`, `n`, `see
 schema), `/v1/models`, `/tokenize`, `/health` and `/metrics`. **No neural network runs and no AI service is called.** The
 model folder holds `replies.yaml`: which words a question must have, the possible replies and how likely each is.
 Temperature, `top_p` and the seed choose among them; a question outside the script gets a reply that says so, and
-every answer carries `"system_fingerprint": "opsipelago-scripted-replies"`. Tool calls, embeddings, images and GPUs are not simulated.
+every answer carries `"system_fingerprint": "opsipelago-scripted-replies"`. Tool calls, images and GPUs are not simulated.
 The sandbox preset *LLM server* lets you write your own replies.
+
+A model folder with `words.yaml` instead (lists of words that mean about the same) is an **embedding model**: the server then answers
+`/v1/embeddings`. The vectors are computed by a small classical method, not by a neural network: each word has a direction, words
+of one list share another, and a text is the sum. The sandbox preset *Search by meaning* stores such vectors in PostgreSQL with
+**pgvector** 0.6: `sudo apt-get install postgresql-16-pgvector` on the server, `CREATE EXTENSION vector` as a superuser, columns of
+type `vector(64)`, the operators `<->`, `<#>` and `<=>`, and `CREATE INDEX … USING hnsw (embedding vector_cosine_ops)`. An index
+scan returns the `hnsw.ef_search` (40) nearest rows and filters them afterwards, so a rare `WHERE` can give fewer rows than
+`LIMIT`. A real index can also miss a near row now and then; this one never does. `ivfflat` is not simulated.
 
 ### pgAdmin (Database Console)
 
@@ -512,10 +520,14 @@ tables are drawn as tables and matplotlib figures as images. The first notebook 
 start Python; packages (numpy, pandas, scikit-learn, matplotlib) load the first time a cell imports them.
 The mission checks your variables after every run.
 
+A notebook mission can have servers behind it. There `requests` (the real library) and `urllib` reach the simulated servers and nothing
+else, `psycopg` (a small copy of psycopg 3: connections, cursors, `%s` parameters, transactions, `dict_row`, its error classes) reaches
+PostgreSQL, and `time.sleep` and `time.time` follow the simulated clock. `datetime.now()` still shows your computer's time.
+
 In YAML, a notebook mission has a `notebook` block (`packages`, `files` written before it starts, hidden
-`setup` code, starter `cells`) instead of `initialState`, `pyCheck` checks (`expr` is a Python
+`setup` code, starter `cells`), `pyCheck` checks (`expr` is a Python
 expression evaluated in the learner's namespace, e.g. `"round(average, 2) == 42.5"`) and its
-`solution` is a list of cells.
+`solution` is a list of cells. With an `initialState` it also has a machine, and any other check may look at it.
 
 ### On a phone
 

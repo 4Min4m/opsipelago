@@ -1,4 +1,4 @@
 {
   "version": "0.27.7",
-  "packages": ["numpy", "pandas", "scikit-learn", "matplotlib"]
+  "packages": ["numpy", "pandas", "scikit-learn", "matplotlib", "requests"]
 }

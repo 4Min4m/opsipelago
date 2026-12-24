@@ -102,4 +102,20 @@ describe('sandbox presets', () => {
     expect(m.run('./ask.sh "Who won?"').out).toBe('Nobody.\n');
     expect(m.run('curl -s localhost:8000/metrics').out).toContain('vllm:generation_tokens_total');
   });
+
+  it('search: finds notes by meaning, with an index once the planner may use it', () => {
+    const m = machine('search');
+    const found = m.run('./search.sh "no room left on the drive" 2');
+    expect(found.err).toBe('');
+    expect(found.out).toContain('Free space on the root filesystem');
+    expect(found.out).toContain('The disk of a server is full');
+    expect(m.run('./search.sh "I forgot my password" 1').out).toContain('A user is locked out');
+    expect(m.run('./search.sh "cloud costs are too expensive" 1').out).toContain('The bill of the cloud account doubled');
+    expect(m.run('./search.sh "how do I revert a deploy" 1').out).toContain('Roll a bad release back');
+    const sql = (q: string) => m.run(`psql -At -h db1 -U app docs <<'EOF'\n${q}\nEOF`).out;
+    sql('CREATE INDEX ON notes USING hnsw (embedding vector_cosine_ops);');
+    const near = "EXPLAIN SELECT body FROM notes ORDER BY embedding <=> (SELECT 1) LIMIT 3;".replace('(SELECT 1)', `'[${Array(64).fill(1).join(',')}]'`);
+    expect(sql(near)).toContain('Seq Scan on notes');
+    expect(sql(`SET enable_seqscan = off;\n${near}`)).toContain('Index Scan using notes_embedding_idx on notes');
+  });
 });

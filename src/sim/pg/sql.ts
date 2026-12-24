@@ -47,6 +47,12 @@ export function tokenize(sql: string): Tok[] {
       out.push({ t: 'id', v: m[0].toLowerCase() });
       i += m[0].length;
     } else {
+      const three = sql.slice(i, i + 3);
+      if (['<->', '<=>', '<#>', '<+>'].includes(three)) {
+        out.push({ t: 'op', v: three });
+        i += 3;
+        continue;
+      }
       const two = sql.slice(i, i + 2);
       if (['<=', '>=', '<>', '!=', '::', '||'].includes(two)) {
         out.push({ t: 'op', v: two });
@@ -144,18 +150,26 @@ export interface ColumnDef {
 
 export type Privilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE' | 'TRUNCATE' | 'CONNECT' | 'CREATE' | 'USAGE' | 'TEMPORARY';
 
+/** An output column: SELECT ... AS name, and RETURNING. */
+export interface OutItem {
+  expr: Expr;
+  alias?: string;
+}
+
 export type Stmt =
   | { kind: 'createTable'; name: string; cols: ColumnDef[]; ifNotExists: boolean; pk: string[] }
-  | { kind: 'insert'; table: string; cols?: string[]; rows: Expr[][]; select?: SelectStmt }
+  | { kind: 'insert'; table: string; cols?: string[]; rows: Expr[][]; select?: SelectStmt; returning?: OutItem[] }
   | SelectStmt
   | { kind: 'explain'; analyze: boolean; verbose: boolean; costs: boolean; stmt: Stmt }
-  | { kind: 'createIndex'; name?: string; table: string; cols: string[]; unique: boolean; concurrently: boolean; ifNotExists: boolean; constraint?: boolean }
+  | { kind: 'createIndex'; name?: string; table: string; cols: string[]; unique: boolean; concurrently: boolean; ifNotExists: boolean; constraint?: boolean; method?: 'hnsw'; opclass?: string; options?: Record<string, string> }
+  | { kind: 'createExtension'; name: string; ifNotExists: boolean }
+  | { kind: 'dropExtension'; name: string; ifExists: boolean; cascade: boolean }
   | { kind: 'dropIndex'; names: string[]; ifExists: boolean; concurrently: boolean }
   | { kind: 'lock'; tables: string[]; mode: string; nowait: boolean }
   | { kind: 'txn'; tag: 'BEGIN' | 'START TRANSACTION' | 'COMMIT' | 'ROLLBACK' }
   | { kind: 'set'; name: string; value: string }
-  | { kind: 'update'; table: string; sets: [string, Expr][]; where?: Cond }
-  | { kind: 'delete'; table: string; where?: Cond }
+  | { kind: 'update'; table: string; sets: [string, Expr][]; where?: Cond; returning?: OutItem[] }
+  | { kind: 'delete'; table: string; where?: Cond; returning?: OutItem[] }
   | { kind: 'truncate'; tables: string[] }
   | { kind: 'drop'; what: 'table' | 'database' | 'role' | 'sequence'; names: string[]; ifExists: boolean }
   | { kind: 'createDatabase'; name: string; owner?: string }
@@ -254,7 +268,17 @@ class Parser {
   }
 
   // ---------------------------------------------------------------- expressions
+  /** Operators PostgreSQL has no special place for (pgvector's distances) bind less tightly than + and -. */
   expr(): Expr {
+    let a = this.sum();
+    for (;;) {
+      const t = this.peek();
+      if (t?.t !== 'op' || !['<->', '<=>', '<#>', '<+>'].includes(t.v)) return a;
+      this.i++;
+      a = { k: 'bin', op: t.v, a, b: this.sum() };
+    }
+  }
+  sum(): Expr {
     let a = this.mul();
     for (;;) {
       const t = this.peek();
@@ -282,7 +306,7 @@ class Parser {
     return this.primary();
   }
   typeName(): string {
-    let type = this.ident();
+    let type = bare(this.ident());
     if (type === 'character' && this.eat('varying')) type = 'character varying';
     if (type === 'double' && this.eat('precision')) type = 'double precision';
     if (type === 'timestamp' && this.eat('with', 'time', 'zone')) type = 'timestamp with time zone';
@@ -291,6 +315,7 @@ class Parser {
       type += `(${this.list(() => this.token()).join(',')})`;
       this.expect(')');
     }
+    if (this.eat('[', ']')) type += '[]';
     return type;
   }
 
@@ -317,6 +342,12 @@ class Parser {
     } else if (t.t === 'id' && ['null', 'true', 'false'].includes(t.v)) {
       this.i++;
       e = { k: 'lit', v: t.v === 'null' ? null : t.v === 'true' };
+    } else if (this.is('array', '[')) {
+      this.i += 2;
+      const vals = this.list(() => this.expr());
+      this.expect(']');
+      if (!vals.every((x) => x.k === 'lit' && typeof x.v === 'number')) throw new SqlError('opsipelago: ARRAY[...] is simulated for numbers only');
+      e = { k: 'cast', a: { k: 'lit', v: `{${vals.map((x) => (x as { v: Value }).v).join(',')}}` }, type: vals.some((x) => x.k === 'lit' && x.num) ? 'numeric[]' : 'integer[]' };
     } else if (t.t === 'id' && t.v === 'case') {
       this.i++;
       const subject = this.is('when') ? undefined : this.expr();
@@ -436,6 +467,8 @@ class Parser {
   // ---------------------------------------------------------------- statements
   statement(): Stmt {
     const s = this.inner();
+    if (s.kind === 'insert' && this.is('on', 'conflict')) throw new SqlError('opsipelago: ON CONFLICT is not simulated');
+    if ((s.kind === 'insert' || s.kind === 'update' || s.kind === 'delete') && this.eat('returning')) s.returning = this.items();
     if (!this.end()) this.syntax();
     return s;
   }
@@ -501,6 +534,13 @@ class Parser {
       this.eat('cascade') || this.eat('restrict');
       return { kind: 'dropIndex', names, ifExists, concurrently };
     }
+    if (this.eat('drop', 'extension')) {
+      const ifExists = this.eat('if', 'exists');
+      const name = this.ident();
+      const cascade = this.eat('cascade');
+      if (!cascade) this.eat('restrict');
+      return { kind: 'dropExtension', name, ifExists, cascade };
+    }
     if (this.eat('drop')) {
       const what = this.eat('table') ? 'table' : this.eat('database') ? 'database' : this.eat('role') || this.eat('user') ? 'role' : this.eat('sequence') ? 'sequence' : this.syntax();
       const ifExists = this.eat('if', 'exists');
@@ -545,11 +585,9 @@ class Parser {
     this.syntax();
   }
 
-  select(): Stmt {
-    const distinct = this.eat('distinct');
-    if (!distinct) this.eat('all');
-    const STOP = ['from', 'where', 'order', 'limit', 'offset', 'group', 'having', 'union', 'into'];
-    const items = this.list(() => {
+  items(): OutItem[] {
+    const STOP = ['from', 'where', 'order', 'limit', 'offset', 'group', 'having', 'union', 'into', 'returning'];
+    return this.list(() => {
       // A comparison is a value too (SELECT a > b AS late).
       const c = this.cond();
       const expr: Expr = c.k === 'expr' ? c.a : { k: 'cond', c };
@@ -558,6 +596,12 @@ class Parser {
       else if ((this.peek()?.t === 'id' && !STOP.includes(this.peek()!.v)) || this.peek()?.t === 'qid') alias = this.token();
       return { expr, alias };
     });
+  }
+
+  select(): Stmt {
+    const distinct = this.eat('distinct');
+    if (!distinct) this.eat('all');
+    const items = this.items();
     const from: FromItem[] = [];
     if (this.eat('from')) {
       from.push(this.fromItem());
@@ -632,7 +676,7 @@ class Parser {
 
   columnDef(): ColumnDef {
     const cname = this.ident();
-    let type = this.ident();
+    let type = bare(this.ident());
     if (this.eat('(')) {
       type += `(${this.list(() => this.token()).join(',')})`;
       this.expect(')');
@@ -733,22 +777,45 @@ class Parser {
       this.expect('on');
       this.eat('only');
       const table = bare(this.ident());
-      if (this.eat('using')) {
-        const method = this.ident();
-        if (method !== 'btree') throw new SqlError(`opsipelago: ${method} indexes are not simulated (btree only)`);
-      }
+      const using = this.eat('using') ? this.ident() : 'btree';
+      if (using !== 'btree' && using !== 'hnsw') throw new SqlError(`opsipelago: ${using} indexes are not simulated (btree and pgvector's hnsw are)`);
       this.expect('(');
+      let opclass: string | undefined;
       const cols = this.list(() => {
         const c = this.ident();
+        if (using === 'hnsw' && this.peek()?.t === 'id') opclass = bare(this.ident());
         this.eat('asc') || this.eat('desc');
         return c;
       });
       this.expect(')');
-      if (!this.end()) throw new SqlError('opsipelago: INCLUDE, WHERE and WITH on CREATE INDEX are not simulated');
-      return { kind: 'createIndex', name, table, cols, unique, concurrently, ifNotExists };
+      const base = { kind: 'createIndex' as const, name, table, cols, unique, concurrently, ifNotExists };
+      if (using === 'btree') {
+        if (!this.end()) throw new SqlError('opsipelago: INCLUDE, WHERE and WITH on CREATE INDEX are not simulated');
+        return base;
+      }
+      const options: Record<string, string> = {};
+      if (this.eat('with')) {
+        this.expect('(');
+        this.list(() => {
+          const k = this.ident();
+          this.expect('=');
+          const sign = this.eat('-') ? '-' : '';
+          options[k] = sign + this.token();
+        });
+        this.expect(')');
+      }
+      if (this.is('where')) throw new SqlError('opsipelago: partial indexes (WHERE on CREATE INDEX) are not simulated');
+      return { ...base, method: 'hnsw', opclass, ...(Object.keys(options).length ? { options } : {}) };
     }
     if (unique) this.syntax();
-    if (this.is('extension') || this.is('schema')) {
+    if (this.eat('extension')) {
+      const ifNotExists = this.eat('if', 'not', 'exists');
+      const name = this.ident();
+      // WITH SCHEMA public, VERSION, CASCADE: nothing to change here.
+      while (!this.end()) this.i++;
+      return { kind: 'createExtension', name, ifNotExists };
+    }
+    if (this.is('schema')) {
       const tag = `CREATE ${this.token().toUpperCase()}`;
       while (!this.end()) this.i++;
       return { kind: 'noop', tag };
