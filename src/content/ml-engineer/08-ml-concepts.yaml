@@ -1,7 +1,7 @@
 id: ml-concepts
 title: How machine learning works
 branch: ml-concepts
-prerequisites: []
+prerequisites: [ml-python-basics]
 sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: Google Machine Learning Crash Course
@@ -26,7 +26,162 @@ theory: |
   - **Data leakage** — information from the future or from the test set sneaking into training — makes
     offline scores look great and production results bad. It is the most common serious mistake.
   - Start with a **baseline** (predict the mean / the majority class); a model must beat it to be useful.
+
+  ### In the notebook
+
+  Every scikit-learn model works the same way: create it, `fit` it on the training rows, `score` it on
+  rows it has not seen (for a classifier, the score is the accuracy).
+
+  ```python
+  from sklearn.tree import DecisionTreeClassifier
+
+  model = DecisionTreeClassifier(max_depth=3, random_state=0)
+  model.fit(X_train, y_train)
+  model.score(X_test, y_test)      # share of correct answers on new rows
+  ```
+
+  You only need these three steps here; the scikit-learn lesson takes them apart.
 missions:
+  - id: concepts-baseline
+    title: A baseline to beat
+    type: guided
+    prompt: |
+      A courier wants to know which parcels will arrive late. `X_train`, `y_train`, `X_test` and `y_test`
+      are ready (`y` is 1 for a late parcel).
+
+      **Put the test accuracy of a `DummyClassifier`, which always gives the most frequent answer, in
+      `baseline`, and that of a `LogisticRegression(max_iter=1000)` in `model_score`. `gain` is the
+      difference.**
+    notebook:
+      packages: [numpy, pandas, scikit-learn]
+      setup: |
+        import numpy as np
+        import pandas as pd
+        from sklearn.dummy import DummyClassifier
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.model_selection import train_test_split
+        from sklearn.tree import DecisionTreeClassifier
+        _rng = np.random.default_rng(3)
+        _n = 600
+        parcels = pd.DataFrame({
+            "distance_km": _rng.uniform(5, 600, _n).round(),
+            "weight_kg": _rng.gamma(2, 2.5, _n).round(1),
+            "friday": (_rng.random(_n) < 0.2).astype(int),
+            "stops": _rng.integers(1, 9, _n),
+        })
+        _z = (0.011 * (parcels.distance_km - 300) + 0.12 * (parcels.weight_kg - 5) + 0.9 * parcels.friday
+              + 0.25 * (parcels.stops - 4) - 1.9 + _rng.logistic(0, 0.55, _n))
+        parcels["late"] = (_z > 0).astype(int)
+        X = parcels.drop(columns="late")
+        y = parcels["late"]
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+      cells:
+        - |
+          parcels.head()
+        - |
+          y_train.value_counts()
+    hints:
+      - text: "`DummyClassifier(strategy=\"most_frequent\")` has `fit` and `score` like every other model."
+        cost: 5
+      - text: "`baseline = DummyClassifier(strategy=\"most_frequent\").fit(X_train, y_train).score(X_test, y_test)`"
+        cost: 10
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "abs(baseline - 110 / 150) < 1e-9"
+          message: "`baseline` should be the DummyClassifier's accuracy on the test set."
+        - type: pyCheck
+          expr: "abs(model_score - 134 / 150) < 0.01"
+          message: "`model_score` should be the LogisticRegression's accuracy on the test set, after fitting on the training set."
+        - type: pyCheck
+          expr: "abs(gain - (model_score - baseline)) < 1e-9 and gain > 0"
+          message: "`gain` should be `model_score - baseline`."
+    xp: 35
+    par: 3
+    solution:
+      - |
+        dummy = DummyClassifier(strategy="most_frequent").fit(X_train, y_train)
+        baseline = dummy.score(X_test, y_test)
+        baseline
+      - |
+        model = LogisticRegression(max_iter=1000).fit(X_train, y_train)
+        model_score = model.score(X_test, y_test)
+        gain = model_score - baseline
+        model_score, gain
+    explain: |
+      Saying "on time" to every parcel is already right 73 % of the time, and useless. The model's 89 %
+      only means something next to that number: it gains 16 points. Report both, always.
+
+  - id: concepts-leak
+    title: Too good to be true
+    type: guided
+    prompt: |
+      A colleague added columns to the parcel data and reports a perfect model. The first cell shows it:
+      accuracy 1.0 on parcels it has never seen.
+
+      **One column is only known once the parcel has arrived. Put its name in `leak`, train the same
+      `DecisionTreeClassifier(max_depth=3, random_state=0)` without it, and put the new test accuracy in
+      `honest_score`.**
+    notebook:
+      packages: [numpy, pandas, scikit-learn]
+      setup: |
+        import numpy as np
+        import pandas as pd
+        from sklearn.model_selection import train_test_split
+        from sklearn.tree import DecisionTreeClassifier
+        _rng = np.random.default_rng(3)
+        _n = 600
+        parcels = pd.DataFrame({
+            "distance_km": _rng.uniform(5, 600, _n).round(),
+            "weight_kg": _rng.gamma(2, 2.5, _n).round(1),
+            "friday": (_rng.random(_n) < 0.2).astype(int),
+            "stops": _rng.integers(1, 9, _n),
+        })
+        _z = (0.011 * (parcels.distance_km - 300) + 0.12 * (parcels.weight_kg - 5) + 0.9 * parcels.friday
+              + 0.25 * (parcels.stops - 4) - 1.9 + _rng.logistic(0, 0.55, _n))
+        parcels["late"] = (_z > 0).astype(int)
+        parcels["pickup_hour"] = _rng.integers(8, 19, _n)
+        parcels["refund_eur"] = np.where(parcels.late == 1, _rng.integers(3, 25, _n), 0)
+        parcels["insured"] = (_rng.random(_n) < 0.3).astype(int)
+        X = parcels.drop(columns="late")
+        y = parcels["late"]
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+      cells:
+        - |
+          tree = DecisionTreeClassifier(max_depth=3, random_state=0).fit(X_train, y_train)
+          tree.score(X_test, y_test)
+        - |
+          parcels.head(10)
+    hints:
+      - text: "`pd.Series(tree.feature_importances_, index=X.columns)` shows which column the tree relies on."
+        cost: 5
+      - text: "`X_train.drop(columns=leak)` gives the training rows without the column; do the same with `X_test`."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "leak == 'refund_eur'"
+          message: "`leak` should name the column that is filled in only after a parcel has arrived late."
+        - type: pyCheck
+          expr: "abs(honest_score - 0.8466666667) < 1e-6"
+          message: "`honest_score` should be the test accuracy of the same tree, trained and tested without that column."
+    xp: 40
+    par: 3
+    solution:
+      - |
+        tree = DecisionTreeClassifier(max_depth=3, random_state=0).fit(X_train, y_train)
+        pd.Series(tree.feature_importances_, index=X.columns)
+      - |
+        leak = "refund_eur"
+        honest = DecisionTreeClassifier(max_depth=3, random_state=0).fit(X_train.drop(columns=leak), y_train)
+        honest_score = honest.score(X_test.drop(columns=leak), y_test)
+        honest_score
+    explain: |
+      A refund is paid because the parcel was late, so the column holds the answer. The split into
+      training and test rows cannot reveal that: both sides have the column. When the courier asks about
+      a parcel that is still on the road, `refund_eur` is always 0 and the "perfect" model never warns.
+      For every feature, ask whether you would know it at the moment of the prediction.
+
   - id: ml-concepts-check
     title: "Knowledge check: ML concepts"
     type: quiz
@@ -58,3 +213,64 @@ missions:
       - kind: order
         prompt: Order the data splits by when you use them.
         items: ["Train: fit the parameters", "Validation: choose hyperparameters", "Test: one final estimate"]
+
+  - id: concepts-overfit
+    title: Two curves
+    type: free
+    prompt: |
+      A pump has two sensors, and some readings come before a failure. A deeper decision tree fits the
+      training readings better and better. Is it getting better?
+
+      **For every `max_depth` from 1 to 12, train a `DecisionTreeClassifier(max_depth=…, random_state=0)`
+      on `X_train`. Collect the accuracies in the lists `train_scores` and `val_scores` (12 numbers each)
+      and put the depth with the best validation score in `best_depth`.** Plot both curves if you like.
+    notebook:
+      packages: [numpy, scikit-learn, matplotlib]
+      setup: |
+        from sklearn.datasets import make_moons
+        from sklearn.model_selection import train_test_split
+        X, y = make_moons(600, noise=0.4, random_state=5)
+        X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.3, random_state=0, stratify=y)
+      cells:
+        - |
+          from sklearn.tree import DecisionTreeClassifier
+          tree = DecisionTreeClassifier(max_depth=1, random_state=0).fit(X_train, y_train)
+          tree.score(X_train, y_train), tree.score(X_val, y_val)
+    hints: []
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "len(train_scores) == 12 and train_scores[11] > 0.95 and train_scores[0] < 0.85"
+          message: "`train_scores` should hold the accuracy on the training readings for the depths 1 to 12."
+        - type: pyCheck
+          expr: "len(val_scores) == 12 and abs(val_scores[0] - 0.7722222222) < 0.01 and abs(val_scores[11] - 0.7666666667) < 0.01"
+          message: "`val_scores` should hold the accuracy on the validation readings for the depths 1 to 12."
+        - type: pyCheck
+          expr: "best_depth == 4"
+          message: "`best_depth` should be the depth where the validation score is highest."
+    xp: 70
+    par: 3
+    solution:
+      - |
+        from sklearn.tree import DecisionTreeClassifier
+        depths = range(1, 13)
+        train_scores, val_scores = [], []
+        for d in depths:
+            tree = DecisionTreeClassifier(max_depth=d, random_state=0).fit(X_train, y_train)
+            train_scores.append(tree.score(X_train, y_train))
+            val_scores.append(tree.score(X_val, y_val))
+        best_depth = depths[val_scores.index(max(val_scores))]
+        best_depth
+      - |
+        import matplotlib.pyplot as plt
+        plt.plot(depths, train_scores, label="training")
+        plt.plot(depths, val_scores, label="validation")
+        plt.xlabel("max_depth")
+        plt.ylabel("accuracy")
+        plt.legend()
+        plt.show()
+    explain: |
+      The training curve climbs to 98 %; the validation curve peaks at depth 4 (86 %) and falls back to
+      where it began. Left of the peak the tree underfits, right of it the tree learns the noise of
+      these particular readings by heart. Choosing the depth used the validation set, so an honest final
+      number needs a third set: the test set.

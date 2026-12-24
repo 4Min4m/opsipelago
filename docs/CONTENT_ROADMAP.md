@@ -8,11 +8,11 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 117 lessons in one library across 10 roadmaps (DevOps 79, SRE 33, Platform 44, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, OpenShift 32, ML 15,
-Junior 25); 390 hands-on missions, 96 boss fights, 127 knowledge checks; 10 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
+Junior 25); 399 hands-on missions, 97 boss fights, 127 knowledge checks; 10 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
 style and Cloud operations, AWS-style); 14 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI, OpenShift web console). Interview Mode offers authored practice interviews (24, steps 164–165, 173 and 214) next to a replay of 3 missions you already solved.
 
-Known thin spots (from Checkpoints 7–12): the ML roadmap (4 of 15 lessons are theory only since step 176), placeholder theory in
+Known thin spots (from Checkpoints 7–12): the ML roadmap (1 of 15 lessons, `llm-basics`, is theory only since step 216), placeholder theory in
 DevOps lessons 50–53 (needs the owner's notes), ~~no SRE capstone~~ (✅ steps 181 and 190), ~~no exam simulator for the Linux, Cloud or Terraform
 paths~~ (✅ steps 174, 185, 186), AWS only (no Azure/GCP),
 Learn prose never reviewed.
@@ -302,9 +302,9 @@ requests, limits, cost, retrieval, evaluation, tracing, security. Retrieval, sco
 
 | Lesson (branch) | Missions | Built with |
 |---|---|---|
-| `ml-concepts` How machine learning works | a baseline to beat; a leak that makes the score too good; overfitting seen in two curves | notebooks, scikit-learn |
-| `neural-networks` | one neuron by hand in NumPy; a learning rate too high; a small network that stops early | NumPy, scikit-learn's `MLPClassifier`. PyTorch is not in the browser Python, and the lesson says so |
-| `model-serving` | a model in a container; a new version for 10 % of the traffic; a rollback on its metrics | the model server, Docker and Kubernetes simulators, plus a boss |
+| ✅ `ml-concepts` (step 216) How machine learning works | a baseline to beat; a leak that makes the score too good; overfitting seen in two curves | notebooks, scikit-learn |
+| ✅ `neural-networks` (step 216) | one neuron by hand in NumPy; a learning rate too high; a small network that stops early | NumPy, scikit-learn's `MLPClassifier`. PyTorch is not in the browser Python, and the lesson says so |
+| ✅ `model-serving` (step 216) | a model in a container; a new version for 10 % of the traffic; a rollback on its metrics | the model server and Docker behind nginx weights (Kubernetes was planned; the ML path teaches none), plus a boss |
 | `llm-basics` | counting tokens; a prompt that returns valid JSON; low and high temperature | the scripted model (block 2, item 1), so it comes last |
 
 ### Block 2: AI Engineer (L)
@@ -353,7 +353,7 @@ the handover note. Three practice interviews.
 
 | Order | Work | Size | Depends on |
 |---|---|---|---|
-| 1 | Block 1 without `llm-basics` | M | — |
+| 1 | ✅ Block 1 without `llm-basics` (step 216) | M | — |
 | 2 | Scripted model server; `llm-basics` hands-on | M | — |
 | 3 | Notebook bridge, `pgvector` | M | 2 |
 | 4 | AI Engineer lessons 1–4 | L | 3 |
@@ -361,7 +361,7 @@ the handover note. Three practice interviews.
 | 6 | FDE | M | 5 |
 
 - **Map:** the eight places around Base Camp are taken, so two more islands need a new layout and two colours.
-- **First load:** 279 of 300 kB; measured after each path, reported above 2 kB.
+- **First load:** 283 of 300 kB; measured after each path, reported above 2 kB.
 - **Weight:** the notebooks' Python is about 30 MB on first use. AI lessons use it only where real Python is the point.
 - **Facts that age fast:** tool versions are pinned as in every lesson; no model names or prices of real services.
 

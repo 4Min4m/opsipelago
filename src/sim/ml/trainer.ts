@@ -14,6 +14,8 @@ export interface ScriptPlan {
   /** The section of the params file the script reads (`params["train"]`). */
   paramsSection?: string;
   target?: string;
+  /** Columns the script drops before training (`df.drop(columns=[...])`). */
+  dropped: string[];
   estimator?: 'LogisticRegression' | 'RandomForestClassifier';
   /** Estimator keyword → params key (C=params["C"]) or literal value. */
   kwargs: Record<string, { param: string } | { value: string }>;
@@ -45,6 +47,7 @@ export function planScript(src: string): ScriptPlan {
     paramsFile: str(/open\(\s*["']([^"']+\.ya?ml)["']/, code),
     paramsSection: str(/safe_load\([^\n]*\)\s*\[\s*["'](\w+)["']\s*\]/, code),
     target: str(/\by\s*=\s*\w+\[\s*["'](\w+)["']\s*\]/, code) ?? str(/\bpop\(\s*["'](\w+)["']\s*\)/, code),
+    dropped: [...(/\.drop\(\s*columns\s*=\s*\[([^\]]*)\]/.exec(code)?.[1] ?? '').matchAll(/["']([^"']+)["']/g)].map((m) => m[1]),
     estimator,
     kwargs,
     testSize: Number(str(/test_size\s*=\s*([\d.]+)/, code) ?? 0.25),
@@ -117,7 +120,9 @@ export function train(plan: ScriptPlan, src: string, params: Record<string, unkn
     usedParams[k] = v === null || v === undefined ? 'None' : String(v);
   }
   const estimator = plan.estimator ?? 'LogisticRegression';
-  const features = table.columns.filter((c) => c !== target && column(table, c).every((v) => v === null || typeof v === 'number'));
+  const absent = plan.dropped.filter((c) => !table.columns.includes(c));
+  if (absent.length) throw new PyError('KeyError', `"[${absent.map((c) => `'${c}'`).join(', ')}] not found in axis"`, script, lineOf(src, /\.drop\(/));
+  const features = table.columns.filter((c) => c !== target && !plan.dropped.includes(c) && column(table, c).every((v) => v === null || typeof v === 'number'));
   const hasNaN = table.rows.some((r) => features.some((f) => r[table.columns.indexOf(f)] === null));
   if (hasNaN && estimator === 'LogisticRegression') throw new PyError('ValueError', NAN_LR, script, lineOf(src, /\.fit\(/));
   const labels = column(table, target);

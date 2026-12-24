@@ -22,9 +22,9 @@ Everything the app contains and simulates, listed from the source itself. For ho
 |---|---|
 | Roadmaps (career paths) | 10 |
 | Lessons in the shared library | 117 |
-| Guided missions | 320 |
-| Free missions | 70 |
-| Boss fights | 96 |
+| Guided missions | 327 |
+| Free missions | 72 |
+| Boss fights | 97 |
 | Knowledge checks (quizzes) | 127 |
 | Capstone projects | 10 (55 stages) |
 | Practice exams | 11 |
@@ -630,7 +630,7 @@ Python and data foundations, classical machine learning, deep learning concepts,
 | Lesson | Id | Missions |
 |---|---|---|
 | 📐 Statistics for ML | `ml-statistics` | 2 guided, 1 free, 1 quiz |
-| 🧭 How machine learning works | `ml-concepts` | 1 quiz |
+| 🧭 How machine learning works | `ml-concepts` | 2 guided, 1 free, 1 quiz |
 
 **Classical ML** — scikit-learn from features to evaluation
 
@@ -644,7 +644,7 @@ Python and data foundations, classical machine learning, deep learning concepts,
 
 | Lesson | Id | Missions |
 |---|---|---|
-| 🕸️ Neural networks | `ml-neural-networks` | 1 quiz |
+| 🕸️ Neural networks | `ml-neural-networks` | 2 guided, 1 free, 1 quiz |
 
 **MLOps** — Tracking, versioning, serving and monitoring models
 
@@ -653,7 +653,7 @@ Python and data foundations, classical machine learning, deep learning concepts,
 | 📓 Experiment tracking and the model registry (MLflow) | `ml-experiment-tracking` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🧪 MLflow in the browser | `mlflow-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🗃️ Versioning data and pipelines (DVC) | `ml-data-versioning` | 3 guided, 1 boss, 1 quiz |
-| 🚀 Serving models in production | `ml-model-serving` | 1 quiz |
+| 🚀 Serving models in production | `ml-model-serving` | 3 guided, 1 boss, 1 quiz |
 | 📉 Monitoring models and data drift | `ml-model-monitoring` | 2 guided, 1 free, 1 boss, 1 quiz |
 
 **LLM applications** — Prompts, retrieval and evaluation

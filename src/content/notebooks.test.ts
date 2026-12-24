@@ -71,6 +71,10 @@ describe.skipIf(!available)('Python runtime', () => {
     expect(r.images).toHaveLength(1);
     expect(r.images[0].startsWith('iVBORw0KGgo')).toBe(true);
     expect(ns.run('1').images).toEqual([]);
+    // plt.show() draws the figure without a warning about the backend, as in Jupyter.
+    const shown = ns.run('plt.plot([1, 2])\nplt.show()');
+    expect(shown.stderr).toBe('');
+    expect(shown.images).toHaveLength(1);
   }, PY_TIMEOUT);
 
   describe.each(notebooks)('notebook mission %s', (_name, mission) => {

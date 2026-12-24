@@ -1615,11 +1615,19 @@ exists, the finished lessons show under Platform Engineer.
   console's lists. Fixed on the way: a strategic patch replaces the `subjects` of a binding; `oc auth can-i create
   projectrequests`; quotas count routes, builds and image streams. No lesson trains quotas across projects and the project
   template yet. This ends the OpenShift plan (209–215). L.
+- [x] **216 · Hands-on ML lessons** (2026-12-24; block 1 of the AI sprint without `llm-basics`): `ml-concepts` (a baseline to
+  beat, a leaking column, two curves) and `ml-neural-networks` (one neuron and one gradient step in NumPy, learning rates,
+  early stopping) as notebook missions; `ml-model-serving` in the terminal (`churn-model:v1` from the registry, a canary with
+  nginx weights 9 and 1, a rollback on the predictions counted per version, the one-checkout-in-ten boss: a training column
+  the shop never sends). The canary runs on nginx and Docker, not on Kubernetes as outlined: the ML path teaches no
+  Kubernetes. The knowledge checks kept their ids; the lessons now have a prerequisite. In the simulator: nginx proxies to
+  ports that no local process holds (containers), `conf.d/`, `model_request_errors_total`, `df.drop(columns=…)` in training
+  scripts. Not simulated: scoring in shadow, latency of a model. M.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.
 
-**After launch:** the AI sprint (the four theory-only ML lessons made hands-on; an AI Engineer path with a scripted,
+**After launch:** the AI sprint (the last theory-only ML lesson, `llm-basics`, made hands-on; an AI Engineer path with a scripted,
 labelled model API; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
 `docs/CONTENT_ROADMAP.md` §8.
 

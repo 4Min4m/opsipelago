@@ -1,9 +1,11 @@
 /** Python helpers installed once in the interpreter: run a cell notebook-style, evaluate a check. */
 export const HELPERS = String.raw`
-import ast as __dq_ast, base64 as __dq_b64, io as __dq_io, os as __dq_os, sys as __dq_sys, traceback as __dq_tb
+import ast as __dq_ast, base64 as __dq_b64, io as __dq_io, os as __dq_os, sys as __dq_sys, traceback as __dq_tb, warnings as __dq_warnings
 
 # Figures are rendered to PNG ourselves; no window or DOM backend.
 __dq_os.environ['MPLBACKEND'] = 'Agg'
+# plt.show() is a habit from Jupyter; the figure appears under the cell anyway.
+__dq_warnings.filterwarnings('ignore', message='FigureCanvasAgg is non-interactive')
 
 def __dq_new_namespace():
     return {'__name__': '__main__', '__builtins__': __builtins__}

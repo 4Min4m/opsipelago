@@ -6,6 +6,15 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **Three machine learning lessons are now hands-on.** *How machine learning works*: a baseline to beat, a
+  perfect score that is too good to be true, and overfitting drawn as two curves. *Neural networks*: one neuron in NumPy, a
+  learning rate that blows up, a network that stops in time. *Serving models*: a model in a container, a new version for one
+  request in ten, a rollback on what its metrics show, and a boss. If you had finished one of them, your knowledge check still
+  counts; the lesson now has new missions, and it opens after the lesson before it.
+- **2026-12-24** · **nginx reaches containers.** A site that proxies to a container's published port gets its answer instead of a
+  502, as on a real machine; `/etc/nginx/conf.d/` exists after the installation.
+- **2026-12-24** · **Machine learning tools closer to the real ones**: the model server counts the requests it refuses, a training
+  script leaves out the columns it drops, and `plt.show()` in a notebook no longer prints a warning.
 - **2026-12-24** · [post] **New exam simulator: OpenShift administrator**, in the style of EX280. Three hours, 17 weighted tasks and
   one cluster that nobody has set up yet: log-ins, permissions, quotas, templates, routes with certificates, network policies,
   an operator, and a cluster update that somebody left half blocked. With `oc` or in the web console.

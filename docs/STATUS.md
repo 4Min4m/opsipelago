@@ -8,7 +8,7 @@ to look: the change log is
 [HISTORY.md](HISTORY.md) ("Changes (newest first)"), the launch checklist [LAUNCH-READINESS.md](LAUNCH-READINESS.md),
 the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the code is organised `CLAUDE.md`.
 
-## Status snapshot (2026-12-24, after step 215)
+## Status snapshot (2026-12-24, after step 216)
 
 | | |
 |---|---|
@@ -24,7 +24,7 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | Reports | "Report a mistake" opens a pre-filled GitHub issue form in the public repository (email as the fallback). |
 | App version | `0.1.0` in `package.json`; no `v*` release yet. |
 | Tags | `last-mit-release` on GitHub (with a release); no `v*` release tags. |
-| `main` | This snapshot describes `main` as of step 215 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge before it: steps up to 213 in [4Min4m/opsipelago#46](https://github.com/4Min4m/opsipelago/pull/46) (2026-12-23). The monitor's outage path is proven both ways (issue #35 opened and closed itself). The commit each host serves: the drift check. |
+| `main` | This snapshot describes `main` as of step 216 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge before it: steps up to 213 in [4Min4m/opsipelago#46](https://github.com/4Min4m/opsipelago/pull/46) (2026-12-23). The monitor's outage path is proven both ways (issue #35 opened and closed itself). The commit each host serves: the drift check. |
 | Tests | Vitest: 212 test files; Playwright: 42 spec files (desktop, Pixel 7, component gallery; since step 158 the journeys also on WebKit desktop, an iPhone and Firefox), run in CI. Lighthouse on the live site and the link check: *Actions → Live checks* (by hand). Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
 | First load | 283 kB of 300 kB (91 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
 | Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
@@ -40,8 +40,8 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 |---|---|
 | Career paths | 10 |
 | Lessons (one shared library) | 117 |
-| Hands-on missions | 390 |
-| Boss fights (a broken system, no hints) | 96 |
+| Hands-on missions | 399 |
+| Boss fights (a broken system, no hints) | 97 |
 | Knowledge checks | 127 |
 | Capstone projects | 10 |
 | Practice exams | 11 |

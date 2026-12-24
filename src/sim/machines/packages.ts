@@ -74,6 +74,7 @@ export const PACKAGES: Record<string, PackageSpec> = {
     summary: 'small, powerful, scalable web/proxy server',
     files: {
       '/etc/nginx/nginx.conf': 'user www-data;\nworker_processes auto;\npid /run/nginx.pid;\n\nevents {\n\tworker_connections 768;\n}\n\nhttp {\n\tsendfile on;\n\tinclude /etc/nginx/mime.types;\n\taccess_log /var/log/nginx/access.log;\n\terror_log /var/log/nginx/error.log;\n\tinclude /etc/nginx/conf.d/*.conf;\n\tinclude /etc/nginx/sites-enabled/*;\n}\n',
+      '/etc/nginx/conf.d/': '',
       '/etc/nginx/sites-available/default': 'server {\n\tlisten 80 default_server;\n\tlisten [::]:80 default_server;\n\troot /var/www/html;\n\tindex index.html index.htm index.nginx-debian.html;\n\tserver_name _;\n\tlocation / {\n\t\ttry_files $uri $uri/ =404;\n\t}\n}\n',
       '/etc/nginx/sites-enabled/default': '@link:/etc/nginx/sites-available/default',
       '/var/www/html/index.nginx-debian.html': NGINX_DEFAULT,

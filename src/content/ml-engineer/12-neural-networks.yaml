@@ -1,7 +1,7 @@
 id: ml-neural-networks
 title: Neural networks
 branch: neural-networks
-prerequisites: []
+prerequisites: [ml-sklearn-models]
 sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: Dive into Deep Learning (free book)
@@ -29,7 +29,145 @@ theory: |
     data — far less data and compute than training from scratch.
   - Deep learning shines on images, audio and text; on small tabular data, gradient boosting often wins.
   - **GPUs** make it practical: training is mostly large matrix multiplications.
+
+  ### In the notebook
+
+  You build one neuron in NumPy, then use scikit-learn's `MLPClassifier`, a small fully connected
+  network. Teams train larger networks with **PyTorch** or JAX, usually on GPUs. Neither runs in this
+  browser's Python, so they are not part of the missions; the training loop you write here is the same
+  idea.
+
+  ```python
+  p = 1 / (1 + np.exp(-(X @ w + b)))                            # forward pass
+  loss = -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))      # cross-entropy
+  grad_w = X.T @ (p - y) / len(y)                               # backward pass
+  grad_b = np.mean(p - y)
+  w, b = w - rate * grad_w, b - rate * grad_b                   # one step downhill
+  ```
 missions:
+  - id: nn-neuron
+    title: One neuron, one step
+    type: guided
+    prompt: |
+      `X` holds six customers with two standardised features each, `y` says who left. The neuron starts
+      with the weights `w` and the bias `b`, all zero.
+
+      **Compute its predictions `p` (sigmoid of the weighted sum plus bias) and the cross-entropy
+      `loss`. Then make one gradient step with learning rate 0.5: put the new weights in `w1`, the new
+      bias in `b1`, and the loss with them in `loss1`.**
+    notebook:
+      packages: [numpy]
+      setup: |
+        import numpy as np
+        X = np.array([[1.2, 0.8], [0.9, 1.5], [0.3, 0.7], [-0.8, -0.4], [-1.1, 0.2], [-0.5, -1.6]])
+        y = np.array([1, 1, 1, 0, 0, 0])
+        w = np.zeros(2)
+        b = 0.0
+      cells:
+        - |
+          def sigmoid(z):
+              return 1 / (1 + np.exp(-z))
+
+          X @ w + b
+    hints:
+      - text: "`p = sigmoid(X @ w + b)`; the loss is the mean of `-(y·log(p) + (1 − y)·log(1 − p))`."
+        cost: 5
+      - text: "The gradients are `X.T @ (p - y) / len(y)` for the weights and `np.mean(p - y)` for the bias. Subtract 0.5 times each."
+        cost: 10
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "np.allclose(p, 0.5)"
+          message: "`p` should be the neuron's six predictions with the starting weights (all 0.5)."
+        - type: pyCheck
+          expr: "abs(loss - np.log(2)) < 1e-9"
+          message: "`loss` should be the mean cross-entropy of those predictions."
+        - type: pyCheck
+          expr: "np.allclose(w1, [0.2, 0.2]) and abs(b1) < 1e-9"
+          message: "`w1` and `b1` should be the weights and bias after one step against the gradient, with rate 0.5."
+        - type: pyCheck
+          expr: "abs(loss1 - np.mean(np.log(1 + np.exp(-(2 * y - 1) * (X @ np.array([0.2, 0.2])))))) < 1e-9"
+          message: "`loss1` should be the cross-entropy with `w1` and `b1`."
+    xp: 40
+    par: 3
+    solution:
+      - |
+        def sigmoid(z):
+            return 1 / (1 + np.exp(-z))
+        def cross_entropy(p):
+            return -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))
+        p = sigmoid(X @ w + b)
+        loss = cross_entropy(p)
+        loss
+      - |
+        grad_w = X.T @ (p - y) / len(y)
+        grad_b = np.mean(p - y)
+        w1 = w - 0.5 * grad_w
+        b1 = b - 0.5 * grad_b
+        loss1 = cross_entropy(sigmoid(X @ w1 + b1))
+        w1, b1, loss1
+    explain: |
+      With zero weights every prediction is 0.5 and the loss is ln 2 ≈ 0.693, the score of a coin toss.
+      One step already lowers it. Training is this step, thousands of times; a network adds more neurons
+      and uses the chain rule to pass the gradient back through the layers.
+
+  - id: nn-learning-rate
+    title: Too fast, too slow
+    type: guided
+    prompt: |
+      `train(rate)` trains the same small network with a learning rate and returns the loss after every
+      epoch, as a list.
+
+      **Train with the rates 0.001, 0.1 and 50. Collect the last loss of each in the dict `final_loss`
+      (rate → loss), and put the rate that learnt best in `best_rate` and the one whose loss blew up in
+      `diverged`.**
+    notebook:
+      packages: [numpy, scikit-learn]
+      setup: |
+        import warnings
+        from sklearn.datasets import make_moons
+        from sklearn.exceptions import ConvergenceWarning
+        from sklearn.neural_network import MLPClassifier
+        warnings.filterwarnings("ignore", category=ConvergenceWarning)
+        X, y = make_moons(400, noise=0.2, random_state=0)
+        def train(rate):
+            net = MLPClassifier((16,), solver="sgd", learning_rate_init=rate, max_iter=200, random_state=0)
+            return [float(v) for v in net.fit(X, y).loss_curve_]
+      cells:
+        - |
+          losses = train(0.001)
+          losses[0], losses[-1]
+    hints:
+      - text: "`losses[-1]` is the last loss. A dict comprehension runs all three: `{r: train(r)[-1] for r in [...]}`."
+        cost: 5
+      - text: "The best rate has the smallest final loss: `min(final_loss, key=final_loss.get)`."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "set(final_loss) == {0.001, 0.1, 50} and 0.35 < final_loss[0.001] < 0.5 and final_loss[0.1] < 0.15 and final_loss[50] > 100"
+          message: "`final_loss` should map the rates 0.001, 0.1 and 50 to the last loss of their training."
+        - type: pyCheck
+          expr: "best_rate == 0.1"
+          message: "`best_rate` should be the rate with the lowest final loss."
+        - type: pyCheck
+          expr: "diverged == 50"
+          message: "`diverged` should be the rate whose loss grew instead of falling."
+    xp: 40
+    par: 3
+    solution:
+      - |
+        final_loss = {r: train(r)[-1] for r in [0.001, 0.1, 50]}
+        final_loss
+      - |
+        best_rate = min(final_loss, key=final_loss.get)
+        diverged = max(final_loss, key=final_loss.get)
+        best_rate, diverged
+    explain: |
+      At 0.001 the network was still on its way down when the 200 epochs ended. At 50 every step jumps
+      over the valley and lands higher on the other side, until the loss is in the tens of thousands.
+      When a loss grows, lower the rate first, by a factor of ten, before you touch anything else.
+
   - id: ml-nn-check
     title: "Knowledge check: neural networks"
     type: quiz
@@ -56,3 +194,56 @@ missions:
         prompt: You have 2,000 labelled photos for a new classification task. The most practical approach is…
         options: ["Fine-tune a pre-trained model (transfer learning)", "Train a large CNN from scratch", "Use linear regression on raw pixels", "Collect a million photos first"]
         answer: 0
+
+  - id: nn-early-stopping
+    title: Stop in time
+    type: free
+    prompt: |
+      `net` in the first cell knows every training row by heart, and is wrong about one new row in four:
+      15 % of the labels are noise, and it learnt the noise too.
+
+      **Train `stopped`, the same network with early stopping, so that it holds back a part of the
+      training rows and stops when its score on them no longer improves. Put both networks' test
+      accuracies in `full_score` and `stopped_score`, and the number of epochs `stopped` ran in
+      `epochs`.**
+    notebook:
+      packages: [numpy, scikit-learn]
+      setup: |
+        from sklearn.datasets import make_classification
+        from sklearn.model_selection import train_test_split
+        from sklearn.neural_network import MLPClassifier
+        X, y = make_classification(500, 20, n_informative=5, flip_y=0.15, random_state=0)
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.4, random_state=0, stratify=y)
+      cells:
+        - |
+          net = MLPClassifier((64,), learning_rate_init=0.01, max_iter=1500, random_state=0).fit(X_train, y_train)
+          net.n_iter_, net.score(X_train, y_train)
+    hints: []
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "stopped.early_stopping and stopped.hidden_layer_sizes == (64,) and stopped.learning_rate_init == 0.01"
+          message: "`stopped` should be the same network as `net`, with `early_stopping=True`."
+        - type: pyCheck
+          expr: "abs(full_score - net.score(X_test, y_test)) < 1e-9 and abs(stopped_score - stopped.score(X_test, y_test)) < 1e-9 and stopped_score > full_score"
+          message: "`full_score` and `stopped_score` should be the two networks' accuracies on the test set."
+        - type: pyCheck
+          expr: "epochs == stopped.n_iter_"
+          message: "`epochs` should be the number of epochs `stopped` trained for (`n_iter_`)."
+    xp: 70
+    par: 3
+    solution:
+      - |
+        net = MLPClassifier((64,), learning_rate_init=0.01, max_iter=1500, random_state=0).fit(X_train, y_train)
+        full_score = net.score(X_test, y_test)
+        net.score(X_train, y_train), full_score
+      - |
+        stopped = MLPClassifier((64,), learning_rate_init=0.01, max_iter=1500, random_state=0, early_stopping=True)
+        stopped.fit(X_train, y_train)
+        stopped_score = stopped.score(X_test, y_test)
+        epochs = stopped.n_iter_
+        stopped_score, epochs
+    explain: |
+      The full training ran about 150 epochs to 100 % on its own rows and 75 % on new ones. The stopped
+      network quit after some 15 epochs, looks worse on the training rows (82 %) and is better where it
+      counts (81 %). It is also ten times cheaper, which matters once an epoch takes an hour on a GPU.

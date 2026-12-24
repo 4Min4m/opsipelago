@@ -5,6 +5,7 @@
  * return a fixed response, or proxy to an upstream (round-robin with weights, backups and failover).
  */
 import { attachWorld, reach, worldOf } from '../machines';
+import { httpRequest } from '../net';
 import type { HttpResult, Request } from '../net';
 import { resolveHost } from '../netsim/resolve';
 import type { CommandDef } from '../shell/types';
@@ -208,8 +209,10 @@ function proxy(state: SimState, loc: Location, req: Request): HttpResult {
     const r = t.machine === state ? 'ok' : reach(world ?? state, t.machine, t.ip, s.port, state.machine?.ip);
     if (r === 'timeout') timedOut = true;
     if (r !== 'ok') continue;
-    if (!t.machine.processes.some((p) => p.ports?.includes(s.port))) continue;
-    const answer = answerer?.(t.machine, s.port, path, { ...req, path, port: s.port, host: s.host, key: `http://${s.host}:${s.port}${path}` });
+    const to: Request = { ...req, path, port: s.port, host: s.host, key: `http://${s.host}:${s.port}${path}` };
+    const listening = t.machine.processes.some((p) => p.ports?.includes(s.port));
+    // A port on this machine that no local process holds may be a container's published port, a kind node port, …
+    const answer = listening ? answerer?.(t.machine, s.port, path, to) : t.machine === state ? httpRequest(state, { ...to, host: 'localhost' }) : undefined;
     if (!answer || answer.kind === 'error') continue;
     // nginx shows its own Server header and passes the rest of the upstream's response through.
     return { kind: 'response', res: { ...answer.res, headers: { ...(answer.res.headers ?? {}), Server: SERVER, ...loc.headers } } };
