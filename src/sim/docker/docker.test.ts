@@ -146,7 +146,17 @@ describe('docker run', () => {
     expect(t.run('docker run --restart sometimes nginx').err).toMatch(/invalid restart policy: sometimes/);
     expect(t.run('docker run --rm --restart always nginx')).toMatchObject({ err: "docker: Conflicting options: --restart and --rm.\nSee 'docker run --help'.\n", code: 125 });
     expect(t.run('docker run --network nope nginx').err).toMatch(/network nope not found/);
-    expect(t.run('docker run --env-file x nginx').err).toMatch(/--env-file is not supported yet/);
+    expect(t.run('docker run --mount x nginx').err).toMatch(/--mount is not supported yet/);
+    expect(t.run('docker run --env-file x nginx')).toMatchObject({ err: "docker: open x: no such file or directory\n\nRun 'docker run --help' for more information\n", code: 125 });
+  });
+
+  it('--env-file reads variables from a file, and -e wins over it', () => {
+    const t = docker();
+    t.setup("printf '# settings\\nCOLOR=blue\\nQUOTED=\"x y\"\\nCITY\\n' > app.env");
+    expect(t.run('CITY=Bremen docker run --rm --env-file app.env -e COLOR=red alpine env').out).toMatch(/COLOR=red\nQUOTED="x y"\nCITY=Bremen|COLOR=red[\s\S]*QUOTED="x y"/);
+    expect(t.run('docker run --rm --env-file app.env -e COLOR=red alpine env').out).not.toContain('COLOR=blue');
+    t.setup("echo 'MY KEY=1' > bad.env");
+    expect(t.run('docker run --env-file bad.env alpine env').err).toContain("invalid env file (bad.env): variable 'MY KEY' contains whitespaces");
   });
 
   it('--rm removes the container after it exits', () => {

@@ -328,6 +328,8 @@ const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1']);
 export function connect(client: SimState, req: ConnectRequest): Connected {
   const port = req.port ?? 5432;
   const local = !req.host || req.host.startsWith('/');
+  // A self-hosted CI runner is a program on its machine: jobs connect from there.
+  if (client.runner?.selfHosted && !local) return connect(client.runner.host, req);
   const where = local ? `on socket "/var/run/postgresql/.s.PGSQL.${port}"` : '';
   let target: SimState | undefined;
   let clientIp = '127.0.0.1';
@@ -378,6 +380,6 @@ export function connect(client: SimState, req: ConnectRequest): Connected {
   }
   const db = c.databases[req.db];
   if (!db) return fatal(`database "${req.db}" does not exist`);
-  if (!canConnect(role!, db)) return { ok: false, error: `${prefix}FATAL:  permission denied for database "${req.db}"\nDETAIL:  User does not have CONNECT privilege.` };
+  if (!canConnect(c, role!, db)) return { ok: false, error: `${prefix}FATAL:  permission denied for database "${req.db}"\nDETAIL:  User does not have CONNECT privilege.` };
   return { ok: true, machine: target, cluster: c, user: req.user, db, client: local ? null : clientIp };
 }

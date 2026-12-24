@@ -438,6 +438,7 @@ export function githubEngine(host: SimState, url: string, remote: Repo, run: CiR
       }
       if (!cond) return 'skip';
       const labels = job.labels ?? [];
+      if (onOwnRunner(repo, job)) return 'run';
       if (!labels.length || labels.some((l) => !LINUX_LABELS.includes(l) && !OTHER_HOSTED.includes(l))) return 'stuck';
       return 'run';
     },
@@ -445,6 +446,13 @@ export function githubEngine(host: SimState, url: string, remote: Repo, run: CiR
       runJob(host, url, repo, run, wf!, job, start, needsCtx(job));
     },
   };
+}
+
+/** Does the repository's self-hosted runner (its labels: `runnerTags`) take this job? Labels ignore case. */
+function onOwnRunner(repo: ForgeRepo, job: CiJob): boolean {
+  const own = (repo.runnerTags ?? []).map((t) => t.toLowerCase());
+  const labels = (job.labels ?? []).map((l) => l.toLowerCase());
+  return labels.includes('self-hosted') && labels.every((l) => own.includes(l));
 }
 
 function hostname(job: CiJob): string {
@@ -485,7 +493,8 @@ function runJob(host: SimState, url: string, repo: ForgeRepo, run: CiRun, wf: Wo
     RUNNER_ARCH: 'X64',
     RUNNER_TEMP: tmp,
   };
-  const runner = makeRunner(host, { kind: 'github', job: job.name, clock: start, workspace, user: 'runner', hostname: hostname(job), env: ghEnv, cluster: false });
+  const selfHosted = onOwnRunner(repo, job);
+  const runner = makeRunner(host, { kind: 'github', job: job.name, clock: start, workspace, user: 'runner', hostname: selfHosted ? host.hostname : hostname(job), env: ghEnv, selfHosted, cluster: false });
   runner.vfs.mkdir(`${tmp}/_runner_file_commands`, { parents: true });
   let ok = true;
   const steps: CiStep[] = [];
@@ -499,7 +508,7 @@ function runJob(host: SimState, url: string, repo: ForgeRepo, run: CiRun, wf: Wo
     steps.push({ name: stepName, status, startedAt: from, completedAt: runner.state.clock, log: log.map((l) => mask(l, secretValues)) });
   };
   // Set up job
-  const setupLog = ['Current runner version: \'2.321.0\'', 'Operating System', '  Ubuntu', '  24.04.1', '  LTS', 'Runner Image', '  Image: ubuntu-24.04', '  Version: 20241117.1.0', 'GITHUB_TOKEN Permissions', '  Contents: read', '  Metadata: read', 'Secret source: Actions', 'Prepare workflow directory', 'Prepare all required actions'];
+  const setupLog = ['Current runner version: \'2.321.0\'', ...(selfHosted ? [`Runner name: '${host.hostname}'`, "Runner group name: 'Default'", `Machine name: '${host.hostname}'`] : ['Operating System', '  Ubuntu', '  24.04.1', '  LTS', 'Runner Image', '  Image: ubuntu-24.04', '  Version: 20241117.1.0']), 'GITHUB_TOKEN Permissions', '  Contents: read', '  Metadata: read', 'Secret source: Actions', 'Prepare workflow directory', 'Prepare all required actions'];
   if ((job.labels ?? []).some((l) => OTHER_HOSTED.includes(l))) setupLog.push('opsipelago: Windows and macOS runners are simulated as Ubuntu');
   const uses = (spec.steps ?? []).map((s: J) => s.uses).filter(Boolean) as string[];
   for (const u of [...new Set(uses)]) setupLog.push(`Download action repository '${u}' (SHA:${(job.id * 7919).toString(16).padEnd(40, 'a').slice(0, 40)})`);
@@ -583,13 +592,15 @@ function runJob(host: SimState, url: string, repo: ForgeRepo, run: CiRun, wf: Wo
         continue;
       }
       const envShown = Object.fromEntries(Object.entries({ ...jobEnv, ...stepEnv }).filter(([k]) => !k.startsWith('OPSIPELAGO_') && k !== 'KUBECONFIG'));
-      log.push(`##[group]Run ${script.trim().split('\n')[0]}`, ...script.replace(/\n$/, '').split('\n'), 'shell: /usr/bin/bash -e {0}');
+      // Without `shell:` a step runs in `bash -e`; `shell: bash` adds pipefail.
+      const pipefail = (st.shell ?? spec.defaults?.run?.shell) === 'bash';
+      log.push(`##[group]Run ${script.trim().split('\n')[0]}`, ...script.replace(/\n$/, '').split('\n'), `shell: /usr/bin/bash ${pipefail ? '--noprofile --norc -e -o pipefail' : '-e'} {0}`);
       if (Object.keys(envShown).length) log.push('env:', ...Object.entries(envShown).map(([k, v]) => `  ${k}: ${v}`));
       log.push('##[endgroup]');
       runner.vfs.writeFile(outFile, '');
       runner.vfs.writeFile(envFile, '');
       const wd = st['working-directory'] ?? spec.defaults?.run?.['working-directory'];
-      const res = runScript(runner, script, { ...jobEnv, ...stepEnv, GITHUB_OUTPUT: outFile, GITHUB_ENV: envFile, GITHUB_STEP_SUMMARY: `${tmp}/_runner_file_commands/step_summary_${job.id}` }, { cwd: wd, secrets: secretValues });
+      const res = runScript(runner, script, { ...jobEnv, ...stepEnv, GITHUB_OUTPUT: outFile, GITHUB_ENV: envFile, GITHUB_STEP_SUMMARY: `${tmp}/_runner_file_commands/step_summary_${job.id}` }, { cwd: wd, secrets: secretValues, pipefail });
       code = res.code;
       log.push(...res.log);
       if (code !== 0) log.push(`##[error]Process completed with exit code ${code}.`);

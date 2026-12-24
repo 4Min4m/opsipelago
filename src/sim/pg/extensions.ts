@@ -1,5 +1,6 @@
 /** CREATE / DROP EXTENSION: the modules Ubuntu's PostgreSQL package brings, and pgvector once its package is installed. */
 import type { Result, Session } from './engine';
+import { ownedBy } from './privs';
 import { sqlFunctions, sqlFunctionTypes } from './expr';
 import { systemRelations } from './select';
 import { extensionFile } from './server';
@@ -41,7 +42,7 @@ export function createExtension(s: Session, st: Extract<Stmt, { kind: 'createExt
   }
   const x = available(s)[st.name];
   if (!x) throw new SqlError(`extension "${st.name}" is not available`, `Could not open extension control file "/usr/share/postgresql/16/extension/${st.name}.control": No such file or directory.`, 'The extension must first be installed on the system where PostgreSQL is running.');
-  const owner = s.db.owner === s.role.name;
+  const owner = ownedBy(s, s.db.owner);
   if (!s.role.superuser && !((x.trusted || isRds(s)) && owner)) throw new SqlError(`permission denied to create extension "${st.name}"`, undefined, x.trusted ? 'Must have CREATE privilege on current database to create this extension.' : 'Must be superuser to create this extension.');
   (s.db.extensions ??= {})[st.name] = x.version;
   return { tag, ...(st.name === 'vector' ? {} : { notice: `opsipelago: ${st.name} is listed in \\dx, but its functions are not simulated` }) };
@@ -53,7 +54,7 @@ export function dropExtension(s: Session, st: Extract<Stmt, { kind: 'dropExtensi
     if (st.ifExists) return { tag, notice: `extension "${st.name}" does not exist, skipping` };
     throw new SqlError(`extension "${st.name}" does not exist`);
   }
-  if (!s.role.superuser && s.db.owner !== s.role.name) throw new SqlError(`must be owner of extension ${st.name}`);
+  if (!ownedBy(s, s.db.owner)) throw new SqlError(`must be owner of extension ${st.name}`);
   const users = st.name === 'vector' ? Object.values(s.db.tables).flatMap((t) => t.columns.filter((c) => isVectorType(c.type)).map((c) => ({ t, c }))) : [];
   if (users.length && !st.cascade) {
     throw new SqlError('cannot drop extension vector because other objects depend on it', users.map(({ t, c }) => `column ${c.name} of table ${t.name} depends on type vector`).join('\n'), 'Use DROP ... CASCADE to drop the dependent objects too.');

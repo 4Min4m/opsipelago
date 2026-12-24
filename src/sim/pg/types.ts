@@ -65,6 +65,8 @@ export interface Role {
   replication?: boolean;
   /** Plain text in the simulator (real PostgreSQL stores a SCRAM verifier). */
   password?: string;
+  /** Roles this one is a member of (GRANT role TO role); it has their privileges. */
+  memberOf?: string[];
 }
 
 export interface HbaRule {

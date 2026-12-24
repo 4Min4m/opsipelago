@@ -249,6 +249,25 @@
     "ocp-cluster": [
       "openshift-sandbox"
     ],
+    "ai-linux": [
+      "killercoda",
+      "docker-workshop"
+    ],
+    "ai-data": [
+      "colab"
+    ],
+    "ai-apps": [
+      "colab",
+      "docker-workshop"
+    ],
+    "ai-platform": [
+      "minikube",
+      "github-skills"
+    ],
+    "ai-running": [
+      "grafana-play",
+      "killercoda"
+    ],
     "jr-month1": [
       "killercoda",
       "sadservers",

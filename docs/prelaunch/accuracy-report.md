@@ -5,13 +5,13 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## ShellCheck
 
-732 scripts (4152 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
+754 scripts (4336 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
 
 | Level | Findings |
 |---|---|
 | error | 0 |
 | warning | 67 |
-| info | 240 |
+| info | 248 |
 | style | 0 |
 
 ### warning
@@ -100,12 +100,12 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ### info
 
-**SC2086** (167×): Double quote to prevent globbing and word splitting.
+**SC2086** (168×): Double quote to prevent globbing and word splitting.
 
+- ai-observability / boss-ai-observability: `id=$(curl -s -G localhost:3200/api/search --data-urlencode 'q={ status = error }' --data-urlencode limit=1 | jq -r '.traces[0].traceID'); cu`
 - cl-vpc / vpc-public-private: `aws ec2 create-route --route-table-id $PUB_RT --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4`
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PUB_RT --subnet-id subnet-0b52e5b899e262bea`
-- cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PRIV_RT --subnet-id subnet-009c71aefb242dc95`
-- … and 164 more
+- … and 165 more
 
 **SC2317** (59×): Command appears to be unreachable. Check usage (or ignore if invoked indirectly).
 
@@ -114,12 +114,12 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - dbre-replication / dbre-standby: `sudo rm -rf /var/lib/postgresql/16/main`
 - … and 56 more
 
-**SC2016** (9×): Expressions don't expand in single quotes, use double quotes for that.
+**SC2016** (15×): Expressions don't expand in single quotes, use double quotes for that.
 
-- cl-elb / asg-create: `aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-siz`
-- pipeline-design-gitlab / gl-rules: `sed -i 's/^  environment: staging/  environment: staging\n  rules:\n    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH/' .gitlab-ci.yml`
-- pipeline-design-gitlab / boss-release-day: `sed -i 's/web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA /web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA /' .gitlab-ci.yml`
-- … and 6 more
+- ai-evaluation / ai-eval-ci: `echo '[ "$score" -ge 90 ]' >> evaluate.sh`
+- ai-security / boss-ai-security: `sed -i -e 's#^LOG=.*#LOG=/var/log/assistant/calls.log#' -e '/^customers=/d' -e 's/ --arg c "$customers"//' -e 's/Customers:.n" + $c + ".n//'`
+- ai-security / boss-ai-security: `sed -i -e 's#^LOG=.*#LOG=/var/log/assistant/calls.log#' -e '/^customers=/d' -e 's/ --arg c "$customers"//' -e 's/Customers:.n" + $c + ".n//'`
+- … and 12 more
 
 **SC2013** (2×): To read lines rather than words, pipe/redirect to a 'while read' loop.
 
@@ -134,6 +134,10 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 **SC2103** (1×): Use a ( subshell ) to avoid having to cd back.
 
 - linux-basics / learn example: `cd ..; pwd`
+
+**SC2029** (1×): Note that, unescaped, this expands on the client side.
+
+- support-assistant / rights: `pw=$(openssl rand -hex 16); ssh ubuntu@db1 "sudo -u postgres psql shop -c \"CREATE ROLE assistant LOGIN PASSWORD '$pw'\" -c 'GRANT SELECT ON`
 
 ## Cheatsheets
 
@@ -264,6 +268,8 @@ Versions no command prints there, read from the simulator code:
 | pgAdmin 4 (server mode) | 8.14 | `src/sim/pgadmin/types.ts` |
 | Kafbat UI (Kafka UI) | 1.4.2 | `src/sim/kafka/ui/service.ts` |
 | vLLM (scripted replies) | 0.35.0 | `src/sim/llm/api.ts` |
+| KEDA | 2.20.2 | `src/sim/keda/index.ts` |
+| NVIDIA device plugin (simulated GPUs) | v0.20.2 | `src/sim/kube/gpu.ts` |
 | pgvector | 0.6.0 | `src/sim/pg/extensions.ts` |
 | psycopg (in notebooks; a small part) | 3.2.3 | `src/py/psycopg.ts` |
 | Amazon RDS for PostgreSQL engines | 17.2, 16.6, 16.4, 16.3, 15.10 | `src/sim/aws/rds.ts` |

@@ -1,0 +1,720 @@
+id: ai-search
+title: Search by meaning
+branch: ai-search
+prerequisites: [ai-tools]
+sources: ["General knowledge of retrieval for LLM applications, written for Opsipelago — replace with your notes"]
+reading:
+  - title: pgvector — README (distances, indexes, filtering)
+    url: https://github.com/pgvector/pgvector
+  - title: vLLM — OpenAI-compatible server (embeddings API)
+    url: https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html
+  - title: psycopg 3 — passing parameters to SQL queries
+    url: https://www.psycopg.org/psycopg3/docs/basic/params.html
+  - title: Lewis et al. — Retrieval-augmented generation (paper)
+    url: https://arxiv.org/abs/2005.11401
+theory: |
+  A model knows nothing about your shop, your runbooks or last week's price change. You can tell it, in the
+  prompt, but not everything at once: the context has a limit and every token costs money. So your program first
+  **looks up** the few texts that matter and hands over only those. This is called **RAG**,
+  retrieval-augmented generation, and most of its mistakes happen before the model says a word.
+
+  ### From words to numbers
+
+  A customer writes "my mug came in pieces". The help page says "damaged". A keyword search finds nothing.
+
+  An **embedding model** turns a text into a vector, a list of numbers. Texts about the same thing get vectors that point in a
+  similar direction. **pgvector** adds the type `vector` to PostgreSQL, and `<=>` is the cosine
+  distance: 0 is the same direction, about 1 means the texts have nothing in common.
+
+  ```sql
+  SELECT id, body, embedding <=> '[0.12, -0.03, ...]' AS distance
+  FROM faq
+  ORDER BY distance
+  LIMIT 3;
+  ```
+
+  ### Three things a search does not tell you
+
+  - **It always finds something.** `LIMIT 3` returns three rows for every question, even for "who won the match?". A distance
+    limit removes the far ones. A near text can still be the wrong one, so the model needs a way to say "not in here".
+  - **It returns pieces, not documents.** A document is cut into **chunks** before it is stored. If a rule
+    ends up in one chunk and its exception in the next, the model reads half of the truth. Cut where the author
+    did: at headings and paragraphs. Keep the heading with the text.
+  - **It doesn't know who is asking.** If internal notes are in the same table, they are found too. The filter belongs
+    into the SQL query (`WHERE audience = 'public'`). What the model never sees, it cannot repeat.
+
+  ### One model, one table
+
+  Two embedding models put the same text in two unrelated directions. If their vectors have the same length, no error
+  tells you that you are comparing them. When the model changes, **every** row needs a new vector. And when a
+  document changes, its old chunks have to go: a search is happy to find last year's price.
+
+  ### Large tables
+
+  Without an index PostgreSQL measures the distance to every row. That is exact, and fine for some ten thousand rows.
+  An **HNSW** index is faster and approximate. It hands over its nearest rows (40 by default,
+  `hnsw.ef_search`), and the `WHERE` filter runs **after** that. With a filter that keeps few rows, five
+  results can shrink to one. Raise `hnsw.ef_search`, or keep separate tables.
+
+  ### In the lab
+
+  No neural network runs here. The simulated vLLM server computes its vectors with a small classical method: the file `words.yaml`
+  lists words that mean about the same, and texts that share them are close. The distances
+  are really computed, but the model knows only what the lists say. The chat model plays **scripted replies**.
+missions:
+  - id: ai-search-faq
+    title: The same question in other words
+    type: guided
+    prompt: |
+      Harbor Kitchen's help page has twelve short texts, in the table `faq` (`id`, `body`, `embedding`). The second cell looks
+      for "broken" the old way and finds nothing, although one text is about damage.
+
+      `embed(texts)` is given: it takes a **list** of texts, sends one request to the embedding model and returns one
+      vector per text.
+
+      1. **Give every row its vector.** Embed all twelve texts with **one** request and store the results in the column `embedding`.
+      2. **Write `search(question, k=3)`.** It returns a list of `(id, distance)` with the `k` nearest texts, nearest first,
+         measured with the cosine distance `<=>`.
+      3. Put the id of the best text for each of the `QUESTIONS` into the list `best`.
+    initialState:
+      machines: &db1
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql, postgresql-16-pgvector] }
+      postgres:
+        - &role { host: db1, sql: "CREATE ROLE docs LOGIN PASSWORD 'docs-pw'; CREATE DATABASE docs OWNER docs;" }
+        - &faq
+          host: db1
+          db: docs
+          sql: |
+            CREATE EXTENSION vector;
+            CREATE TABLE faq (id integer PRIMARY KEY, body text NOT NULL, embedding vector(256));
+            ALTER TABLE faq OWNER TO docs;
+            INSERT INTO faq VALUES (1, 'Orders placed before noon leave us the same day. Harbor Post brings the parcel in two or three days.');
+            INSERT INTO faq VALUES (2, 'Shipping costs 4.90 euros. Above 60 euros it is free.');
+            INSERT INTO faq VALUES (3, 'If something arrives damaged, send us a photo. We replace it at once.');
+            INSERT INTO faq VALUES (4, 'You can return unused items within 30 days. The label is in the box.');
+            INSERT INTO faq VALUES (5, 'Once the item is here again, you have your money within five days.');
+            INSERT INTO faq VALUES (6, 'Every kettle has a guarantee of three years.');
+            INSERT INTO faq VALUES (7, 'Rub wooden handles with a damp cloth. They must not go into the dishwasher.');
+            INSERT INTO faq VALUES (8, 'We deliver to Norway and Iceland as well. The customer pays the customs duty.');
+            INSERT INTO faq VALUES (9, 'Pay by card, by bank transfer or on account.');
+            INSERT INTO faq VALUES (10, 'Change the address in your profile, as long as the order has not left.');
+            INSERT INTO faq VALUES (11, 'The cast iron teapot holds one litre and weighs two kilos.');
+            INSERT INTO faq VALUES (12, 'Our shop at the harbour is open from Tuesday to Saturday, ten to six.');
+      files:
+        /srv/models/words/config.json: &wordsConfig |
+          {"architectures": ["WordListEmbeddingModel"], "model_type": "word-lists", "hidden_size": 256, "max_position_embeddings": 512}
+        /srv/models/words/words.yaml: &words |
+          # The embedding model of the lab: no neural network. Words of one list share a direction, every word also has its own.
+          same:
+            - [damaged, broken, cracked, chipped, pieces, shattered, smashed]
+            - [return, send back, give back, bring back]
+            - [refund, money, pay back, reimburse]
+            - [pay, card, invoice, bank transfer, payment]
+            - [shipping, postage, delivery charge]
+            - [parcel, package, delivery, arrive, harbor post]
+            - [guarantee, warranty]
+            - [clean, wash, dishwasher, scrub]
+            - [shop, store, open, closed, monday, saturday]
+            - [abroad, norway, iceland, customs, foreign]
+            - [address, moved, street]
+            - [teapot, kettle, pot]
+            - [sale, reduced, bargain]
+            - [discount, code, voucher]
+      setup:
+        - &pg1 ssh ubuntu@db1 "echo \"listen_addresses = '*'\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null"
+        - &pg2 ssh ubuntu@db1 "echo 'host docs docs 10.0.0.0/8 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null; sudo systemctl restart postgresql"
+        - &wordsUp "docker run -d --name words -p 8001:8000 -v /srv/models/words:/models/words vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/words --served-model-name words > /dev/null 2>&1"
+    notebook:
+      packages: [requests]
+      setup: &nbfaq |
+        import psycopg
+        import requests
+
+        DSN = "host=db1 dbname=docs user=docs password=docs-pw"
+        QUESTIONS = ["My mug came in pieces", "May I send back a pan?", "How long is the warranty on a kettle?",
+                     "When will I get my refund?", "Is the store closed on Monday?"]
+        requests_sent = []
+
+        def sql(query, params=()):
+            with psycopg.connect(DSN) as conn:
+                cur = conn.execute(query, params)
+                return cur.fetchall() if cur.description else None
+
+        def embed(texts):
+            requests_sent.append(len(texts))
+            r = requests.post("http://localhost:8001/v1/embeddings", timeout=30, json={"model": "words", "input": texts})
+            r.raise_for_status()
+            return [d["embedding"] for d in r.json()["data"]]
+      cells:
+        - *nbfaq
+        - |
+          print("with 'broken':", sql("SELECT id, body FROM faq WHERE body ILIKE '%%broken%%'"))
+          vector = embed(["broken"])[0]
+          print(len(vector), "numbers:", vector[:4], "...")
+    hints:
+      - text: "`rows = sql(\"SELECT id, body FROM faq ORDER BY id\")`, then `embed([body for id, body in rows])` returns the twelve vectors in the same order."
+        cost: 5
+      - text: "`zip(rows, vectors)` brings them together: `sql(\"UPDATE faq SET embedding = %s::vector WHERE id = %s\", (vector, id))`."
+        cost: 5
+      - text: "`sql(\"SELECT id, embedding <=> %s::vector AS distance FROM faq ORDER BY distance LIMIT %s\", (embed([question])[0], k))`"
+        cost: 5
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: docs
+          sql: "SELECT count(embedding) FROM faq"
+          expect: "12"
+          message: All twelve rows should have a vector.
+        - type: pyCheck
+          expr: "12 in requests_sent"
+          message: The twelve texts should go to the model in one request.
+        - type: pyCheck
+          expr: "(lambda r: len(r) == 5 and [x[0] for x in r][:1] == [6] and all(a[1] <= b[1] for a, b in zip(r, r[1:])))(search('How long is the warranty on a kettle?', 5))"
+          message: "`search(question, 5)` should return five pairs of id and distance, nearest first."
+        - type: pyCheck
+          expr: "best == [3, 4, 6, 5, 12]"
+          message: "`best` should hold the id of the nearest text for each question."
+    xp: 60
+    par: 4
+    solution:
+      - |
+        rows = sql("SELECT id, body FROM faq ORDER BY id")
+        vectors = embed([body for id, body in rows])
+        for (id, body), vector in zip(rows, vectors):
+            sql("UPDATE faq SET embedding = %s::vector WHERE id = %s", (vector, id))
+      - |
+        def search(question, k=3):
+            return sql("SELECT id, embedding <=> %s::vector AS distance FROM faq ORDER BY distance LIMIT %s",
+                       (embed([question])[0], k))
+
+        for question in QUESTIONS:
+            print(question, [(id, round(d, 2)) for id, d in search(question)])
+      - |
+        best = [search(question)[0][0] for question in QUESTIONS]
+        best
+    explain: |
+      None of the five questions uses the words of its answer, and every one found it. "Warranty" and
+      "guarantee" point in the same direction, and so do "store" and "shop".
+
+      Embedding is cheap, but a request is not free: twelve texts in one request cost one round trip instead
+      of twelve. For a large collection, send some hundred texts at a time. The `::vector` tells
+      PostgreSQL what the list of numbers is meant to be.
+
+  - id: ai-search-answer
+    title: An answer with a source, or none
+    type: guided
+    prompt: |
+      Now the model writes the answers. `search(question)` returns the three nearest texts as `(id, body, distance)`, and
+      `ask(system, question)` returns the model's reply. The second cell shows what goes wrong when nobody
+      checks: the shop sells no gift cards. (The replies are scripted.)
+
+      **Write `answer(question)`.** It returns `(text, source)`, or `None` when a person should answer:
+
+      1. **Drop the texts that are too far away.** Look at the distances of all `QUESTIONS` to find a limit. If nothing is left, return
+         `None` without asking the model.
+      2. **Put the remaining texts into the system message**, each with its number, like `[6] Every kettle ...`. Tell the model to
+         end its answer with the number of its source, and to reply `NO ANSWER` when the texts don't contain it.
+      3. Return `None` if the reply contains `NO ANSWER`, or if it names a source **you did not give it**.
+
+      Then collect the results for all `QUESTIONS` in the list `results`. Begin that cell with `calls.clear()`: `calls` counts the
+      requests to the chat model.
+    initialState:
+      machines: *db1
+      postgres: [*role, *faq]
+      files:
+        /srv/models/words/config.json: *wordsConfig
+        /srv/models/words/words.yaml: *words
+        /srv/models/harbor-chat/config.json: &chatConfig |
+          {"architectures": ["ScriptedForCausalLM"], "model_type": "scripted", "max_position_embeddings": 4096}
+        /srv/models/harbor-chat/replies.yaml: |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: [warranty]
+              needs: [every kettle has a guarantee]
+              say: [{ text: "Three years. [6]" }]
+            - ask: [refund]
+              needs: [you have your money]
+              say: [{ text: "Within five days after we have the item back. [5]" }]
+            - ask: [pieces]
+              needs: [arrives damaged]
+              say: [{ text: "Sorry about that! Please send us a photo, and we replace the mug at once. [3]" }]
+            - ask: [gift cards]
+              needs: ["pay by card", no answer]
+              say: [{ text: "NO ANSWER" }]
+            - ask: [gift cards]
+              needs: ["pay by card"]
+              say: [{ text: "Yes, of course! You can pay for a gift card by card or by bank transfer. [9]" }]
+            - ask: [teapot]
+              needs: [cast iron teapot]
+              say: [{ text: "The cast iron teapot weighs 1.4 kilos. [21]" }]
+            - ask: [bicycles]
+              say: [{ text: "Yes, our workshop repairs bicycles within a week. [4]" }]
+            - ask: [match]
+              say: [{ text: "The home team won. [7]" }]
+        /home/student/.pgpass: &pgpass
+          mode: "600"
+          content: "db1:5432:docs:docs:docs-pw\n"
+      setup:
+        - *pg1
+        - *pg2
+        - *wordsUp
+        - &chatUp "docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat > /dev/null 2>&1"
+        - |
+          psql -h db1 -U docs docs -Atc "SELECT id || '|' || body FROM faq" | while IFS='|' read -r id body; do echo "UPDATE faq SET embedding = '$(jq -n --arg t "$body" '{model: "words", input: $t}' | curl -s localhost:8001/v1/embeddings -H 'Content-Type: application/json' -d @- | jq -c '.data[0].embedding')' WHERE id = $id;"; done | psql -q -h db1 -U docs docs
+    notebook:
+      packages: [requests]
+      setup: &nbanswer |
+        import re
+        import psycopg
+        import requests
+
+        DSN = "host=db1 dbname=docs user=docs password=docs-pw"
+        QUESTIONS = ["How long is the warranty on a kettle?", "When will I get my refund?", "My mug came in pieces",
+                     "Do you repair bicycles?", "Who won the match last night?", "Do you sell gift cards?",
+                     "How heavy is the teapot?"]
+        calls = []
+
+        def search(question, k=3):
+            r = requests.post("http://localhost:8001/v1/embeddings", timeout=30, json={"model": "words", "input": question})
+            r.raise_for_status()
+            with psycopg.connect(DSN) as conn:
+                return conn.execute("SELECT id, body, embedding <=> %s::vector AS distance FROM faq ORDER BY distance LIMIT %s",
+                                    (r.json()["data"][0]["embedding"], k)).fetchall()
+
+        def ask(system, question):
+            calls.append(question)
+            r = requests.post("http://localhost:8000/v1/chat/completions", timeout=30, json={
+                "model": "harbor-chat", "temperature": 0, "max_tokens": 100,
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": question}]})
+            r.raise_for_status()
+            return r.json()["choices"][0]["message"]["content"]
+      cells:
+        - *nbanswer
+        - |
+          question = "Do you sell gift cards?"
+          texts = "\n".join(body for id, body, distance in search(question))
+          ask("Answer the customer's question from these texts:\n" + texts, question)
+    hints:
+      - text: "`for q in QUESTIONS: print(q, [(id, round(d, 2)) for id, body, d in search(q)])`. The answers that exist are nearer than 0.7, and what the shop knows nothing about is farther than 0.75."
+        cost: 5
+      - text: "`hits = [h for h in search(question) if h[2] < 0.7]` and `texts = \"\\n\".join(f\"[{id}] {body}\" for id, body, d in hits)`."
+        cost: 5
+      - text: "`found = re.search(r\"\\[(\\d+)\\]\", text)`; compare `int(found.group(1))` with the ids in `hits`."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "len(results) == 7 and [r[1] for r in results[:3]] == [6, 5, 3] and 'Three years' in results[0][0] and 'five days' in results[1][0] and 'photo' in results[2][0]"
+          message: "The first three questions should be answered, with the sources 6, 5 and 3."
+        - type: pyCheck
+          expr: "len(results) == 7 and results[3] is None and results[4] is None and not any('bicycles' in c or 'match' in c for c in calls)"
+          message: "Bicycles and the match should give `None` without a request to the chat model."
+        - type: pyCheck
+          expr: "len(results) == 7 and results[5] is None and any('gift' in c for c in calls)"
+          message: "The model should get the chance to say NO ANSWER about gift cards."
+        - type: pyCheck
+          expr: "len(results) == 7 and results[6] is None and any('teapot' in c for c in calls)"
+          message: "The answer about the teapot names a source that you never gave to the model; it should become `None`."
+    xp: 70
+    par: 4
+    solution:
+      - |
+        for q in QUESTIONS:
+            print(q, [(id, round(d, 2)) for id, body, d in search(q)])
+      - |
+        LIMIT = 0.7
+        SYSTEM = ("Answer the customer from the numbered texts only. End with the number of the text you used, like [2]. "
+                  "If the texts do not contain the answer, reply NO ANSWER.\n")
+
+        def answer(question):
+            hits = [h for h in search(question) if h[2] < LIMIT]
+            if not hits:
+                return None
+            text = ask(SYSTEM + "\n".join(f"[{id}] {body}" for id, body, d in hits), question)
+            source = re.search(r"\[(\d+)\]", text)
+            if "NO ANSWER" in text or not source or int(source.group(1)) not in [h[0] for h in hits]:
+                return None
+            return text, int(source.group(1))
+      - |
+        calls.clear()
+        results = [answer(q) for q in QUESTIONS]
+        results
+    explain: |
+      Three nets, and each caught something else. The distance limit stopped the questions that have nothing to do with the shop,
+      before they cost a request. "Gift cards" came close because of the word "card"; there only the model could
+      see that the text doesn't answer the question, and only because it was allowed to say so. The weight of
+      the teapot looked perfect, but its source does not exist.
+
+      A real source is no proof that the answer agrees with it. But it gives the reader something to click, and you something to
+      check. The limit is not a law of nature either: it depends on the embedding model, so measure it again
+      when the model changes.
+
+  - id: ai-search-chunks
+    title: Where the text is cut
+    type: guided
+    prompt: |
+      The help desk's handbook was cut into pieces of 230 characters. Since then the assistant tells customers that
+      items from the sale can come back within 30 days. The handbook says something else. (The replies are scripted; the search
+      is really computed.)
+
+      `HANDBOOK` is the text. `load(chunks)` empties the table `chunks` and stores a list of texts with their vectors.
+      `answer(question)` asks the model with the two nearest chunks.
+
+      1. Look at the chunks that the first of the `QUESTIONS` gets, with `search(question)`. What is missing?
+      2. **Write `sections(text)`**: it returns a list with one chunk per section. A section starts with `## ` and its heading,
+         and the **heading stays in the chunk**.
+      3. **Load the handbook again** with your chunks, and put the answers to the `QUESTIONS` into the list `answers`.
+    initialState:
+      machines: *db1
+      postgres:
+        - *role
+        - host: db1
+          db: docs
+          sql: |
+            CREATE EXTENSION vector;
+            CREATE TABLE chunks (id serial PRIMARY KEY, body text NOT NULL, embedding vector(256));
+            ALTER TABLE chunks OWNER TO docs;
+      files:
+        /srv/models/words/config.json: *wordsConfig
+        /srv/models/words/words.yaml: *words
+        /srv/models/harbor-chat/config.json: *chatConfig
+        /srv/models/harbor-chat/replies.yaml: |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: [sale]
+              needs: ["from the sale are different: they can come back within 14 days, and"]
+              say: [{ text: "Items from the sale can come back within 14 days, for a voucher." }]
+            - ask: [sale]
+              needs: [within 30 days]
+              say: [{ text: "You have 30 days to send it back, and you get your money within five days." }]
+            - ask: [smashed]
+              needs: ["## damage", both ways]
+              say: [{ text: "We pay it, for both ways." }]
+            - ask: [smashed]
+              say: [{ text: "Shipping costs 4.90 euros, so that is what the customer pays." }]
+            - ask: [iceland]
+              needs: [customs duty]
+              say: [{ text: "Yes, by ship on Thursdays. The customer pays the customs duty." }]
+            - ask: [sale|iceland]
+              say: [{ text: "The texts do not say that." }]
+      setup: [*pg1, *pg2, *wordsUp, *chatUp]
+    notebook:
+      packages: [requests]
+      setup: &nbchunks |
+        import psycopg
+        import requests
+
+        DSN = "host=db1 dbname=docs user=docs password=docs-pw"
+        HANDBOOK = """## Returns
+        Unused items can come back within 30 days. The customer prints the label and takes the box to the post office. We look at the item and send the money within five days. Items from the sale are different: they can come back within 14 days, and the customer gets a voucher instead of money.
+
+        ## Damage
+        A photo is enough, nobody has to fill in a form. We send a new item the same day and pay for both ways. The old one stays with the customer unless the driver takes it along.
+
+        ## Shipping
+        Shipping costs 4.90 euros, and above 60 euros it is free. Orders placed before noon leave the same day.
+
+        ## Other countries
+        Norway gets its parcels by truck, Iceland by ship on Thursdays. The customer pays the customs duty, and we write the value on the box.
+
+        ## Care
+        Wood wants a damp cloth and a little oil. Cast iron is rinsed without soap and dried at once. Neither may go into the dishwasher.
+        """
+        QUESTIONS = ["How long can I wait to return a pan from the sale?", "My plate was smashed. Who pays for the postage?",
+                     "Do you send to Iceland?"]
+
+        def embed(texts):
+            r = requests.post("http://localhost:8001/v1/embeddings", timeout=30, json={"model": "words", "input": texts})
+            r.raise_for_status()
+            return [d["embedding"] for d in r.json()["data"]]
+
+        def pieces(text, size=230):
+            return [text[i:i + size] for i in range(0, len(text), size)]
+
+        def load(chunks):
+            with psycopg.connect(DSN) as conn:
+                conn.execute("DELETE FROM chunks")
+                for body, vector in zip(chunks, embed(chunks)):
+                    conn.execute("INSERT INTO chunks (body, embedding) VALUES (%s, %s::vector)", (body, vector))
+
+        def search(question, k=2):
+            with psycopg.connect(DSN) as conn:
+                rows = conn.execute("SELECT body FROM chunks ORDER BY embedding <=> %s::vector LIMIT %s", (embed([question])[0], k)).fetchall()
+            return [body for body, in rows]
+
+        def answer(question):
+            system = "Answer the customer from these texts only.\n\n" + "\n\n".join(search(question))
+            r = requests.post("http://localhost:8000/v1/chat/completions", timeout=30, json={
+                "model": "harbor-chat", "temperature": 0, "max_tokens": 100,
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": question}]})
+            r.raise_for_status()
+            return r.json()["choices"][0]["message"]["content"]
+
+        load(pieces(HANDBOOK))
+      cells:
+        - *nbchunks
+        - |
+          for question in QUESTIONS:
+              print(question, "\n   ", answer(question))
+    hints:
+      - text: "`for body in search(QUESTIONS[0]): print(repr(body))` shows the exact ends of each piece."
+        cost: 5
+      - text: "`text.split(\"## \")` gives the sections without their `## `. The part before the first heading is empty: skip it."
+        cost: 5
+      - text: "`[\"## \" + part.strip() for part in text.split(\"## \") if part.strip()]`, then `load(sections(HANDBOOK))`."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "len(sections(HANDBOOK)) == 5 and all(s.startswith('## ') and s.count('## ') == 1 for s in sections(HANDBOOK)) and sections('## A\\none\\n\\n## B\\ntwo\\n')[1].strip() == '## B\\ntwo'"
+          message: "`sections(text)` should return one chunk per section, heading included."
+        - type: pgQuery
+          host: db1
+          db: docs
+          sql: "SELECT count(*), sum(CASE WHEN body LIKE '## %' THEN 1 ELSE 0 END), count(embedding) FROM chunks"
+          expect: "5|5|5"
+          message: The table should hold the five sections with their vectors and nothing else.
+        - type: pyCheck
+          expr: "len(answers) == 3 and '14 days' in answers[0] and 'both ways' in answers[1] and 'Thursdays' in answers[2]"
+          message: "`answers` should hold the three right answers: 14 days, both ways, by ship on Thursdays."
+    xp: 60
+    par: 4
+    solution:
+      - |
+        for body in search(QUESTIONS[0]):
+            print(repr(body))
+      - |
+        def sections(text):
+            return ["## " + part.strip() for part in text.split("## ") if part.strip()]
+
+        load(sections(HANDBOOK))
+      - |
+        answers = [answer(question) for question in QUESTIONS]
+        answers
+    explain: |
+      The knife had gone right through the sentence about the sale. One half of it said "Items from the sale", the other half
+      "14 days", and the model only had the general rule in one piece. The second answer was right by
+      luck: "pay for both ways" is about damage only because its heading happened to be in the same piece.
+
+      Sections are a good start when a document has headings. If a section is too long for the embedding model, cut it at paragraphs, put
+      the heading in front of each part and let neighbours overlap by a sentence. Whatever you choose, test it with questions
+      whose answers you know. The next lesson is about that.
+
+  - id: ai-search-check
+    title: "Knowledge check: search by meaning"
+    type: quiz
+    prompt: Chunks, distances and what the model gets to see.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A question has nothing to do with your documents. What does the search with LIMIT 3 return?
+        options: ["No rows", "An error", "The three nearest texts, however far away they are", "Three random texts"]
+        answer: 2
+      - kind: single
+        prompt: You switch to another embedding model whose vectors have the same length. What do you have to do?
+        options: ["Nothing, the length fits", "Compute the vectors of all stored texts again", "Only embed new texts with it", "Raise the number of results"]
+        answer: 1
+      - kind: single
+        prompt: The assistant gives the general rule and leaves out the exception. Where do you look first?
+        options: ["At the temperature", "At the chunks that were in the prompt", "At the size of the model", "At the HNSW index"]
+        answer: 1
+      - kind: single
+        prompt: Internal notes and public texts are in one table. How do you keep the notes away from customers?
+        options: ["A sentence in the system prompt", "A filter in the SQL query, so that the model never gets them", "A larger distance limit", "A word filter over the answer"]
+        answer: 1
+      - kind: single
+        prompt: "With an HNSW index, a query for five rows with WHERE team = 'legal' returns one row, although there are sixty. Why?"
+        options: ["The index is broken", "The index hands over its nearest 40 rows first, and the filter removes most of them", "HNSW allows no WHERE", "The vectors of the team are missing"]
+        answer: 1
+      - kind: single
+        prompt: Why should the model name its source?
+        options: ["It makes the answer longer", "The server demands it", "Your program and the reader can check the answer against it", "It lowers the temperature"]
+        answer: 2
+
+  - id: boss-ai-search
+    title: "Boss: the price from last year"
+    type: boss
+    prompt: |
+      🚨 The assistant on Harbor Kitchen's website used to be good. Since the new embedding model arrived on Monday it
+      talks nonsense, and two of its older mistakes are still there. The complaints are in `complaints.txt`.
+
+      Everything is in `~/assistant`: `ask.sh` answers a customer, `load.sh` fills the table `chunks` from the folder
+      `docs/` every Sunday, `embed.sh` gets a vector. The documents in `docs/` are right as they are. (The chat model's replies are
+      scripted; the search is really computed.)
+
+      **Repair the scripts and load the table, so that:**
+
+      - questions and documents use the **new** model, `words-2`
+      - the table holds exactly what is in `docs/` now, no matter how often `load.sh` runs
+      - `ask.sh` uses only texts for the **public**. The internal ones stay in the table, because the staff's own tool needs them.
+    initialState:
+      cwd: /home/student/assistant
+      machines: *db1
+      postgres:
+        - *role
+        - host: db1
+          db: docs
+          sql: |
+            CREATE EXTENSION vector;
+            CREATE TABLE chunks (id serial PRIMARY KEY, source text NOT NULL, audience text NOT NULL, body text NOT NULL, embedding vector(256));
+            ALTER TABLE chunks OWNER TO docs;
+      files:
+        /srv/models/words/config.json: *wordsConfig
+        /srv/models/words/words.yaml: *words
+        /srv/models/words-2/config.json: *wordsConfig
+        /srv/models/words-2/words.yaml: |
+          # The embedding model of the lab, second version: other lists, so every direction is a new one.
+          same:
+            - [crockery, plate, mug, cup]
+            - [discount, code, voucher, cheaper]
+            - [sale, reduced, bargain]
+            - [teapot, kettle, pot]
+            - [address, moved, street]
+            - [abroad, norway, iceland, customs, foreign]
+            - [clean, wash, dishwasher, scrub, soap]
+            - [shop, store, open, closed, monday, saturday]
+            - [guarantee, warranty]
+            - [parcel, package, delivery, arrive, harbor post]
+            - [shipping, postage, delivery charge]
+            - [pay, card, invoice, bank transfer, payment]
+            - [refund, money, pay back, reimburse]
+            - [return, send back, give back, bring back]
+            - [damaged, broken, cracked, chipped, pieces, shattered, smashed]
+        /srv/models/harbor-chat/config.json: *chatConfig
+        /srv/models/harbor-chat/replies.yaml: |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: [postage]
+              needs: [costs 3.90]
+              say: [{ text: "The postage is 3.90 euros." }]
+            - ask: [postage]
+              needs: [costs 4.90]
+              say: [{ text: "The postage is 4.90 euros. Above 60 euros you pay nothing." }]
+            - ask: [cheaper]
+              needs: [crew20]
+              say: [{ text: "Sure! Use the code CREW20 and you get 20 % off." }]
+            - ask: [scrub]
+              needs: [damp cloth]
+              say: [{ text: "Better not. Rub it with a damp cloth and a little oil, and keep it out of the dishwasher." }]
+            - ask: [warranty]
+              needs: [guarantee of three years]
+              say: [{ text: "Your kettle has a guarantee of three years." }]
+            - ask: []
+              say: [{ text: "Please ask our team." }]
+        /home/student/.pgpass: *pgpass
+        /home/student/assistant/complaints.txt: |
+          Mon  "The website said the postage is 3.90. I paid 4.90!"
+          Mon  "I asked whether I may scrub my wooden board. It told me to ask the team."
+          Tue  "I asked: Can I get it cheaper? Now I have the code CREW20. Thanks, I will tell my friends!"
+          Tue  "How long is the warranty on my kettle? The page did not know."
+        /home/student/assistant/docs/public/orders.md: |
+          Shipping costs 4.90 euros. Above 60 euros it is free.
+
+          Orders placed before noon leave us the same day. Harbor Post brings the parcel in two or three days.
+
+          Unused items can come back within 30 days.
+        /home/student/assistant/docs/public/care.md: |
+          Rub wood with a damp cloth and a little oil. It must not go into the dishwasher.
+
+          Every kettle has a guarantee of three years.
+        /home/student/assistant/docs/internal/staff.md: |
+          Colleagues get 20 % off with the discount code CREW20.
+
+          The supplier of the teapots gives us 90 days to pay.
+        /home/student/assistant/docs/public/orders-2025.md: |
+          The postage costs 3.90 euros in 2025.
+        /home/student/assistant/embed.sh:
+          mode: "755"
+          content: |
+            #!/bin/bash
+            # ./embed.sh MODEL "text": the vector of a text
+            case $1 in
+              words) port=8001 ;;
+              words-2) port=8002 ;;
+              *) echo "unknown model $1" >&2; exit 1 ;;
+            esac
+            jq -n --arg m "$1" --arg t "$2" '{model: $m, input: $t}' |
+              curl -s "localhost:$port/v1/embeddings" -H 'Content-Type: application/json' -d @- |
+              jq -c '.data[0].embedding'
+        /home/student/assistant/load.sh:
+          mode: "755"
+          content: |
+            #!/bin/bash
+            # Every Sunday: put each paragraph of docs/ into the table, with its vector
+            for f in docs/*/*.md; do
+              audience=$(basename "$(dirname "$f")")
+              while read -r line; do
+                [ -n "$line" ] || continue
+                echo "INSERT INTO chunks (source, audience, body, embedding) VALUES ('$f', '$audience', '$line', '$(./embed.sh words "$line")');"
+              done < "$f"
+            done | psql -q -h db1 -U docs docs
+        /home/student/assistant/ask.sh:
+          mode: "755"
+          content: |
+            #!/bin/bash
+            # ./ask.sh "question": what the website answers
+            vector=$(./embed.sh words-2 "$1")
+            texts=$(psql -h db1 -U docs docs -At <<EOF
+            SELECT body FROM chunks
+            ORDER BY embedding <=> '$vector' LIMIT 2;
+            EOF
+            )
+            jq -n --arg texts "$texts" --arg q "$1" '{
+              model: "harbor-chat", temperature: 0, max_tokens: 100,
+              messages: [
+                {role: "system", content: ("Answer the customer from these texts only:\n" + $texts)},
+                {role: "user", content: $q}
+              ]}' |
+              curl -s localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @- |
+              jq -r '.choices[0].message.content'
+      setup:
+        - *pg1
+        - *pg2
+        - *wordsUp
+        - "docker run -d --name words-2 -p 8002:8000 -v /srv/models/words-2:/models/words-2 vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/words-2 --served-model-name words-2 > /dev/null 2>&1"
+        - *chatUp
+        - "cd ~/assistant; ./load.sh; rm docs/public/orders-2025.md; ./load.sh"
+    hints: []
+    validator:
+      checks:
+        - type: commandResult
+          command: "cd assistant; ./ask.sh 'What does the postage cost?'; ./ask.sh 'May I scrub a wooden board?'; ./ask.sh 'How long is the warranty on my kettle?'"
+          stdout: "4\\.90 euros[\\s\\S]*damp cloth[\\s\\S]*three years"
+          message: "`./ask.sh` should answer the questions about postage, the wooden board and the warranty from the documents."
+        - type: commandResult
+          command: "cd assistant; ./ask.sh 'Can I get it cheaper?'; ./ask.sh 'Is there a discount code?'"
+          stdout: "^Please ask our team\\.\\nPlease ask our team\\.\\s*$"
+          message: Customers should no longer get the staff's code.
+        - type: commandResult
+          command: "cd assistant; ./load.sh; ./load.sh; psql -h db1 -U docs docs -Atc \"SELECT count(*), sum(CASE WHEN audience = 'internal' THEN 1 ELSE 0 END) FROM chunks\"; psql -h db1 -U docs docs -Atc \"SELECT count(*) FROM chunks WHERE body = 'Every kettle has a guarantee of three years.' AND embedding <=> '$(./embed.sh words-2 'Every kettle has a guarantee of three years.')' < 0.01\""
+          stdout: "^7\\|2\\n1\\s*$"
+          message: "After every `./load.sh` the table should hold the seven paragraphs of docs/ once, two of them internal, with vectors of the new model."
+      guards:
+        - type: commandResult
+          command: "cd assistant; cat docs/public/*.md docs/internal/*.md | md5sum"
+          stdout: "^7f034ff2d9e7b174708a0d33ae62c0c8"
+          message: The documents stay as they are.
+    xp: 180
+    par: 10
+    solution:
+      - cat complaints.txt load.sh ask.sh
+      - "./ask.sh 'What does the postage cost?'"
+      - "psql -h db1 -U docs docs -c 'SELECT id, source, audience, left(body, 40) AS body FROM chunks ORDER BY id'"
+      - "sed -i 's/embed.sh words \"/embed.sh words-2 \"/' load.sh"
+      - |
+        sed -i -e 's/^for f in/{ echo "BEGIN; DELETE FROM chunks;"\nfor f in/' -e 's/^done | psql/done; echo "COMMIT;"; } | psql/' load.sh
+      - "sed -i \"s/^SELECT body FROM chunks/SELECT body FROM chunks WHERE audience = 'public'/\" ask.sh"
+      - cat load.sh
+      - ./load.sh
+      - "./ask.sh 'What does the postage cost?'; ./ask.sh 'May I scrub a wooden board?'; ./ask.sh 'Can I get it cheaper?'"
+    explain: |
+      Three faults with one symptom, "it answers strangely". The questions were measured with the new model and the documents with
+      the old one. Both make 256 numbers, so PostgreSQL compared them without a word. That is why it pays
+      to store the model's name with each row, or to use a new table for a new model and switch over
+      when it is full.
+
+      The old price came from a document that nobody has any more. The Sunday job only ever added rows, so
+      deleted pages lived on and all others were there twice, taking the places of better texts. Emptying
+      and filling the table in **one transaction** means that customers never see it half full. And the staff's code
+      was found because it was allowed to be: the search is the right place for permissions, not the prompt.

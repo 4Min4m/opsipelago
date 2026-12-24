@@ -6,7 +6,7 @@ import { diskUsage, mountFor } from '../disk';
 import type { SimState } from '../state';
 import { Vfs } from '../vfs/vfs';
 import type { ObsState, Phase, Pred, SeriesSpec } from './types';
-import { liveSamplesAt, scrapeLive } from './scrape';
+import { liveSamplesAt, scrapeLive, scrapePods } from './scrape';
 
 export type Labels = Record<string, string>;
 export interface Sample {
@@ -88,6 +88,7 @@ export function observePreds(state: SimState, at: number): void {
 }
 
 registerController((host, _ks, now) => {
+  scrapePods(host, now);
   if (host.obs?.series.length || host.obs?.logs.length || host.obs?.traces?.length) observePreds(host, now);
 });
 

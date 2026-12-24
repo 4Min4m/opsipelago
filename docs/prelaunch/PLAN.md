@@ -1640,12 +1640,60 @@ exists, the finished lessons show under Platform Engineer.
   clock, and checks look at the machine too. Fourth mission in `ml-llm-basics` (tickets from PostgreSQL to the model and back),
   sandbox preset `search`. Also `RETURNING` and `repeat()`. The e2e job in CI fetches the Python runtime. Not simulated: ivfflat,
   missed neighbours of a real index, `pgvector` for Python, `COPY` and async in psycopg, `ON CONFLICT`. M.
+- [x] **219 · Calling a model; structured output and tools** (2026-12-24; row 4 of the AI sprint, lessons 1 and 2 of 4): `ai-model-calls`
+  (branch `model-calls`: history and cost, streaming, 429 and `Retry-After`, quiz, the-night-job-that-could-not-stop boss in bash) and
+  `ai-tools` (branch `ai-tools`: checking JSON against the database with one repair, a first tool, the agent loop, quiz,
+  the-refund-nobody-approved boss), on the ML Engineer path's LLM track until the AI Engineer path opens. In the simulator: tool calls
+  in vLLM (`src/sim/llm/tools.ts`, texts from its source), streamed answers that arrive piece by piece on the notebook's clock, nginx
+  `limit_req`, `error_page @name` and log files (`src/sim/web/nginxlimit.ts`), `curl --retry` and `-D`; curl's waiting moves the
+  clock. Notebook missions have objectives and boss fights. Not simulated: a streamed tool call, `delay=` in `limit_req`, custom log
+  formats. L.
+
+**Steps 220–225, the rest of the AI Engineer path** (approved by the owner on 2026-12-24, which moves it from after to before the launch;
+what is not finished and tested by the freeze of 7 January waits until after 12 January): 220 search and evaluation · 221 tracing and
+cost · 222 a model on Kubernetes · 223 security · 224 the capstone *The support assistant* and three practice interviews · 225 the path
+opens (Start here, borrowed lessons, an island; the owner sees the new map layout first).
+
+- [x] **220 · Search by meaning; evaluation** (2026-12-24; row 4 of the AI sprint, lessons 3 and 4): `ai-search` (an FAQ embedded into
+  pgvector, an answer with its source, chunk size, quiz, a boss with three faults in one index) and `ai-evaluation` (a test set with
+  critical cases, the hit rate at k, a gate in CI, quiz, the-evaluation-that-was-always-green boss). In the simulator: self-hosted GitHub
+  runners, `shell: bash` with `pipefail` and the lack of it without, commands and quotes inside `${x:-…}`, `git merge -q`, `origin/HEAD`
+  after a push, `left()`/`right()` and `LIKE` over line breaks in PostgreSQL. Not simulated: `jq --rawfile`, `gh pr update-branch`,
+  a model as a judge (theory only). L.
+- [x] **221 · Tracing and cost** (2026-12-24; row 5 of the AI sprint, lesson 5): `ai-observability` (branch of the same name: the trace of one
+  answer sent by hand from a notebook, an agent loop found with TraceQL, cost per team on a Grafana dashboard with prices as a metric, a
+  budget alert, quiz, the-most-expensive-night boss). In the simulator: an OTLP/HTTP receiver in the collector and in Tempo
+  (`src/sim/obs/otlpin.ts`), repeated steps with growing tokens in trace models, `printf` in Prometheus annotations. Names follow
+  OpenTelemetry's conventions for generative AI, which moved to a repository of their own. Not simulated: OTLP in protobuf, tail
+  sampling, the OpenTelemetry library in Python. M.
+- [x] **222 · Serving a model on Kubernetes** (2026-12-24; row 5 of the AI sprint, lesson 6): `ai-serving` (a GPU limit and a toleration, a
+  context that doesn't fit into the card, a liveness probe that kills a loading model, scaling on the queue, quiz, the
+  Monday-nine-o'clock boss). In the simulator: extended resources and NVIDIA's device plugin (`src/sim/kube/gpu.ts`), vLLM in pods with
+  calculated memory, loading time and queue (`src/sim/llm/kube.ts`), Prometheus's pod discovery with relabelling
+  (`src/sim/obs/discovery.ts`), external metrics in the HPA, KEDA 2.20 (`src/sim/keda/`). Corrected on the way: a rolling update keeps
+  unready old pods while a surge can't start, and a DaemonSet leaves a node that lost its label. Not simulated: `nvidia-smi`, sharing a
+  card (MIG, time-slicing), several cards per model, KEDA's other triggers. L.
+- [x] **223 · Security of an LLM application** (2026-12-24; row 5 of the AI sprint, lesson 7): `ai-security` (an order hidden in a review that sends
+  data away by a picture, a database role whose rights come from a group, a key in the web page moved behind nginx with a rate limit,
+  placeholders for personal data in prompts and logs, quiz, the-list-that-was-for-sale boss). In the simulator: role membership in PostgreSQL
+  (`src/sim/pg/privs.ts`; `GRANT role TO role` did nothing before), `\dp`, `\drg`, cells of several lines in `psql`, refused `DROP ROLE` with
+  dependent objects; `proxy_set_header` in nginx (was accepted and ignored); `openssl rand`, `docker run --env-file`, `set -a`, `date -Is`. Not simulated, and said
+  so: views, row-level security, column privileges, predefined roles, `ALTER ROLE ... SET`. M.
+- [x] **224 · Capstone and interviews for AI engineers** (2026-12-24; row 5 of the AI sprint): the capstone `support-assistant` (six stages: a model
+  server with a lock, search in pgvector, a database role for one customer's orders, an evaluation as a required check on a self-hosted runner,
+  traces and a prompt-size alert, an injected review) and three interviews for the new role AI engineer (`answers-too-expensive`,
+  `chat-goes-silent`, `new-model-stuck`, the last also on Platform). In the simulator: `psql` variables, `jq --slurpfile/--rawfile`, a
+  self-hosted runner's jobs reach neighbour machines. Next: 225, the path opens (the sea-map layout is shown to the owner first). M.
+- [x] **225 · The AI Engineer path opens** (2026-12-24; row 5 of the AI sprint, its last step): the roadmap `ai-engineer` with 47 lessons (40 borrowed; the
+  seven `ai-*` lessons, the capstone `support-assistant` and the three interviews moved to `src/content/ai-engineer/`, ML Engineer keeps `ml-llm-basics`
+  and goes from 22 to 15 lessons). Island AI Isle in copper, bottom left of the sea map, whose left edge now holds four islands like
+  the right one (layout approved by the owner from a picture). Base Camp's threshold stayed at five paths, so it grew from 22 to 25 lessons, and the
+  Junior path, which is Base Camp plus Git, from 25 to 28. "Start here" with three routes; the Observability practice exam is borrowed. M.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.
 
-**After launch:** the rest of the AI sprint (an AI Engineer path on the scripted, labelled model server of step 217
-and the search by meaning of step 218; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
+**After launch:** the rest of the AI sprint (a Forward Deployed Engineer path that borrows from the AI Engineer path; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
 `docs/CONTENT_ROADMAP.md` §8.
 
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in

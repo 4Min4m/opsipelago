@@ -69,12 +69,13 @@ paths:
       - capstone: mlops
         note: The project — track, promote, serve, a Prometheus drift alert, retrain and promote again.
   - id: llm-apps
-    title: Building with LLMs
+    title: Towards LLM applications
     icon: 💬
     goal: You want to build applications on top of large language models and know when they work.
     summary: |
       The ML ideas an LLM application still needs — what a model learns, how to evaluate it, what can go
-      wrong in production — and then prompts, retrieval, tools and evaluation for LLM apps.
+      wrong in production — and the first requests to a language model server. The **AI Engineer** path goes on
+      from there with tools, search, evaluation, cost and security; your progress comes along.
     steps:
       - lesson: ml-python-basics
       - lesson: ml-numpy

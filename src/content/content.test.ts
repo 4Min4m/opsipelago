@@ -13,6 +13,8 @@ import { assertCatalog } from './schema';
 describe('lesson catalog', () => {
   it('loads the hands-on and theory lessons', () => {
     expect(lessons.map((l) => l.branch)).toEqual([
+      // AI Engineer roadmap: its own lessons (step 225; they were in the ML Engineer folder)
+      'model-calls', 'ai-tools', 'ai-search', 'ai-evaluation', 'ai-observability', 'ai-serving', 'ai-security',
       // Cloud Engineer roadmap: its own lessons (folder `cloud` sorts first; it borrows the rest)
       'cl-iam', 'cl-vpc', 'cl-elb', 'cl-rds', 'cl-monitoring', 'cl-console', 'cl-domain', 'cl-serverless',
       // Database Reliability Engineer roadmap: its own lessons (it borrows the rest)
@@ -47,20 +49,22 @@ describe('lesson catalog', () => {
       'slo-error-budgets', 'sre-oncall', 'sre-tracing',
     ]);
     const missions = lessons.flatMap((l) => l.missions);
-    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(403); // 4 LLM application basics (steps 217, 218) + 9 ML concepts, neural networks & serving (step 216) + 4 OpenShift users, operators & upgrades (step 213) + 5 OpenShift builds & pipelines (step 212) + 4 OpenShift console (step 211) + 9 OpenShift routes & SCC (step 210) + 6 functions & schedules in the console (step 204) + 5 domain, HTTPS & encryption (step 195) + 5 GitLab UI (step 194) + 4 Kafka UI (step 193) + 6 RAID, LUKS & NFS (step 192) + 3 Redis (step 191) + 3 Let's Encrypt (step 184) + 4 Alertmanager (step 183) + 4 pgAdmin UI (step 180) + 7 DBRE replication & migrations (step 179) + 18 ML notebook missions (step 176) + 4 MLflow UI + 4 debugging + 4 tracing + 4 Jenkins + 4 security in CI + 4 policy as code + 4 Grafana alerting + 4 GitHub UI + 5 Loki Explore + 4 Vault UI + 4 Headlamp UI + 4 Prometheus UI + 5 Argo CD UI + 5 AWS Console + 5 Grafana + 5 alarms & Lambda + 5 RDS + 6 load balancing & Auto Scaling + 4 VPC design + 4 IAM least privilege + 4 golden paths + 4 multi-tenancy + 4 on call + 4 SLOs & error budgets + 4 quotas & limits + 5 runtime & supply chain + 5 disks/LVM + 4 Kustomize + 4 Linux networking + 6 cluster maintenance + 5 workload security + 3 gateway + 3 cert-manager + 3 https + 3 crossplane + 4 mesh + 3 chaos + 3 Packer + 4 FinOps + 3 Kafka + 3 PostgreSQL + 3 Vault + 4 ML notebook missions + 9 MLOps (MLflow, DVC) + 9 web servers, firewalls & DNS + 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
-    expect(missions.filter((m) => m.type === 'boss')).toHaveLength(98);
+    expect(missions.filter((m) => m.type === 'guided' || m.type === 'free')).toHaveLength(427); // 4 security of an LLM application (step 223) + 4 serving a model on Kubernetes (step 222) + 4 tracing & cost of an LLM application (step 221) + 6 search by meaning & evaluation (step 220) + 6 calling a model & tools (step 219) + 4 LLM application basics (steps 217, 218) + 9 ML concepts, neural networks & serving (step 216) + 4 OpenShift users, operators & upgrades (step 213) + 5 OpenShift builds & pipelines (step 212) + 4 OpenShift console (step 211) + 9 OpenShift routes & SCC (step 210) + 6 functions & schedules in the console (step 204) + 5 domain, HTTPS & encryption (step 195) + 5 GitLab UI (step 194) + 4 Kafka UI (step 193) + 6 RAID, LUKS & NFS (step 192) + 3 Redis (step 191) + 3 Let's Encrypt (step 184) + 4 Alertmanager (step 183) + 4 pgAdmin UI (step 180) + 7 DBRE replication & migrations (step 179) + 18 ML notebook missions (step 176) + 4 MLflow UI + 4 debugging + 4 tracing + 4 Jenkins + 4 security in CI + 4 policy as code + 4 Grafana alerting + 4 GitHub UI + 5 Loki Explore + 4 Vault UI + 4 Headlamp UI + 4 Prometheus UI + 5 Argo CD UI + 5 AWS Console + 5 Grafana + 5 alarms & Lambda + 5 RDS + 6 load balancing & Auto Scaling + 4 VPC design + 4 IAM least privilege + 4 golden paths + 4 multi-tenancy + 4 on call + 4 SLOs & error budgets + 4 quotas & limits + 5 runtime & supply chain + 5 disks/LVM + 4 Kustomize + 4 Linux networking + 6 cluster maintenance + 5 workload security + 3 gateway + 3 cert-manager + 3 https + 3 crossplane + 4 mesh + 3 chaos + 3 Packer + 4 FinOps + 3 Kafka + 3 PostgreSQL + 3 Vault + 4 ML notebook missions + 9 MLOps (MLflow, DVC) + 9 web servers, firewalls & DNS + 9 Linux scripting, users & cron + 8 Linux + 8 Docker + 7 services/network/performance + 13 Git + 25 Kubernetes + 12 CI/CD + 16 Cloud & IaC + 11 Observability, Security & Incidents
+    expect(missions.filter((m) => m.type === 'boss')).toHaveLength(105);
     expect(missions.filter((m) => m.type === 'quiz').length).toBeGreaterThanOrEqual(20);
   });
 
   it('hands-on lessons build on earlier ones; theory lessons are open from the start', () => {
     // Per roadmap (in its course order, borrowed lessons included): the first hands-on lesson is open,
-    // every later one builds on an earlier one.
+    // every later one builds on an earlier one. The AI path (step 225) starts in two places: the shell and Python.
+    const alsoOpen: Record<string, string[]> = { 'ai-engineer': ['ml-python-basics'] };
     for (const r of ROADMAPS) {
       const roadmap = r.id;
       const handsOn = lessonsOfRoadmap(r, lessons).filter((l) => l.missions.some((m) => m.type !== 'quiz'));
       expect(handsOn[0]?.prerequisites ?? [], `${roadmap}: first lesson`).toEqual([]);
       handsOn.slice(1).forEach((l, i) => {
         const earlier = handsOn.slice(0, i + 1).map((x) => x.id);
+        if (alsoOpen[roadmap]?.includes(l.id)) return expect(l.prerequisites, l.id).toEqual([]);
         expect(l.prerequisites.length, l.id).toBe(1);
         expect(earlier, l.id).toContain(l.prerequisites[0]);
       });

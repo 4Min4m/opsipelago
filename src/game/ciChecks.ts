@@ -34,23 +34,25 @@ export function evaluateCi(check: CiCheck, state: SimState): boolean {
       if (check.branch) runs = runs.filter((r) => r.branch === check.branch);
       if (check.event) runs = runs.filter((r) => r.event === check.event);
       if (check.minRuns !== undefined && runs.length < check.minRuns) return false;
-      const run = runs[0];
-      if (!run) return false;
-      if (!check.anyCommit && check.branch && run.sha !== headOf(state, check.repo, check.branch)) return false;
-      const s = runState(run, state.clock);
       const want = check.status ?? 'success';
-      if (want === 'manual') {
-        if (!run.jobs.some((j) => j.status === 'manual')) return false;
-      } else if (s.status !== 'completed' || s.conclusion !== want) return false;
-      if (check.job) {
+      const fits = (run: (typeof runs)[number]): boolean => {
+        const s = runState(run, state.clock);
+        if (want === 'manual') {
+          if (!run.jobs.some((j) => j.status === 'manual')) return false;
+        } else if (s.status !== 'completed' || s.conclusion !== want) return false;
+        if (!check.job) return true;
         const job = run.jobs.find((j) => j.name === check.job || j.key === check.job);
         if (check.jobStatus === 'absent') return !job;
         if (!job) return false;
         const js = jobState(job, state.clock);
         const got = job.status === 'manual' ? 'manual' : js.status === 'completed' ? js.conclusion : js.status;
-        if (got !== (check.jobStatus ?? 'success')) return false;
-      }
-      return true;
+        return got === (check.jobStatus ?? 'success');
+      };
+      if (check.ever) return runs.some(fits);
+      const run = runs[0];
+      if (!run) return false;
+      if (!check.anyCommit && check.branch && run.sha !== headOf(state, check.repo, check.branch)) return false;
+      return fits(run);
     }
     case 'registryImage': {
       let ref = check.ref;
@@ -135,7 +137,7 @@ export function describeCi(check: CiCheck): string {
       return describeJenkins(check);
     case 'ciRun': {
       const what = check.workflow ? `the \`${check.workflow}\` ${check.repo.includes('gitlab') ? 'pipeline' : 'workflow'}` : check.repo.includes('gitlab') ? 'the pipeline' : 'the CI run';
-      const on = check.branch ? ` on \`${check.branch}\`${check.anyCommit ? '' : ' (latest commit)'}` : '';
+      const on = check.branch ? ` on \`${check.branch}\`${check.anyCommit || check.ever ? '' : ' (latest commit)'}` : '';
       if (check.job && check.jobStatus === 'absent') return `${what}${on} should not contain the job \`${check.job}\``;
       if (check.job) return `${what}${on}: job \`${check.job}\` should be ${check.jobStatus ?? 'success'}`;
       return `${what}${on} should finish with ${check.status ?? 'success'}`;

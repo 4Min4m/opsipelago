@@ -103,6 +103,8 @@ export interface ShellOptions {
   errexit: boolean;
   pipefail: boolean;
   xtrace: boolean;
+  /** `set -a`: every variable that is assigned is exported too. */
+  allexport?: boolean;
 }
 
 /** Commands that don't exist inside containers. */
@@ -182,6 +184,11 @@ export class Shell {
   /** Function calls and scripts being run (innermost last). */
   scopes: Scope[] = [];
   opts: ShellOptions = { errexit: false, pipefail: false, xtrace: false };
+
+  /** With `set -a`, an assignment also exports. */
+  autoExport(name: string): void {
+    if (this.opts.allexport && !this.state.exported.includes(name)) this.state.exported.push(name);
+  }
   /** Nesting counters: loops (for `break`), functions (`return`), scripts and subshells (`exit`), conditions (`set -e`). */
   depth = { loop: 0, func: 0, script: 0, cond: 0 };
   private iterations = 0;
@@ -539,6 +546,7 @@ export class Shell {
       return;
     }
     this.state.vars[name] = append ? (this.state.vars[name] ?? '') + value : value;
+    this.autoExport(name);
   };
 
   setElement(name: string, raw: string, value: string, append = false): void {

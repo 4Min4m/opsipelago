@@ -764,6 +764,8 @@ class Parser {
       const name = this.ident();
       return { kind: 'role', create: true, name, opts: this.roleOpts(user) };
     }
+    for (const w of ['view', 'or', 'materialized', 'policy', 'function', 'trigger', 'schema'])
+      if (this.is(w)) throw new SqlError(`opsipelago: CREATE ${this.is('or') ? 'OR REPLACE' : w.toUpperCase()} is not simulated`);
     if (this.eat('sequence')) {
       const name = bare(this.ident());
       while (!this.end()) this.i++;
@@ -852,6 +854,7 @@ class Parser {
     if (this.eat('role') || this.eat('user')) {
       const name = this.ident();
       if (this.eat('owner')) this.syntax();
+      if (this.is('set') || this.is('reset') || this.is('rename') || this.is('in')) throw new SqlError('opsipelago: ALTER ROLE ... SET, RESET and RENAME are not simulated');
       return { kind: 'role', create: false, name, opts: this.roleOpts(false) };
     }
     const what = this.eat('table') ? 'table' : this.eat('database') ? 'database' : this.eat('sequence') ? 'sequence' : this.eat('schema') ? 'schema' : this.syntax();
@@ -900,6 +903,7 @@ class Parser {
     // GRANT role TO role
     if (this.peek()?.t === 'id' && !['select', 'insert', 'update', 'delete', 'truncate', 'all', 'connect', 'create', 'usage', 'temporary', 'temp'].includes(this.peek()!.v)) {
       const role = this.ident();
+      if (/^pg_/.test(role)) throw new SqlError(`opsipelago: the predefined role ${role} is not simulated`);
       this.expect(revoke ? 'from' : 'to');
       return { kind: 'grantRole', revoke, role, to: this.list(() => this.ident()) };
     }
@@ -907,7 +911,8 @@ class Parser {
     if (this.eat('all')) {
       this.eat('privileges');
       privs = 'ALL';
-    } else privs = this.list(() => this.ident().toUpperCase().replace('TEMP', 'TEMPORARY') as Privilege);
+    } else privs = this.list(() => this.ident().toUpperCase().replace(/^TEMP$/, 'TEMPORARY') as Privilege);
+    if (this.is('(')) throw new SqlError('opsipelago: privileges on single columns are not simulated');
     this.expect('on');
     let target: Extract<Stmt, { kind: 'grant' }>['target'];
     if (this.eat('all', 'tables', 'in', 'schema')) target = { type: 'allTables', schema: this.ident() };

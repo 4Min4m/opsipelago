@@ -9,6 +9,41 @@ Change history and step-by-step history: `docs/HISTORY.md` (the README's "Status
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 21 — 2026-12-24, after step 225 (branch `claude/charming-franklin-qtu2jp`, steps 216–225)
+
+The ML path without theory-only lessons, and the AI Engineer path, which the owner moved to before the launch. Steps in
+`docs/prelaunch/PLAN.md`; what a learner sees in `docs/HISTORY.md`.
+
+### 1. What exists
+
+- **Content:** 124 lessons in one library across 11 paths; 427 hands-on missions, 105 boss fights, 134 knowledge checks;
+  11 capstones; 11 practice exams; 7 exam simulators; 27 practice interviews; 14 web UIs.
+- **New since Checkpoint 20:** hands-on ML lessons in place of the four theory-only ones (216–217); a scripted model server that behaves
+  like vLLM (217); notebooks that reach the simulated network and database, and pgvector (218); seven AI lessons (219–223); GPUs, vLLM in
+  pods and KEDA on the cluster (222); the project *The support assistant* and three interviews (224); the AI Engineer path with its
+  island (225).
+- **Checked together:** typecheck, unit tests, build, first-load budget, contrast, the full e2e suite, the similarity check.
+
+### 2. Known gaps
+
+- The model's replies are scripted, and every place that shows them says so. A question outside the script gets no answer.
+- Not simulated, and said so: OTLP as protobuf, `nvidia-smi`, sharing one graphics card, models on several cards, KEDA triggers other than
+  Prometheus, PostgreSQL views, row-level security and column privileges.
+- The AI Engineer path is long (47 lessons) because PostgreSQL and CI stand on many others; its short route has 11.
+- The path has no practice exam of its own (it borrows Observability).
+- Unchanged from Checkpoint 20: placeholder theory in lessons 50–53, prose never reviewed by a person, no lesson on quotas
+  across projects.
+
+### 3. Must-haves before going public
+
+As in Checkpoint 20: the BCP drill, the design-QA review, the launch-day step, `v1.0.0`.
+
+### 4. Direction
+
+1. **Next:** merge this branch and run *Live checks* with "links"; from the freeze (2027-01-07) to the launch (2027-01-12) only fixes and
+   the media recapture.
+2. **After it:** Persian or profiles by demand, and the Forward Deployed Engineer path; each with a whole plan first.
+
 ## Checkpoint 20 — 2026-12-24, after step 215 (branch `claude/charming-franklin-qtu2jp`, steps 209–215)
 
 OpenShift, asked for by the owner: a simulated cluster, its web console, five lessons, and a career path around them. Steps in
@@ -31,7 +66,7 @@ OpenShift, asked for by the owner: a simulated cluster, its web console, five le
 - No lesson trains quotas across projects and the template for new projects; only the simulator's review explains them.
 - The new Red Hat documentation links could not be opened from a cloud session: the owner opens them once by hand.
 - Unchanged from Checkpoint 19: the slow start of two projects, placeholder theory in lessons 50–53, prose never reviewed by a
-  person, four theory-only ML lessons.
+  person, four theory-only ML lessons. ✅ The ML lessons are hands-on since steps 216–217.
 
 ### 3. Must-haves before going public
 

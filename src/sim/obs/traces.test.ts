@@ -190,3 +190,59 @@ describe('trace phases that follow the live system', () => {
     expect(searchTraces(t.state, '{ duration < 500ms }', t.state.clock - 100_000, t.state.clock, 1000).length).toBe(10);
   });
 });
+
+describe('spans a program sends (OTLP over HTTP)', () => {
+  const T = '5b8efff798038103d269b633813fc60c';
+  const send = (t: ReturnType<typeof makeShell>, spans: object[], extra = '') => {
+    root(t).writeFile('/tmp/s.json', JSON.stringify({ resourceSpans: [{ resource: { attributes: [{ key: 'service.name', value: { stringValue: 'assistant' } }] }, scopeSpans: [{ spans }] }] }));
+    return t.run(`curl -s -w ' %{http_code}' -X POST -H 'Content-Type: application/json' -d @/tmp/s.json localhost:4318/v1/traces ${extra}`).out;
+  };
+  const span = (t: ReturnType<typeof makeShell>, over: object = {}) => ({
+    traceId: T,
+    spanId: 'eee19b7ec3c1b174',
+    name: 'ask',
+    kind: 2,
+    startTimeUnixNano: `${t.state.clock - 3000}000000`,
+    endTimeUnixNano: `${t.state.clock - 1000}000000`,
+    ...over,
+  });
+
+  it('puts the spans together and finds them with TraceQL', () => {
+    const t = lab();
+    expect(send(t, [span(t, { spanId: 'eee19b7ec3c1b175', parentSpanId: 'eee19b7ec3c1b174', name: 'chat harbor-chat', kind: 3, attributes: [{ key: 'gen_ai.usage.input_tokens', value: { intValue: '512' } }], status: { code: 2, message: 'boom' } })])).toBe('{"partialSuccess":{}} 200');
+    expect(send(t, [span(t)])).toContain('200');
+    const [m] = searchTraces(t.state, '{ resource.service.name = "assistant" && span.gen_ai.usage.input_tokens > 500 && status = error }', t.state.clock - 60_000, t.state.clock);
+    expect(m.trace).toMatchObject({ traceId: T, spans: [{ name: 'ask', kind: 'server', duration: 2000 }, { name: 'chat harbor-chat', kind: 'client', statusMessage: 'boom' }] });
+    expect(t.run(`curl -s localhost:3200/api/traces/${T} | jq '.batches[0].scopeSpans[0].spans | length'`).out).toBe('2\n');
+    // The modelled traces are still there, newest first.
+    const all = [...tracesBetween(t.state, t.state.clock - 60_000, t.state.clock)].map((x) => x.start);
+    expect(all.length).toBeGreaterThan(3);
+    expect(all).toEqual([...all].sort((a, b) => b - a));
+  });
+
+  it('refuses what a collector refuses', () => {
+    const t = lab();
+    expect(t.run("curl -s -w ' %{http_code}' localhost:4318/v1/traces").out).toBe('405 method not allowed, supported: [POST] 405');
+    expect(t.run("curl -s -w ' %{http_code}' -d '{}' localhost:4318/v1/traces").out).toBe('415 unsupported media type, supported: [application/json, application/x-protobuf] 415');
+    expect(send(t, [span(t, { traceId: 'abc' })])).toBe('{"code":3,"message":"readSpan.traceId: parse trace_id:invalid length for ID"} 400');
+    expect(t.run('curl -s localhost:4318/').out).toBe('404 page not found\n');
+  });
+
+  it('a collector that cannot reach Tempo says 200 and drops them', () => {
+    const t = lab(DEFAULT_OTELCOL_CONFIG.replace('localhost:4417', 'localhost:9999'));
+    expect(send(t, [span(t)])).toContain('200');
+    expect(t.state.obs!.pushed ?? []).toEqual([]);
+  });
+});
+
+describe('repeated spans', () => {
+  it('an agent loop: steps one after another, tokens growing with each', () => {
+    const t = makeShell();
+    const step = { service: 'a', name: 'step', ms: 1, times: 3, children: [{ service: 'a', name: 'chat', ms: 5, attrs: { tokens: 100 }, grow: { tokens: 50 } }] };
+    installStack(t.state, { traces: [{ every: 10, from: -60, root: { service: 'a', name: 'ask', ms: 1, children: [step] } }] });
+    const [tr] = tracesBetween(t.state, t.state.clock - 60_000, t.state.clock);
+    const chats = tr.spans.filter((s) => s.name === 'chat');
+    expect(chats.map((s) => s.attrs.tokens)).toEqual([100, 150, 200]);
+    expect(chats[1].start).toBeGreaterThan(chats[0].start + chats[0].duration);
+  });
+});

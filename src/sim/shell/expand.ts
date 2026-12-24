@@ -3,6 +3,8 @@ import { ArithError, evalArith } from './arith';
 import type { Script, Word, WordPart } from './ast';
 import { expandBraces } from './braces';
 import { expandGlob, GlobFs, hasGlob, MaskedString } from './glob';
+import { lexOperand } from './lexer';
+import { parse } from './parser';
 import { expandParam, expandParamList, matchingBrace } from './params';
 
 export interface ExpandContext {
@@ -53,7 +55,7 @@ function paramCtx(ctx: ExpandContext) {
     getVar: ctx.getVar,
     setVar: ctx.setVar,
     getArray: ctx.getArray,
-    expand: (t: string) => expandVars(t, ctx),
+    expand: (t: string) => (/\$\(|[`"]/.test(t) ? expandArithText(lexOperand(t, parse), ctx) : expandVars(t, ctx)),
     fail: (message: string): never => {
       throw new ExpansionError(message);
     },

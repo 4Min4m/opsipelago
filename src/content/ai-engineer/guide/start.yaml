@@ -1,0 +1,204 @@
+title: Start here
+intro: |
+  An AI engineer builds products on top of language models: assistants, search, agents that use tools. The model is one part.
+  Most of the work is around it: which texts it gets, what its answer may do, whether a change made it better, what a question
+  costs, and what happens when somebody tries to trick it.
+
+  This path has seven lessons on exactly that, and the Linux, database, Kubernetes and monitoring lessons they stand on. At the end waits
+  a project in which a weekend prototype becomes a service.
+
+  **What is real here, and what isn't.** No AI service is called, so there is nothing to pay and no key to get. The model server
+  behaves like vLLM, an open-source server, and its **replies are scripted**: we wrote them for the missions. Token counts,
+  limits, vectors, database rights, scores, traces and queues are really computed, and your own code does real work.
+
+  **Progress is shared** between paths: every lesson you finished elsewhere is already done here.
+howItWorks: |
+  1. **Theory** opens each lesson; **📖 Learn the topic** explains it from scratch with a worked example, and
+     **📚 Further reading** links to the official documentation.
+  2. **Two workplaces.** Some missions are Python notebooks in your browser, others happen in a terminal. Both talk to
+     the same simulated model server and database. The first notebook downloads Python once (about 30 MB).
+  3. **Guided missions** state the goal and offer **hints** (each costs a little XP). **Free missions and boss fights** only
+     state the goal.
+  4. **Check** tells you which goal is still unmet; the simulator also checks after every command.
+  5. **Hearts:** three per lesson. **Stuck?** The walkthrough appears after the last hint or two failed checks.
+  6. **Free play:** in the Sandbox, *LLM Server* and *Search by meaning* are yours to break.
+
+  Your progress lives in this browser only: **Profile → Export** now and then.
+paths:
+  - id: ai-from-zero
+    title: From zero to AI engineer
+    icon: 🌱
+    goal: You are new to this work and have time to learn it properly.
+    summary: |
+      The whole path in a calm order. The AI lessons come as soon as you have the ground for them, not only at the end. Count on
+      many months of evenings.
+    steps:
+      - lesson: first-job
+      - lesson: foundations
+      - lesson: networking
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+        note: You will meet `jq` again in every AI lesson.
+      - lesson: git-basics
+      - lesson: git-branching
+      - lesson: git-remotes
+      - lesson: docker-basics
+      - lesson: images-dockerfile
+      - lesson: ml-python-basics
+      - lesson: ml-experiment-tracking
+      - lesson: ml-model-serving
+      - lesson: ml-llm-basics
+      - lesson: ai-model-calls
+        note: Your first AI lesson, and you already know the tools around it.
+      - lesson: ai-tools
+      - lesson: ai-security
+      - lesson: systemd
+      - lesson: network-tools
+      - lesson: performance
+      - lesson: bash-scripting
+      - lesson: storage-databases
+      - lesson: users-sudo
+      - lesson: cron-logs
+      - lesson: web-servers
+      - lesson: firewalls
+      - lesson: database-ops
+        note: PostgreSQL, before you search by meaning in it.
+      - lesson: ai-search
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: k8s-storage
+      - lesson: k8s-scheduling
+        note: A graphics card is a resource that pods ask for, just like memory.
+      - lesson: k8s-ingress-netpol
+      - lesson: k8s-rbac-helm
+      - lesson: ci-github-actions
+      - lesson: ai-evaluation
+        note: Now a bad prompt can't get past your pipeline any more.
+      - lesson: observability
+      - lesson: grafana-dashboards
+      - lesson: loki-explore
+      - lesson: sre-tracing
+      - lesson: ai-observability
+      - lesson: ai-serving
+      - lesson: security
+      - lesson: secrets-vault
+      - capstone: support-assistant
+      - exam: observability
+  - id: straight-to-ai
+    title: I can program, show me the AI part
+    icon: 💬
+    goal: You write software, you know a terminal, and you want to build with language models.
+    summary: |
+      The short route: some Python in a notebook, how a model gets from training to a server, and then all seven AI lessons and the
+      project. If a lesson uses something you haven't met, such as Kubernetes, the long route has a lesson for it.
+    steps:
+      - lesson: ml-python-basics
+        note: Your first notebook. Quick, if you know Python.
+      - lesson: ml-experiment-tracking
+      - lesson: ml-model-serving
+        note: Two versions of a small model behind nginx. A language model is served in much the same way.
+      - lesson: ml-llm-basics
+        note: What the server does with a request, and why a long text doesn't fit.
+      - lesson: ai-model-calls
+      - lesson: ai-tools
+      - lesson: ai-security
+        note: Straight after the tools, because tools are what makes a tricked model dangerous.
+      - lesson: ai-search
+      - lesson: ai-evaluation
+        note: The lesson that separates a demo from a product.
+      - lesson: ai-observability
+      - lesson: ai-serving
+        note: This one happens on Kubernetes. The missions tell you what you need, but the Kubernetes lessons make it easier.
+      - capstone: support-assistant
+        note: Everything together, in six stages on one machine.
+  - id: run-ai
+    title: I run platforms, and now the models are coming
+    icon: 🎛️
+    goal: You look after servers or clusters, and a team wants to put a language model on them.
+    summary: |
+      A warm-up on pods and metrics, then the way from the first request to a model on a graphics card, with the bill and the queue in view.
+      Expect more operations and less prompt writing.
+    steps:
+      - lesson: linux-basics
+      - lesson: files-permissions
+      - lesson: processes
+      - lesson: text-processing
+        note: The first lessons only open the way. If you know the shell, they take minutes.
+      - lesson: docker-basics
+      - lesson: k8s-workloads
+      - lesson: k8s-services-config
+      - lesson: k8s-troubleshooting
+      - lesson: k8s-storage
+      - lesson: k8s-scheduling
+      - lesson: observability
+      - lesson: grafana-dashboards
+      - lesson: ml-python-basics
+      - lesson: ml-experiment-tracking
+      - lesson: ml-model-serving
+      - lesson: ml-llm-basics
+      - lesson: ai-model-calls
+        note: Tokens, limits and retries are what your users will ask you about.
+      - lesson: ai-tools
+      - lesson: ai-security
+      - lesson: ai-search
+      - lesson: ai-evaluation
+      - lesson: ai-observability
+        note: The cost per team, and an alert that comes before the invoice.
+      - lesson: ai-serving
+        note: "The lesson this route is made for: memory of the card, slow starts, scaling on the queue."
+      - capstone: support-assistant
+reading:
+  - track: ai-theory
+    before: |
+      How teams ship software, how machines talk to each other, and where data lives. Short lessons, mostly questions.
+    links:
+      - title: Google SRE book (free online)
+        url: https://sre.google/sre-book/table-of-contents/
+  - track: ai-linux
+    before: |
+      A model server is a program on a Linux machine, and an assistant is a script with a database. Everything you learn here comes back
+      in the AI lessons.
+    links:
+      - title: The Linux Command Line (free book)
+        url: https://linuxcommand.org/tlcl.php
+  - track: ai-data
+    before: |
+      You don't need to train language models for this job. You need enough Python to work with their answers, and an idea of what a served
+      model is.
+    links:
+      - title: Python tutorial
+        url: https://docs.python.org/3/tutorial/
+      - title: Dive into Deep Learning (free book)
+        url: https://d2l.ai/
+  - track: ai-apps
+    before: |
+      Treat every answer as text from a stranger: check it before a program acts on it. And write the test questions before you
+      improve the prompt, otherwise you won't know whether you did.
+    links:
+      - title: vLLM — OpenAI-compatible server
+        url: https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html
+      - title: OWASP — Top 10 for LLM applications
+        url: https://genai.owasp.org/llm-top-10/
+      - title: pgvector — README
+        url: https://github.com/pgvector/pgvector
+  - track: ai-platform
+    before: |
+      Where the application lives, and the way a change takes to get there. An evaluation belongs into the same pipeline as the
+      tests.
+    links:
+      - title: Kubernetes — concepts
+        url: https://kubernetes.io/docs/concepts/
+      - title: GitHub Actions documentation
+        url: https://docs.github.com/en/actions
+  - track: ai-running
+    before: |
+      Three questions decide whether a service survives its success: is it slow, is it right, and what does it cost? Traces and
+      metrics answer the first and the third.
+    links:
+      - title: OpenTelemetry — traces
+        url: https://opentelemetry.io/docs/concepts/signals/traces/
+      - title: Kubernetes — schedule GPUs
+        url: https://kubernetes.io/docs/tasks/manage-gpus/scheduling-gpus/

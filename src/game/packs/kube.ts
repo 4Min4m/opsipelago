@@ -12,6 +12,8 @@ import { installKyverno } from '../../sim/kyverno';
 import { Vfs } from '../../sim/vfs/vfs';
 import { installIstio } from '../../sim/kube/mesh';
 import { clusterOf, clusterSpec, createKubeState, putObj } from '../../sim/kube/cluster';
+import { seedGpus } from '../../sim/kube/gpu';
+import { buildTree } from '../../sim/state';
 import { addCluster, withContext } from '../../sim/kube/contexts';
 import { reconcile } from '../../sim/kube/controllers';
 import { admit } from '../../sim/kube/manifest';
@@ -69,8 +71,9 @@ registerSeeder('kube', {
       installOpenShift(state, spec.openshift);
       reconcile(state);
     }
-    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi || spec.kyverno) {
+    if (spec.kubeImages || spec.kubeManifests || spec.kubeLoad || spec.argocd || spec.chaosMesh || spec.istio || spec.certManager || spec.gatewayApi || spec.kyverno || spec.kubeGpus) {
       const ks = clusterOf(state);
+      if (spec.kubeGpus) seedGpus(ks, spec.kubeGpus);
       Object.assign(ks.images, spec.kubeImages ?? {});
       if (spec.argocd) installArgo(ks, state.clock);
       if (spec.chaosMesh) installChaosMesh(ks, state.clock);
@@ -90,6 +93,7 @@ registerSeeder('kube', {
         const r = admit(ks, doc, state.clock, { source: 'mission', mode: 'apply', lastApplied: true });
         if (r.action === 'created') putObj(ks, r.obj);
       }
+      for (const [pv, files] of Object.entries(spec.kubeVolumes ?? {})) (ks.volumes ??= {})[pv] = buildTree(files, 'root', 'root', state.clock);
       if (spec.argoApps) {
         // Let Argo CD come up first, then create the Applications.
         state.clock += 60_000;

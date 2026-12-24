@@ -6,7 +6,7 @@
  * lessons instead of copying them. Progress is shared by every role (`src/game/library.ts`).
  */
 
-export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'linux' | 'devsecops' | 'dbre' | 'openshift' | 'ml-engineer' | 'junior';
+export type RoadmapId = 'devops' | 'sre' | 'platform' | 'cloud' | 'linux' | 'devsecops' | 'dbre' | 'openshift' | 'ml-engineer' | 'ai-engineer' | 'junior';
 
 export interface Track {
   id: string;
@@ -445,6 +445,45 @@ const OPENSHIFT: Roadmap = {
 };
 
 /**
+ * AI Engineer (step 225): applications on top of language models, from the first request to a service that is searched,
+ * evaluated, traced, served and defended (its own seven lessons, `src/content/ai-engineer/`), with the infrastructure they stand on.
+ */
+const AI_ENGINEER: Roadmap = {
+  id: 'ai-engineer',
+  title: 'AI Engineer',
+  icon: '💬',
+  description: 'Applications on top of language models: requests, tools, search by meaning, evaluation, cost, serving and security, and the systems below them.',
+  tracks: [
+    t('ai-theory', 'Theory & interviews'),
+    t('ai-linux', 'Linux, Git & containers'),
+    t('ai-data', 'Python & models'),
+    t('ai-apps', 'LLM applications'),
+    t('ai-platform', 'Kubernetes & CI'),
+    t('ai-running', 'Running it'),
+  ],
+  branches: [
+    b('ai-concepts', 'Core Concepts', '🧭', 'ai-theory', ['first-job', 'foundations', 'networking', 'storage-databases']),
+    b('ai-shell', 'The Shell', '📁', 'ai-linux', ['linux-basics', 'files-permissions', 'processes', 'text-processing', 'systemd', 'network-tools', 'performance', 'bash-scripting']),
+    b('ai-git', 'Git', '🌿', 'ai-linux', ['git-basics', 'git-branching', 'git-remotes']),
+    b('ai-containers', 'Containers', '📦', 'ai-linux', ['docker-basics', 'images-dockerfile']),
+    b('ai-database', 'Web Server & Database', '🐘', 'ai-linux', ['users-sudo', 'cron-logs', 'web-servers', 'firewalls', 'database-ops']),
+    b('ai-models', 'From Python to a Served Model', '🐍', 'ai-data', ['ml-python-basics', 'ml-experiment-tracking', 'ml-model-serving', 'ml-llm-basics']),
+    b('model-calls', 'Calling a Model', '📞', 'ai-apps', ['ai-model-calls']),
+    b('ai-tools', 'Structured Output & Tools', '🧰', 'ai-apps', ['ai-tools']),
+    b('ai-security', 'Security of an LLM Application', '🛡️', 'ai-apps', ['ai-security']),
+    b('ai-search', 'Search by Meaning', '🧭', 'ai-apps', ['ai-search']),
+    b('ai-evaluation', 'Evaluation', '⚖️', 'ai-apps', ['ai-evaluation']),
+    b('ai-k8s', 'Kubernetes', '🎛️', 'ai-platform', ['k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting', 'k8s-storage', 'k8s-scheduling', 'k8s-ingress-netpol', 'k8s-rbac-helm']),
+    b('ai-ci', 'CI/CD', '🔁', 'ai-platform', ['ci-github-actions']),
+    b('ai-monitoring', 'Monitoring & Tracing', '🔭', 'ai-running', ['observability', 'grafana-dashboards', 'loki-explore', 'sre-tracing']),
+    b('ai-observability', 'Tracing & Cost', '🔭', 'ai-running', ['ai-observability']),
+    b('ai-serving', 'Models on Kubernetes', '🎛️', 'ai-running', ['ai-serving']),
+    b('ai-secrets', 'Security & Secrets', '🔑', 'ai-running', ['security', 'secrets-vault']),
+  ],
+  exams: ['observability'],
+};
+
+/**
  * Junior / career changer (step 187, CONTENT_ROADMAP 1.4): the first 90 days in a first ops job. Base Camp's lessons in
  * a gentler order (theory before the hands-on lessons that use it, the deeper Kubernetes lessons last) and one
  * orientation lesson of its own in `src/content/junior/` (how a team ships, tickets, asking for help, on-call
@@ -468,17 +507,17 @@ const JUNIOR: Roadmap = {
     b('jr-shell', 'The Shell', '📁', 'jr-month1', ['linux-basics', 'files-permissions', 'processes', 'text-processing']),
     b('jr-git', 'Git', '🌿', 'jr-month1', ['git-basics', 'git-branching', 'git-remotes']),
     b('jr-services', 'Services, Networks & Scripts', '🛠️', 'jr-month1', ['systemd', 'network-tools', 'performance', 'bash-scripting']),
-    b('jr-containers', 'Containers & Kubernetes', '📦', 'jr-month2', ['docker-basics', 'k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting']),
+    b('jr-containers', 'Containers & Kubernetes', '📦', 'jr-month2', ['docker-basics', 'images-dockerfile', 'k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting']),
     b('jr-cloud', 'AWS Fundamentals', '☁️', 'jr-month2', ['aws-fundamentals']),
     b('jr-oncall', 'Observability, Security & Incidents', '📟', 'jr-month3', ['observability', 'security', 'incident-response']),
-    b('jr-k8s-more', 'More Kubernetes', '⚙', 'jr-month3', ['k8s-storage', 'k8s-scheduling']),
+    b('jr-k8s-more', 'More Kubernetes', '⚙', 'jr-month3', ['k8s-storage', 'k8s-scheduling', 'k8s-ingress-netpol', 'k8s-rbac-helm']),
     b('jr-interviews', 'Interview Prep', '🏗️', 'jr-month3', ['system-design']),
   ],
   capstones: ['build-a-server'],
   exams: ['lfcs'],
 };
 
-export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, LINUX, DEVSECOPS, DBRE, OPENSHIFT, ML_ENGINEER, JUNIOR];
+export const ROADMAPS: Roadmap[] = [DEVOPS, SRE, PLATFORM, CLOUD, LINUX, DEVSECOPS, DBRE, OPENSHIFT, ML_ENGINEER, AI_ENGINEER, JUNIOR];
 export const DEFAULT_ROADMAP: RoadmapId = 'devops';
 
 export function findRoadmap(id: string | undefined): Roadmap {

@@ -1,0 +1,163 @@
+id: chat-goes-silent
+title: The chat that goes silent
+role: AI engineer
+roadmaps: [ai-engineer, ml-engineer]
+minutes: 25
+xp: 175
+summary: Short conversations work, long ones break off in the middle of a sentence and then answer nothing but "null", for ever. Repair the chat and the broken conversation.
+opening: |
+  "Our chat works in every test. Customers say that after a while it stops in mid-sentence, and from then on it writes 'null', whatever
+  they type. Reloading the page doesn't help. Starting a new conversation does. Ben Holt is stuck like that right now. What is going on?"
+prompt: |
+  **Conversations of any length get complete answers, and Ben's goes on where it stopped.**
+
+  `~/chat/chat.sh ID "message"` answers one message. The conversation is in `sessions/ID.json`, the rules for the model in `system.txt`. The
+  model server runs as the container `llm` on port 8000. (Its replies are scripted.)
+
+  - The rules in `system.txt` are part of **every** request, and the model still knows what the last few messages were about.
+  - When the model can't be reached, the customer reads a sentence and not "null", `chat.sh` ends with an exit code other than 0,
+    and the conversation stays as it was.
+  - The server's settings stay as they are: there is no memory for a longer context.
+initialState:
+  cwd: /home/student/chat
+  files:
+    /srv/models/harbor-chat/config.json: |
+      {"architectures": ["ScriptedForCausalLM"], "model_type": "scripted", "max_position_embeddings": 365}
+    /srv/models/harbor-chat/replies.yaml: |
+      # Scripted replies of the lab: no neural network runs here.
+      replies:
+        - ask: [opened]
+          needs: [kettle, within 30 days with the receipt]
+          say: [{ text: "Then you have 30 days, and we need the receipt. Please clean the kettle before you pack it, and put the lid into the box as well." }]
+        - ask: [opened]
+          needs: [within 30 days with the receipt]
+          say: [{ text: "What did you open? Please tell me which product you mean." }]
+        - ask: [kettle]
+          needs: [within 30 days with the receipt]
+          say: [{ text: "Yes. As long as the kettle is unopened, you can send it back within 60 days of the day you bought it, and you don't need to say why." }]
+        - ask: [tin of tea]
+          needs: [once the tin is open]
+          say: [{ text: "A closed tin can come back within 60 days. Once it is open we cannot take it back, because it is food and nobody else could use it." }]
+        - ask: [send it]
+          needs: [customers of harbor kitchen]
+          say: [{ text: "Print the label from your account, pack everything well and take the parcel to any post office. You get a receipt there, please keep it." }]
+        - ask: [who pays]
+          needs: [customers of harbor kitchen]
+          say: [{ text: "We pay when something is broken or wrong. Otherwise the label costs 4.90 euros, which we take from the amount that you get back." }]
+        - ask: [how long]
+          needs: [customers of harbor kitchen]
+          say: [{ text: "Harbor Post needs two or three days, and our team looks at each parcel on the day it arrives. You get a mail as soon as we have." }]
+        - ask: [money]
+          needs: [customers of harbor kitchen]
+          say: [{ text: "Five days after the parcel has arrived the money is on your card." }]
+        - ask: [thank]
+          needs: [customers of harbor kitchen]
+          say: [{ text: "You are welcome!" }]
+        - ask: []
+          say: [{ text: "Please ask our team." }]
+    /home/student/chat/system.txt: |
+      You answer customers of Harbor Kitchen in two short sentences. Unopened goods come back within 60 days. Opened kettles come back within 30 days with the receipt. Tea cannot be returned once the tin is open.
+    /home/student/chat/chat.sh:
+      mode: "755"
+      content: |
+        #!/bin/bash
+        # ./chat.sh ID "message": one turn of a conversation. The conversation is in sessions/ID.json
+        cd "$(dirname "$0")"
+        file=sessions/$1.json
+        [ -f "$file" ] || jq -n --arg s "$(cat system.txt)" '[{role: "system", content: $s}]' > "$file"
+
+        jq --arg m "$2" '. + [{role: "user", content: $m}]' "$file" > "$file.new" && mv "$file.new" "$file"
+        reply=$(jq '{model: "harbor-chat", temperature: 0, max_tokens: 80, messages: .}' "$file" |
+          curl -s http://localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @-)
+        jq --argjson r "$reply" '. + [$r.choices[0].message]' "$file" > "$file.new" && mv "$file.new" "$file"
+        jq -r '.[-1].content' "$file"
+  setup:
+    - mkdir -p sessions
+    - "docker run -d --name llm -p 127.0.0.1:8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat > /dev/null 2>&1"
+    - "for q in 'Can I return a kettle?' 'And if I already opened it?' 'What about a tin of tea?' 'How do I send it to you?' 'Who pays for that?' 'And how long does it take?' 'When do I have my money?' 'Hello? When do I have my money?' 'Is anybody there?'; do ./chat.sh ben \"$q\" > /dev/null; done"
+validator:
+  checks:
+    - type: commandResult
+      command: "cd ~/chat; ./chat.sh ben 'When do I have my money?'; jq 'map(select(. == null)) | length' sessions/ben.json; jq -r '.[0].role' sessions/ben.json"
+      stdout: "^Five days after the parcel has arrived the money is on your card\\.\\n0\\nsystem\\s*$"
+      message: "Ben should get an answer to his question about the money, in his own conversation."
+    - type: commandResult
+      command: "cd ~/chat; for i in 1 2 3 4; do for q in 'What about a tin of tea?' 'How do I send it to you?' 'Who pays for that?' 'And how long does it take?'; do ./chat.sh long$$ \"$q\"; done; done | grep -c '[.!]$'; ./chat.sh long$$ 'Can I return a kettle?'; ./chat.sh long$$ 'And if I already opened it?'"
+      stdout: "^16\\nYes\\. As long as [^\\n]*say why\\.\\nThen you have 30 days, [^\\n]*box as well\\.\\s*$"
+      message: "A long conversation should get complete answers all the way, and the model should still know the rules and the message before."
+    - type: commandResult
+      command: "cd ~/chat; ./chat.sh ben 'Thank you!' > /dev/null; docker stop llm > /dev/null; a=$(md5sum < sessions/ben.json); out=$(./chat.sh ben 'Thank you!' 2> /dev/null); echo \"exit $?\"; [ \"$a\" = \"$(md5sum < sessions/ben.json)\" ] && echo unchanged; grep -c '[a-z]' <<< \"${out//null/}\""
+      stdout: "^exit [1-9]\\d*\\nunchanged\\n[1-9]\\d*\\s*$"
+      message: "Without the model, `chat.sh` should print a sentence for the customer, fail, and leave the conversation alone."
+  guards:
+    - type: commandResult
+      command: "docker inspect llm | jq -c '.[0].Args'; cat /srv/models/harbor-chat/config.json"
+      stdout: "^\\[\"serve\",\"/models/harbor-chat\",\"--served-model-name\",\"harbor-chat\"\\]\\n[^\\n]*\"max_position_embeddings\": 365\\}"
+      message: The model server's settings stay as they are.
+par: 8
+solution:
+  - cat chat.sh; jq -c '.[]' sessions/ben.json
+  - "jq '{model: \"harbor-chat\", messages: map(select(. != null))}' sessions/ben.json | curl -s localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @- | jq -r .error.message"
+  - |
+    cat > chat.sh <<'EOF'
+    #!/bin/bash
+    # ./chat.sh ID "message": one turn of a conversation. The conversation is in sessions/ID.json
+    cd "$(dirname "$0")"
+    file=sessions/$1.json
+    [ -f "$file" ] || jq -n --arg s "$(cat system.txt)" '[{role: "system", content: $s}]' > "$file"
+
+    # The rules, and the last three questions with their answers
+    messages=$(jq --arg m "$2" '[.[0]] + .[1:][-6:] + [{role: "user", content: $m}]' "$file")
+    reply=$(jq '{model: "harbor-chat", temperature: 0, max_tokens: 80, messages: .}' <<< "$messages" |
+      curl -s -f -m 30 http://localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @-)
+    if [ $? -ne 0 ] || [ -z "$reply" ]; then
+      echo "Sorry, I can't answer at the moment. Please try again in a few minutes."
+      exit 1
+    fi
+    # Only a turn that worked becomes part of the conversation
+    jq --argjson m "$messages" --argjson r "$reply" -n '$m + [$r.choices[0].message]' > "$file.new" && mv "$file.new" "$file"
+    jq -r '.[-1].content' "$file"
+    EOF
+  - "jq '[.[] | select(. != null)] | .[:-4]' sessions/ben.json > /tmp/ben.json && mv /tmp/ben.json sessions/ben.json; jq -c '.[-2:][]' sessions/ben.json"
+  - "./chat.sh ben 'When do I have my money?'"
+followUps:
+  - kind: single
+    prompt: Why did Ben's conversation stay broken for ever, although one request that is too long is only one failed request?
+    options:
+      - "The script saved the failed turn, so every later request was at least as long and had a null in it"
+      - "The model remembered the error"
+      - "The server blocked Ben's address"
+      - "The browser kept an old answer"
+    answer: 0
+    explain: "The question went into the file before the answer was known, and the missing answer after it. The model remembers nothing between requests; the file does. State should change only when a turn has worked."
+  - kind: single
+    prompt: What announced the failure, one message earlier?
+    options:
+      - "A slower answer"
+      - "An answer with finish_reason `length`: there was only room for a few more tokens"
+      - "A status code 429"
+      - "A higher temperature"
+    answer: 1
+    explain: "Prompt and answer share the context. When the prompt nearly fills it, the answer is cut off, with status 200. A program that looks at `finish_reason` notices it before the customer does."
+  - kind: multi
+    prompt: Old messages now fall out of the conversation. Which ways of keeping important things are sensible?
+    options:
+      - "A short summary of the old messages as one message"
+      - "Facts such as the order number, kept in the program and added to each request"
+      - "Asking the model to remember them"
+      - "Counting tokens with the server's /tokenize and dropping only as much as necessary"
+    answers: [0, 1, 3]
+    explain: "The model knows only what stands in the request. A summary costs an extra call and loses detail, facts kept in the program are exact, and counting uses the space better than a fixed number of messages."
+rubric:
+  - "Looked at the saved conversation first and saw the growing file and the null entries."
+  - "Asked the server directly and read its error, instead of the script's \"null\"."
+  - "Explained the limit: prompt and answer share the context, and each turn sends everything again."
+  - "Kept the rules in every request, and dropped the oldest turns in pairs."
+  - "Saved a turn only when it had worked, and gave the customer a sentence and the caller an exit code."
+  - "Repaired Ben's conversation, and mentioned that other customers may be stuck as well."
+debrief: |
+  Every message sends the whole conversation again. After seven turns it filled the 365 tokens of the context: one answer broke off, the next
+  request was refused. The script didn't look at the status, took "no answer" for an answer and saved it.
+
+  Good candidates repair both: the length and the handling of errors, because the next error will have another cause. Very good ones also look for other
+  files with a null in them, and add a test with twenty messages, since all the tests had been short.

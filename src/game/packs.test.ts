@@ -41,6 +41,11 @@ describe('simulator packs', () => {
     expect(packsInText('cat docker-compose.yml')).toEqual([]);
   });
 
+  it('finds the pack of a program that only runs in a container', () => {
+    expect(packsInText('docker run -d vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/x').sort()).toEqual(['docker', 'ml']);
+    for (const m of lessons.find((l) => l.id === 'ai-tools')!.missions.filter((x) => x.type !== 'quiz')) expect(packsForMission(m), m.id).toContain('ml');
+  });
+
   it('gives a clear message for a command whose pack is not loaded', () => {
     withOnlyPacks([], () => {
       const r = createShell().run('kubectl get pods');

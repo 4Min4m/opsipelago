@@ -6,18 +6,20 @@ import { parseWords } from './embed';
 import { emptyStats, LlmStats } from './metrics';
 import { parseScript } from './script';
 
-const STATS_PATH = '/tmp/vllm/stats.json';
+export const STATS_PATH = '/tmp/vllm/stats.json';
 /** Marks the CPU image; the GPU image finds no device in the lab. */
 export const CPU_MARK = '/opt/vllm/cpu';
 
-const VALUE_FLAGS: Record<string, string> = { '--model': 'model', '--served-model-name': 'name', '--max-model-len': 'maxLen', '--port': 'port', '--host': 'host', '--api-key': 'apiKey', '--generation-config': 'generation' };
+const VALUE_FLAGS: Record<string, string> = { '--model': 'model', '--served-model-name': 'name', '--max-model-len': 'maxLen', '--port': 'port', '--host': 'host', '--api-key': 'apiKey', '--gpu-memory-utilization': 'gpuUtil', '--max-num-seqs': 'maxSeqs', '--generation-config': 'generation', '--tool-call-parser': 'toolParser' };
 /** Real options with nothing to change in the lab. */
-const NO_EFFECT = ['--dtype', '--gpu-memory-utilization', '--tensor-parallel-size', '--max-num-seqs', '--max-num-batched-tokens', '--download-dir', '--revision', '--tokenizer', '--quantization', '--kv-cache-dtype', '--load-format', '--uvicorn-log-level', '--runner', '--convert'];
+const NO_EFFECT = ['--dtype', '--tensor-parallel-size', '--max-num-batched-tokens', '--download-dir', '--revision', '--tokenizer', '--quantization', '--kv-cache-dtype', '--load-format', '--uvicorn-log-level', '--runner', '--convert'];
 const NO_VALUE = ['--trust-remote-code', '--enable-prefix-caching', '--no-enable-prefix-caching', '--disable-log-stats', '--enable-log-requests'];
+/** Parsers for the ways open models write a tool call; any of them reads the lab model's calls. */
+const TOOL_PARSERS = ['deepseek_v3', 'glm45', 'granite', 'hermes', 'internlm', 'jamba', 'kimi_k2', 'llama3_json', 'llama4_pythonic', 'mistral', 'phi4_mini_json', 'pythonic', 'qwen3_coder', 'xlam'];
 
-type Opts = Partial<Record<'model' | 'name' | 'maxLen' | 'port' | 'host' | 'apiKey' | 'generation', string>>;
+type Opts = Partial<Record<'model' | 'name' | 'maxLen' | 'port' | 'host' | 'apiKey' | 'generation' | 'toolParser' | 'autoTools' | 'gpuUtil' | 'maxSeqs', string>>;
 
-function parse(args: string[]): Opts | string {
+export function parse(args: string[]): Opts | string {
   const o: Opts = {};
   const unknown: string[] = [];
   for (let i = 0; i < args.length; i++) {
@@ -31,6 +33,10 @@ function parse(args: string[]): Opts | string {
     // argparse takes --max_model_len too.
     const flag = (eq > 0 ? a.slice(0, eq) : a).replace(/(?!^)_/g, '-');
     if (NO_VALUE.includes(flag)) continue;
+    if (flag === '--enable-auto-tool-choice') {
+      o.autoTools = 'yes';
+      continue;
+    }
     if (!(flag in VALUE_FLAGS) && !NO_EFFECT.includes(flag)) {
       unknown.push(a);
       continue;
@@ -56,7 +62,7 @@ function stamp(ms: number): string {
   return `${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
 }
 
-function jsonFile(ctx: ProgramContext, path: string): Record<string, unknown> | null {
+function jsonFile(ctx: Pick<ProgramContext, 'container'>, path: string): Record<string, unknown> | null {
   try {
     const v = JSON.parse(readFile(ctx.container, path) ?? 'null') as unknown;
     return v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
@@ -67,11 +73,15 @@ function jsonFile(ctx: ProgramContext, path: string): Record<string, unknown> | 
 const num = (v: unknown) => (typeof v === 'number' ? v : undefined);
 
 /** The server these options start, or the last line of the error they fail with. */
-function configure(ctx: ProgramContext, args: string[]): LlmServer | { usage: string } | { error: string } {
+export function configure(ctx: Pick<ProgramContext, 'container' | 'env' | 'now'>, args: string[], gpu = false): LlmServer | { usage: string } | { error: string } {
   const o = parse(args);
   if (typeof o === 'string') return { usage: o };
-  if (!readFile(ctx.container, CPU_MARK)) return { error: 'RuntimeError: Failed to infer device type, please set the environment variable `VLLM_LOGGING_LEVEL=DEBUG` to turn on verbose logging to help debug the issue.' };
+  if (!gpu && !readFile(ctx.container, CPU_MARK)) return { error: 'RuntimeError: Failed to infer device type, please set the environment variable `VLLM_LOGGING_LEVEL=DEBUG` to turn on verbose logging to help debug the issue.' };
+  if (o.autoTools && !o.toolParser) return { error: 'TypeError: Error: --enable-auto-tool-choice requires --tool-call-parser' };
+  if (o.autoTools && !TOOL_PARSERS.includes(o.toolParser!)) return { error: `KeyError: 'invalid tool call parser: ${o.toolParser} (chose from { ${TOOL_PARSERS.join(',')} })'` };
   if (!o.model) return { error: 'opsipelago: name the model folder: vllm serve /models/NAME (the default model of vLLM is not in the lab)' };
+  if (o.gpuUtil !== undefined && !(Number(o.gpuUtil) > 0 && Number(o.gpuUtil) <= 1)) return Number.isNaN(Number(o.gpuUtil)) ? { usage: `argument --gpu-memory-utilization: invalid float value: '${o.gpuUtil}'` } : { error: `opsipelago: --gpu-memory-utilization is a share of the card's memory, above 0 and at most 1 (got ${o.gpuUtil})` };
+  if (o.maxSeqs !== undefined && !(Number(o.maxSeqs) >= 1)) return { usage: `argument --max-num-seqs: invalid int value: '${o.maxSeqs}'` };
   const root = o.model.replace(/\/$/, '');
   const config = jsonFile(ctx, `${root}/config.json`);
   const text = readFile(ctx.container, `${root}/replies.yaml`);
@@ -100,6 +110,8 @@ function configure(ctx: ProgramContext, args: string[]): LlmServer | { usage: st
     apiKey: o.apiKey ?? ctx.env.VLLM_API_KEY,
     script,
     ...(embed ? { embed } : {}),
+    toolParser: o.toolParser,
+    autoTools: !!o.autoTools,
     defaults: { temperature: num(g?.temperature), top_p: num(g?.top_p), max_tokens: num(g?.max_new_tokens) },
     startedAt: ctx.container.startedAt || ctx.now,
   };

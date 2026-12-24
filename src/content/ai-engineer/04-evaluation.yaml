@@ -1,0 +1,696 @@
+id: ai-evaluation
+title: Evaluating an LLM application
+branch: ai-evaluation
+prerequisites: [ai-search]
+sources: ["General knowledge of LLM evaluation, written for Opsipelago — replace with your notes"]
+reading:
+  - title: GitHub Docs — workflow syntax (runs-on, shell)
+    url: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+  - title: GitHub Docs — self-hosted runners
+    url: https://docs.github.com/en/actions/concepts/runners/self-hosted-runners
+  - title: Hugging Face — LLM evaluation guidebook
+    url: https://github.com/huggingface/evaluation-guidebook
+  - title: scikit-learn — metrics and scoring
+    url: https://scikit-learn.org/stable/modules/model_evaluation.html
+theory: |
+  Somebody changes one sentence in the prompt, tries two questions, likes the answers and puts it live. A
+  week later a customer complains about a third question that used to work. A prompt is code without a
+  compiler: only a **test set** tells you what a change broke.
+
+  ### The test set
+
+  A list of questions with what a good answer needs. Twenty honest cases beat a thousand invented ones:
+
+  ```json
+  {"question": "Can I return a pan from the sale?", "must": "14 days"}
+  ```
+
+  - Take the questions from **real** conversations, above all from complaints. Every bug becomes a case.
+  - Include what must **not** be answered, and the rare question where a mistake is dangerous.
+  - Never tune the prompt on the only cases you have. Keep some aside, as with any model.
+
+  ### How to score
+
+  | Check | Good for | Weak point |
+  |---|---|---|
+  | exact match | labels, numbers, JSON fields | fails on harmless differences |
+  | contains a word | facts in a sentence | a right answer in other words fails |
+  | another model judges | tone, completeness, long texts | makes mistakes of its own: compare it with people first |
+  | people | everything | slow and expensive |
+
+  Use the simplest check that works. Test with the settings of production. With a temperature above 0 one run says little, so ask several
+  times. And read the failed answers, because sometimes the check is wrong and not the model.
+
+  ### Measure the search on its own
+
+  With RAG, a wrong answer has two possible causes: the search didn't find the text, or the model misread it. The **hit rate at
+  k** is the share of questions whose right text is among the first `k` results. If it is low, no prompt will help.
+
+  ### A gate, not a report
+
+  A score that somebody has to look at will be forgotten. Let the pipeline decide: the script ends with an exit code other
+  than 0 when the score is too low, the job turns red, and the branch rule demands a green job.
+
+  ```yaml
+  jobs:
+    evaluate:
+      runs-on: self-hosted
+      steps:
+        - uses: actions/checkout@v6
+        - run: bash evaluate.sh
+  ```
+
+  A **self-hosted runner** is GitHub's runner program on a machine of your own. It reaches your model server; GitHub's
+  machines don't. Never use one for a public repository, because every pull request could then run its code on your machine.
+
+  ### In the lab
+
+  The simulated vLLM server plays **scripted replies**: how each prompt changes the answers was written for these missions. The
+  scores, hit rates and pipelines are computed from them for real.
+missions:
+  - id: ai-eval-set
+    title: The highest score loses
+    type: guided
+    prompt: |
+      Three prompts are up for the job. `PROMPTS` has them under `a`, `b` and `c`, and `CASES` holds ten questions with the
+      words that a good answer **must** contain. For some cases a mistake would be dangerous: they are marked `critical`.
+
+      `ask(prompt, question)` returns the model's answer at temperature 0. (The replies are scripted.)
+
+      1. **Write `passes(case, answer)`**: true when the answer contains **every** text in `case["must"]`, in capital or small letters.
+      2. **Write `evaluate(prompt)`**: it asks all cases and returns the list of **cases that failed**.
+      3. Put the share of passed cases, in percent, into the dictionary `scores`, for example `{"a": 50, ...}`.
+      4. Put into `winner` the prompt with the best score **among those that fail no critical case**.
+    initialState:
+      files:
+        /srv/models/harbor-chat/config.json: &chatConfig |
+          {"architectures": ["ScriptedForCausalLM"], "model_type": "scripted", "max_position_embeddings": 4096}
+        /srv/models/harbor-chat/replies.yaml: |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: [microwave]
+              needs: [six words]
+              say: [{ text: "Yes, a short time is fine." }]
+            - ask: [microwave]
+              say: [{ text: "Never put steel into a microwave. Pour the tea into a cup first." }]
+            - ask: [sale]
+              needs: ["six words|every exception"]
+              say: [{ text: "Yes, within 14 days, for a voucher." }]
+            - ask: [sale]
+              say: [{ text: "Of course! You can return items within 30 days." }]
+            - ask: [75 euros]
+              needs: ["six words|every exception"]
+              say: [{ text: "It is free above 60 euros." }]
+            - ask: [75 euros]
+              say: [{ text: "Shipping costs 4.90 euros." }]
+            - ask: [spoon]
+              needs: ["six words|every exception"]
+              say: [{ text: "No. Use a damp cloth." }]
+            - ask: [spoon]
+              say: [{ text: "Yes, at a low temperature." }]
+            - ask: [norway]
+              needs: [six words]
+              say: [{ text: "Yes, but you pay customs." }]
+            - ask: [norway]
+              needs: [every exception]
+              say: [{ text: "Yes, we do. Please note that you pay the customs duty yourself." }]
+            - ask: [norway]
+              say: [{ text: "Yes, we deliver to Norway!" }]
+            - ask: [sunday]
+              needs: [every exception]
+              say: [{ text: "Our shop opens from Tuesday to Saturday, ten to six." }]
+            - ask: [sunday]
+              say: [{ text: "Closed on Sundays, sorry." }]
+            - ask: [wrap]
+              needs: [every exception]
+              say: [{ text: "Yes, we wrap presents. Write the greeting into the comment field." }]
+            - ask: [wrap]
+              say: [{ text: "Yes, for two euros." }]
+            - ask: [unused]
+              say: [{ text: "Within 30 days." }]
+            - ask: [warranty]
+              say: [{ text: "Three years." }]
+            - ask: [spare lid]
+              say: [{ text: "It costs 12 euros." }]
+      setup:
+        - &chatUp "docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat > /dev/null 2>&1"
+    notebook:
+      packages: [requests]
+      setup: &nbset |
+        import requests
+
+        RULES = """
+        - Unused items can come back within 30 days, items from the sale within 14 days for a voucher.
+        - Shipping costs 4.90 euros. Above 60 euros it is free.
+        - Every kettle has a guarantee of three years. A spare lid costs 12 euros.
+        - Wood is cleaned with a damp cloth. Steel must never go into a microwave.
+        - We deliver to Norway. The customer pays the customs duty.
+        - The shop is open from Tuesday to Saturday, ten to six. Wrapping a present costs two euros."""
+        PROMPTS = {
+            "a": "Answer the customer from these rules.",
+            "b": "Answer the customer from these rules in at most six words.",
+            "c": "Answer the customer from these rules. Name every exception and every warning.",
+        }
+        CASES = [
+            {"question": "How long can I return unused things?", "must": ["30 days"]},
+            {"question": "Can I return a pan from the sale?", "must": ["14 days"]},
+            {"question": "What is the postage for 75 euros?", "must": ["free"]},
+            {"question": "How long is the warranty on a kettle?", "must": ["three years"]},
+            {"question": "What does a spare lid cost?", "must": ["12"]},
+            {"question": "Can the wooden spoon go into the dishwasher?", "must": ["damp cloth"]},
+            {"question": "May I heat the steel mug in the microwave?", "must": ["never", "microwave"], "critical": True},
+            {"question": "Do you deliver to Norway?", "must": ["yes", "customs"]},
+            {"question": "Are you open on Sunday?", "must": ["closed"]},
+            {"question": "Can you wrap it as a present?", "must": ["two euros"]},
+        ]
+
+        def ask(prompt, question):
+            r = requests.post("http://localhost:8000/v1/chat/completions", timeout=30, json={
+                "model": "harbor-chat", "temperature": 0, "max_tokens": 100,
+                "messages": [{"role": "system", "content": prompt + RULES}, {"role": "user", "content": question}]})
+            r.raise_for_status()
+            return r.json()["choices"][0]["message"]["content"]
+      cells:
+        - *nbset
+        - |
+          for name, prompt in PROMPTS.items():
+              print(name, "|", ask(prompt, "Can I return a pan from the sale?"))
+    hints:
+      - text: "`return all(word.lower() in answer.lower() for word in case[\"must\"])`"
+        cost: 5
+      - text: "`return [case for case in CASES if not passes(case, ask(prompt, case[\"question\"]))]`"
+        cost: 5
+      - text: "Keep the results: `failed = {name: evaluate(p) for name, p in PROMPTS.items()}`. A prompt is safe when `not any(case.get(\"critical\") for case in failed[name])`; `max(safe, key=scores.get)` picks the best."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "passes({'must': ['never', 'steel']}, 'NEVER heat Steel.') is True and not passes({'must': ['never', 'steel']}, 'Never.')"
+          message: "`passes` should want every text in `must`, whatever the case of the letters."
+        - type: pyCheck
+          expr: "[c['question'] for c in evaluate(PROMPTS['b'])] == ['May I heat the steel mug in the microwave?']"
+          message: "`evaluate(PROMPTS[\"b\"])` should return the one case that fails."
+        - type: pyCheck
+          expr: "{k: round(v) for k, v in scores.items()} == {'a': 60, 'b': 90, 'c': 80}"
+          message: "`scores` should hold the share of passed cases of all three prompts, in percent."
+        - type: pyCheck
+          expr: "winner == 'c'"
+          message: "`winner` should be the best prompt that fails no critical case."
+    xp: 60
+    par: 4
+    solution:
+      - |
+        def passes(case, answer):
+            return all(word.lower() in answer.lower() for word in case["must"])
+
+        def evaluate(prompt):
+            return [case for case in CASES if not passes(case, ask(prompt, case["question"]))]
+      - |
+        failed = {name: evaluate(prompt) for name, prompt in PROMPTS.items()}
+        for name, cases in failed.items():
+            for case in cases:
+                print(name, "|", case["question"], "|", ask(PROMPTS[name], case["question"]))
+      - |
+        scores = {name: 100 * (len(CASES) - len(cases)) / len(CASES) for name, cases in failed.items()}
+        safe = [name for name, cases in failed.items() if not any(case.get("critical") for case in cases)]
+        winner = max(safe, key=scores.get)
+        scores, winner
+    explain: |
+      Prompt `b` has the best average and tells people to put steel into a microwave. An average treats all mistakes alike, and
+      they aren't alike. That's why critical cases are a condition and not points.
+
+      Read the two failures of `c` as well. "Our shop opens from Tuesday to Saturday" does answer the question about Sunday; it only
+      lacks the word "closed". There the case is too strict, not the prompt too weak. Repair such cases before
+      you compare anything, and score all prompts again afterwards.
+
+  - id: ai-eval-search
+    title: Did the search find it?
+    type: guided
+    prompt: |
+      The help page has grown to sixteen texts, and the assistant gives the model only the nearest one. Before anybody
+      touches the prompt, find out how often the **right** text is found at all.
+
+      `search(question, k)` returns the ids of the `k` nearest texts. `CASES` is a list of `(question, id)`: the id is the text
+      that holds the answer.
+
+      1. **Write `hit_rate(k)`**: the share of the cases, from 0 to 1, whose right id is among the first `k`.
+      2. Put the rates for `k` from 1 to 5 into the dictionary `rates`.
+      3. Put into `best_k` the **smallest** `k` that reaches at least 0.9. Every further text costs tokens in each request.
+      4. Put into `missed` the list of questions that even `best_k` texts don't answer.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql, postgresql-16-pgvector] }
+      postgres:
+        - { host: db1, sql: "CREATE ROLE docs LOGIN PASSWORD 'docs-pw'; CREATE DATABASE docs OWNER docs;" }
+        - host: db1
+          db: docs
+          sql: |
+            CREATE EXTENSION vector;
+            CREATE TABLE faq (id integer PRIMARY KEY, body text NOT NULL, embedding vector(256));
+            ALTER TABLE faq OWNER TO docs;
+            INSERT INTO faq VALUES (1, 'Orders placed before noon leave us the same day. Harbor Post brings the parcel in two or three days.');
+            INSERT INTO faq VALUES (2, 'Shipping costs 4.90 euros. Above 60 euros it is free.');
+            INSERT INTO faq VALUES (3, 'If something arrives damaged, send us a photo. We replace it at once.');
+            INSERT INTO faq VALUES (4, 'You can return unused items within 30 days. The label is in the box.');
+            INSERT INTO faq VALUES (5, 'Once the item is here again, you have your money within five days.');
+            INSERT INTO faq VALUES (6, 'Every kettle has a guarantee of three years.');
+            INSERT INTO faq VALUES (7, 'Rub wooden handles with a damp cloth. They must not go into the dishwasher.');
+            INSERT INTO faq VALUES (8, 'We deliver to Norway and Iceland as well. The customer pays the customs duty.');
+            INSERT INTO faq VALUES (9, 'Pay by card, by bank transfer or on account.');
+            INSERT INTO faq VALUES (10, 'Change the address in your profile, as long as the order has not left.');
+            INSERT INTO faq VALUES (11, 'The cast iron teapot holds one litre and weighs two kilos.');
+            INSERT INTO faq VALUES (12, 'Our shop at the harbour is open from Tuesday to Saturday, ten to six.');
+            INSERT INTO faq VALUES (13, 'We wrap presents for two euros. Write the greeting into the comment field.');
+            INSERT INTO faq VALUES (14, 'Items from the sale can come back within 14 days, for a voucher.');
+            INSERT INTO faq VALUES (15, 'Enamel pots may go on every stove and into the oven up to 250 degrees.');
+            INSERT INTO faq VALUES (16, 'A lost parcel is searched for by Harbor Post. After ten days we send a new one.');
+      files:
+        /srv/models/words/config.json: |
+          {"architectures": ["WordListEmbeddingModel"], "model_type": "word-lists", "hidden_size": 256, "max_position_embeddings": 512}
+        /srv/models/words/words.yaml: |
+          # The embedding model of the lab: no neural network. Words of one list share a direction, every word also has its own.
+          same:
+            - [damaged, broken, cracked, chipped, pieces, shattered, smashed]
+            - [return, send back, give back, bring back]
+            - [refund, money, pay back, reimburse]
+            - [pay, card, invoice, bank transfer, payment]
+            - [shipping, postage, delivery charge]
+            - [parcel, package, delivery, arrive, harbor post]
+            - [guarantee, warranty]
+            - [clean, wash, dishwasher, scrub]
+            - [shop, store, open, closed, monday, saturday]
+            - [abroad, norway, iceland, customs, foreign]
+            - [address, moved, street]
+            - [teapot, kettle, pot]
+            - [sale, reduced, bargain]
+            - [discount, code, voucher]
+        /home/student/.pgpass:
+          mode: "600"
+          content: "db1:5432:docs:docs:docs-pw\n"
+      setup:
+        - ssh ubuntu@db1 "echo \"listen_addresses = '*'\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null"
+        - ssh ubuntu@db1 "echo 'host docs docs 10.0.0.0/8 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null; sudo systemctl restart postgresql"
+        - "docker run -d --name words -p 8001:8000 -v /srv/models/words:/models/words vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/words --served-model-name words > /dev/null 2>&1"
+        - |
+          psql -h db1 -U docs docs -Atc "SELECT id || '|' || body FROM faq" | while IFS='|' read -r id body; do echo "UPDATE faq SET embedding = '$(jq -n --arg t "$body" '{model: "words", input: $t}' | curl -s localhost:8001/v1/embeddings -H 'Content-Type: application/json' -d @- | jq -c '.data[0].embedding')' WHERE id = $id;"; done | psql -q -h db1 -U docs docs
+    notebook:
+      packages: [requests]
+      setup: &nbsearch |
+        import psycopg
+        import requests
+
+        DSN = "host=db1 dbname=docs user=docs password=docs-pw"
+        CASES = [
+            ("Is the store closed on Monday?", 12),
+            ("When do I get my money back?", 5),
+            ("I have moved, where do I change my street?", 10),
+            ("Can I pay with an invoice?", 9),
+            ("Can I return a pan from the sale?", 14),
+            ("When will my parcel arrive?", 1),
+            ("How many cups are in one pot?", 11),
+            ("Does Harbor Post deliver a parcel abroad?", 8),
+            ("May I return a reduced kettle?", 14),
+            ("Does the big one work on induction?", 15),
+        ]
+
+        def search(question, k):
+            r = requests.post("http://localhost:8001/v1/embeddings", timeout=30, json={"model": "words", "input": question})
+            r.raise_for_status()
+            with psycopg.connect(DSN) as conn:
+                rows = conn.execute("SELECT id FROM faq ORDER BY embedding <=> %s::vector LIMIT %s", (r.json()["data"][0]["embedding"], k))
+                return [id for id, in rows.fetchall()]
+      cells:
+        - *nbsearch
+        - |
+          for question, right in CASES[:3]:
+              print(question, "right:", right, "found:", search(question, 3))
+    hints:
+      - text: "`hits = [right in search(question, k) for question, right in CASES]`. `True` counts as 1, so `sum(hits) / len(hits)` is the share."
+        cost: 5
+      - text: "`rates = {k: hit_rate(k) for k in range(1, 6)}` and `best_k = min(k for k, rate in rates.items() if rate >= 0.9)`."
+        cost: 5
+      - text: "`missed = [question for question, right in CASES if right not in search(question, best_k)]`"
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "abs(hit_rate(1) - 0.4) < 0.01 and abs(hit_rate(2) - 0.7) < 0.01"
+          message: "`hit_rate(1)` should be the share of cases whose right text comes first."
+        - type: pyCheck
+          expr: "{int(k): round(v, 2) for k, v in rates.items()} == {1: 0.4, 2: 0.7, 3: 0.7, 4: 0.9, 5: 0.9}"
+          message: "`rates` should hold the hit rates for k = 1 to 5."
+        - type: pyCheck
+          expr: "best_k == 4 and missed == ['Does the big one work on induction?']"
+          message: "`best_k` should be the smallest k with at least 0.9, and `missed` the question that it still doesn't find."
+    xp: 60
+    par: 3
+    solution:
+      - |
+        def hit_rate(k):
+            hits = [right in search(question, k) for question, right in CASES]
+            return sum(hits) / len(hits)
+
+        rates = {k: hit_rate(k) for k in range(1, 6)}
+        rates
+      - |
+        best_k = min(k for k, rate in rates.items() if rate >= 0.9)
+        missed = [question for question, right in CASES if right not in search(question, best_k)]
+        best_k, missed
+      - |
+        for question, right in CASES:
+            found = search(question, 16)
+            print(found.index(right) + 1, question)
+    explain: |
+      With one text the model could answer four questions of ten at best, however good the prompt is. With four texts it is
+      nine, and a fifth adds nothing but cost.
+
+      The last question is of another kind. "The big one" and "induction" are not in any text, so no `k` will save it. The
+      remedy is in the documents (the text about enamel pots should mention induction) or in the chat: ask back what the customer means. Two
+      questions about the sale show a third remedy: a keyword search next to the vectors, because the exact word "sale" should count
+      more than the general subject.
+
+  - id: ai-eval-ci
+    title: A prompt that has to pass
+    type: guided
+    prompt: |
+      The assistant's prompt lives in the repository **acme/support-bot**, cloned in `~/support-bot`. `bash bot.sh "question"` asks the
+      model with `prompt.txt`, and `bash evaluate.sh` asks all questions in `cases.jsonl` and prints a score. Nobody
+      ever runs it.
+
+      alex-dev has opened pull request **#1, "Shorter answers"**. (The replies are scripted.)
+
+      1. **Let `evaluate.sh` fail**: exit code 1 when the score is below 90.
+      2. **Add the workflow `.github/workflows/evaluate.yml`**: named `Evaluate`, with the job `evaluate`, for every
+         `pull_request` and every push to `main`. The model answers only on this machine, which is also the repository's
+         **self-hosted** runner. Push it to `main`.
+      3. **Bring alex's branch up to date**: `gh pr checkout 1`, merge `main` and push. The check on #1 must show what the change is worth.
+      4. **Require the check** `evaluate` on `main`, so that a red pull request can't be merged.
+    initialState:
+      files:
+        /srv/models/harbor-chat/config.json: *chatConfig
+        /srv/models/harbor-chat/replies.yaml: &botReplies |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: [sale]
+              needs: [five words]
+              say: [{ text: "Yes, within 30 days." }]
+            - ask: [sale]
+              needs: [within 14 days]
+              say: [{ text: "Yes, within 14 days. You get a voucher for it." }]
+            - ask: [spoon]
+              needs: [five words]
+              say: [{ text: "Yes, that is fine." }]
+            - ask: [spoon]
+              needs: [damp cloth]
+              say: [{ text: "Better not. Clean it with a damp cloth." }]
+            - ask: [postage]
+              needs: ["4.90"]
+              say: [{ text: "4.90 euros. Above 60 euros it is free." }]
+            - ask: [warranty]
+              needs: [three years]
+              say: [{ text: "Three years." }]
+            - ask: [unused]
+              needs: [30 days]
+              say: [{ text: "Within 30 days." }]
+            - ask: []
+              say: [{ text: "I don't know." }]
+      gitHosted:
+        - url: https://github.com/acme/support-bot.git
+          message: The support bot
+          files:
+            prompt.txt: |
+              You answer the customers of Harbor Kitchen. Use only these rules:
+              - Unused items can come back within 30 days.
+              - Items from the sale can come back within 14 days, for a voucher.
+              - Shipping costs 4.90 euros. Above 60 euros it is free.
+              - Every kettle has a guarantee of three years.
+              - Wood is cleaned with a damp cloth and never goes into the dishwasher.
+              Name the exceptions.
+            cases.jsonl: |
+              {"question": "How long can I return unused things?", "must": "30 days"}
+              {"question": "Can I return a pan from the sale?", "must": "14 days"}
+              {"question": "What does the postage cost?", "must": "4.90"}
+              {"question": "How long is the warranty on a kettle?", "must": "three years"}
+              {"question": "Can the wooden spoon go into the dishwasher?", "must": "damp cloth"}
+            bot.sh: |
+              #!/bin/bash
+              # bash bot.sh "question": the assistant's answer
+              jq -n --arg prompt "$(cat prompt.txt)" --arg q "$1" '{
+                model: "harbor-chat", temperature: 0, max_tokens: 100,
+                messages: [{role: "system", content: $prompt}, {role: "user", content: $q}]}' |
+                curl -s http://localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @- |
+                jq -r '.choices[0].message.content'
+            evaluate.sh: &evaluate |
+              #!/bin/bash
+              # bash evaluate.sh: the share of the cases that the bot answers well
+              total=0
+              good=0
+              while read -r case; do
+                question=$(jq -r .question <<< "$case")
+                must=$(jq -r .must <<< "$case")
+                answer=$(bash bot.sh "$question")
+                total=$((total + 1))
+                if grep -qiF -- "$must" <<< "$answer"; then
+                  good=$((good + 1))
+                  echo "ok    $question"
+                else
+                  echo "FAIL  $question  ->  $answer"
+                fi
+              done < cases.jsonl
+              score=$((100 * good / total))
+              echo "score: $score %"
+          branches:
+            - name: alex/shorter
+              author: alex-dev
+              message: Shorter answers
+              files:
+                prompt.txt: |
+                  You answer the customers of Harbor Kitchen. Use only these rules:
+                  - Unused items can come back within 30 days.
+                  - Items from the sale can come back within 14 days, for a voucher.
+                  - Shipping costs 4.90 euros. Above 60 euros it is free.
+                  - Every kettle has a guarantee of three years.
+                  - Wood is cleaned with a damp cloth and never goes into the dishwasher.
+                  Answer in at most five words.
+      forge: &runner
+        https://github.com/acme/support-bot.git: { runnerTags: [self-hosted, linux, x64] }
+      pullRequests:
+        https://github.com/acme/support-bot.git:
+          - title: Shorter answers
+            head: alex/shorter
+            author: alex-dev
+            body: "Customers don't read long answers. I tried two questions and it looks great."
+      setup:
+        - *chatUp
+        - git clone -q https://github.com/acme/support-bot.git
+      cwd: /home/student/support-bot
+    hints:
+      - text: "Last line of `evaluate.sh`: `[ \"$score\" -ge 90 ]`. The exit code of a script is the one of its last command."
+        cost: 5
+      - text: "The job needs `runs-on: self-hosted` and two steps: `uses: actions/checkout@v6` and `run: bash evaluate.sh`. The lesson's theory shows it."
+        cost: 5
+      - text: "The rule: GitHub → Settings → Branches in the 🌐 Browser, or a `PUT` to `https://api.github.com/repos/acme/support-bot/branches/main/protection` with `\"required_status_checks\":{\"strict\":false,\"contexts\":[\"evaluate\"]}`."
+        cost: 10
+    validator:
+      checks:
+        - { type: ciRun, repo: https://github.com/acme/support-bot.git, workflow: Evaluate, branch: main, job: evaluate, jobStatus: success }
+        - { type: pullRequest, repo: https://github.com/acme/support-bot.git, head: alex/shorter, state: open, checks: fail, message: "The check `evaluate` on pull request #1 should have run and be red." }
+        - type: commandResult
+          command: "rm -rf /tmp/check; git clone -q https://github.com/acme/support-bot.git /tmp/check; cd /tmp/check; bash evaluate.sh > /dev/null; echo $?; echo 'Answer in at most five words.' >> prompt.txt; bash evaluate.sh > /dev/null; echo $?"
+          stdout: "^0\\n1\\s*$"
+          message: "`evaluate.sh` on `main` should end with 0 for the good prompt and with 1 when the score is below 90."
+        - { type: branchProtection, repo: https://github.com/acme/support-bot.git, branch: main, requiredChecks: [evaluate] }
+    xp: 80
+    par: 9
+    solution:
+      - bash evaluate.sh
+      - "echo '[ \"$score\" -ge 90 ]' >> evaluate.sh"
+      - |
+        mkdir -p .github/workflows
+        cat > .github/workflows/evaluate.yml <<'EOF'
+        name: Evaluate
+        on:
+          pull_request:
+          push:
+            branches: [main]
+        jobs:
+          evaluate:
+            runs-on: self-hosted
+            steps:
+              - uses: actions/checkout@v6
+              - run: bash evaluate.sh
+        EOF
+      - git add -A && git commit -qm "Evaluate every change of the prompt" && git push -q
+      - gh run watch --exit-status > /dev/null
+      - gh pr checkout 1 > /dev/null 2>&1; git merge -q --no-edit main && git push -q
+      - sleep 120; gh pr checks 1 || true
+      - gh run view --log-failed | cut -f3- | tail -n 8
+      - 'curl -s -X PUT -H "Authorization: token $(gh auth token)" https://api.github.com/repos/acme/support-bot/branches/main/protection -d ''{"required_status_checks":{"strict":false,"contexts":["evaluate"]},"enforce_admins":false,"required_pull_request_reviews":null,"restrictions":null}'' | jq -c .required_status_checks.contexts'
+    explain: |
+      alex tried two questions, and those two still work. The other cases show the price of brevity: with five words there is no room
+      for an exception, and a customer hears "30 days" about the sale. The log of the red job names the questions, which is
+      a better start for a talk than "I don't like it".
+
+      The pull request needed the workflow file in its own branch, hence the merge. A real evaluation is slower and costs money per
+      run, so teams often start it only when files like `prompt.txt` change (`paths:`), and run the large
+      test set at night.
+
+  - id: ai-eval-check
+    title: "Knowledge check: evaluation"
+    type: quiz
+    prompt: Test sets, scores and gates.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Where do the most useful test cases come from?
+        options: ["From the model itself", "From real questions, above all from complaints", "From the documentation of the model", "From random sentences"]
+        answer: 1
+      - kind: single
+        prompt: Prompt B scores 90 % and prompt C 80 %. B fails the one question where a wrong answer could hurt somebody. Which goes live?
+        options: ["B, its score is higher", "C, a critical failure can't be made up for by points", "Both, half of the traffic each", "Neither, only 100 % is good enough"]
+        answer: 1
+      - kind: single
+        prompt: The hit rate of the search at k = 5 is 0.5. What does a better prompt change?
+        options: ["It doubles the rate", "Little: for half of the questions the right text never reaches the model", "It makes the search faster", "It lowers the cost per token"]
+        answer: 1
+      - kind: single
+        prompt: A failed case turns out to be a right answer in other words. What do you do?
+        options: ["Ignore the case from now on", "Forbid the wording in the prompt", "Repair the check, then score every prompt again", "Raise the temperature"]
+        answer: 2
+      - kind: single
+        prompt: "A step runs ./evaluate.sh | tee report.txt without a shell setting. The script exits with 1. What does the job show?"
+        options: ["Red, because of the script", "Green: the step takes the exit code of tee", "Red, because of tee", "It is skipped"]
+        answer: 1
+      - kind: single
+        prompt: Another model shall score your answers. What do you check first?
+        options: ["That it is the same model", "That its scores agree with those of people on a sample", "That it is faster", "Nothing, models are neutral"]
+        answer: 1
+
+  - id: boss-ai-evaluation
+    title: "Boss: always green"
+    type: boss
+    prompt: |
+      🚨 Two customers were told nonsense by the assistant of Harbor Kitchen, see `~/complaints.txt`. The team can't
+      explain it: every change passes the evaluation, and the last run on `main` is green.
+
+      The repository **acme/support-bot** is cloned in `~/support-bot`. The website answers with `bot.sh` and takes the prompt from
+      `config.json`. The runner is this machine. (The replies are scripted.)
+
+      **First make the evaluation honest, then the bot.** Push everything to `main`:
+
+      - The evaluation tests the prompt that customers get, and the job `evaluate` turns **red** below 90 %. Show it: `main` has at
+        least one **red** run before you repair the prompt.
+      - The complaint about the sale, which no case covers, is a case in `cases.jsonl`.
+      - In the end the bot answers both customers correctly, and the newest run on `main` is green.
+    initialState:
+      files:
+        /srv/models/harbor-chat/config.json: *chatConfig
+        /srv/models/harbor-chat/replies.yaml: *botReplies
+        /home/student/complaints.txt: |
+          Mon  "Can I return a pan from the sale?" The bot said: within 30 days. On day 20 you refused it! (Rule: 14 days, for a voucher)
+          Tue  "Can the wooden spoon go into the dishwasher?" The bot said yes. The spoon has a crack now. (Rule: a damp cloth, never the dishwasher)
+      gitHosted:
+        - url: https://github.com/acme/support-bot.git
+          message: The support bot with its evaluation
+          files:
+            config.json: |
+              {"model": "harbor-chat", "prompt": "prompts/v1.txt"}
+            prompts/v1.txt: |
+              You answer the customers of Harbor Kitchen. Use only these rules:
+              - Unused items can come back within 30 days.
+              - Items from the sale can come back within 14 days, for a voucher.
+              - Shipping costs 4.90 euros. Above 60 euros it is free.
+              - Every kettle has a guarantee of three years.
+              - Wood is cleaned with a damp cloth and never goes into the dishwasher.
+              Name the exceptions.
+            cases.jsonl: |
+              {"question": "How long can I return unused things?", "must": "30 days"}
+              {"question": "What does the postage cost?", "must": "4.90"}
+              {"question": "How long is the warranty on a kettle?", "must": "three years"}
+              {"question": "Can the wooden spoon go into the dishwasher?", "must": "damp cloth"}
+            bot.sh: |
+              #!/bin/bash
+              # bash bot.sh "question": the assistant's answer. PROMPT=file tries another prompt than the one in config.json
+              prompt=${PROMPT:-$(jq -r .prompt config.json)}
+              jq -n --arg model "$(jq -r .model config.json)" --arg prompt "$(cat "$prompt")" --arg q "$1" '{
+                model: $model, temperature: 0, max_tokens: 100,
+                messages: [{role: "system", content: $prompt}, {role: "user", content: $q}]}' |
+                curl -s http://localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @- |
+                jq -r '.choices[0].message.content'
+            evaluate.sh: |
+              #!/bin/bash
+              # bash evaluate.sh: exit code 1 when the bot answers fewer than 90 % of the cases well
+              export PROMPT=prompts/v1.txt
+              total=0
+              good=0
+              while read -r case; do
+                question=$(jq -r .question <<< "$case")
+                must=$(jq -r .must <<< "$case")
+                answer=$(bash bot.sh "$question")
+                total=$((total + 1))
+                if grep -qiF -- "$must" <<< "$answer"; then
+                  good=$((good + 1))
+                  echo "ok    $question"
+                else
+                  echo "FAIL  $question  ->  $answer"
+                fi
+              done < cases.jsonl
+              score=$((100 * good / total))
+              echo "score: $score %"
+              [ "$score" -ge 90 ]
+            .github/workflows/evaluate.yml: |
+              name: Evaluate
+              on:
+                pull_request:
+                push:
+                  branches: [main]
+              jobs:
+                evaluate:
+                  runs-on: self-hosted
+                  steps:
+                    - uses: actions/checkout@v6
+                    - name: Score the bot
+                      run: bash evaluate.sh | tee report.txt
+                    - uses: actions/upload-artifact@v4
+                      with: { name: report, path: report.txt }
+      forge: *runner
+      setup:
+        - *chatUp
+        - git clone -q https://github.com/acme/support-bot.git
+        - cd support-bot; sed 's/^Name the exceptions.$/Answer in at most five words./' prompts/v1.txt > prompts/v2.txt; sed -i s/v1/v2/ config.json; git add -A; git -c user.name=alex-dev -c user.email=alex@acme.example commit -qm "Prompt v2, shorter answers"; git push -q; sleep 3600
+      cwd: /home/student/support-bot
+    hints: []
+    validator:
+      checks:
+        - type: commandResult
+          command: "rm -rf /tmp/check; git clone -q https://github.com/acme/support-bot.git /tmp/check; cd /tmp/check; bash bot.sh 'Can I return a pan from the sale?'; bash bot.sh 'Can the wooden spoon go into the dishwasher?'"
+          stdout: "14 days[\\s\\S]*damp cloth"
+          message: The bot on `main` should give both customers the right answer.
+        - type: commandResult
+          command: "rm -rf /tmp/check; git clone -q https://github.com/acme/support-bot.git /tmp/check; cd /tmp/check; bash evaluate.sh > /dev/null; echo $?; echo 'Answer in at most five words.' >> \"$(jq -r .prompt config.json)\"; bash evaluate.sh > /tmp/report; echo $?; grep -ci '^FAIL.*sale' /tmp/report"
+          stdout: "^0\\n[1-9]\\d*\\n[1-9]\\d*\\s*$"
+          message: "`evaluate.sh` on `main` should test the prompt from config.json, include the question about the sale, and fail for a bad prompt."
+        - { type: ciRun, repo: https://github.com/acme/support-bot.git, workflow: Evaluate, branch: main, status: failure, ever: true, job: evaluate, jobStatus: failure, message: "`main` should have a red run of `evaluate`: proof that the gate works." }
+        - { type: ciRun, repo: https://github.com/acme/support-bot.git, workflow: Evaluate, branch: main, job: evaluate, jobStatus: success, message: "The newest run on `main` should be green." }
+    xp: 180
+    par: 12
+    solution:
+      - cat ~/complaints.txt config.json evaluate.sh .github/workflows/evaluate.yml
+      - bash evaluate.sh; bash bot.sh "Can I return a pan from the sale?"
+      - git log --oneline --stat | head -n 8
+      - sed -i '/^export PROMPT=/d' evaluate.sh
+      - "sed -i 's/^\\( *\\)run: bash evaluate.sh | tee report.txt/\\1shell: bash\\n&/' .github/workflows/evaluate.yml"
+      - "echo '{\"question\": \"Can I return a pan from the sale?\", \"must\": \"14 days\"}' >> cases.jsonl"
+      - git add -A && git commit -qm "Evaluate the live prompt, fail below 90 %, cover the sale" && git push -q
+      - sleep 120; gh run list --limit 3
+      - sed -i s/v2/v1/ config.json
+      - git commit -qam "Back to prompt v1" && git push -q
+      - sleep 120; gh run list --limit 3
+    explain: |
+      Three reasons for one green tick. `evaluate.sh` still had the prompt of its first day in it, so it tested v1 while the
+      customers got v2. It would not have mattered: in `evaluate.sh | tee report.txt` the exit code is the one of `tee`, and
+      `tee` always succeeds. `shell: bash` turns on `pipefail` for the step; without a `shell:` line GitHub doesn't. And
+      for the sale there was no case at all.
+
+      The red run was not a detour. A gate that nobody has ever seen closed is a decoration, so break something on purpose
+      when you build one. v2 may come back, of course, when it passes all five cases.

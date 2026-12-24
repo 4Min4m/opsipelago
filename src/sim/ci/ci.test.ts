@@ -379,3 +379,53 @@ describe('toolchain', () => {
     expect(w.run('kubectl run t --rm -i --restart=Never --image=curlimages/curl -- curl -s http://' + 'x || true').code).toBe(0);
   });
 });
+
+describe('self-hosted runners and step shells', () => {
+  const wf = (steps: string) => WF(`  job:\n    runs-on: [self-hosted, Linux]\n    steps:\n${steps}`);
+  const local = { network: { 'http://localhost:9999/health': { status: 200, body: 'fine\n' } } };
+  it('runs the job on the machine: its localhost, its name; a missing label still waits', () => {
+    const w = world(SHOP, { '.github/workflows/p.yml': wf('      - run: curl -s localhost:9999/health') }, { ...local, forge: { [SHOP]: { runnerTags: ['self-hosted', 'linux', 'x64'] } } });
+    w.push('a.txt', 'x\n');
+    const job = w.runs()[0].jobs[0];
+    expect(job.status).toBe('success');
+    const log = job.steps.flatMap((s) => s.log);
+    expect(log).toContain('fine');
+    expect(log).toContain(`Runner name: '${w.state.hostname}'`);
+    w.push('.github/workflows/p.yml', wf('      - run: "true"').replace('Linux', 'gpu'));
+    expect(w.runs().find((r) => r.jobs[0].status === 'stuck')).toBeDefined();
+  });
+  it('reaches the servers its machine reaches, which a hosted runner does not', () => {
+    const spec = {
+      machines: [{ hostname: 'db1', ip: '10.0.2.21', packages: ['postgresql'] }],
+      postgres: [{ host: 'db1', sql: "CREATE ROLE shop LOGIN PASSWORD 'pw'; CREATE DATABASE shop OWNER shop;" }],
+    };
+    const open = `ssh ubuntu@db1 "echo \\"listen_addresses = '*'\\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf > /dev/null; echo 'host all all 10.0.0.0/8 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf > /dev/null; sudo systemctl restart postgresql"`;
+    const step = '      - run: PGPASSWORD=pw psql -h db1 -U shop shop -Atc "SELECT 6 * 7"\n';
+    const log = (w: ReturnType<typeof world>) => w.runs()[0].jobs[0].steps.flatMap((s) => s.log).join('\n');
+    const own = world(SHOP, { '.github/workflows/p.yml': wf(step) }, { ...spec, forge: { [SHOP]: { runnerTags: ['self-hosted', 'linux'] } } });
+    own.run(open);
+    own.push('a.txt', 'x\n');
+    expect(log(own)).toMatch(/^42$/m);
+    const hosted = world(SHOP, { '.github/workflows/p.yml': wf(step).replace('[self-hosted, Linux]', 'ubuntu-latest') }, spec);
+    hosted.run(open);
+    hosted.push('a.txt', 'x\n');
+    expect(log(hosted)).toContain('could not translate host name "db1"');
+  });
+  it("a hosted runner does not see this machine's localhost", () => {
+    const w = world(SHOP, { '.github/workflows/p.yml': WF('  job:\n    runs-on: ubuntu-latest\n    steps:\n      - run: curl -s localhost:9999/health') }, local);
+    w.push('a.txt', 'x\n');
+    expect(w.runs()[0].jobs[0].status).toBe('failure');
+  });
+  it('only `shell: bash` has pipefail, and it ends with the step', () => {
+    const w = world(SHOP, { '.github/workflows/p.yml': WF('  job:\n    runs-on: ubuntu-latest\n    steps:\n      - run: false | tee a.txt\n      - run: false | tee a.txt\n        shell: bash\n        continue-on-error: true\n      - run: false | tee a.txt\n') });
+    w.push('a.txt', 'x\n');
+    expect(w.runs()[0].jobs[0].steps.slice(1, 4).map((s) => s.log.join('\n').includes('exit code 1'))).toEqual([false, true, false]);
+  });
+  it('runs constructs of several lines', () => {
+    const w = world(SHOP, { '.github/workflows/p.yml': WF('  job:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          for n in 1 2; do\n            echo "n=$n"\n          done\n          if [ -f nope ]; then\n            exit 3\n          fi\n          cat <<EOF\n          here\n          EOF\n') });
+    w.push('a.txt', 'x\n');
+    const job = w.runs()[0].jobs[0];
+    expect(job.status).toBe('success');
+    expect(job.steps[1].log).toEqual(expect.arrayContaining(['n=1', 'n=2', 'here']));
+  });
+});

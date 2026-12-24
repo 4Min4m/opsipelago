@@ -21,6 +21,10 @@ const sel = (s: J) => {
 export function hpaTargets(hpa: KObj): string {
   return (hpa.spec.metrics ?? [])
     .map((m: J) => {
+      if (m.type === 'External') {
+        const now = (hpa.status?.currentMetrics ?? []).find((c: J) => c.external?.metric?.name === m.external.metric.name)?.external.current.averageValue;
+        return `${now ?? '<unknown>'}/${m.external.target.averageValue} (avg)`;
+      }
       const name = m.resource?.name ?? 'cpu';
       const target = m.resource?.target ?? {};
       const cur = (hpa.status?.currentMetrics ?? []).find((c: J) => c.resource?.name === name)?.resource?.current;
@@ -205,6 +209,10 @@ export function describe2(ks: KubeState, o: KObj, now: number): string {
       out += head([['CreationTimestamp', rfc1123(parseIso(m.creationTimestamp))], ['Reference', `${o.spec.scaleTargetRef.kind}/${o.spec.scaleTargetRef.name}`]], 54);
       out += 'Metrics:                                               ( current / target )\n';
       for (const t of hpaTargets(o).split(', ')) {
+        if (t.endsWith(' (avg)')) {
+          out += `  "${o.spec.metrics.find((x: J) => x.type === 'External').external.metric.name}" (target average value):  ${t.replace(' (avg)', '').replace('/', ' / ')}\n`;
+          continue;
+        }
         const [name, val] = t.split(': ');
         out += `  resource ${name} on pods  (as a percentage of request):  ${val.replace('/', ' / ')}\n`;
       }

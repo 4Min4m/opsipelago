@@ -19,6 +19,7 @@ const err = (sh: Shell, text: string) => sh.emit('stderr', text);
 
 function setVar(sh: Shell, name: string, value: string): void {
   sh.state.vars[name] = value;
+  sh.autoExport(name);
 }
 
 /** Read a script file, or print bash's error and return the exit status. */
@@ -543,11 +544,13 @@ const set: Builtin = (sh, args) => {
     for (const flag of a.slice(1)) {
       if (flag === 'e') sh.opts.errexit = on;
       else if (flag === 'x') sh.opts.xtrace = on;
+      else if (flag === 'a') sh.opts.allexport = on;
       else if (flag === 'o') {
         const opt = args[++i];
         if (opt === 'pipefail') sh.opts.pipefail = on;
         else if (opt === 'errexit') sh.opts.errexit = on;
         else if (opt === 'xtrace') sh.opts.xtrace = on;
+        else if (opt === 'allexport') sh.opts.allexport = on;
         else if (opt !== 'nounset') {
           err(sh, `bash: set: ${opt ?? ''}: invalid option name\n`);
           return 2;

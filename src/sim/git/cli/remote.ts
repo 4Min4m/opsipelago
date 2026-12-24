@@ -378,6 +378,8 @@ export function gitPush(g: GitCtx): number {
       copyReachable(repo.objects, remote.objects, sha);
       remote.heads[dst] = sha;
       repo.remoteRefs[`${remoteName}/${dst}`] = sha;
+      // origin/HEAD is a symbolic ref: it moves with the default branch.
+      if (repo.remoteRefs[`${remoteName}/HEAD`] && 'branch' in remote.head && remote.head.branch === dst) repo.remoteRefs[`${remoteName}/HEAD`] = sha;
       updates.push({ branch: dst, before: old, after: sha });
     }
     if (!old) lines.push(` * [new branch]      ${label}`);

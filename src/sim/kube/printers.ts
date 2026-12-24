@@ -1,4 +1,5 @@
 /** How kubectl prints things: get tables, describe, -o yaml/json/name/jsonpath/custom-columns. */
+import { extendedRequests, isExtended } from './gpu';
 import { namespaceQuotaText } from './quota';
 import { stringify } from 'yaml';
 import { eventsFor, getObj, infoOf, listObjs, ownedBy, parseIso, qualified } from './cluster';
@@ -629,6 +630,10 @@ function describeNode(ks: KubeState, n: KObj, now: number): string {
     ['  --------', '--------', '------'],
     ['  cpu', `${tot.cpu}m (${pct(tot.cpu, allocCpu)})`, `${tot.lcpu}m (${pct(tot.lcpu, allocCpu)})`],
     ['  memory', `${fmtMem(tot.mem)} (${pct(tot.mem, allocMem)})`, `${fmtMem(tot.lmem)} (${pct(tot.lmem, allocMem)})`],
+    ...Object.keys(n.status.allocatable).filter(isExtended).map((r) => {
+      const used = String(pods.reduce((a, p) => a + (extendedRequests(p)[r] ?? 0), 0));
+      return [`  ${r}`, used, used];
+    }),
   ]);
   return out + eventsSection(ks, n, now);
 }

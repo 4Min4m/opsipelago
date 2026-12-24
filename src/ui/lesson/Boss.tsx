@@ -100,6 +100,8 @@ export interface BossResult {
   xp: number;
   lesson: string;
   missionId: string;
+  /** Fought in Python cells instead of a terminal. */
+  notebook?: boolean;
 }
 
 /** The share card for a defeated boss (tier 3, the island's colours). */
@@ -122,7 +124,7 @@ export function bossCard(boss: BossInfo, r: BossResult, date = new Date()): Omit
 /** The post for a defeated boss: what it was (a simulated boss fight), and the time when it was timed. */
 export function bossPost(boss: BossInfo, r: BossResult): string {
   const time = r.seconds !== undefined ? `, in ${formatTimer(r.seconds)}` : '';
-  return postText(`I beat “${boss.name}”, a boss fight in a simulated terminal${time} on ${APP_NAME}.`);
+  return postText(`I beat “${boss.name}”, a boss fight in ${r.notebook ? 'a Python notebook with simulated servers' : 'a simulated terminal'}${time} on ${APP_NAME}.`);
 }
 
 /** Replaces the key row when the boss falls: the flag drops, the stats count up, share or go on. */

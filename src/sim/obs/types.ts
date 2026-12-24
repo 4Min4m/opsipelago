@@ -63,6 +63,10 @@ export interface SpanSpec {
   /** The span ends with status error and this message. */
   error?: string;
   children?: SpanSpec[];
+  /** The span and what is below it happen this many times, one after another (an agent's steps). */
+  times?: number;
+  /** Number attributes that grow with each repetition of this span or of the repeated span above it: added per step. */
+  grow?: Record<string, number>;
   /** Children run at the same time (default: one after another). */
   parallel?: boolean;
 }
@@ -121,6 +125,8 @@ export interface LiveScrape {
   /** The exposition text it answered. */
   text?: string;
   error?: string;
+  /** Labels of a discovered pod at that moment. */
+  labels?: Record<string, string>;
 }
 
 export interface ObsState {
@@ -130,6 +136,8 @@ export interface ObsState {
   logs: LogStreamSpec[];
   /** Trace models (Tempo). */
   traces?: TraceSpec[];
+  /** Spans that programs sent over OTLP/HTTP (otlpin.ts), in the order they arrived. */
+  pushed?: (import('./traces').Span & { traceId: string })[];
   /** Spans go through the OpenTelemetry Collector (absent: straight to Tempo). */
   collector?: CollectorSpec;
   /** The config the running collector loaded at its last start. */

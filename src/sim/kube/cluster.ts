@@ -320,6 +320,17 @@ function node(ks: KubeState, n: NodeSpec, created: number): KObj {
   };
 }
 
+/** One more worker, as old as the cluster. */
+export function addNode(ks: KubeState, name: string): KObj {
+  const nodes = nodesOf(ks);
+  const n: NodeSpec = { name, ip: nodes[0].ip.replace(/\d+$/, (x) => String(Number(x) + nodes.length)), cidr: `10.244.${nodes.length}.0/24`, controlPlane: false };
+  ks.cluster = { name: CLUSTER, ...ks.cluster, nodes: [...nodes, n] };
+  ks.nodeImages[name] = [];
+  const obj = node(ks, n, parseIso(getObj(ks, 'Node', undefined, nodes[0].name)!.metadata.creationTimestamp!));
+  putObj(ks, obj);
+  return obj;
+}
+
 function container(name: string, image: string, extra: J = {}): J {
   return { name, image, imagePullPolicy: 'IfNotPresent', resources: {}, terminationMessagePath: '/dev/termination-log', terminationMessagePolicy: 'File', ...extra };
 }

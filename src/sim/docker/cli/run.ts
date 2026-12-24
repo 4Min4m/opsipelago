@@ -29,7 +29,7 @@ export const RUN_FLAGS: FlagSpec = {
     '-w': { value: true, key: 'workdir' },
     '--workdir': { value: true, key: 'workdir' },
     '--entrypoint': { value: true, key: 'entrypoint' },
-    '--env-file': { value: true, key: 'envFile' },
+    '--env-file': { value: true, multi: true, key: 'envFile' },
     '--mount': { value: true, key: 'mount' },
     '--gpus': { value: true, key: 'gpus' },
     // Accepted and without effect here: the simulator has no shared memory or system-call limits.
@@ -60,6 +60,20 @@ function restartPolicy(v: string | undefined): RestartPolicy {
   throw new DockerError(`invalid restart policy: ${v}`, 125);
 }
 
+/** The lines of an --env-file (values are taken literally, quotes included), or what is wrong with it. */
+function readEnvFile(ctx: CommandContext, file: string): string[] | string {
+  let text: string;
+  try {
+    text = ctx.vfs.readFile(ctx.resolve(file));
+  } catch (e) {
+    return `open ${file}: ${/ermission/.test((e as Error).message) ? 'permission denied' : 'no such file or directory'}`;
+  }
+  const lines = text.split('\n').map((l) => l.trimStart()).filter((l) => l && !l.startsWith('#'));
+  const bad = lines.map((l) => l.split('=')[0]).find((k) => !k || /\s/.test(k));
+  if (bad !== undefined) return bad ? `invalid env file (${file}): variable '${bad}' contains whitespaces` : `invalid env file (${file}): no variable name on line '${lines.find((l) => l.startsWith('='))}'`;
+  return lines;
+}
+
 /** Shared by `docker run` and `docker create`. */
 function createFromArgs(ctx: CommandContext, engine: DockerEngine, cmd: 'run' | 'create'): { container: Container; tty: boolean; detach: boolean } | number {
   let p;
@@ -72,8 +86,8 @@ function createFromArgs(ctx: CommandContext, engine: DockerEngine, cmd: 'run' | 
     return usage(ctx, cmd, e);
   }
   const o = p.opts;
-  if (o.envFile !== undefined || o.mount !== undefined) {
-    ctx.err(`opsipelago: ${o.envFile !== undefined ? '--env-file' : '--mount'} is not supported yet — use ${o.envFile !== undefined ? '-e KEY=value' : '-v source:/target'}\n`);
+  if (o.mount !== undefined) {
+    ctx.err('opsipelago: --mount is not supported yet — use -v source:/target\n');
     return 125;
   }
   if (o.rm && o.restart !== undefined && o.restart !== 'no') {
@@ -82,7 +96,18 @@ function createFromArgs(ctx: CommandContext, engine: DockerEngine, cmd: 'run' | 
   }
   const [imageRef, ...command] = p.args;
   // `-e KEY` copies the value from the client's environment (if set).
-  const env = (p.multi.env ?? []).flatMap((e) => (e.includes('=') ? [e] : ctx.env[e] !== undefined ? [`${e}=${ctx.env[e]}`] : []));
+  const withValue = (e: string) => (e.includes('=') ? [e] : ctx.env[e] !== undefined ? [`${e}=${ctx.env[e]}`] : []);
+  const fromFiles: string[] = [];
+  for (const file of p.multi.envFile ?? []) {
+    const lines = readEnvFile(ctx, file);
+    if (typeof lines === 'string') {
+      ctx.err(`docker: ${lines}\n\nRun 'docker run --help' for more information\n`);
+      return 125;
+    }
+    fromFiles.push(...lines.flatMap(withValue));
+  }
+  // -e wins over the files, wherever it stands.
+  const env = [...fromFiles, ...(p.multi.env ?? []).flatMap(withValue)];
   if (o.network === 'host' && p.multi.publish?.length) ctx.note('WARNING: Published ports are discarded when using host network mode\n');
   const image = ensureImage(ctx, engine, imageRef);
   const container = engine.create(image, {

@@ -254,4 +254,10 @@ export interface KubeState {
   openshift?: import('../openshift/types').OpenShiftState;
   /** Private registries that resolve only through each node's /etc/hosts: host → IP. */
   registryHosts?: Record<string, string>;
+  /** Graphics cards in the nodes, by node name (`gpu.ts`). */
+  gpus?: Record<string, import('./gpu').NodeGpus>;
+  /** Model servers in pods and the traffic they get (`src/sim/llm/kube.ts`). */
+  llm?: import('../llm/kube').LlmCluster;
+  /** KEDA's memory per ScaledObject ("ns/name"). */
+  keda?: Record<string, { activeAt: number; error?: string; errorAt?: number }>;
 }

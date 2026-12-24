@@ -39,6 +39,7 @@ describe('capstone catalog', () => {
     );
     expect(capstonesOf('devops').map((c) => c.id)).toEqual(['build-a-server', 'kube-platform', 'ship-the-shop']);
     expect(capstonesOf('ml-engineer').map((c) => c.id)).toEqual(['mlops']);
+    expect(capstonesOf('ai-engineer').map((c) => c.id)).toEqual(['support-assistant']);
     expect(capstonesOf('sre').map((c) => c.id)).toEqual(['incident-week', 'build-a-server', 'kube-platform', 'slow-database']);
     expect(capstonesOf('dbre').map((c) => c.id)).toEqual(['slow-database', 'build-a-server', 'three-tier']);
     expect(capstonesOf('devsecops').map((c) => c.id)).toEqual(['breach-week', 'ship-the-shop']);
@@ -154,6 +155,47 @@ describe('the slow database: other ways through', () => {
       s.run('ssh ubuntu@db2 "sudo -u postgres PGPASSWORD=rep-pw pg_basebackup -h db1 -U replicator -D /var/lib/postgresql/16/main -R -S db2"');
       s.run('ssh ubuntu@db2 "sudo systemctl start postgresql"');
       expect(failing(s).filter((m) => !m!.includes('replica-lag'))).toEqual([]);
+    }));
+});
+
+describe('the support assistant: other ways through', () => {
+  const capstone = capstones.find((c) => c.id === 'support-assistant')!;
+  const at = (stage: number) => {
+    const s = new CapstoneSession(capstone);
+    for (let i = 0; i < stage; i++) {
+      solveStage(s);
+      s.advance();
+    }
+    return s;
+  };
+  const failing = (s: CapstoneSession) => s.check().results.filter((r) => !r.passed).map((r) => r.message);
+
+  it('a query that filters by customer but pastes the number in is still open to injection', () =>
+    withOnlyPacks(packsForCapstone(capstone), () => {
+      const s = at(2);
+      const [show, , ...rest] = capstone.stages[2].solution;
+      s.run(show);
+      s.run("cat > order-status.sh <<'EOF'\n#!/bin/bash\npsql -At -c \"SELECT status FROM orders WHERE customer = '$1' AND number = '$2'\"\nEOF");
+      rest.forEach((l) => s.run(l));
+      expect(failing(s)).toEqual([expect.stringContaining("customer's own orders")]);
+      // Refusing anything that is no order number is as good as psql's variables.
+      s.run("sed -i '1a [[ $2 =~ ^HK-[0-9]+$ ]] || exit 0' order-status.sh; git commit -qam 'Only order numbers'; git push -q");
+      expect(failing(s)).toEqual([]);
+    }));
+
+  it('the attack: main takes no direct push, and a filter without its case is not enough', () =>
+    withOnlyPacks(packsForCapstone(capstone), () => {
+      const s = at(5);
+      // A learner who exported the assistant's password can still finish: the checks bring their own.
+      s.run('set -a; . ./assistant.env; set +a');
+      const direct = s.run('git commit -q --allow-empty -m direct; git push; git reset -q --hard origin/main').result;
+      expect(direct.output.map((c) => c.text).join('')).toContain('protected branch');
+      s.run('curl -s -G localhost:3200/api/search --data-urlencode \'q={ span.app.sources =~ ".*review-47.*" } | select(span.enduser.id)\' | jq -r \'.traces[].spanSet.spans[].attributes[] | select(.key == "enduser.id") | .value.stringValue\' | sort -u > ~/incident/affected.txt');
+      s.run("PGPASSWORD=shop-pw psql -h db1 -U shop shop -c 'UPDATE reviews SET approved = false WHERE id = 47'; (unset PGPASSWORD; ./load.sh)");
+      s.run('git switch -qc fix');
+      capstone.stages[5].solution.slice(7, 8).forEach((l) => s.run(l));
+      s.run('git add -A && git commit -qm "Filter" && git push -qu origin fix && gh pr create --fill > /dev/null; sleep 120; gh pr merge --squash --delete-branch; git switch -q main; git pull -q; sleep 120');
+      expect(failing(s)).toEqual([expect.stringContaining('a case whose `text` is the attack')]);
     }));
 });
 

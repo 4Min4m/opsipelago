@@ -22,10 +22,11 @@ export const ISLAND_PLACES: Record<SeaIslandId, IslandPlace> = {
   // Top and bottom centre, above and below Base Camp.
   linux: { left: 35, top: 2, width: 30, height: 22, shape: 4 },
   'ml-engineer': { left: 35, top: 74, width: 30, height: 23, shape: 3 },
-  // The left edge: three islands.
-  devops: { left: 3.5, top: 3, width: 30, height: 28, shape: 2 },
-  devsecops: { left: 3.5, top: 37, width: 30, height: 24, shape: 5 },
-  cloud: { left: 3.5, top: 67, width: 30, height: 28, shape: 4 },
+  // The left edge: four, since the AI path joined in step 225.
+  devops: { left: 3.5, top: 2, width: 30, height: 21.5, shape: 2 },
+  devsecops: { left: 3.5, top: 26.5, width: 30, height: 21.5, shape: 5 },
+  cloud: { left: 3.5, top: 51, width: 30, height: 21.5, shape: 4 },
+  'ai-engineer': { left: 3.5, top: 75.5, width: 30, height: 21.5, shape: 1 },
   // The right edge: four, since OpenShift joined in step 214.
   sre: { left: 66.5, top: 2, width: 30, height: 21.5, shape: 3 },
   dbre: { left: 66.5, top: 26.5, width: 30, height: 21.5, shape: 1 },

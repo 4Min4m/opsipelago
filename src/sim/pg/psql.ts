@@ -1,4 +1,5 @@
 /** `psql`: connect (flags, PG* variables, URIs, ~/.pgpass), run -c / -f / stdin scripts, meta-commands. */
+import { aclText } from './privs';
 import type { CommandContext, CommandDef } from '../shell/types';
 import { PG_VERSION } from './server';
 import { copyIn, execute, Result, Session, showSetting } from './engine';
@@ -129,11 +130,12 @@ export function runStatement(s: Session, sql: string, stmt: Stmt): Result {
 
 const flagWithValue = new Set(['h', 'p', 'U', 'd', 'c', 'f', 'v', 'F', 'o']);
 
-export function parseFlags(args: string[]): { flags: Record<string, string>; commands: string[]; positional: string[]; bools: Set<string> } {
+export function parseFlags(args: string[]): { flags: Record<string, string>; commands: string[]; positional: string[]; bools: Set<string>; vars: Record<string, string> } {
   const flags: Record<string, string> = {};
   const commands: string[] = [];
   const positional: string[] = [];
   const bools = new Set<string>();
+  const vars: Record<string, string> = {};
   const long: Record<string, string> = { host: 'h', port: 'p', username: 'U', dbname: 'd', command: 'c', file: 'f', 'tuples-only': 't', 'no-align': 'A', quiet: 'q', 'no-psqlrc': 'X', list: 'l', variable: 'v', 'field-separator': 'F', 'format': 'F', expanded: 'x' };
   for (let i = 0; i < args.length; i++) {
     let a = args[i];
@@ -151,6 +153,7 @@ export function parseFlags(args: string[]): { flags: Record<string, string>; com
           const v = a.slice(j + 1) || args[++i];
           if (v === undefined) throw new SqlError(`option requires an argument -- '${f}'`);
           if (f === 'c') commands.push(v);
+          else if (f === 'v') vars[v.split('=')[0]] = v.includes('=') ? v.slice(v.indexOf('=') + 1) : '';
           else flags[f] = v;
           break;
         }
@@ -158,7 +161,17 @@ export function parseFlags(args: string[]): { flags: Record<string, string>; com
       }
     } else positional.push(a);
   }
-  return { flags, commands, positional, bools };
+  return { flags, commands, positional, bools, vars };
+}
+
+/** `:name`, `:'name'` (a quoted value) and `:"name"` (an identifier) outside quotes; an unknown name stays as it is. */
+export function interpolate(sql: string, vars: Record<string, string>): string {
+  return sql.replace(/'(?:[^']|'')*'|"[^"]*"|--[^\n]*|::|:'(\w+)'|:"(\w+)"|:(\w+)/g, (all, text?: string, ident?: string, plain?: string) => {
+    const name = text ?? ident ?? plain;
+    if (name === undefined || !Object.hasOwn(vars, name)) return all;
+    const v = vars[name];
+    return text ? `'${v.replace(/'/g, "''")}'` : ident ? `"${v.replace(/"/g, '""')}"` : v;
+  });
 }
 
 interface RunOpts {
@@ -169,6 +182,8 @@ interface RunOpts {
   sep: string;
   quiet: boolean;
   stopOnError: boolean;
+  /** psql variables (-v, \\set). */
+  vars: Record<string, string>;
   /** "psql:file:LINE: " prefix for errors in -f scripts. */
   file?: string;
 }
@@ -239,6 +254,23 @@ function meta(ctx: CommandContext, s: Session, cmd: string, o: RunOpts, conn: { 
       else show(ctx, { title: 'List of relations', columns: ['Schema', 'Name', 'Type', 'Owner'], rows }, o);
       return s;
     }
+    case '\\dp':
+    case '\\z': {
+      const rows = Object.values(s.db.tables)
+        .filter((t) => !args[0] || t.name === args[0].replace(/^public\./, ''))
+        .sort((a, b) => (a.name < b.name ? -1 : 1))
+        .map((t) => ['public', t.name, 'table', aclText(t), '', ''] as Value[]);
+      show(ctx, { title: 'Access privileges', columns: ['Schema', 'Name', 'Type', 'Access privileges', 'Column privileges', 'Policies'], rows }, o);
+      return s;
+    }
+    case '\\drg': {
+      const rows = Object.values(c.roles)
+        .sort((a, b) => (a.name < b.name ? -1 : 1))
+        .flatMap((r) => [...(r.memberOf ?? [])].sort().map((m) => [r.name, m, 'INHERIT, SET', 'postgres'] as Value[]));
+      if (!rows.length) ctx.err('Did not find any role grants.\n');
+      else show(ctx, { title: 'List of role grants', columns: ['Role name', 'Member of', 'Options', 'Grantor'], rows }, o);
+      return s;
+    }
     case '\\di':
     case '\\di+': {
       const rows = Object.values(s.db.tables)
@@ -267,6 +299,13 @@ function meta(ctx: CommandContext, s: Session, cmd: string, o: RunOpts, conn: { 
       if (next) ctx.out(`You are now connected to database "${next.db.name}" as user "${next.role.name}".\n`);
       return next ?? s;
     }
+    case '\\set':
+      if (!args.length) ctx.out(Object.entries(o.vars).map(([k, v]) => `${k} = '${v}'\n`).join(''));
+      else {
+        o.vars[args[0]] = args.slice(1).map((a) => a.replace(/^'(.*)'$/, '$1')).join('');
+        if (args[0] === 'ON_ERROR_STOP') o.stopOnError = /^(1|on|true)$/i.test(o.vars.ON_ERROR_STOP);
+      }
+      return s;
     case '\\echo':
       ctx.out(args.join(' ') + '\n');
       return s;
@@ -292,7 +331,7 @@ export function runScript(ctx: CommandContext, start: Session, text: string, o: 
     }
     if (!buf.trim()) bufLine = i + 1;
     buf += line + '\n';
-    const stmts = splitStatements(buf);
+    const stmts = splitStatements(buf).map((q) => interpolate(q, o.vars));
     const complete = /;\s*(--.*)?$/.test(buf.trimEnd());
     if (!complete) continue;
     for (const sql of stmts) {
@@ -315,6 +354,7 @@ export function runScript(ctx: CommandContext, start: Session, text: string, o: 
   if (buf.replace(/--.*$/gm, '').trim()) {
     // A last statement without a semicolon still runs at end of input.
     try {
+      buf = interpolate(buf, o.vars);
       show(ctx, runStatement(s, buf, parse(buf)), o);
     } catch (e) {
       if (!(e instanceof SqlError)) throw e;
@@ -351,7 +391,7 @@ function psqlRun(ctx: CommandContext): number {
       ctx.err(`psql: error: ${(e as Error).message}\npsql: hint: Try "psql --help" for more information.\n`);
       return 1;
     }
-    const { flags, commands, positional, bools } = parsed;
+    const { flags, commands, positional, bools, vars } = parsed;
     if (positional[0] === '--version' || bools.has('V')) {
       ctx.out('psql (PostgreSQL) 16.4 (Ubuntu 16.4-0ubuntu0.24.04.2)\n');
       return 0;
@@ -370,7 +410,8 @@ function psqlRun(ctx: CommandContext): number {
       unaligned: bools.has('A'),
       sep: flags.F ?? '|',
       quiet: bools.has('q'),
-      stopOnError: /ON_ERROR_STOP=(1|on|true)/i.test(flags.v ?? ''),
+      stopOnError: /^(1|on|true)$/i.test(vars.ON_ERROR_STOP ?? ''),
+      vars,
     };
     const reconnect = {
       reconnect: (db: string) => {

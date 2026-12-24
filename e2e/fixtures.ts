@@ -257,6 +257,7 @@ export async function openMission(page: Page, lesson: string, n: number, { intro
   if (await face.isVisible()) {
     if (intro) return;
     await face.click();
+    await page.locator('.xterm, .notebook').first().waitFor({ state: 'attached', timeout: 60_000 });
   }
   // A notebook mission has cells instead of a prompt.
   if (await page.locator('.notebook').count()) return;

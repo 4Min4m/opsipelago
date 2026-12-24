@@ -160,7 +160,7 @@ const round3 = (x: number) => Math.round(x * 1000) / 1000;
 function build(traceId: string, root: SpanSpec, t: number): Span[] {
   const spans: Span[] = [];
   let idx = 0;
-  const place = (s: SpanSpec, parent: Span | undefined, start: number): number => {
+  const place = (s: SpanSpec, parent: Span | undefined, start: number, step: number): number => {
     const i = idx++;
     const own = Math.max(0.05, s.ms * (0.85 + 0.3 * unit(`${traceId}/${i}`)));
     const span: Span = {
@@ -173,22 +173,24 @@ function build(traceId: string, root: SpanSpec, t: number): Span[] {
       duration: 0,
       status: s.error ? 'error' : 'unset',
       ...(s.error ? { statusMessage: s.error } : {}),
-      attrs: { ...(s.attrs ?? {}) },
+      attrs: { ...(s.attrs ?? {}), ...Object.fromEntries(Object.entries(s.grow ?? {}).map(([k, by]) => [k, Number(s.attrs?.[k] ?? 0) + by * step])) },
       resource: { 'service.name': s.service, ...(s.resource ?? {}) },
     };
     spans.push(span);
     let cursor = start + own / 2;
     let end = cursor;
     for (const c of s.children ?? []) {
-      const cEnd = place(c, span, s.parallel ? start + own / 2 : cursor + 0.05);
-      end = Math.max(end, cEnd);
-      if (!s.parallel) cursor = cEnd;
+      for (let k = 0; k < (c.times ?? 1); k++) {
+        const cEnd = place(c, span, s.parallel ? start + own / 2 : cursor + 0.05, c.times ? k : step);
+        end = Math.max(end, cEnd);
+        if (!s.parallel) cursor = cEnd;
+      }
     }
     const finish = end + own / 2;
     span.duration = round3(finish - start);
     return finish;
   };
-  place(root, undefined, t);
+  place(root, undefined, t, 0);
   return spans;
 }
 
@@ -211,6 +213,38 @@ function stored(obs: ObsState, tr: Trace): boolean {
 
 /** Traces Tempo holds that started in [from, to] (ms), newest first, built lazily. */
 export function* tracesBetween(state: SimState, from: number, to: number): Generator<Trace> {
+  const sent = pushedTraces(state).filter((tr) => tr.start >= Math.max(from, state.clock - RETENTION * 1000) && tr.start <= to);
+  for (const tr of modelledBetween(state, from, to)) {
+    while (sent.length && sent[0].start >= tr.start) yield sent.shift()!;
+    yield tr;
+  }
+  yield* sent;
+}
+
+/** Traces put together from the spans programs sent, newest first; a span whose parent never arrived hangs below the root. */
+function pushedTraces(state: SimState): Trace[] {
+  const byId = new Map<string, Span[]>();
+  for (const { traceId, ...span } of state.obs?.pushed ?? []) (byId.get(traceId) ?? byId.set(traceId, []).get(traceId)!).push(span);
+  return [...byId].map(([traceId, found]) => assemble(traceId, found)).sort((a, b) => b.start - a.start);
+}
+
+function assemble(traceId: string, found: Span[]): Trace {
+  const byStart = [...found].sort((a, b) => a.start - b.start || b.duration - a.duration);
+  const ids = new Set(byStart.map((s) => s.spanId));
+  const roots = byStart.filter((s) => !s.parentId || !ids.has(s.parentId));
+  // Real root spans first; without one the earliest span stands in.
+  roots.sort((a, b) => Number(!!a.parentId) - Number(!!b.parentId));
+  const spans: Span[] = [];
+  const walk = (s: Span) => {
+    if (spans.includes(s)) return;
+    spans.push(s);
+    byStart.filter((c) => c.parentId === s.spanId).forEach(walk);
+  };
+  roots.forEach(walk);
+  return { traceId, start: Math.min(...byStart.map((s) => s.start)), spans: spans.length ? spans : byStart };
+}
+
+function* modelledBetween(state: SimState, from: number, to: number): Generator<Trace> {
   const obs = state.obs;
   if (!obs?.traces?.length) return;
   observe(state);
@@ -237,6 +271,8 @@ export function* tracesBetween(state: SimState, from: number, to: number): Gener
 /** One stored trace by id. */
 export function findTrace(state: SimState, id: string): Trace | undefined {
   const obs = state.obs;
+  const sent = pushedTraces(state).find((tr) => tr.traceId === id.toLowerCase().padStart(32, '0'));
+  if (sent) return sent;
   const d = decodeTraceId(id);
   if (!obs || !d) return undefined;
   observe(state);

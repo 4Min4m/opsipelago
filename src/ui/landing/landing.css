@@ -115,6 +115,7 @@
 .dq-landing__path--linux { --c: var(--dq-island-linux); }
 .dq-landing__path--devsecops { --c: var(--dq-island-devsecops); }
 .dq-landing__path--dbre { --c: var(--dq-island-dbre); }
+.dq-landing__path--ai { --c: var(--dq-island-ai); }
 .dq-landing__path--openshift { --c: var(--dq-island-openshift); }
 .dq-landing__hero-grid { display: grid; gap: var(--dq-space-7); margin-top: 10px; }
 .dq-landing__ctas { display: flex; flex-direction: column; gap: 10px; max-width: 380px; }

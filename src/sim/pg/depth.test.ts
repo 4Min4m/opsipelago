@@ -355,3 +355,11 @@ describe('the server log', () => {
     expect(log).toEqual([expect.stringContaining('LOG:  recovery has paused'), expect.stringContaining('HINT:  Execute pg_wal_replay_resume() to continue.')]);
   });
 });
+
+describe('text functions', () => {
+  it('left and right count from either end, and LIKE spans lines', () => {
+    const t = world();
+    expect(sql(t, "SELECT left('abcde', 2), left('abcde', -2), right('abcde', 2), right('abcde', -2), right('abcde', 0);").out).toMatch(/ab +\| abc +\| de +\| cde +\|/);
+    expect(sql(t, "SELECT 1 WHERE repeat('a\nb', 2) LIKE 'a%b';").out).toContain('(1 row)');
+  });
+});

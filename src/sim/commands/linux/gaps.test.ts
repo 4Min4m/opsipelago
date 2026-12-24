@@ -59,6 +59,10 @@ describe('jq', () => {
   it('options: -n --arg --argjson -s -e', () => {
     expect(t.run("jq -n --arg v 3 '$v | tonumber + 1'").out).toBe('4\n');
     expect(t.run("jq -nc --argjson o '{\"k\":1}' '$o.k'").out).toBe('1\n');
+    t.run("printf '[1]\\n{}' > v.json; printf 'a\\nb\\n' > v.txt");
+    expect(t.run("jq -nc --slurpfile f v.json --rawfile r v.txt '[$f[0], ($f | length), $r]'").out).toBe('[[1],2,"a\\nb\\n"]\n');
+    expect(t.run("jq -n --slurpfile f nope.json '$f'")).toMatchObject({ code: 2, err: 'jq: Bad JSON in --slurpfile f nope.json: Could not open nope.json: No such file or directory\n' });
+    expect(t.run("jq -n --slurpfile f v.txt '$f'").code).toBe(2);
     expect(t.run("jq -s 'length' d.json d.json").out).toBe('2\n');
     expect(t.run("echo '1 2 3' | jq -s add").out).toBe('6\n');
     expect(t.run("jq -e '.missing' d.json").code).toBe(1);

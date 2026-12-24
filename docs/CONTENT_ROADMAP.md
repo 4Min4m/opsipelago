@@ -7,15 +7,16 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-117 lessons in one library across 10 roadmaps (DevOps 79, SRE 33, Platform 44, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, OpenShift 32, ML 15,
-Junior 25); 403 hands-on missions, 98 boss fights, 127 knowledge checks; 10 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
+124 lessons in one library across 11 roadmaps (DevOps 79, SRE 33, Platform 44, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, OpenShift 32, ML 15, AI 47,
+Junior 28); 427 hands-on missions, 105 boss fights, 134 knowledge checks; 11 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
 style and Cloud operations, AWS-style); 14 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
-forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI, OpenShift web console). Interview Mode offers authored practice interviews (24, steps 164–165, 173 and 214) next to a replay of 3 missions you already solved.
+forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI, OpenShift web console). Interview Mode offers authored practice interviews (27, steps 164–165, 173, 214 and 224) next to a replay of 3 missions you already solved.
 
 Known thin spots (from Checkpoints 7–12): ~~the ML roadmap's theory-only lessons~~ (✅ steps 176, 216, 217), placeholder theory in
 DevOps lessons 50–53 (needs the owner's notes), ~~no SRE capstone~~ (✅ steps 181 and 190), ~~no exam simulator for the Linux, Cloud or Terraform
 paths~~ (✅ steps 174, 185, 186), AWS only (no Azure/GCP),
-Learn prose never reviewed.
+Learn prose never reviewed. Small PostgreSQL gaps found in step 219: `ORDER BY` inside an aggregate is refused with a plain syntax error
+(it should say it is not simulated), and `||` drops the trailing zeros of a `numeric`. Found in step 220: a simulated GitLab job lacks the `pipefail` of a real one.
 
 ## 1. New roadmaps (each is mostly a `roadmaps.ts` entry that borrows lessons)
 
@@ -307,7 +308,7 @@ requests, limits, cost, retrieval, evaluation, tracing, security. Retrieval, sco
 | ✅ `model-serving` (step 216) | a model in a container; a new version for 10 % of the traffic; a rollback on its metrics | the model server and Docker behind nginx weights (Kubernetes was planned; the ML path teaches none), plus a boss |
 | ✅ `llm-basics` (step 217) | counting tokens and answering from a handbook; a reply that is valid JSON; low and high temperature; from the model into the database in a notebook (step 218) | the scripted vLLM server (block 2, item 1), plus a boss |
 
-### Block 2: AI Engineer (L)
+### ✅ Block 2: AI Engineer (L; the path opened in step 225)
 
 **Three things to build first**
 
@@ -324,13 +325,13 @@ requests, limits, cost, retrieval, evaluation, tracing, security. Retrieval, sco
 
 | # | Lesson | Practises |
 |---|---|---|
-| 1 | Calling a model | messages, tokens, streaming, timeouts, retries on 429, cost per request |
-| 2 | Structured output and tools | JSON schemas, validation, a tool loop with a stop, a refused tool |
-| 3 | Search by meaning | chunks, embeddings, pgvector, wrong answers caused by wrong chunks |
-| 4 | Evaluation | a test set, scoring, a prompt change that lowers the score stopped in CI |
-| 5 | Tracing and cost | one answer followed through Tempo, cost per team in Grafana, an alert on it |
-| 6 | Serving an open model | vLLM on Kubernetes, GPU requests, queue metrics, scaling |
-| 7 | Security | prompt injection from a document, least-privilege tools, leaked keys, personal data in logs |
+| 1 | ✅ Calling a model (`ai-model-calls`, step 219) | messages, tokens, streaming, timeouts, retries on 429, cost per request |
+| 2 | ✅ Structured output and tools (`ai-tools`, step 219) | JSON schemas, validation, a tool loop with a stop, a refused tool |
+| 3 | ✅ Search by meaning (`ai-search`, step 220) | chunks, embeddings, pgvector, wrong answers caused by wrong chunks |
+| 4 | ✅ Evaluation (`ai-evaluation`, step 220) | a test set, scoring, a prompt change that lowers the score stopped in CI |
+| 5 | ✅ Tracing and cost (`ai-observability`, step 221) | one answer followed through Tempo, cost per team in Grafana, an alert on it |
+| 6 | ✅ Serving a model on Kubernetes (`ai-serving`, step 222) | vLLM in a pod, GPU requests, memory of the card, slow starts, scaling on the queue |
+| 7 | ✅ Security of an LLM application (`ai-security`, step 223) | prompt injection from a review, a database role with few rights, a leaked key, personal data in logs |
 
 **Borrowed:** `ml-python-basics`, shell, Git, Docker, the first Kubernetes lessons, `database-ops`, `ci-github-actions`,
 `observability`, `sre-tracing`, `security`, `secrets-vault`, and `llm-basics` and `model-serving` from block 1. **Extras:** the capstone *The support
@@ -357,15 +358,15 @@ the handover note. Three practice interviews.
 | 1 | ✅ Block 1 without `llm-basics` (step 216) | M | — |
 | 2 | ✅ Scripted model server; `llm-basics` hands-on (step 217) | M | — |
 | 3 | ✅ Notebook bridge, `pgvector` (step 218) | M | 2 |
-| 4 | AI Engineer lessons 1–4 | L | 3 |
-| 5 | AI Engineer lessons 5–7, capstone, interviews; the path opens | L | 4 |
+| 4 | ✅ AI Engineer lessons 1–4 (steps 219 and 220) | L | 3 |
+| 5 | AI Engineer lessons 5–7, capstone, interviews; the path opens (✅ steps 221–225, before the launch) | L | 4 |
 | 6 | FDE | M | 5 |
 
 - **Map:** the eight places around Base Camp are taken, so two more islands need a new layout and two colours.
-- **First load:** 283 of 300 kB; measured after each path, reported above 2 kB.
+- **First load:** 284 of 300 kB; measured after each path, reported above 2 kB.
 - **Weight:** the notebooks' Python is about 30 MB on first use. AI lessons use it only where real Python is the point.
 - **Facts that age fast:** tool versions are pinned as in every lesson; no model names or prices of real services.
 
 **For the owner to decide before it starts:** (1) ✅ vLLM is the simulated server (decided 2026-12-24);
-(2) both new paths, or AI Engineer first and FDE once people use it (recommended); (3) whether the sprint goes before
+(2) ✅ AI Engineer first, before the launch (steps 220–225, decided 2026-12-24); whether FDE follows is open; (3) whether FDE goes before
 Persian. Recommended: whichever the launch's visitors ask for, AI if there is no clear answer.

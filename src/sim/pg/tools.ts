@@ -225,7 +225,7 @@ export const pgRestore: CommandDef = {
         }
       },
     };
-    runScript(collect, c.s, script, { tuplesOnly: false, unaligned: false, sep: '|', quiet: true, stopOnError: bools.has('e') }, { reconnect: () => null });
+    runScript(collect, c.s, script, { tuplesOnly: false, unaligned: false, sep: '|', quiet: true, stopOnError: bools.has('e'), vars: {} }, { reconnect: () => null });
     if (errors) {
       ctx.err(`pg_restore: warning: errors ignored on restore: ${errors}\n`);
       return 1;
@@ -246,7 +246,7 @@ function simpleSql(prog: string, build: (name: string, opts: Set<string>, vals: 
       const conn = rest.filter((a) => a !== name);
       const c = connectFor(ctx, prog, [...conn, '-d', 'postgres']);
       if (typeof c === 'number') return c;
-      const runSql = runScript({ ...ctx, out: () => undefined, err: (t: string) => ctx.err(t.replace(/^ERROR:\s+/, `${prog}: error: ${verb} failed: ERROR:  `)) }, c.s, build(name, bools, vals) + ';', { tuplesOnly: false, unaligned: false, sep: '|', quiet: true, stopOnError: true }, { reconnect: () => null });
+      const runSql = runScript({ ...ctx, out: () => undefined, err: (t: string) => ctx.err(t.replace(/^ERROR:\s+/, `${prog}: error: ${verb} failed: ERROR:  `)) }, c.s, build(name, bools, vals) + ';', { tuplesOnly: false, unaligned: false, sep: '|', quiet: true, stopOnError: true, vars: {} }, { reconnect: () => null });
       return runSql ? 1 : 0;
     },
   };

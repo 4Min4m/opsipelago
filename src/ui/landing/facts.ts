@@ -32,6 +32,7 @@ export function landingNumbers(lessons: LessonMeta[] = catalog, sims = examSimCa
 const CHIPS: Record<RoadmapId, [name: string, tone: string]> = {
   devops: ['DevOps', 'devops'],
   'ml-engineer': ['ML Engineer', 'ml'],
+  'ai-engineer': ['AI Engineer', 'ai'],
   sre: ['SRE', 'sre'],
   platform: ['Platform', 'platform'],
   cloud: ['Cloud', 'cloud'],

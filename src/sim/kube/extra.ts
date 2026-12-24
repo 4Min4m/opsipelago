@@ -7,9 +7,11 @@ import { stressOf } from './chaos';
 import { makeDir } from '../vfs/vfs';
 import { bump, emit, getObj, iso, listObjs, matches, newMeta, nodesOf, ownedBy, ownerRef, parseIso, putObj, removeObj, suffix } from './cluster';
 import { scheduleTimes, parseCron } from './cron';
+import { externalMetric } from './extensions';
 import { resolveImage } from './images';
 import { cpuMilli, memBytes } from './quantity';
 import type { J, KObj, KubeState } from './types';
+import type { SimState } from '../state';
 
 const SEC = 1000;
 
@@ -480,7 +482,11 @@ export function podUsage(ks: KubeState, pod: KObj): { cpu: number; mem: number }
 
 // ------------------------------------------------------------------ HPA
 
-export function hpaController(ks: KubeState, now: number): void {
+const quantity = (q: string | number) => cpuMilli(q) / 1000;
+/** A number as a Kubernetes quantity: "3", or in thousandths, rounded up ("13334m"). */
+export const milli = (v: number) => (Number.isInteger(v) ? String(v) : `${Math.ceil(v * 1000 - 1e-6)}m`);
+
+export function hpaController(host: SimState, ks: KubeState, now: number): void {
   for (const hpa of listObjs(ks, 'HorizontalPodAutoscaler')) {
     const st = (hpa.status ??= {});
     if (st._lastSync && now - st._lastSync < 15 * SEC) continue;
@@ -503,10 +509,30 @@ export function hpaController(ks: KubeState, now: number): void {
     const currentMetrics: J[] = [];
     let failure: string | null = null;
     let reason = '';
+    let failed = 'FailedGetResourceMetric';
+    if (current === 0) {
+      st.currentReplicas = st.desiredReplicas = 0;
+      st.conditions = [cond('AbleToScale', 'True', 'SucceededGetScale', "the HPA controller was able to get the target's current scale"), cond('ScalingActive', 'False', 'ScalingDisabled', 'scaling is disabled since the replica count of the target is zero')];
+      continue;
+    }
     const ms = (getObj(ks, 'Deployment', 'kube-system', 'metrics-server') ?? getObj(ks, 'Deployment', 'openshift-monitoring', 'metrics-server'));
-    if (!ms || !(ms.status?.availableReplicas > 0)) failure = 'failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API';
+    if (metrics.some((m) => m.type === 'Resource') && (!ms || !(ms.status?.availableReplicas > 0))) failure = 'failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API';
     for (const m of metrics) {
       if (failure) break;
+      if (m.type === 'External') {
+        const target = Number(quantity(m.external.target.averageValue));
+        const r = externalMetric(host, ks, hpa, m.external.metric, now);
+        if ('error' in r) {
+          failed = 'FailedGetExternalMetric';
+          failure = `unable to get external metric ${ns}/${m.external.metric.name}/&LabelSelector{MatchLabels:map[string]string{${Object.entries(m.external.metric.selector?.matchLabels ?? {}).map(([k, v]) => `${k}: ${v},`).join('')}},MatchExpressions:[]LabelSelectorRequirement{},}: ${r.error}`;
+          break;
+        }
+        const want = Math.abs(r.value / (target * current) - 1) <= 0.1 ? current : Math.ceil(r.value / target);
+        if (want > desired || desired === current) desired = want;
+        reason = `external metric ${m.external.metric.name}(&LabelSelector{MatchLabels:map[string]string{${Object.entries(m.external.metric.selector?.matchLabels ?? {}).map(([k, v]) => `${k}: ${v},`).join('')}},MatchExpressions:[]LabelSelectorRequirement{},}) above target`;
+        currentMetrics.push({ type: 'External', external: { metric: m.external.metric, current: { averageValue: milli(r.value / current) } } });
+        continue;
+      }
       if (m.type !== 'Resource') continue;
       const res = m.resource.name;
       let sumUse = 0;
@@ -549,10 +575,10 @@ export function hpaController(ks: KubeState, now: number): void {
       st.currentMetrics = null;
       st.conditions = [
         cond('AbleToScale', 'True', 'SucceededGetScale', 'the HPA controller was able to get the target\'s current scale'),
-        cond('ScalingActive', 'False', 'FailedGetResourceMetric', `the HPA was unable to compute the replica count: ${failure}`),
+        cond('ScalingActive', 'False', failed, `the HPA was unable to compute the replica count: ${failure}`),
       ];
-      if (rate(st, 'metric', now, 30 * SEC)) emit(ks, now, hpa, 'Warning', 'FailedGetResourceMetric', failure, 'horizontal-pod-autoscaler');
-      if (rate(st, 'compute', now, 30 * SEC)) emit(ks, now, hpa, 'Warning', 'FailedComputeMetricsReplicas', `invalid metrics (1 invalid out of 1), first error is: failed to get ${failure.includes('memory') ? 'memory' : 'cpu'} resource metric value: ${failure}`, 'horizontal-pod-autoscaler');
+      if (rate(st, 'metric', now, 30 * SEC)) emit(ks, now, hpa, 'Warning', failed, failure, 'horizontal-pod-autoscaler');
+      if (rate(st, 'compute', now, 30 * SEC)) emit(ks, now, hpa, 'Warning', 'FailedComputeMetricsReplicas', `invalid metrics (1 invalid out of 1), first error is: ${failed === 'FailedGetExternalMetric' ? `failed to get ${metrics.find((m) => m.type === 'External')?.external.metric.name} external metric value: failed to get ${metrics.find((m) => m.type === 'External')?.external.metric.name} external metric` : `failed to get ${failure.includes('memory') ? 'memory' : 'cpu'} resource metric value`}: ${failure}`, 'horizontal-pod-autoscaler');
       continue;
     }
     let limited = '';
@@ -565,7 +591,7 @@ export function hpaController(ks: KubeState, now: number): void {
       limited = 'TooFewReplicas';
     }
     // Scale-down stabilization: use the highest recommendation of the last 5 minutes.
-    const recs: [number, number][] = (st._recs ?? []).filter(([t]: [number, number]) => now - t < 300 * SEC);
+    const recs: [number, number][] = (st._recs ?? []).filter(([t]: [number, number]) => now - t < Math.max(1, hpa.spec.behavior?.scaleDown?.stabilizationWindowSeconds ?? 300) * SEC);
     recs.push([now, desired]);
     st._recs = recs;
     if (desired < current) desired = Math.min(current, Math.max(...recs.map(([, d]) => d)));
@@ -582,7 +608,7 @@ export function hpaController(ks: KubeState, now: number): void {
     st.currentMetrics = currentMetrics;
     st.conditions = [
       cond('AbleToScale', 'True', desired !== current ? 'SucceededRescale' : 'ReadyForNewScale', desired !== current ? `the HPA controller was able to update the target scale to ${desired}` : 'recommended size matches current size'),
-      cond('ScalingActive', 'True', 'ValidMetricFound', 'the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)'),
+      cond('ScalingActive', 'True', 'ValidMetricFound', `the HPA was able to successfully calculate a replica count from ${metrics.some((m) => m.type === 'External') ? reason.replace(/ above target$/, '') : 'cpu resource utilization (percentage of request)'}`),
       limited
         ? cond('ScalingLimited', 'True', limited, limited === 'TooManyReplicas' ? 'the desired replica count is more than the maximum replica count' : 'the desired replica count is less than the minimum replica count')
         : cond('ScalingLimited', 'False', 'DesiredWithinRange', 'the desired count is within the acceptable range'),

@@ -2,6 +2,8 @@
  * The Python notebook of ML missions (step 132b; design gap: no design of its own). Tokens only. Code cells are drawn
  * like the terminal (always dark), outputs on the page's surface; the In [n] prompt in mono.
  */
+.mission-screen__work.notebook-area { display: block; }
+.notebook-area .boss-win, .notebook-area .boss-lose { max-height: none; margin: var(--dq-space-4) 0 0; }
 .notebook-area { min-width: 0; min-height: 0; overflow-y: auto; padding: var(--dq-space-4); }
 .notebook { display: flex; flex-direction: column; gap: var(--dq-space-4); }
 .nb-cell { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--dq-space-2); }

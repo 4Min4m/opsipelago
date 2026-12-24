@@ -1,4 +1,5 @@
 /** Executes parsed SQL against a cluster as a role, with PostgreSQL's privilege rules and messages. */
+import { hasTablePriv, ownedBy, rolesOf } from './privs';
 import { evalExpr, Row, stamp, test } from './expr';
 import { createExtension, dropExtension } from './extensions';
 import { createIndex, dropIndex, uniqueViolation } from './indexes';
@@ -53,14 +54,7 @@ export interface Result {
 
 const TABLE_PRIVS: Privilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'];
 
-export function hasTablePriv(s: Session, t: Table, priv: string): boolean {
-  if (s.role.superuser || t.owner === s.role.name) return true;
-  return [s.role.name, 'PUBLIC'].some((r) => t.grants[r]?.includes(priv));
-}
-
-export function canConnect(role: Role, db: Database): boolean {
-  return role.superuser || db.owner === role.name || db.connect.includes('PUBLIC') || db.connect.includes(role.name);
-}
+export { canConnect, hasTablePriv } from './privs';
 
 /** Settings SHOW knows besides the ones read from postgresql.conf. */
 export const GUC_DEFAULTS: Record<string, string> = {
@@ -275,7 +269,7 @@ function run(s: Session, st: Stmt): Result {
       const mode = lockMode(st.mode);
       for (const n of st.tables) {
         const t = table(s, n);
-        if (!s.role.superuser && t.owner !== s.role.name && !hasTablePriv(s, t, mode === 'AccessShareLock' ? 'SELECT' : 'UPDATE')) throw new SqlError(`permission denied for table ${n}`);
+        if (!ownedBy(s, t.owner) && !hasTablePriv(s, t, mode === 'AccessShareLock' ? 'SELECT' : 'UPDATE')) throw new SqlError(`permission denied for table ${n}`);
         if (s.inTxn !== 'explicit') throw new SqlError('LOCK TABLE can only be used in transaction blocks');
         acquire(s, n, mode, st.nowait);
       }
@@ -364,7 +358,7 @@ function run(s: Session, st: Stmt): Result {
         if (st.ifNotExists) return { tag: 'CREATE TABLE' };
         throw new SqlError(`relation "${st.name}" already exists`);
       }
-      if (!s.role.superuser && s.db.owner !== s.role.name && !s.db.schemaCreate.includes(s.role.name) && !s.db.schemaCreate.includes('PUBLIC')) {
+      if (!ownedBy(s, s.db.owner) && ![...rolesOf(s.cluster, s.role), 'PUBLIC'].some((r) => s.db.schemaCreate.includes(r))) {
         throw new SqlError('permission denied for schema public');
       }
       for (const c of st.cols) checkVectorType(s, c.type);
@@ -383,7 +377,7 @@ function run(s: Session, st: Stmt): Result {
     }
     case 'addColumn': {
       const t = table(s, st.table);
-      if (!s.role.superuser && t.owner !== s.role.name) throw new SqlError(`must be owner of table ${t.name}`);
+      if (!ownedBy(s, t.owner)) throw new SqlError(`must be owner of table ${t.name}`);
       if (t.columns.some((c) => c.name === st.col.name)) {
         if (st.ifNotExists) return { tag: 'ALTER TABLE', notice: `column "${st.col.name}" of relation "${t.name}" already exists, skipping` };
         throw new SqlError(`column "${st.col.name}" of relation "${t.name}" already exists`);
@@ -405,7 +399,7 @@ function run(s: Session, st: Stmt): Result {
     }
     case 'dropColumn': {
       const t = table(s, st.table);
-      if (!s.role.superuser && t.owner !== s.role.name) throw new SqlError(`must be owner of table ${t.name}`);
+      if (!ownedBy(s, t.owner)) throw new SqlError(`must be owner of table ${t.name}`);
       const i = t.columns.findIndex((c) => c.name === st.column);
       if (i < 0) {
         if (st.ifExists) return { tag: 'ALTER TABLE', notice: `column "${st.column}" of relation "${t.name}" does not exist, skipping` };
@@ -440,7 +434,7 @@ function run(s: Session, st: Stmt): Result {
             if (st.ifExists) continue;
             throw new SqlError(`table "${n}" does not exist`);
           }
-          if (!s.role.superuser && t.owner !== s.role.name) throw new SqlError(`must be owner of table ${n}`);
+          if (!ownedBy(s, t.owner)) throw new SqlError(`must be owner of table ${n}`);
           acquire(s, n, 'AccessExclusiveLock');
           delete s.db.tables[n];
         } else if (st.what === 'sequence') delete s.db.sequences[n];
@@ -451,7 +445,7 @@ function run(s: Session, st: Stmt): Result {
             throw new SqlError(`database "${n}" does not exist`);
           }
           if (d === s.db) throw new SqlError('cannot drop the currently open database');
-          if (!s.role.superuser && d.owner !== s.role.name) throw new SqlError(`must be owner of database ${n}`);
+          if (!ownedBy(s, d.owner)) throw new SqlError(`must be owner of database ${n}`);
           delete s.cluster.databases[n];
         } else {
           if (!s.cluster.roles[n]) {
@@ -460,6 +454,9 @@ function run(s: Session, st: Stmt): Result {
           }
           if (!s.role.superuser && !s.role.createrole) throw new SqlError(`permission denied to drop role`);
           if (n === s.role.name) throw new SqlError('current user cannot be dropped');
+          const kept = [...Object.values(s.cluster.databases)].flatMap((d) => (d === s.db ? Object.values(d.tables).flatMap((t) => (t.owner === n ? [`owner of table ${t.name}`] : t.grants[n]?.length ? [`privileges for table ${t.name}`] : [])) : d.owner === n ? [`owner of database ${d.name}`] : []));
+          if (kept.length) throw new SqlError(`role "${n}" cannot be dropped because some objects depend on it`, kept.join('\n'));
+          for (const r of Object.values(s.cluster.roles)) r.memberOf = r.memberOf?.filter((x) => x !== n);
           delete s.cluster.roles[n];
         }
       }
@@ -492,7 +489,7 @@ function run(s: Session, st: Stmt): Result {
       if (st.what === 'database') {
         const d = s.cluster.databases[st.name];
         if (!d) throw new SqlError(`database "${st.name}" does not exist`);
-        if (!s.role.superuser && d.owner !== s.role.name) throw new SqlError(`must be owner of database ${st.name}`);
+        if (!ownedBy(s, d.owner)) throw new SqlError(`must be owner of database ${st.name}`);
         d.owner = owner;
       }
       return { tag: `ALTER ${st.what.toUpperCase()}` };
@@ -502,7 +499,7 @@ function run(s: Session, st: Stmt): Result {
       if (st.target.type === 'database') {
         const d = s.cluster.databases[st.target.name];
         if (!d) throw new SqlError(`database "${st.target.name}" does not exist`);
-        if (!s.role.superuser && d.owner !== s.role.name) throw new SqlError(`permission denied for database ${d.name}`);
+        if (!ownedBy(s, d.owner)) throw new SqlError(`permission denied for database ${d.name}`);
         const privs = st.privs === 'ALL' ? ['CONNECT', 'CREATE', 'TEMPORARY'] : st.privs;
         const bad = privs.find((p) => !['CONNECT', 'CREATE', 'TEMPORARY'].includes(p));
         if (bad) throw new SqlError(`invalid privilege type ${bad} for database`);
@@ -511,7 +508,7 @@ function run(s: Session, st: Stmt): Result {
       }
       if (st.target.type === 'schema') {
         if (st.target.name !== 'public') throw new SqlError(`schema "${st.target.name}" does not exist`);
-        if (!s.role.superuser && s.db.owner !== s.role.name) throw new SqlError('permission denied for schema public');
+        if (!ownedBy(s, s.db.owner)) throw new SqlError('permission denied for schema public');
         const privs = st.privs === 'ALL' ? ['USAGE', 'CREATE'] : st.privs;
         if (privs.includes('CREATE')) s.db.schemaCreate = st.revoke ? s.db.schemaCreate.filter((r) => !roles.includes(r)) : [...new Set([...s.db.schemaCreate, ...roles])];
         return { tag: st.revoke ? 'REVOKE' : 'GRANT' };
@@ -520,7 +517,7 @@ function run(s: Session, st: Stmt): Result {
       const bad = privs.find((p) => !TABLE_PRIVS.includes(p));
       if (bad) throw new SqlError(`invalid privilege type ${bad} for table`);
       for (const t of grantTargets(s, st)) {
-        if (!s.role.superuser && t.owner !== s.role.name) throw new SqlError(`permission denied for table ${t.name}`);
+        if (!ownedBy(s, t.owner)) throw new SqlError(`permission denied for table ${t.name}`);
         for (const r of roles) {
           const cur = new Set(t.grants[r] ?? []);
           for (const p of privs) (st.revoke ? cur.delete(p) : cur.add(p));
@@ -530,8 +527,18 @@ function run(s: Session, st: Stmt): Result {
       return { tag: st.revoke ? 'REVOKE' : 'GRANT' };
     }
     case 'grantRole': {
-      role(s, st.role);
-      st.to.forEach((r) => role(s, r));
+      const group = role(s, st.role);
+      const members = st.to.map((r) => role(s, r));
+      if (!s.role.superuser) throw new SqlError(`permission denied to ${st.revoke ? 'revoke' : 'grant'} role "${group.name}"`);
+      let notice: string | undefined;
+      for (const m of members) {
+        if (!st.revoke && rolesOf(s.cluster, group).includes(m.name)) throw new SqlError(`role "${group.name}" is a member of role "${m.name}"`);
+        const has = m.memberOf?.includes(group.name);
+        if (st.revoke) m.memberOf = m.memberOf?.filter((x) => x !== group.name);
+        else if (has) notice = `role "${m.name}" has already been granted membership in role "${group.name}" by role "${s.role.name}"`;
+        else m.memberOf = [...(m.memberOf ?? []), group.name];
+      }
+      if (notice) return { tag: 'GRANT ROLE', notice };
       return { tag: st.revoke ? 'REVOKE ROLE' : 'GRANT ROLE' };
     }
     case 'show': {

@@ -71,7 +71,7 @@ export interface SimState {
   /** How each project's simulated toolchain behaves, by package name. */
   projects?: Record<string, ProjectSpec>;
   /** Set on CI runner machines. */
-  runner?: { kind: 'github' | 'gitlab' | 'jenkins'; job: string; host: SimState };
+  runner?: { kind: 'github' | 'gitlab' | 'jenkins'; job: string; host: SimState; /** A self-hosted runner: the job runs on the host itself, so `localhost` is the host's. */ selfHosted?: boolean };
   /** Registry logins on this machine (docker login): registry → user. */
   dockerAuths?: Record<string, string>;
   /** Packages installed with apt (name → version); undefined = the base image's defaults. */
@@ -229,6 +229,8 @@ export interface HttpResponse {
   headers?: Record<string, string>;
   /** Extra network latency on the way (Chaos Mesh delay), for curl's timing and -m timeouts. */
   latencyMs?: number;
+  /** Server-sent events: the first one leaves after this long, the rest arrive evenly until `latencyMs`. */
+  firstMs?: number;
 }
 
 export interface CommandLogEntry {
@@ -240,7 +242,7 @@ export interface CommandLogEntry {
 
 export const DEFAULT_CLOCK = Date.UTC(2026, 10, 3, 9, 0, 0);
 
-type TreeSpec = { [name: string]: string | TreeSpec };
+export type TreeSpec = { [name: string]: string | TreeSpec };
 
 /** Build a directory tree from a compact spec: strings are files, objects are dirs. */
 export function buildTree(spec: TreeSpec, owner: string, group: string, mtime: number): DirNode {

@@ -1,5 +1,6 @@
 /** SELECT: the FROM list with joins and aliases, WHERE, GROUP BY / HAVING, DISTINCT, ORDER BY, LIMIT / OFFSET. */
 import type { Result, Session } from './engine';
+import { hasTablePriv } from './privs';
 import { compare, condHasAggregate, evalExpr, exprScale, exprType, hasAggregate, isAggregate, Row, ScopeCol, test } from './expr';
 import { Expr, FromItem, OutItem, SelectStmt, SqlError } from './sql';
 import type { Column, Table, Value } from './types';
@@ -28,7 +29,7 @@ export function relation(s: Session, name: string, item?: FromItem): Relation {
   }
   const t = s.db.tables[name];
   if (t) {
-    if (!(s.role.superuser || t.owner === s.role.name || [s.role.name, 'PUBLIC'].some((r) => t.grants[r]?.includes('SELECT')))) throw new SqlError(`permission denied for table ${t.name}`);
+    if (!hasTablePriv(s, t, 'SELECT')) throw new SqlError(`permission denied for table ${t.name}`);
     return { name, columns: t.columns, rows: t.rows, table: t };
   }
   const sys = systemRelations[name.replace(/^pg_catalog\./, '')];

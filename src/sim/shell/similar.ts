@@ -38,7 +38,7 @@ export const REAL_PROGRAMS: Record<string, string> = {
   python: 'python3', python3: '', pip: '', pip3: '', make: '', gcc: '', go: '', java: '', ruby: '', perl: 'sed, awk',
   'docker-compose': 'docker compose', podman: 'docker', nerdctl: 'docker', buildah: 'docker build', skopeo: '',
   vllm: 'docker run vllm/vllm-openai-cpu', minikube: '', kind: '', k3d: '', k9s: 'kubectl get, kubectl describe', kubectx: 'kubectl config use-context', kubens: 'kubectl config set-context --current --namespace=NAME', stern: 'kubectl logs -f',
-  tcpdump: 'ss, curl -v', strace: '', ltrace: '', iftop: 'ss', nethogs: 'ss', mtr: 'traceroute', nmap: 'nc -zv HOST PORT', telnet: 'nc -zv HOST PORT',
+  'nvidia-smi': 'kubectl describe node NAME (its cards), curl http://HOST:PORT/metrics (vLLM)', tcpdump: 'ss, curl -v', strace: '', ltrace: '', iftop: 'ss', nethogs: 'ss', mtr: 'traceroute', nmap: 'nc -zv HOST PORT', telnet: 'nc -zv HOST PORT',
   nft: 'iptables, ufw', 'firewall-cmd': 'ufw', ncdu: 'du -sh *', tmux: '', screen: '', watch: 'run the command again', rsync: 'cp, scp', emacs: 'nano',
   'ansible-galaxy': '', tofu: 'terraform', terragrunt: 'terraform', pulumi: 'terraform', eksctl: '', az: '', gcloud: '', mysql: 'psql', mongosh: '',
 };

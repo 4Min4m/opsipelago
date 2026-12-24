@@ -6,6 +6,63 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **New career path: AI Engineer**, with an island of its own next to ML Isle. Seven lessons on building with language
+  models (requests, tools, security, search by meaning, evaluation, cost, serving on Kubernetes), the project *The support assistant*, three interviews, and
+  the Linux, database, Kubernetes and monitoring lessons below them. *Start here* has three routes: from zero, for people who can
+  program, and for people who run platforms. The model's replies are scripted: nothing to pay, no key needed.
+- **2026-12-24** · **The seven AI lessons moved from the ML Engineer path to the new one.** ML Engineer now has 15 lessons and ends its LLM part with the basics;
+  your progress stays. Base Camp has three more lessons (images and Dockerfile, Ingress and network policies, RBAC and Helm), and so has the Junior path.
+- **2026-12-24** · [post] **A project: the support assistant.** A colleague's weekend prototype becomes a service, in six stages on one machine: a key and a
+  closed port, search instead of every text at once, a database account that sees one customer's orders, an evaluation that every
+  change has to pass, a trace of each answer with an alert, and then a product review that gives the assistant orders. The model's
+  replies are scripted, everything around it does its real work. On the ML Engineer path for now.
+- **2026-12-24** · [post] **Three practice interviews for AI engineers.** An assistant that sends far too much text, a chat that goes silent in long conversations,
+  and a new model that never starts because there is only one graphics card.
+- **2026-12-24** · **Small gaps closed in the practice terminal.** `psql` knows variables (`-v name=value`, `\set`, `:'name'`), `jq` has `--slurpfile` and
+  `--rawfile`, and jobs on your own GitHub Actions runner reach the servers your machine reaches.
+- **2026-12-24** · [post] **An assistant that is fooled, and does no harm.** The new lesson on the security of an LLM application: a product review
+  that orders the assistant to send customers' addresses away, a database account that may do too much, a key in the web page, and account
+  numbers in the log. In the boss the customer list is already for sale. The model's replies are scripted; the database rights, nginx
+  and your own code do the real work. On the ML Engineer path for now.
+- **2026-12-24** · **Permissions in the practice database work through groups.** `GRANT role TO role` used to say yes and do nothing; now a member has
+  its group's rights. New in `psql`: `\dp` and `\drg`.
+- **2026-12-24** · **nginx passes on the headers you set.** `proxy_set_header` was accepted and ignored. Also new: `openssl rand`,
+  `docker run --env-file`, `set -a` and `date -Is`.
+- **2026-12-24** · [post] **Run a language model on Kubernetes, without owning a graphics card.** In the new lesson a model needs a GPU, doesn't fit into
+  its memory, is killed while it is still loading, and gets more copies as soon as the queue grows. The boss is a Monday morning on
+  which the autoscaler sees nothing wrong. The GPUs are simulated and the replies scripted; memory, loading time and queue are
+  calculated from the model's real sizes. On the ML Engineer path for now.
+- **2026-12-24** · **The practice cluster knows GPUs, KEDA and pod discovery.** Pods can ask for `nvidia.com/gpu`, KEDA scales on a Prometheus
+  query, and Prometheus finds pods by itself (`kubernetes_sd_configs` with `relabel_configs`).
+- **2026-12-24** · **Two corrections in Kubernetes.** A rolling update that can't start its new pod no longer stops old pods that aren't
+  ready, and a DaemonSet's pod leaves a node that lost the label it was chosen by.
+- **2026-12-24** · [post] **What does one answer cost? A lesson on tracing and cost.** Record the trace of an answer yourself, find an agent that asks the
+  same thing fourteen times, show the euros per team on a dashboard, and set an alert that comes before the invoice. The boss is the most expensive
+  night of the year, with an alert that never fired. The replies are scripted and the prices invented; the spans you send are really
+  stored and searched. On the ML Engineer path for now.
+- **2026-12-24** · **The tracing lab takes your own spans.** Programs can send them to the OpenTelemetry Collector on port 4318 (OTLP as JSON) and
+  find them in Tempo and Grafana.
+- **2026-12-24** · [post] **Two more lessons on building with a language model: search and evaluation.** *Search by meaning*: put a help page into
+  PostgreSQL as vectors, answer with the source, find out why texts cut in the wrong place give wrong answers, and repair an assistant
+  that quotes last year's prices. *Evaluating an LLM application*: a test set where the prompt with the best score is the wrong choice,
+  how often a search finds the right text, and a pipeline that stops a bad prompt. The boss is an evaluation that was always green. The
+  model's replies are scripted and say so; the scores are computed for real. Both are on the ML Engineer path for now.
+- **2026-12-24** · **GitHub Actions can run on your own machine.** A repository with a self-hosted runner reaches the servers on it, and
+  `shell: bash` makes a step notice a failure in the middle of a pipe, as on GitHub.
+- **2026-12-24** · **The shell expands commands and quotes inside `${name:-$(command)}`** and `"${file%"$ext"}"`; `git merge -q` is quiet;
+  PostgreSQL knows `left()` and `right()`.
+- **2026-12-24** · [post] **Two lessons on building with a language model.** *Calling a model from a program*: a chat that forgets, what a
+  conversation costs, an answer that arrives word by word, a gateway that says "slow down", and a night job that would not
+  stop asking. *Structured output and tools*: valid JSON with a wrong order number, a model that looks things up in the database, an
+  agent in fifteen lines, and a boss about refunds that nobody approved, prompt injection included. As before, the model's replies are
+  scripted and say so; the code around them is yours. Both are on the ML Engineer path for now.
+- **2026-12-24** · **Boss fights can be fought in a notebook**, with the intro, the hearts and the win card of the others, and every
+  notebook mission now shows its objectives while you work.
+- **2026-12-24** · **nginx limits requests and keeps its logs.** `limit_req`, `error_page` with a named location, `Retry-After`, and real lines
+  in `access.log` and `error.log`.
+- **2026-12-24** · **`curl --retry`** waits as long as the server says, doubles its pause otherwise, and leaves a wrong request alone;
+  `-D` saves the headers. A slow answer now takes its time on the machine's clock.
+
 - **2026-12-24** · [post] **Search by meaning, in the PostgreSQL you practise on.** `pgvector` is here: a `vector` column, distances
   between texts, and an HNSW index you can watch in `EXPLAIN`, including the surprise that a filter runs after the index and
   leaves you with fewer rows than you asked for. A new sandbox machine, *Search by meaning*, finds a runbook note that shares no

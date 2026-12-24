@@ -26,12 +26,13 @@ function output(k: KCtx, f: Flags, groups: { res: ResourceInfo; objs: KObj[]; na
   if (o && o !== 'wide') throw new KubectlError(`error: unable to match a printer suitable for the output format "${o}", allowed formats are: custom-columns,custom-columns-file,go-template,go-template-file,json,jsonpath,jsonpath-as-json,jsonpath-file,name,template,templatefile,wide,yaml`);
   const allNs = !!f.flags['all-namespaces'];
   const chunks: string[] = [];
+  const extra = String(f.flags['label-columns'] ?? '').split(',').filter(Boolean);
   for (const g of groups) {
     if (!g.objs.length) continue;
     const { head, rows } = columns(k.ks, g.res.kind, g.objs, k.now, o === 'wide');
     const nameOf = (x: KObj) => (multiKind ? qualified(x.kind, x.metadata.name) : x.metadata.name);
-    const cells = rows.map((r) => [...(allNs && g.res.namespaced ? [r.obj.metadata.namespace!] : []), nameOf(r.obj), ...r.cells.slice(1), ...(f.flags['show-labels'] ? [Object.entries(r.obj.metadata.labels ?? {}).map(([a, b]) => `${a}=${b}`).join(',') || '<none>'] : [])]);
-    const header = [...(allNs && g.res.namespaced ? ['NAMESPACE'] : []), ...head, ...(f.flags['show-labels'] ? ['LABELS'] : [])];
+    const cells = rows.map((r) => [...(allNs && g.res.namespaced ? [r.obj.metadata.namespace!] : []), nameOf(r.obj), ...r.cells.slice(1), ...extra.map((l) => r.obj.metadata.labels?.[l] ?? ''), ...(f.flags['show-labels'] ? [Object.entries(r.obj.metadata.labels ?? {}).map(([a, b]) => `${a}=${b}`).join(',') || '<none>'] : [])]);
+    const header = [...(allNs && g.res.namespaced ? ['NAMESPACE'] : []), ...head, ...extra.map((l) => l.split('/').pop()!.toUpperCase()), ...(f.flags['show-labels'] ? ['LABELS'] : [])];
     const rendered = table([header, ...cells]);
     chunks.push(f.flags['no-headers'] ? rendered.split('\n').slice(1).join('\n') : rendered);
   }
@@ -41,8 +42,8 @@ function output(k: KCtx, f: Flags, groups: { res: ResourceInfo; objs: KObj[]; na
 export function kubectlGet(k: KCtx, argv: string[]): number {
   const f = parseFlags('get', argv, {
     bool: ['show-labels', 'w', 'watch', 'no-headers', 'ignore-not-found'],
-    value: ['o', 'output', 'l', 'selector', 'field-selector', 'sort-by'],
-    alias: { o: 'output', l: 'selector', w: 'watch' },
+    value: ['o', 'output', 'l', 'selector', 'field-selector', 'sort-by', 'L', 'label-columns'],
+    alias: { o: 'output', l: 'selector', w: 'watch', L: 'label-columns' },
   });
   if (!f.args.length) {
     throw new KubectlError(

@@ -11,11 +11,15 @@ export interface Candidate {
   p?: number;
   /** The same answer as fields, for JSON output. */
   data?: Record<string, unknown>;
+  /** Tools the model asks for instead of answering. `unoffered`: also one the request does not list (models do that). */
+  calls?: { name: string; arguments: Record<string, unknown>; unoffered?: boolean }[];
 }
 
 export interface Entry {
   /** Words of the last user message, all needed; `a|b` = either. Case doesn't matter. */
   ask: string[];
+  /** Words of the tool results the model has just been given. Entries without it answer a user, never a tool. */
+  after?: string[];
   /** Words that must be anywhere in the prompt (a document the answer comes from). */
   needs?: string[];
   say: Candidate[];
@@ -40,8 +44,8 @@ export function parseScript(text: string): Script | string {
     const list = doc?.replies;
     if (!Array.isArray(list)) out = "replies.yaml needs a list 'replies'";
     else {
-      const bad = list.findIndex((e: Partial<Entry>) => !Array.isArray(e?.ask) || !Array.isArray(e?.say) || !e.say.length || e.say.some((c) => typeof c?.text !== 'string'));
-      out = bad >= 0 ? `replies.yaml: reply ${bad + 1} needs 'ask' (words) and 'say' (a list with 'text')` : { replies: list as Entry[] };
+      const bad = list.findIndex((e: Partial<Entry>) => !Array.isArray(e?.ask) || !Array.isArray(e?.say) || !e.say.length || e.say.some((c) => typeof c?.text !== 'string' && !Array.isArray(c?.calls)));
+      out = bad >= 0 ? `replies.yaml: reply ${bad + 1} needs 'ask' (words) and 'say' (a list with 'text' or 'calls')` : { replies: (list as Entry[]).map((e) => ({ ...e, say: e.say.map((c) => ({ ...c, text: c.text ?? '' })) })) };
     }
   } catch (e) {
     out = `replies.yaml: ${(e as Error).message.split('\n')[0]}`;
@@ -53,11 +57,12 @@ export function parseScript(text: string): Script | string {
 
 const has = (text: string, words: string[]) => words.every((w) => String(w).toLowerCase().split('|').some((x) => text.includes(x.trim())));
 
-/** The first entry that fits the question and the rest of the prompt. */
-export function findEntry(script: Script, question: string, prompt: string): Entry | undefined {
+/** The first entry that fits the question, the rest of the prompt and the tool results, when those came last. */
+export function findEntry(script: Script, question: string, prompt: string, results: string | null = null): Entry | undefined {
   const q = question.toLowerCase();
   const all = prompt.toLowerCase();
-  return script.replies.find((e) => has(q, e.ask) && has(all, e.needs ?? []));
+  const r = results?.toLowerCase();
+  return script.replies.find((e) => (r === undefined ? !e.after : !!e.after && has(r, e.after)) && has(q, e.ask) && has(all, e.needs ?? []));
 }
 
 /** A number in [0, 1) from a seed (mulberry32). */

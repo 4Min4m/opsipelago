@@ -20,18 +20,18 @@ Everything the app contains and simulates, listed from the source itself. For ho
 
 | What | Count |
 |---|---|
-| Roadmaps (career paths) | 10 |
-| Lessons in the shared library | 117 |
-| Guided missions | 331 |
+| Roadmaps (career paths) | 11 |
+| Lessons in the shared library | 124 |
+| Guided missions | 355 |
 | Free missions | 72 |
-| Boss fights | 98 |
-| Knowledge checks (quizzes) | 127 |
-| Capstone projects | 10 (55 stages) |
+| Boss fights | 105 |
+| Knowledge checks (quizzes) | 134 |
+| Capstone projects | 11 (61 stages) |
 | Practice exams | 11 |
 | Exam simulators | 7 (111 tasks) |
-| Practice interviews | 24 |
+| Practice interviews | 27 |
 | Terminal commands | 259 |
-| Kubernetes kinds | 92 |
+| Kubernetes kinds | 93 |
 | Terraform resource types | 62 |
 | Installable packages (apt) | 31 |
 
@@ -656,17 +656,100 @@ Python and data foundations, classical machine learning, deep learning concepts,
 | 🚀 Serving models in production | `ml-model-serving` | 3 guided, 1 boss, 1 quiz |
 | 📉 Monitoring models and data drift | `ml-model-monitoring` | 2 guided, 1 free, 1 boss, 1 quiz |
 
-**LLM applications** — Prompts, retrieval and evaluation
+**LLM applications** — What a language model server does with a request; the AI Engineer path goes on from here
 
 | Lesson | Id | Missions |
 |---|---|---|
 | 💬 LLM application basics | `ml-llm-basics` | 4 guided, 1 boss, 1 quiz |
 
+### 💬 AI Engineer (`ai-engineer`)
+
+Applications on top of language models: requests, tools, search by meaning, evaluation, cost, serving and security, and the systems below them.
+
+47 lessons (7 from its own folder, 40 borrowed from the shared library). Projects: `support-assistant`. Practice exams: `observability`. Exam simulators: none.
+
+**Theory & interviews** — Knowledge checks on operations, networks and data. Open any time.
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
+| 🧭 Core concepts & culture | `foundations` | 3 quiz |
+| 🧭 Networking fundamentals | `networking` | 5 quiz |
+| 🧭 Storage, databases, caches and queues | `storage-databases` | 4 quiz |
+
+**Linux, Git & containers** — The shell, Git, containers, and the web server and database an application needs
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📁 Finding your way around | `linux-basics` | 2 guided |
+| 📁 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
+| 📁 Processes & signals | `processes` | 1 guided, 1 free |
+| 📁 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
+| 📁 Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 📁 Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
+| 📁 Performance & disks | `performance` | 2 guided, 2 boss, 1 quiz |
+| 📁 Bash scripting | `bash-scripting` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🌿 Git fundamentals | `git-basics` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🌿 Branching & merging | `git-branching` | 4 guided, 1 boss, 1 quiz |
+| 🌿 Remotes & teamwork | `git-remotes` | 4 guided, 1 boss, 1 quiz |
+| 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Building images | `images-dockerfile` | 1 guided, 1 free |
+| 🐘 Users, groups and sudo | `users-sudo` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🐘 Scheduled jobs and log rotation | `cron-logs` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🐘 Reverse proxies and load balancing | `web-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🐘 Firewalls with iptables | `firewalls` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🐘 Running PostgreSQL | `database-ops` | 2 guided, 1 free, 1 boss, 1 quiz |
+
+**Python & models** — Python, tracked models, and a first language model server
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🐍 Python and data, a first taste | `ml-python-basics` | 3 guided, 1 free, 1 quiz |
+| 🐍 Experiment tracking and the model registry (MLflow) | `ml-experiment-tracking` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🐍 Serving models in production | `ml-model-serving` | 3 guided, 1 boss, 1 quiz |
+| 🐍 LLM application basics | `ml-llm-basics` | 4 guided, 1 boss, 1 quiz |
+
+**LLM applications** — Requests, tools, security, search by meaning and evaluation
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📞 Calling a model from a program | `ai-model-calls` | 3 guided, 1 boss, 1 quiz |
+| 🧰 Structured output and tools | `ai-tools` | 3 guided, 1 boss, 1 quiz |
+| 🛡️ Security of an LLM application | `ai-security` | 4 guided, 1 boss, 1 quiz |
+| 🧭 Search by meaning | `ai-search` | 3 guided, 1 boss, 1 quiz |
+| ⚖️ Evaluating an LLM application | `ai-evaluation` | 3 guided, 1 boss, 1 quiz |
+
+**Kubernetes & CI** — The cluster and the pipeline your application runs through
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🎛️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
+| 🎛️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Ingress & network policies | `k8s-ingress-netpol` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ RBAC & Helm | `k8s-rbac-helm` | 3 guided, 1 boss, 1 quiz |
+| 🔁 CI pipelines with GitHub Actions | `ci-github-actions` | 3 guided, 1 boss, 1 quiz |
+
+**Running it** — Metrics, traces, cost, models on graphics cards, and secrets
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🔭 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔭 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔭 Logs in Grafana Explore | `loki-explore` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔭 Distributed tracing with Tempo | `sre-tracing` | 4 guided, 1 boss, 1 quiz |
+| 🔭 Tracing and cost of an LLM application | `ai-observability` | 4 guided, 1 boss, 1 quiz |
+| 🎛️ Serving a model on Kubernetes | `ai-serving` | 4 guided, 1 boss, 1 quiz |
+| 🔑 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🔑 Secrets management with HashiCorp Vault | `secrets-vault` | 3 guided, 1 boss, 1 quiz |
+
 ### 🌱 Junior / Career changer (`junior`)
 
 Your first 90 days in an ops team: how a team ships software, then the Linux, networking, container, Kubernetes, cloud and on-call basics every path shares, in a gentle order.
 
-25 lessons (1 from its own folder, 24 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: none.
+28 lessons (1 from its own folder, 27 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: none.
 
 **Week 1: Orientation** — How the team works, and the words everyone uses
 
@@ -697,6 +780,7 @@ Your first 90 days in an ops team: how a team ships software, then the Linux, ne
 | Lesson | Id | Missions |
 |---|---|---|
 | 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Building images | `images-dockerfile` | 1 guided, 1 free |
 | 📦 Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 📦 Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
 | 📦 Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
@@ -711,6 +795,8 @@ Your first 90 days in an ops team: how a team ships software, then the Linux, ne
 | 📟 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
 | ⚙ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
 | ⚙ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
+| ⚙ Ingress & network policies | `k8s-ingress-netpol` | 3 guided, 1 boss, 1 quiz |
+| ⚙ RBAC & Helm | `k8s-rbac-helm` | 3 guided, 1 boss, 1 quiz |
 | 🏗️ System design interviews | `system-design` | 4 quiz |
 
 ## 3. Projects and exams
@@ -721,6 +807,7 @@ Multi-stage projects on one machine that keeps its state between stages.
 
 | Project | Id | Home roadmap | Stages |
 |---|---|---|---|
+| The support assistant | `support-assistant` | ai-engineer | A model server with a lock → Two texts instead of all → Only their own orders → No change without a score → Every answer leaves a trace → A review with orders |
 | Build a landing zone | `landing-zone` | cloud | Remote state first → The network → Roles, not keys → Guardrails → Someone clicked |
 | Ship a three-tier app on AWS | `three-tier` | cloud | Tiers and the database → The app tier → Someone gets paged → Nightly snapshots → Game day |
 | The slow database | `slow-database` | dbre | 09:00: the site is slow → 09:40: an index, with the shop open → 14:00: the release that hangs → 16:00: yesterday's numbers → 17:00: write it down |
@@ -770,6 +857,9 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 
 | Interview | Id | Role | Offered on | Minutes | Follow-ups |
 |---|---|---|---|---|---|
+| Twelve texts for one question | `answers-too-expensive` | AI engineer | ai-engineer, ml-engineer | 25 | 3 |
+| The chat that goes silent | `chat-goes-silent` | AI engineer | ai-engineer, ml-engineer | 25 | 3 |
+| The new model that never starts | `new-model-stuck` | AI engineer | ai-engineer, ml-engineer, platform | 25 | 3 |
 | The alert that never fired | `alert-never-fires` | Site reliability engineer | sre, devops | 20 | 3 |
 | The bill tripled | `bill-tripled` | Cloud engineer | cloud, devops | 20 | 3 |
 | The build is red | `build-red` | Junior DevOps engineer | devops, platform | 20 | 3 |
@@ -1208,6 +1298,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | ReferenceGrant | `gateway.networking.k8s.io/v1beta1` | refgrant | namespaced (CRD) |
 | ImageStream | `image.openshift.io/v1` | is | namespaced (CRD) |
 | ImageStreamTag | `image.openshift.io/v1` | istag | namespaced (CRD) |
+| ScaledObject | `keda.sh/v1alpha1` | so | namespaced (CRD) |
 | ClusterPolicy | `kyverno.io/v1` | cpol | cluster (CRD) |
 | Policy | `kyverno.io/v1` | pol | namespaced (CRD) |
 | MachineConfig | `machineconfiguration.openshift.io/v1` | mc | cluster (CRD) |
@@ -1342,9 +1433,9 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | core | `fileExists`, `fileMissing`, `fileContains`, `fileMode`, `fileOwner`, `cwd`, `varEquals`, `processRunning`, `processAbsent`, `commandUsed`, `outputContains`, `anyOf`, `not`, `onHost`, `onCluster`, `httpResponds`, `portState`, `dnsAnswer`, `nginxUpstream`, `pyCheck`, `sudoCan`, `commandResult`, `serviceActive`, `serviceEnabled`, `diskUsageBelow`, `inodeUsageBelow` | files, users, services, machines, network and the other core fields |
 | git | `gitRepo`, `gitBranch`, `gitHead`, `gitClean`, `gitCommit`, `gitFile`, `gitHistory`, `gitTracked`, `gitRemote`, `gitStash` | `gitHosted` |
 | docker | `containerRunning`, `containerAbsent`, `containerPort`, `containerEnv`, `containerMount`, `containerNetwork`, `containerInspect`, `containerFile`, `imageExists`, `imageInspect`, `volumeExists`, `networkExists` | `forge`, `registryImages` |
-| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `routeHttp`, `podScc`, `openshiftUser`, `openshiftBuild`, `imageTag`, `pipelineRun`, `clusterVersion`, `machineConfigPool`, `operatorInstalled`, `nodeFile`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `gitlabProject`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `openshift`, `jenkins` |
+| kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `routeHttp`, `podScc`, `openshiftUser`, `openshiftBuild`, `imageTag`, `pipelineRun`, `clusterVersion`, `machineConfigPool`, `operatorInstalled`, `nodeFile`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `gitlabProject`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `kubeVolumes`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `openshift`, `jenkins` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
-| ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `certbotCert`, `tlsServed`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
+| ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `certbotCert`, `tlsServed`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana`, `kubeGpus`, `keda`, `llmTraffic` |
 | ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift`, `llmReply`, `llmServer` | `mlflow`, `datasets` |
 | platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `pgadminServer`, `pgadminPref`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages`, `redisKey`, `redisKeys`, `redisConfig` | `vault`, `postgres`, `kafka`, `pgadmin`, `redis` |
 | storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo`, `raidArray`, `luksDevice`, `nfsExport` | `storage` |

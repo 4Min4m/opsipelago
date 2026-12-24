@@ -25,7 +25,7 @@ describe('the status documents keep up with the work (step 156)', () => {
 });
 
 describe('the totals written by hand (step 198)', () => {
-  const NAMES: Record<string, string> = { devops: 'DevOps', sre: 'SRE', platform: 'Platform', cloud: 'Cloud', linux: 'Linux', devsecops: 'DevSecOps', dbre: 'Database Reliability', openshift: 'OpenShift', 'ml-engineer': 'ML', junior: 'Junior' };
+  const NAMES: Record<string, string> = { devops: 'DevOps', sre: 'SRE', platform: 'Platform', cloud: 'Cloud', linux: 'Linux', devsecops: 'DevSecOps', dbre: 'Database Reliability', openshift: 'OpenShift', 'ml-engineer': 'ML', 'ai-engineer': 'AI', junior: 'Junior' };
   const types = catalog.flatMap((l) => l.missions.map((m) => m.type));
   const totals = {
     lessons: catalog.length,

@@ -49,6 +49,13 @@ def __dq_http(method, url, headers, body, timeout, insecure=False):
         raise RuntimeError(r['unsupported'])
     return r
 
+def __dq_drip(r):
+    # The pieces of a streamed answer, each at its time.
+    for i, p in enumerate(r['pieces']):
+        if i:
+            __dq_bridge('drip', {'ms': r['gapMs'], 'last': i == len(r['pieces']) - 1})
+        yield p.encode()
+
 def __dq_patch_urllib():
     import email.message, http.client, io, socket, urllib.error, urllib.request, urllib.response
     def do_open(self, http_class, req, **kw):
@@ -59,6 +66,8 @@ def __dq_patch_urllib():
             if r['error'].get('read'):
                 raise TimeoutError('timed out')
             raise urllib.error.URLError({6: socket.gaierror(-2, 'Name or service not known'), 7: ConnectionRefusedError(111, 'Connection refused'), 28: TimeoutError('timed out')}.get(code) or OSError(r['error']['message']))
+        if 'pieces' in r:
+            r['body'] = b''.join(__dq_drip(r)).decode()
         h = email.message.Message()
         for k, v in r['headers'].items():
             h[k] = v
@@ -102,6 +111,12 @@ def __dq_patch_urllib3():
         def close(self):
             pass
 
+    class Streamed(urllib3.HTTPResponse):
+        def stream(self, amt=2**16, decode_content=None):
+            yield from self.dq_pieces
+        def read(self, amt=None, decode_content=None, cache_content=False):
+            return b''.join(self.dq_pieces)
+
     def make_request(self, conn, method, url, body=None, headers=None, retries=None, timeout=pool._DEFAULT_TIMEOUT, chunked=False, response_conn=None, preload_content=True, decode_content=True, enforce_content_length=True):
         t = self._get_timeout(timeout)
         read = t.read_timeout
@@ -123,7 +138,12 @@ def __dq_patch_urllib3():
             if code == 52:
                 raise ex.ProtocolError('Connection aborted.', http.client.RemoteDisconnected('Remote end closed connection without response'))
             raise ex.NewConnectionError(conn, 'Failed to establish a new connection: [Errno 111] Connection refused')
-        res = urllib3.HTTPResponse(body=io.BytesIO(r['body'].encode()), headers=r['headers'], status=r['status'], reason=http.client.responses.get(r['status']), version=11, preload_content=preload_content, decode_content=False, original_response=Original(r['headers']), request_method=method, request_url=url, retries=retries)
+        kind = urllib3.HTTPResponse
+        if 'pieces' in r:
+            kind = Streamed
+        res = kind(body=io.BytesIO(r['body'].encode()), headers=r['headers'], status=r['status'], reason=http.client.responses.get(r['status']), version=11, preload_content=preload_content, decode_content=False, original_response=Original(r['headers']), request_method=method, request_url=url, retries=retries)
+        if 'pieces' in r:
+            res.dq_pieces = __dq_drip(r)
         return res
     pool.HTTPConnectionPool._make_request = make_request
 __dq_patch_urllib3()
