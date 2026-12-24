@@ -1,0 +1,350 @@
+id: moving-in
+title: The shop moves in
+summary: >-
+  A web shop moves to your OpenShift cluster: a home for the team, a build from Git, production from the tested
+  image, a careful second version, a vendor's program with special wishes, and a cluster upgrade while the shop is open.
+intro: |
+  You run an OpenShift cluster, and a new team moves in: the **shop**. In six stages you take it from an empty
+  cluster to a shop in production, and then you upgrade the cluster underneath it.
+
+  You are logged in as **`admin`**. In the folder `~/team` are the team's wishes and the files you need:
+
+  - `README.md`: who is in the team and what was agreed
+  - `limits.yaml`: the budget that every project gets
+  - `invoices.yaml`: a program the shop bought from a vendor
+
+  The shop's code is on the simulated GitHub: `https://github.com/acme/storefront.git`. **The cluster keeps its state**
+  from stage to stage. What you decide in stage 3 will still be there in stage 6, and so will its problems.
+
+  Everything can be done with `oc`. Most of it also works in the web console: 🌐 Browser → OpenShift. You can leave and
+  come back, because the project is saved in this browser.
+initialState:
+  openshift:
+    login: admin
+    users:
+      - { name: admin, password: redhatocp, clusterAdmin: true }
+      - { name: nadia, password: shop-2026 }
+      - { name: omar, password: shop-2026 }
+      - { name: developer, password: developer }
+  gitHosted:
+    - url: https://github.com/acme/storefront.git
+      message: Storefront 1.0
+      files:
+        package.json: "{\n  \"name\": \"storefront\",\n  \"version\": \"1.0.0\",\n  \"main\": \"server.js\",\n  \"scripts\": { \"start\": \"node server.js\" },\n  \"dependencies\": { \"express\": \"^4.19.0\" }\n}\n"
+        server.js: |
+          const express = require('express');
+          const app = express();
+
+          app.get('/', (req, res) => res.send('storefront 1.0\n'));
+          app.listen(8080, () => console.log('storefront listening on :8080'));
+  kubeImages:
+    quay.io/acme/invoices:3.2:
+      user: 1001
+      listen: [8080]
+      http: { /: { body: "invoices 3.2\n" } }
+      logs: ["invoices listening on :8080"]
+  files:
+    /home/student/team/README.md: |
+      # The shop team
+
+      - Members: nadia, omar. They change things in both of their projects, and nowhere else.
+      - Projects: shop-test (we build and try here) and shop-prod (customers).
+      - Budget: limits.yaml, in each project.
+      - Address for customers: https://shop.apps.ocp4.example.com
+      - Rule: production runs the image that was tested. No second build.
+    /home/student/team/limits.yaml: |
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata:
+        name: budget
+      spec:
+        hard:
+          pods: "20"
+          requests.cpu: "4"
+          requests.memory: 8Gi
+      ---
+      apiVersion: v1
+      kind: LimitRange
+      metadata:
+        name: defaults
+      spec:
+        limits:
+          - type: Container
+            defaultRequest: { cpu: 50m, memory: 128Mi }
+            default: { cpu: 500m, memory: 512Mi }
+    /home/student/team/invoices.yaml: |
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: invoices
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: invoices
+        labels: { app: invoices }
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: { app: invoices }
+        template:
+          metadata:
+            labels: { app: invoices }
+          spec:
+            serviceAccountName: invoices
+            containers:
+              - name: invoices
+                image: quay.io/acme/invoices:3.2
+                ports:
+                  - containerPort: 8080
+                securityContext:
+                  runAsUser: 1001
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: invoices
+      spec:
+        selector: { app: invoices }
+        ports:
+          - port: 8080
+      ---
+      # The vendor: "invoices must never be interrupted"
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: invoices
+      spec:
+        minAvailable: 1
+        selector:
+          matchLabels: { app: invoices }
+stages:
+  - id: a-home
+    title: A home for the team
+    prompt: |
+      Read `~/team/README.md`, then prepare the cluster:
+
+      1. The projects **`shop-test`** and **`shop-prod`** exist.
+      2. The group **`shop-team`** has the members `nadia` and `omar`, and the role `edit` in both projects. Give the role
+         to the group, not to the two people.
+      3. Both projects have the budget from `~/team/limits.yaml`.
+    hints:
+      - "`oc new-project NAME` makes a project. `oc adm groups new shop-team nadia omar` makes the group."
+      - "`oc policy add-role-to-group edit shop-team -n shop-test`, and once more for `shop-prod`."
+      - "`oc apply -f ~/team/limits.yaml -n shop-test`, and once more for `shop-prod`."
+    validator:
+      checks:
+        - { type: kubeResource, kind: Group, name: shop-team, path: users, regex: '^(?=.*"nadia")(?=.*"omar")' }
+        - { type: kubeCanI, as: a-new-member, groups: [shop-team], verb: create, resource: deployments, namespace: shop-test, allowed: true }
+        - { type: kubeCanI, as: a-new-member, groups: [shop-team], verb: create, resource: deployments, namespace: shop-prod, allowed: true }
+        - { type: kubeCanI, as: nadia, verb: create, resource: deployments, namespace: default, allowed: false }
+        - { type: kubeCanI, as: nadia, verb: create, resource: rolebindings, namespace: shop-prod, allowed: false, message: "The team should get `edit`, not `admin`: it must not hand out rights in shop-prod." }
+        - { type: kubeResource, kind: ResourceQuota, name: budget, namespace: shop-test }
+        - { type: kubeResource, kind: ResourceQuota, name: budget, namespace: shop-prod }
+        - { type: kubeResource, kind: LimitRange, name: defaults, namespace: shop-test }
+        - { type: kubeResource, kind: LimitRange, name: defaults, namespace: shop-prod }
+    xp: 60
+    solution:
+      - cat ~/team/README.md
+      - oc new-project shop-prod
+      - oc new-project shop-test
+      - oc adm groups new shop-team nadia omar
+      - oc policy add-role-to-group edit shop-team -n shop-test
+      - oc policy add-role-to-group edit shop-team -n shop-prod
+      - oc apply -f ~/team/limits.yaml -n shop-test
+      - oc apply -f ~/team/limits.yaml -n shop-prod
+    explain: |
+      The next member of the team is one command: `oc adm groups add-users shop-team NAME`. Nothing in the projects changes.
+
+      The quota and the limit range belong together. A quota on CPU makes a request mandatory for every container, also for
+      the pods of a build. The limit range fills it in for those who didn't write one. With only the quota, the build in the
+      next stage would never have started.
+
+  - id: from-git
+    title: From Git to a first page
+    prompt: |
+      The team wants to see its shop. Build and start it in **`shop-test`**, straight from
+      `https://github.com/acme/storefront.git` (Node.js), as an app named **`storefront`**.
+
+      Give it a plain route, so that the testers can open `http://storefront-shop-test.apps.ocp4.example.com`.
+    hints:
+      - "`oc new-app` accepts `BUILDER~GIT-ADDRESS`. The builder for Node.js is `nodejs`."
+      - "`oc logs -f buildconfig/storefront` follows the build. The app starts when the image exists."
+      - "`oc expose service/storefront` makes the route. Mind the project: `oc project shop-test`."
+    validator:
+      checks:
+        - { type: openshiftBuild, config: storefront, namespace: shop-test }
+        - { type: kubeRollout, name: storefront, namespace: shop-test }
+        - { type: routeHttp, url: "http://storefront-shop-test.apps.ocp4.example.com/", contains: storefront }
+    xp: 60
+    solution:
+      - oc project shop-test
+      - oc new-app nodejs~https://github.com/acme/storefront.git
+      - oc logs -f buildconfig/storefront
+      - oc rollout status deployment/storefront
+      - oc expose service/storefront
+      - curl -s http://storefront-shop-test.apps.ocp4.example.com
+    explain: |
+      One command made four objects: an image stream, a build configuration, a deployment and a service. The route is the
+      fifth, and you made it yourself. OpenShift never publishes anything by itself.
+
+  - id: open-the-doors
+    title: Production, from the same image
+    prompt: |
+      The testers said yes. Open the shop in **`shop-prod`**:
+
+      1. It runs **the tested image**: the image stream tag `storefront:live` in `shop-prod` is `shop-test/storefront:latest`.
+         There is no build in `shop-prod`.
+      2. The Deployment `storefront` has **2 pods**.
+      3. Customers reach it at **`https://shop.apps.ocp4.example.com`**. TLS ends at the router, and `http://` is redirected
+         to `https://`.
+    hints:
+      - "First the right to pull: `oc policy add-role-to-user system:image-puller system:serviceaccount:shop-prod:default -n shop-test`. Then `oc tag shop-test/storefront:latest shop-prod/storefront:live`."
+      - "`oc new-app --name=storefront --image-stream=storefront:live -n shop-prod`, then `oc scale deployment/storefront --replicas=2 -n shop-prod`."
+      - "`oc create route edge storefront --service=storefront --hostname=shop.apps.ocp4.example.com --insecure-policy=Redirect -n shop-prod`."
+    validator:
+      checks:
+        - { type: imageTag, tag: "storefront:live", namespace: shop-prod, sameAs: "shop-test/storefront:latest" }
+        - { type: kubeRollout, name: storefront, namespace: shop-prod, replicas: 2 }
+        - { type: routeHttp, url: "https://shop.apps.ocp4.example.com/", contains: storefront }
+        - { type: routeHttp, url: "http://shop.apps.ocp4.example.com/", status: 302 }
+      guards:
+        - { type: kubeResource, kind: BuildConfig, name: storefront, namespace: shop-prod, exists: false }
+    xp: 80
+    solution:
+      - oc project shop-prod
+      - oc policy add-role-to-user system:image-puller system:serviceaccount:shop-prod:default -n shop-test
+      - oc tag shop-test/storefront:latest shop-prod/storefront:live
+      - oc new-app --name=storefront --image-stream=storefront:live
+      - oc scale deployment/storefront --replicas=2
+      - oc rollout status deployment/storefront
+      - oc create route edge storefront --service=storefront --hostname=shop.apps.ocp4.example.com --insecure-policy=Redirect
+      - curl -sk https://shop.apps.ocp4.example.com
+    explain: |
+      The tag `live` now names one exact image. A new build in `shop-test` moves `latest` there, and production doesn't
+      notice. Releasing is moving a tag, and going back is moving it back.
+
+      Without `system:image-puller` the pods would have stayed at *ImagePullBackOff*: images belong to the project that
+      built them.
+
+  - id: careful-now
+    title: One customer in ten
+    setup:
+      - cd ~ && git clone -q https://github.com/acme/storefront.git
+      - cd ~/storefront && sed -i 's/storefront 1.0/storefront 2.0/' server.js && git commit -qam "Storefront 2.0" && git push -q
+      - cd ~
+      - oc start-build storefront -n shop-test
+      - sleep 600
+    prompt: |
+      The team pushed **storefront 2.0**, and `shop-test` already runs it. It's a big change, so only **10 %** of the
+      customers should get it first.
+
+      1. In `shop-prod`, the tag **`storefront:next`** is the new image of `shop-test`. `storefront:live` stays on 1.0.
+      2. A second Deployment **`storefront-next`** runs it.
+      3. The same address sends 90 % to `storefront` and 10 % to `storefront-next`.
+    hints:
+      - "`oc tag shop-test/storefront:latest shop-prod/storefront:next`, then start a second app from that tag with `oc new-app --name=storefront-next --image-stream=storefront:next`."
+      - "`oc set route-backends storefront storefront=90 storefront-next=10` in the project `shop-prod`."
+    validator:
+      checks:
+        - { type: imageTag, tag: "storefront:next", namespace: shop-prod, sameAs: "shop-test/storefront:latest" }
+        - { type: kubeRollout, name: storefront-next, namespace: shop-prod }
+        - { type: kubeResource, kind: Route, name: storefront, namespace: shop-prod, path: spec.to.weight, equals: "90" }
+        - { type: kubeResource, kind: Route, name: storefront, namespace: shop-prod, path: "spec.alternateBackends.0.name", equals: storefront-next }
+        - { type: kubeResource, kind: Route, name: storefront, namespace: shop-prod, path: "spec.alternateBackends.0.weight", equals: "10" }
+      guards:
+        - { type: kubePods, selector: deployment=storefront, namespace: shop-prod, ready: 1 }
+        - { type: kubeResource, kind: Route, name: storefront, namespace: shop-prod }
+    xp: 70
+    solution:
+      - oc project shop-prod
+      - oc tag shop-test/storefront:latest shop-prod/storefront:next
+      - oc new-app --name=storefront-next --image-stream=storefront:next
+      - oc rollout status deployment/storefront-next
+      - oc set route-backends storefront storefront=90 storefront-next=10
+      - for i in $(seq 10); do curl -sk https://shop.apps.ocp4.example.com; done
+    explain: |
+      Both versions run side by side behind one address, and the router throws the dice. If 2.0 behaves, move the weights
+      in steps to 0 and 100. If not, one command puts everybody back on 1.0, without a new rollout.
+
+  - id: the-vendor
+    title: The vendor's program
+    prompt: |
+      The shop writes its invoices with a program it bought. `~/team/invoices.yaml` is the vendor's file. Apply it in
+      **`shop-prod`**, and get it running.
+
+      The vendor's rule: the program runs as **user 1001**, or there is no support. Your rule: it gets the **strictest**
+      security context constraint that allows this, for its own service account only.
+    hints:
+      - "After `oc apply` no pod appears. `oc describe replicaset -l app=invoices` says which rule refused it."
+      - "`oc get scc` lists the constraints. `nonroot-v2` accepts every fixed user id except 0, and is otherwise as strict as `restricted-v2`."
+      - "`oc adm policy add-scc-to-user nonroot-v2 -z invoices -n shop-prod`. The refused pod is tried again after a while; `oc rollout restart deployment/invoices` is faster."
+    validator:
+      checks:
+        - { type: podScc, selector: app=invoices, namespace: shop-prod, scc: nonroot-v2 }
+        - { type: kubeRollout, name: invoices, namespace: shop-prod }
+        - { type: kubeResource, kind: Deployment, name: invoices, namespace: shop-prod, path: spec.template.spec.containers.0.securityContext.runAsUser, equals: "1001" }
+        - { type: kubeResource, kind: PodDisruptionBudget, name: invoices, namespace: shop-prod }
+        - { type: kubeCanI, as: "system:serviceaccount:shop-prod:default", verb: use, resource: scc, resourceName: nonroot-v2, namespace: shop-prod, allowed: false }
+        - { type: kubeCanI, as: "system:serviceaccount:shop-prod:invoices", verb: use, resource: scc, resourceName: anyuid, namespace: shop-prod, allowed: false }
+    xp: 70
+    solution:
+      - oc apply -f ~/team/invoices.yaml -n shop-prod
+      - oc describe replicaset -l app=invoices -n shop-prod | tail -4
+      - oc adm policy add-scc-to-user nonroot-v2 -z invoices -n shop-prod
+      - oc rollout restart deployment/invoices -n shop-prod
+      - oc rollout status deployment/invoices -n shop-prod
+      - oc get pods -l app=invoices -n shop-prod -o yaml | grep openshift.io/scc
+    explain: |
+      `restricted-v2` gives each project its own range of user ids, and 1001 isn't in it. `anyuid` would have worked too, but
+      it also allows root. The program wanted a number, not power.
+
+      Did you read the whole file? At its end the vendor added a PodDisruptionBudget. It does no harm today.
+
+  - id: under-the-shop
+    title: A new cluster under an open shop
+    prompt: |
+      A security release is out, and the cluster should run **4.22.4** by tonight, **all nodes included**. The shop stays
+      open.
+
+      - The cluster and all of its nodes run 4.22.4. No pool is paused.
+      - `storefront` and `invoices` run in `shop-prod`.
+      - The PodDisruptionBudget `invoices` still exists, and still demands at least one pod. The vendor insists.
+
+      The upgrade takes about an hour of simulated time. `sleep 600` makes ten minutes pass. `oc adm upgrade status` and
+      `oc get machineconfigpools` tell you if something stands still.
+    hints:
+      - "`oc adm upgrade --to=4.22.4` starts it. Look again after 40 to 60 minutes: do all pools say UPDATED True?"
+      - "A worker that stays at `SchedulingDisabled` can't be emptied. `oc get poddisruptionbudgets -A` shows whose budget allows 0 disruptions."
+      - "The budget demands one pod, and there is only one. With two pods, one may go: `oc scale deployment/invoices --replicas=2 -n shop-prod`."
+    validator:
+      checks:
+        - { type: clusterVersion, version: 4.22.4, nodes: true }
+        - { type: machineConfigPool, name: worker, updated: true, paused: false }
+        - { type: kubePods, selector: deployment=storefront, namespace: shop-prod, ready: 2 }
+        - { type: kubeRollout, name: invoices, namespace: shop-prod }
+        - { type: routeHttp, url: "https://shop.apps.ocp4.example.com/", contains: storefront }
+      guards:
+        - { type: kubeResource, kind: PodDisruptionBudget, name: invoices, namespace: shop-prod, path: spec.minAvailable, equals: "1" }
+        - { type: kubePods, selector: app=invoices, namespace: shop-prod, ready: 1 }
+    xp: 100
+    solution:
+      - oc adm upgrade
+      - oc adm upgrade --to=4.22.4
+      - sleep 3600
+      - oc get machineconfigpools
+      - oc get nodes
+      - oc get poddisruptionbudgets -A
+      - oc scale deployment/invoices --replicas=2 -n shop-prod
+      - oc wait machineconfigpool/worker --for=condition=Updated --timeout=40m
+      - oc adm upgrade
+      - curl -sk https://shop.apps.ocp4.example.com
+    explain: |
+      The budget from the vendor's file came due. One pod, and "at least one must run": nobody may move it, so its node can
+      never restart. The answer isn't to delete the budget. The answer is a second pod, and then the budget does what the
+      vendor wanted: invoices were never interrupted, not even now.
+
+      Look for this **before** the next upgrade: every budget with `ALLOWED DISRUPTIONS 0` will hold a node.
+
+      And that is the whole job. A home with rules, a way from code to customers, exceptions as small as possible, and a
+      cluster that can be renewed while people shop.

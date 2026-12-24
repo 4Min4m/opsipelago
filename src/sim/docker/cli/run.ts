@@ -31,6 +31,12 @@ export const RUN_FLAGS: FlagSpec = {
     '--entrypoint': { value: true, key: 'entrypoint' },
     '--env-file': { value: true, key: 'envFile' },
     '--mount': { value: true, key: 'mount' },
+    '--gpus': { value: true, key: 'gpus' },
+    // Accepted and without effect here: the simulator has no shared memory or system-call limits.
+    '--ipc': { value: true, key: 'ipc' },
+    '--shm-size': { value: true, key: 'shmSize' },
+    '--cap-add': { value: true, multi: true, key: 'capAdd' },
+    '--security-opt': { value: true, multi: true, key: 'securityOpt' },
   },
 };
 
@@ -93,6 +99,10 @@ function createFromArgs(ctx: CommandContext, engine: DockerEngine, cmd: 'run' | 
     workdir: o.workdir as string | undefined,
     autoRemove: !!o.rm,
   });
+  if (o.gpus !== undefined && o.gpus !== '0') {
+    // No machine of the lab has a GPU: Docker creates the container and then finds no driver for it.
+    if (cmd === 'run') throw new DockerError('could not select driver "" with capabilities: [[gpu]]', 125);
+  }
   return { container, tty: !!o.tty && !!o.interactive, detach: !!o.detach };
 }
 

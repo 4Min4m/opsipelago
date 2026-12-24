@@ -6,6 +6,8 @@
  */
 import config from '../../scripts/pyodide-packages.json';
 import { HELPERS } from './helpers';
+import { NETWORK, REQUESTS } from './network';
+import { PSYCOPG } from './psycopg';
 
 /** The part of the Pyodide API the app uses (structural, so tests can load Pyodide their own way). */
 export interface Pyodide {
@@ -49,6 +51,9 @@ export function setPyodideLoader(l: PyodideLoader): void {
   loaded.clear();
 }
 
+/** Where the modules we wrote ourselves live in Python's file system. */
+const MODULES = '/lib/opsipelago';
+
 /** The packages a notebook may ask for (what the build put next to the app). */
 export const AVAILABLE_PACKAGES: readonly string[] = config.packages;
 
@@ -58,6 +63,12 @@ export async function python(packages: readonly string[] = [], onStatus?: (line:
     onStatus?.('Starting Python (the first time downloads about 10 MB)…');
     instance = loader().then((py) => {
       py.runPython(HELPERS);
+      py.runPython(NETWORK);
+      for (const [path, text] of Object.entries(PSYCOPG)) {
+        py.FS.mkdirTree(`${MODULES}/${path.replace(/\/[^/]*$/, '')}`);
+        py.FS.writeFile(`${MODULES}/${path}`, text);
+      }
+      py.runPython(`import sys\nsys.path.append('${MODULES}')`);
       return py;
     });
     instance.catch(() => {
@@ -69,13 +80,14 @@ export async function python(packages: readonly string[] = [], onStatus?: (line:
   if (missing.length) {
     onStatus?.(`Loading ${missing.join(', ')}…`);
     await py.loadPackage([...missing], { messageCallback: () => {}, errorCallback: () => {} });
+    if (missing.includes('requests')) py.runPython(REQUESTS);
     for (const p of missing) loaded.add(p);
   }
   return py;
 }
 
 /** Import names of the self-hosted packages → their Pyodide package names. */
-const IMPORTS: Record<string, string> = { numpy: 'numpy', pandas: 'pandas', sklearn: 'scikit-learn', matplotlib: 'matplotlib', scipy: 'scipy' };
+const IMPORTS: Record<string, string> = { numpy: 'numpy', pandas: 'pandas', sklearn: 'scikit-learn', matplotlib: 'matplotlib', scipy: 'scipy', requests: 'requests', urllib3: 'requests' };
 
 /** The self-hosted packages a piece of code imports (so `import matplotlib` in any cell just works). */
 export function packagesImported(code: string): string[] {
@@ -89,11 +101,17 @@ export function packagesImported(code: string): string[] {
   return [...found];
 }
 
+/** The machine behind a notebook: a call with JSON arguments, answered at once (`pyCall` in `src/sim/pyhost.ts`). */
+export type Bridge = (name: string, json: string) => string;
+
 /** A notebook's state: its own namespace in the shared interpreter. */
 export class PyNamespace {
   private ns: unknown;
 
-  constructor(private readonly py: Pyodide) {
+  constructor(
+    private readonly py: Pyodide,
+    private readonly bridge: Bridge | null = null,
+  ) {
     this.ns = (py.globals.get('__dq_new_namespace') as () => unknown)();
   }
 
@@ -105,7 +123,13 @@ export class PyNamespace {
     }
   }
 
+  /** The interpreter is shared: before our code runs, the network is the one of our machine (or none). */
+  private use(): void {
+    (this.py.globals.get('__dq_use') as (b: Bridge | null) => void)(this.bridge);
+  }
+
   run(code: string): CellResult {
+    this.use();
     const run = this.py.globals.get('__dq_run') as (src: string, ns: unknown) => { toJs(o: { dict_converter: typeof Object.fromEntries }): CellResult; destroy(): void };
     const proxy = run(code, this.ns);
     const result = proxy.toJs({ dict_converter: Object.fromEntries });
@@ -115,6 +139,7 @@ export class PyNamespace {
 
   /** Evaluate a check expression: true when it evaluates to something truthy without raising. */
   check(expr: string): boolean {
+    this.use();
     const check = this.py.globals.get('__dq_check') as (expr: string, ns: unknown) => boolean;
     return check(expr, this.ns) === true;
   }

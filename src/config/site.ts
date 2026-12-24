@@ -109,6 +109,7 @@ export const EXAM_NOTICE =
 const EXAM_TRADEMARKS: { names: string[]; owner: string }[] = [
   { names: ['LFCS', 'CKA', 'CKAD', 'CKS'], owner: 'The Linux Foundation' },
   { names: ['Terraform Associate', 'Terraform'], owner: 'HashiCorp, Inc.' },
+  { names: ['OpenShift'], owner: 'Red Hat, Inc.' },
   { names: ['AWS'], owner: 'Amazon.com, Inc. or its affiliates' },
 ];
 
@@ -122,7 +123,7 @@ export function examTrademark(modelledOn: string): string {
 
 /** Shown wherever exams are listed. */
 export const EXAM_DISCLAIMER =
-  'Exam-style practice written for Opsipelago: no real exam questions, not affiliated with or endorsed by the certification owners. LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation; Terraform of HashiCorp, Inc.; AWS of Amazon.com, Inc. or its affiliates.';
+  'Exam-style practice written for Opsipelago: no real exam questions, not affiliated with or endorsed by the certification owners. LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation; Terraform of HashiCorp, Inc.; OpenShift of Red Hat, Inc.; AWS of Amazon.com, Inc. or its affiliates.';
 
 /** The fixed line on every achievement card (components.md §9): never removable. */
 export const ACHIEVEMENT_DISCLAIMER = `Practice achievement on ${APP_NAME}. Not an official certification.`;

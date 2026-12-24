@@ -74,6 +74,7 @@ export const PACKAGES: Record<string, PackageSpec> = {
     summary: 'small, powerful, scalable web/proxy server',
     files: {
       '/etc/nginx/nginx.conf': 'user www-data;\nworker_processes auto;\npid /run/nginx.pid;\n\nevents {\n\tworker_connections 768;\n}\n\nhttp {\n\tsendfile on;\n\tinclude /etc/nginx/mime.types;\n\taccess_log /var/log/nginx/access.log;\n\terror_log /var/log/nginx/error.log;\n\tinclude /etc/nginx/conf.d/*.conf;\n\tinclude /etc/nginx/sites-enabled/*;\n}\n',
+      '/etc/nginx/conf.d/': '',
       '/etc/nginx/sites-available/default': 'server {\n\tlisten 80 default_server;\n\tlisten [::]:80 default_server;\n\troot /var/www/html;\n\tindex index.html index.htm index.nginx-debian.html;\n\tserver_name _;\n\tlocation / {\n\t\ttry_files $uri $uri/ =404;\n\t}\n}\n',
       '/etc/nginx/sites-enabled/default': '@link:/etc/nginx/sites-available/default',
       '/var/www/html/index.nginx-debian.html': NGINX_DEFAULT,
@@ -169,6 +170,13 @@ export const PACKAGES: Record<string, PackageSpec> = {
     files: PGADMIN_FILES,
     binaries: { [SETUP_WEB]: { name: 'setup-web.sh' } },
     postinst: ['You can now configure pgAdmin 4 in web mode by running /usr/pgadmin4/bin/setup-web.sh'],
+  },
+  'postgresql-16-pgvector': {
+    version: '0.6.0-1',
+    size: 423,
+    deps: ['postgresql'],
+    summary: 'Open-source vector similarity search for Postgres',
+    files: { '/usr/share/postgresql/16/extension/vector.control': "comment = 'vector data type and ivfflat and hnsw access methods'\ndefault_version = '0.6.0'\nmodule_pathname = '$libdir/vector'\nrelocatable = true\n" },
   },
   'postgresql-client': { version: '16+257build1.1', size: 70, summary: 'front-end programs for PostgreSQL (supported version)' },
   htop: { version: '3.3.0-4build1', size: 171, summary: 'interactive processes viewer' },

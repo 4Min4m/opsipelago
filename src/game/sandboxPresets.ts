@@ -199,6 +199,29 @@ spec:
   - port: 80
 `;
 
+/** What the search preset's table holds. */
+const NOTES = `The disk of a server is full: find the largest folders with du and clean old logs.
+Free space on the root filesystem by removing unused packages and journal files.
+A certificate has expired: renew it with certbot and reload nginx.
+HTTPS shows a padlock warning because the chain is missing an intermediate certificate.
+A pod is in CrashLoopBackOff: read the logs of the previous container first.
+The container was killed for using too much memory: raise its limit or fix the leak.
+An image cannot be pulled: check the tag, the registry and the pull secret.
+A query is slow: look at its plan and add an index on the column it filters by.
+Too many connections to the database: put a pooler in front of it.
+Restore a deleted table from last night's backup into a second database.
+The replica is behind the primary: look at the replication slot and the network.
+Undo the last commit without losing the work in it.
+A merge conflict: open the file, keep the right lines, add it and continue.
+Roll a bad release back to the version before it and tell the team.
+Nobody can log in over SSH after a change to the firewall rules.
+A user is locked out: reset the password and check the group.
+The name of the site resolves to the old address: wait for the TTL or lower it next time.
+Alerts fire at night for a job that is allowed to fail: change the rule, not the pager.
+The bill of the cloud account doubled: look for machines nobody stopped.
+A cron job did not run because the server was asleep at that time.
+`;
+
 export const SANDBOX_PRESETS: SandboxPreset[] = [
   {
     id: 'linux',
@@ -530,6 +553,72 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
         ...['0.01', '0.1', '1.0', '0.3', '0.001'].map((c) => `printf 'train:\\n  C: ${c}\\n  max_iter: 200\\n' > params.yaml && python3 train.py > /dev/null 2>&1`),
         "printf 'train:\\n  C: 1.0\\n  max_iter: 200\\n' > params.yaml",
         `curl -s -X POST $MLFLOW_TRACKING_URI/api/2.0/mlflow/registered-models/alias -d '{"name":"churn","alias":"champion","version":"3"}' > /dev/null`,
+      ],
+    },
+  },
+  {
+    id: 'llm',
+    title: 'LLM server (vLLM, scripted replies)',
+    icon: '💬',
+    summary: 'A simulated vLLM server on port 8000 with a model whose replies are written in a file: no neural network runs. Token counts, limits, temperature, JSON schemas and metrics follow the rules of the real server.',
+    tips: [
+      'Ask it: \x1b[1m./ask.sh "What is a pod?"\x1b[0m. The other scripted topics are in \x1b[1m/srv/models/lab/replies.yaml\x1b[0m; add your own replies there and ask again.',
+      `Count tokens: \x1b[1mcurl -s localhost:8000/tokenize -H 'Content-Type: application/json' -d '{"prompt": "How long is this?"}' | jq\x1b[0m.`,
+      'Watch it work: \x1b[1mcurl -s localhost:8000/metrics | grep tokens\x1b[0m and \x1b[1mdocker logs llm\x1b[0m.',
+    ],
+    spec: {
+      files: {
+        '/srv/models/lab/config.json': '{"architectures": ["ScriptedForCausalLM"], "model_type": "scripted", "max_position_embeddings": 4096}\n',
+        '/srv/models/lab/replies.yaml':
+          '# Scripted replies: the model answers only what is written here.\n# ask = words of the question (a|b = either), needs = words that must be in the prompt, p = how likely the reply is,\n# data = the same reply as fields, for requests with a response_format.\nreplies:\n  - ask: [pod]\n    say:\n      - { text: "A pod is the smallest thing Kubernetes runs: one or more containers that share an address and volumes.", p: 7, data: { topic: kubernetes, term: pod } }\n      - { text: "Think of a pod as a wrapper around your container that Kubernetes can start, stop and replace.", p: 3, data: { topic: kubernetes, term: pod } }\n  - ask: [container]\n    say:\n      - { text: "A container is a process with its own view of files, network and users, started from an image.", p: 7, data: { topic: docker, term: container } }\n      - { text: "A container packs a program with everything it needs, so it runs the same everywhere.", p: 4, data: { topic: docker, term: container } }\n  - ask: [on call|on-call]\n    say:\n      - { text: "Being on call means you answer when production needs a person, and you hand over what you learned.", p: 1, data: { topic: operations, term: on call } }\n',
+        '/home/student/ask.sh': {
+          mode: '755',
+          content:
+            '#!/bin/bash\n# ./ask.sh "question" [temperature]\njq -n --arg q "$1" --argjson t "${2:-0.7}" \'{model: "lab", messages: [{role: "user", content: $q}], temperature: $t}\' |\n  curl -s localhost:8000/v1/chat/completions -H \'Content-Type: application/json\' -d @- |\n  jq -r \'.choices[0].message.content // .error.message\'\n',
+        },
+      },
+      setup: ['docker run -d --name llm -p 8000:8000 -v /srv/models/lab:/models/lab vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/lab --served-model-name lab > /dev/null 2>&1'],
+    },
+  },
+  {
+    id: 'search',
+    title: 'Search by meaning (pgvector and embeddings)',
+    icon: '🧭',
+    summary: 'PostgreSQL with pgvector on db1, twenty runbook notes in a table, and a simulated vLLM server that turns text into vectors. No neural network runs: the vectors come from a small classical method over word lists, and the distances are really computed.',
+    tips: [
+      'Search: \x1b[1m./search.sh "no room left on the drive"\x1b[0m finds the notes about a full disk, which use other words. What means the same is listed in \x1b[1m/srv/models/words/words.yaml\x1b[0m; the model knows nothing else.',
+      'Open the database: \x1b[1mpsql -h db1 -U app docs\x1b[0m (the password is in ~/.pgpass). \x1b[1m\\d notes\x1b[0m shows the vector column; \x1b[1m<=>\x1b[0m is the cosine distance.',
+      'Build an index: \x1b[1mCREATE INDEX ON notes USING hnsw (embedding vector_cosine_ops);\x1b[0m With twenty rows PostgreSQL still reads the whole table; \x1b[1mSET enable_seqscan = off;\x1b[0m and EXPLAIN show the index at work.',
+    ],
+    spec: {
+      machines: [{ hostname: 'db1', ip: '10.0.2.21', packages: ['postgresql', 'postgresql-16-pgvector'] }],
+      postgres: [
+        { host: 'db1', sql: "CREATE ROLE app LOGIN PASSWORD 'docs-db-pw'; CREATE DATABASE docs OWNER app;" },
+        { host: 'db1', db: 'docs', sql: 'CREATE EXTENSION vector; CREATE TABLE notes (id serial PRIMARY KEY, body text NOT NULL, embedding vector(64)); ALTER TABLE notes OWNER TO app; ALTER SEQUENCE notes_id_seq OWNER TO app;' },
+      ],
+      files: {
+        '/srv/models/words/config.json': '{"architectures": ["WordListEmbeddingModel"], "model_type": "word-lists", "hidden_size": 64, "max_position_embeddings": 512}\n',
+        '/srv/models/words/words.yaml':
+          '# The embedding model of the lab: no neural network. Words of one list share a direction, every word also has its own.\nsame:\n  - [disk, drive, storage, filesystem, volume]\n  - [full, space, room, free, clean]\n  - [certificate, https, tls, padlock, certbot]\n  - [expired, renew, old]\n  - [pod, container, kubernetes]\n  - [crash, crashloopbackoff, killed, dies, restarts]\n  - [memory, ram, leak]\n  - [image, registry, pull]\n  - [query, sql, plan, index]\n  - [slow, takes forever, behind, lag]\n  - [database, table, postgresql, replica, primary]\n  - [restore, backup, undo, bring back, roll back, revert]\n  - [commit, merge, git, branch]\n  - [release, deploy, version]\n  - [log in, login, ssh, password, locked out]\n  - [firewall, port, blocked]\n  - [name, dns, resolves, address, ttl]\n  - [alert, pager, on call]\n  - [bill, cost, money, expensive]\n  - [cron, schedule, job, nightly]\n',
+        '/home/student/notes.txt': NOTES,
+        '/home/student/.pgpass': { mode: '600', content: 'db1:5432:docs:app:docs-db-pw\n' },
+        '/home/student/embed.sh': {
+          mode: '755',
+          content: "#!/bin/bash\n# ./embed.sh \"text\": its vector, the way pgvector reads it\njq -n --arg t \"$1\" '{model: \"words\", input: $t}' |\n  curl -s localhost:8000/v1/embeddings -H 'Content-Type: application/json' -d @- |\n  jq -c '.data[0].embedding'\n",
+        },
+        '/home/student/load.sh': {
+          mode: '755',
+          content: '#!/bin/bash\n# Put every line of notes.txt into the table, with its vector\n{\n  echo "TRUNCATE notes;"\n  while read -r line; do\n    echo "INSERT INTO notes (body, embedding) VALUES (\'${line//\\\'/\'\'}\', \'$(./embed.sh "$line")\');"\n  done < notes.txt\n} | psql -q -h db1 -U app docs\n',
+        },
+        '/home/student/search.sh': {
+          mode: '755',
+          content: '#!/bin/bash\n# ./search.sh "text" [how many]: the notes closest in meaning (distance 0 = the same direction)\npsql -h db1 -U app docs <<EOF\nSELECT round((embedding <=> \'$(./embed.sh "$1")\')::numeric, 2) AS distance, body\nFROM notes ORDER BY embedding <=> \'$(./embed.sh "$1")\' LIMIT ${2:-3};\nEOF\n',
+        },
+      },
+      setup: [
+        'ssh ubuntu@db1 "echo \\"listen_addresses = \'*\'\\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf > /dev/null; echo \'host docs app 10.0.0.0/8 scram-sha-256\' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf > /dev/null; sudo systemctl restart postgresql"',
+        'docker run -d --name words -p 8000:8000 -v /srv/models/words:/models/words vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/words --served-model-name words > /dev/null 2>&1',
+        './load.sh',
       ],
     },
   },

@@ -19,6 +19,14 @@ describe('apt', () => {
     expect(r.code).toBe(100);
     expect(r.err).toContain('are you root?');
   });
+  it('nginx ships an empty conf.d, and a site there is loaded', () => {
+    const t = makeShell();
+    t.setup('sudo apt-get install -y nginx > /dev/null');
+    expect(t.run('ls -A /etc/nginx/conf.d')).toMatchObject({ out: '', code: 0 });
+    t.setup("echo 'server { listen 8081; return 200 hi; }' | sudo tee /etc/nginx/conf.d/hi.conf > /dev/null; sudo systemctl reload nginx");
+    expect(t.run('curl -s localhost:8081').out).toBe('hi');
+  });
+
   it('installs nginx, starts and enables it, serves the default page', () => {
     const t = makeShell();
     const r = t.run('sudo apt-get install -y nginx');

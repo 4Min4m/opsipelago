@@ -121,13 +121,13 @@ learn:
         note: What the catalogue offers. A real one has hundreds of entries.
       - cmd: oc debug node/worker-0 -- chroot /host cat /etc/redhat-release
         output: |-
-          Temporary namespace openshift-debug-895kh is created for debugging node...
-          Starting pod/worker-0-debug-wvj25, command was: chroot /host cat /etc/redhat-release
+          Temporary namespace openshift-debug-j9k4z is created for debugging node...
+          Starting pod/worker-0-debug-97pk9, command was: chroot /host cat /etc/redhat-release
           To use host binaries, run `chroot /host`. Instead, if you need to access host namespaces, run `nsenter -a -t 1`.
           Red Hat Enterprise Linux release 9.6 (Plow)
 
           Removing debug pod ...
-          Temporary namespace openshift-debug-895kh was removed.
+          Temporary namespace openshift-debug-j9k4z was removed.
         note: A look at a node without SSH. The debug pod goes away by itself.
   cheatsheet:
     - cmd: oc extract secret/NAME -n openshift-config --to=-
@@ -240,7 +240,7 @@ missions:
          `/etc/hosts` **on worker-1**.
       4. Wait until the operator reports the node, and write the name of the changed node to `~/changed.txt`.
 
-      You can also install operators in the web console: 🌐 Browser → OpenShift → Ecosystem → Software Catalog.
+      You can also install operators in the web console: *Ecosystem → Software Catalog*.
     initialState:
       openshift: { login: admin }
       files:

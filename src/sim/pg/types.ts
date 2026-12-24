@@ -22,6 +22,10 @@ export interface Index {
   valid: boolean;
   /** Made by a UNIQUE column constraint (\\d says UNIQUE CONSTRAINT). */
   constraint?: boolean;
+  /** hnsw: pgvector's approximate index (absent: btree), its operator class and WITH options. */
+  method?: 'hnsw';
+  opclass?: string;
+  options?: Record<string, string>;
   /** Index scans since creation (pg_stat_user_indexes.idx_scan). */
   scans?: number;
 }
@@ -47,6 +51,8 @@ export interface Database {
   connect: string[];
   /** Roles granted CREATE on schema public (besides the database owner). */
   schemaCreate: string[];
+  /** CREATE EXTENSION: name → version (plpgsql is always there and not listed). */
+  extensions?: Record<string, string>;
 }
 
 export interface Role {

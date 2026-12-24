@@ -6,6 +6,47 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **Search by meaning, in the PostgreSQL you practise on.** `pgvector` is here: a `vector` column, distances
+  between texts, and an HNSW index you can watch in `EXPLAIN`, including the surprise that a filter runs after the index and
+  leaves you with fewer rows than you asked for. A new sandbox machine, *Search by meaning*, finds a runbook note that shares no
+  words with your question. The vectors are computed by a small method over word lists; no AI model runs.
+- **2026-12-24** · [post] **Python notebooks can now talk to servers.** In the new mission *From the model into the database* you read
+  tickets from PostgreSQL, ask the model server for the reason, and write it back, with `requests` and `psycopg`. Everything stays
+  in the page: the notebook only reaches the simulated servers.
+- **2026-12-24** · **PostgreSQL knows `RETURNING`**, `repeat()`, and `CREATE EXTENSION` with the checks of a real server.
+- **2026-12-24** · [post] **LLM applications, hands-on.** The last machine learning lesson without missions now has a model server to
+  work with: count what a question costs, answer from the team's own handbook, get JSON a program can read, and choose the
+  right temperature. Then a boss: tickets that quietly go missing. The server is a simulated vLLM and **its replies are scripted**:
+  we wrote them, no model runs in your browser and no AI service is called. Every answer says so. If you had finished the lesson, your
+  knowledge check still counts (it has one more question); the lesson now opens after *Serving models*.
+- **2026-12-24** · **New sandbox machine: an LLM server.** Ask it, count tokens, watch its metrics, and write your own replies in a file.
+- **2026-12-24** · **Small gaps closed**: `jq` without a filter prints its input, `curl -N` works, and `docker run --gpus` says that
+  this machine has no GPU, as Docker would.
+- **2026-12-24** · [post] **Three machine learning lessons are now hands-on.** *How machine learning works*: a baseline to beat, a
+  perfect score that is too good to be true, and overfitting drawn as two curves. *Neural networks*: one neuron in NumPy, a
+  learning rate that blows up, a network that stops in time. *Serving models*: a model in a container, a new version for one
+  request in ten, a rollback on what its metrics show, and a boss. If you had finished one of them, your knowledge check still
+  counts; the lesson now has new missions, and it opens after the lesson before it.
+- **2026-12-24** · **nginx reaches containers.** A site that proxies to a container's published port gets its answer instead of a
+  502, as on a real machine; `/etc/nginx/conf.d/` exists after the installation.
+- **2026-12-24** · **Machine learning tools closer to the real ones**: the model server counts the requests it refuses, a training
+  script leaves out the columns it drops, and `plt.show()` in a notebook no longer prints a warning.
+- **2026-12-24** · [post] **New exam simulator: OpenShift administrator**, in the style of EX280. Three hours, 17 weighted tasks and
+  one cluster that nobody has set up yet: log-ins, permissions, quotas, templates, routes with certificates, network policies,
+  an operator, and a cluster update that somebody left half blocked. With `oc` or in the web console.
+- **2026-12-24** · **OpenShift knows quotas across projects, Templates and a template for new projects**: `oc create
+  clusterresourcequota`, `oc process`, `oc new-app --template`, and what every requested project starts with.
+- **2026-12-24** · **`kubectl patch` replaces the members of a role binding**, as a real cluster does; it used to add to them.
+- **2026-12-23** · [post] **New career path: OpenShift Engineer**, with an island of its own. Linux, containers and the Kubernetes
+  below OpenShift, then five lessons on OpenShift itself, in the terminal and in the web console. With its own *Start here* (for
+  people who know Kubernetes, for beginners, and for those training for EX280 or EX288).
+- **2026-12-23** · [post] **New project: The shop moves in.** Six stages on one OpenShift cluster: a home for a team, a build from
+  Git, production from the tested image, a careful second version, a vendor's program with special wishes, and a cluster upgrade
+  while the shop is open.
+- **2026-12-23** · [post] **New practice exam: OpenShift administration and apps**, and three practice interviews: nobody can log
+  in, a node pool that says *Degraded*, and a release that never arrives.
+- **2026-12-23** · **The map has room for nine islands**, and on a tablet the open islands no longer spill over their edges. The
+  Platform Engineer path keeps the first two OpenShift lessons; the other three moved to the new path (your progress stays).
 - **2026-12-23** · [post] **Run an OpenShift cluster, not just apps on it**: upgrade the cluster and watch operators and nodes
   follow one by one, install operators from a catalogue, change a file on every node with one object, and see what blocks each
   of them. In the terminal with `oc`, and in the web console: Software Catalog, Installed Operators, Cluster Settings.

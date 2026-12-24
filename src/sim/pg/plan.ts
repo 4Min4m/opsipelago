@@ -4,13 +4,15 @@
  * rows. Scans: Seq Scan, Index Scan, Bitmap Heap Scan + Bitmap Index Scan, the cheapest wins; joins: Hash Join
  * or Nested Loop with an inner Index Scan; then Aggregate / HashAggregate, Sort and Limit. Row estimates are
  * the true counts (statistics that are always fresh), so EXPLAIN ANALYZE's estimates and actuals agree.
+ * An ORDER BY on a vector distance may use pgvector's HNSW index, which returns hnsw.ef_search rows at most.
  * Index Only Scans, Merge Joins, parallel plans and JIT are not simulated.
  */
 import { execute, showSetting, type Result, type Session } from './engine';
 import { compare, condHasAggregate, evalExpr, hasAggregate, resolve, Row, ScopeCol, test, typeOfColumn } from './expr';
-import { relation, Relation } from './select';
+import { indexRows, relation, Relation } from './select';
 import { Cond, Expr, FromItem, SelectStmt, SqlError, Stmt } from './sql';
 import type { Index, Table, Value } from './types';
+import { dimsOf, EF_SEARCH, hnswOption, hnswPages, indexOperator, isVectorType, nearest, vectorBytes, VECTOR_OPS } from './vector';
 
 const SEQ_PAGE = 1, RANDOM_PAGE = 4, CPU_TUPLE = 0.01, CPU_INDEX = 0.005, CPU_OP = 0.0025;
 const DISABLE = 1e10;
@@ -45,6 +47,7 @@ interface Rel {
 
 function colWidth(type: string, vals: Value[]): number {
   const t = type.toLowerCase();
+  if (isVectorType(t)) return vals.length || dimsOf(t) ? vectorBytes(dimsOf(t) ?? String(vals[0] ?? '').split(',').length) : 32;
   if (/^(smallint|smallserial)/.test(t)) return 2;
   if (/^(bigint|bigserial)/.test(t)) return 8;
   if (/^(int|integer|serial|oid)/.test(t)) return 4;
@@ -103,6 +106,7 @@ function deparseExpr(ctx: Ctx, e: Expr, other?: Expr): string {
       if (t === 'int') return String(Number(e.v));
       if (t === 'numeric') return `'${e.v}'::numeric`;
       if (t === 'timestamptz' || t === 'timestamp') return `'${e.v}'::timestamp${t === 'timestamptz' ? ' with time zone' : ' without time zone'}`;
+      if (t === 'vector') return `'${e.v}'::vector`;
       if (t === 'bool') return ['t', 'true', 'yes', 'on', '1'].includes(String(e.v).toLowerCase()) ? 'true' : 'false';
       return `'${String(e.v).replace(/'/g, "''")}'::text`;
     }
@@ -113,6 +117,7 @@ function deparseExpr(ctx: Ctx, e: Expr, other?: Expr): string {
     case 'neg':
       return `(- ${deparseExpr(ctx, e.a)})`;
     case 'cast':
+      if (e.a.k === 'lit' && typeof e.a.v === 'string') return `'${e.a.v.replace(/'/g, "''")}'::${e.type}`;
       return `(${deparseExpr(ctx, e.a)})::${e.type}`;
     case 'cond':
       return deparse(ctx, e.c);
@@ -202,7 +207,7 @@ interface Path {
 function indexesOf(t: Table | undefined): Index[] {
   if (!t) return [];
   const pk = t.columns.filter((c) => c.primaryKey).map((c) => c.name);
-  return [...(pk.length ? [{ name: `${t.name}_pkey`, columns: pk, unique: true, valid: true }] : []), ...(t.indexes ?? []).filter((i) => i.valid)];
+  return [...(pk.length ? [{ name: `${t.name}_pkey`, columns: pk, unique: true, valid: true }] : []), ...(t.indexes ?? []).filter((i) => i.valid && !i.method)];
 }
 
 const isConst = (e: Expr) => !exprCols(e).length && !hasAggregate(e);
@@ -448,6 +453,70 @@ function nestedIndex(s: Session, r: Rel, keys: Cond[], outer: Path, ctx: Ctx, sc
   return { node, startup: outer.node.startup + startup, total: outer.node.total + loops * each };
 }
 
+// ---------------------------------------------------------------- nearest neighbours (pgvector)
+
+/** What an ORDER BY item stands for: an output column's alias or position means that column's expression. */
+function orderExpr(st: SelectStmt, e: Expr): Expr {
+  if (e.k === 'lit' && typeof e.v === 'number') return st.items[e.v - 1]?.expr ?? e;
+  return e.k === 'col' && !e.table ? (st.items.find((it) => it.alias === e.name)?.expr ?? e) : e;
+}
+
+/** A sort of `rows` rows, as the plan below adds it. */
+const sortCost = (rows: number) => 2 * CPU_OP * rows * Math.log2(Math.max(2, rows));
+
+/**
+ * The path over an HNSW index for `ORDER BY column <=> constant [LIMIT k]`, when it is the cheapest: the index hands
+ * over its ef_search nearest rows in order, and only then does WHERE throw some of them away.
+ */
+function hnswPath(s: Session, st: SelectStmt): { node: Node; found: Value[][] } | null {
+  const item = st.from[0];
+  const t = st.from.length === 1 && !item.args ? s.db.tables[item.table] : undefined;
+  if (!t?.indexes?.some((i) => i.method) || st.order.length !== 1 || st.order[0].desc || st.distinct || st.groupBy.length || st.having || st.items.some((it) => hasAggregate(it.expr))) return null;
+  const by = orderExpr(st, st.order[0].expr);
+  if (by.k !== 'bin' || !(by.op in VECTOR_OPS)) return null;
+  const [col, query] = by.a.k === 'col' ? [by.a, by.b] : [by.b, by.a];
+  if (col.k !== 'col' || !isConst(query)) return null;
+  const ix = t.indexes.find((i) => i.valid && indexOperator(i) === by.op && i.columns[0] === col.name);
+  if (!ix) return null;
+  const { path, scope } = joinPaths(s, st);
+  const N = Math.max(1, t.rows.length);
+  const m = hnswOption(ix, 'm');
+  // hnswcostestimate(): the tuples it expects to visit, priced by PostgreSQL's generic index cost.
+  const visited = Math.min(N, (Math.trunc(Math.trunc(Math.log(N)) / Math.log(m)) + 2) * m);
+  const indexCost = Math.ceil((visited * hnswPages(t, ix)) / N) * RANDOM_PAGE + visited * (CPU_INDEX + CPU_OP) + (setting(s, 'enable_indexscan') ? 0 : DISABLE);
+  const quals = conjuncts(st.where);
+  const width = path.node.width;
+  const pages = Math.max(1, Math.ceil((N * (t.columns.reduce((a, c, i) => a + colWidth(c.type, t.rows.slice(0, 500).map((r) => r[i])), 0) + 28)) / 8136));
+  const total = indexCost + Math.min(pages, (2 * pages * N) / (2 * pages + N)) * RANDOM_PAGE + N * (CPU_TUPLE + CPU_OP * (quals.length ? opCount(andAll(quals)!) : 0));
+  const est = Math.max(1, path.rows.length);
+  const share = Math.min(1, ((st.limit ?? est) + (st.offset ?? 0)) / est);
+  if (indexCost + (total - indexCost) * share >= path.node.total + sortCost(est)) return null;
+
+  const found = nearest(t.rows, t.columns.findIndex((c) => c.name === col.name), by.op, evalExpr(s, query), Number(showSetting(s, EF_SEARCH)));
+  const want = (st.limit ?? Infinity) + (st.offset ?? 0);
+  let kept = 0, removed = 0;
+  for (const vals of found) {
+    if (kept >= want) break;
+    if (!st.where || test(s, st.where, { scope, vals })) kept++;
+    else removed++;
+  }
+  const ctx: Ctx = { scope, qualify: false };
+  const order = `Order By: ${deparseExpr(ctx, { k: 'bin', op: by.op, a: col, b: query })}`;
+  const label = `Index Scan using ${ix.name} on ${item.table}${item.alias && item.alias !== item.table ? ` ${item.alias}` : ''}`;
+  return { found, node: { label, startup: indexCost, total, rows: est, width, details: [order, ...(quals.length ? [`Filter: ${deparse(ctx, andAll(quals)!)}`] : [])], children: [], actual: kept, analyze: removed ? [`Rows Removed by Filter: ${removed}`] : [] } };
+}
+
+indexRows.of = (s, st) => {
+  if (!st.order.length || !st.from.length) return null;
+  try {
+    return hnswPath(s, st)?.found ?? null;
+  } catch (e) {
+    // The query itself reports what is wrong with it.
+    if (e instanceof SqlError) return null;
+    throw e;
+  }
+};
+
 // ---------------------------------------------------------------- the select plan
 
 function selectPlan(s: Session, st: SelectStmt, fixedWidth?: number): Node {
@@ -455,7 +524,8 @@ function selectPlan(s: Session, st: SelectStmt, fixedWidth?: number): Node {
     return { label: 'Result', startup: 0, total: 0.01, rows: 1, width: 4 * Math.max(1, st.items.length), details: [], children: [], actual: 1 };
   }
   const { path, scope, post } = joinPaths(s, st, fixedWidth);
-  let node = path.node;
+  const byDistance = hnswPath(s, st);
+  let node = byDistance?.node ?? path.node;
   let rows = path.rows;
   const ctx: Ctx = { scope, qualify: st.from.length > 1 };
   if (post.length) {
@@ -498,12 +568,14 @@ function selectPlan(s: Session, st: SelectStmt, fixedWidth?: number): Node {
     }
     rows = out.map((g) => g[0]);
   }
-  if (st.order.length) {
+  if (st.order.length && !byDistance) {
     const n = Math.max(1, node.rows);
-    const startup = node.total + 2 * CPU_OP * n * Math.log2(Math.max(2, n));
+    const startup = node.total + sortCost(n);
     const key = st.order.map((o) => {
-      const e = o.expr.k === 'lit' && typeof o.expr.v === 'number' ? st.items[o.expr.v - 1]?.expr ?? o.expr : o.expr.k === 'col' && !o.expr.table ? st.items.find((it) => it.alias === (o.expr as { name: string }).name)?.expr ?? o.expr : o.expr;
-      return `${deparseExpr(ctx, e)}${o.desc ? ' DESC' : ''}`;
+      const e = orderExpr(st, o.expr);
+      const text = deparseExpr(ctx, e);
+      // An expression is a sort key in brackets of its own.
+      return `${e.k === 'bin' ? `(${text})` : text}${o.desc ? ' DESC' : ''}`;
     });
     const topN = st.limit !== undefined && st.limit + (st.offset ?? 0) < rows.length;
     node = { label: 'Sort', startup, total: startup + CPU_OP * n, rows: node.rows, width: node.width, details: [`Sort Key: ${key.join(', ')}`], children: [node], actual: rows.length, analyze: [`Sort Method: ${topN ? 'top-N heapsort' : 'quicksort'}  Memory: 25kB`] };
@@ -511,7 +583,7 @@ function selectPlan(s: Session, st: SelectStmt, fixedWidth?: number): Node {
   if (st.limit !== undefined || st.offset) {
     const want = Math.min(node.rows, (st.limit ?? node.rows) + (st.offset ?? 0));
     const frac = want / Math.max(1, node.rows);
-    const shown = Math.max(0, Math.min(rows.length - (st.offset ?? 0), st.limit ?? Infinity));
+    const shown = Math.max(0, Math.min((byDistance ? node.actual! : rows.length) - (st.offset ?? 0), st.limit ?? Infinity));
     node = { label: 'Limit', startup: node.startup, total: node.startup + (node.total - node.startup) * frac, rows: Math.max(1, Math.min(node.rows, st.limit ?? node.rows)), width: node.width, details: [], children: [node], actual: shown };
     // Below a Limit, the scan stops early: it returns only what was asked for.
     if (node.children[0].actual !== undefined && node.children[0].label !== 'Sort') node.children[0].actual = Math.min(node.children[0].actual, want);

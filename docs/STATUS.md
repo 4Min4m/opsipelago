@@ -8,7 +8,7 @@ to look: the change log is
 [HISTORY.md](HISTORY.md) ("Changes (newest first)"), the launch checklist [LAUNCH-READINESS.md](LAUNCH-READINESS.md),
 the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the code is organised `CLAUDE.md`.
 
-## Status snapshot (2026-12-23, after step 213)
+## Status snapshot (2026-12-24, after step 218)
 
 | | |
 |---|---|
@@ -24,9 +24,9 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 | Reports | "Report a mistake" opens a pre-filled GitHub issue form in the public repository (email as the fallback). |
 | App version | `0.1.0` in `package.json`; no `v*` release yet. |
 | Tags | `last-mit-release` on GitHub (with a release); no `v*` release tags. |
-| `main` | This snapshot describes `main` as of step 213 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge before it: steps up to 207 in [4Min4m/opsipelago#43](https://github.com/4Min4m/opsipelago/pull/43) (2026-12-23). The monitor's outage path is proven both ways (issue #35 opened and closed itself). The commit each host serves: the drift check. |
-| Tests | Vitest: 211 test files; Playwright: 41 spec files (desktop, Pixel 7, component gallery; since step 158 the journeys also on WebKit desktop, an iPhone and Firefox), run in CI. Lighthouse on the live site and the link check: *Actions → Live checks* (by hand). Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
-| First load | 281 kB of 300 kB (91 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
+| `main` | This snapshot describes `main` as of step 218 (written on the branch, true once it is merged; what is merged is on GitHub's pull requests). Last merge before it: steps up to 213 in [4Min4m/opsipelago#46](https://github.com/4Min4m/opsipelago/pull/46) (2026-12-23). The monitor's outage path is proven both ways (issue #35 opened and closed itself). The commit each host serves: the drift check. |
+| Tests | Vitest: 215 test files; Playwright: 43 spec files (desktop, Pixel 7, component gallery; since step 158 the journeys also on WebKit desktop, an iPhone and Firefox), run in CI. Lighthouse on the live site and the link check: *Actions → Live checks* (by hand). Test counts: the CI log. Both file counts are checked (`scripts/lib/docs.test.ts`). |
+| First load | 283 kB of 300 kB (91 kB gzip; checked by `scripts/check-bundle.mjs`, which fails when this row is more than 1 kB off) |
 | Launch | Not launched. Code side done; the owner's steps are in [LAUNCH-READINESS.md](LAUNCH-READINESS.md). |
 
 <!-- generated:try -->
@@ -38,14 +38,14 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 <!-- generated:numbers -->
 | | |
 |---|---|
-| Career paths | 9 |
+| Career paths | 10 |
 | Lessons (one shared library) | 117 |
-| Hands-on missions | 390 |
-| Boss fights (a broken system, no hints) | 96 |
+| Hands-on missions | 403 |
+| Boss fights (a broken system, no hints) | 98 |
 | Knowledge checks | 127 |
-| Capstone projects | 9 |
-| Practice exams | 10 |
-| Exam simulators | 6 |
+| Capstone projects | 10 |
+| Practice exams | 11 |
+| Exam simulators | 7 |
 | Simulated commands | 259 |
 | Simulated web consoles | 14 |
 <!-- /generated:numbers -->
@@ -55,11 +55,12 @@ the content plans after launch [CONTENT_ROADMAP.md](CONTENT_ROADMAP.md), how the
 <!-- generated:paths -->
 - **DevOps Engineer**: 79 lessons
 - **Site Reliability Engineer**: 33 lessons
-- **Platform Engineer**: 47 lessons
+- **Platform Engineer**: 44 lessons
 - **Cloud Engineer**: 29 lessons
 - **Linux System Administrator**: 22 lessons
 - **DevSecOps Engineer**: 34 lessons
 - **Database Reliability Engineer**: 40 lessons
+- **OpenShift Engineer**: 32 lessons
 - **ML Engineer**: 15 lessons
 - **Junior / Career changer**: 25 lessons
 <!-- /generated:paths -->

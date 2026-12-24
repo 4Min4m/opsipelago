@@ -7,14 +7,14 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-117 lessons in one library across 9 roadmaps (DevOps 79, SRE 33, Platform 47, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, ML 15,
-Junior 25); 390 hands-on missions, 96 boss fights, 127 knowledge checks; 9 capstones; 10 practice exams; 6 exam simulators (CKA/CKAD/CKS/LFCS/Terraform
+117 lessons in one library across 10 roadmaps (DevOps 79, SRE 33, Platform 44, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, OpenShift 32, ML 15,
+Junior 25); 403 hands-on missions, 98 boss fights, 127 knowledge checks; 10 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
 style and Cloud operations, AWS-style); 14 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
-forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI, OpenShift web console). Interview Mode offers authored practice interviews (21, steps 164–165 and 173) next to a replay of 3 missions you already solved.
+forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI, OpenShift web console). Interview Mode offers authored practice interviews (24, steps 164–165, 173 and 214) next to a replay of 3 missions you already solved.
 
-Known thin spots (from Checkpoints 7–12): the ML roadmap (4 of 15 lessons are theory only since step 176), placeholder theory in
-DevOps lessons 50–53 (needs the owner's notes), ~~no SRE capstone~~ (✅ steps 181 and 190), no exam simulator for the Linux, Cloud or Terraform
-paths, AWS only (no Azure/GCP),
+Known thin spots (from Checkpoints 7–12): ~~the ML roadmap's theory-only lessons~~ (✅ steps 176, 216, 217), placeholder theory in
+DevOps lessons 50–53 (needs the owner's notes), ~~no SRE capstone~~ (✅ steps 181 and 190), ~~no exam simulator for the Linux, Cloud or Terraform
+paths~~ (✅ steps 174, 185, 186), AWS only (no Azure/GCP),
 Learn prose never reviewed.
 
 ## 1. New roadmaps (each is mostly a `roadmaps.ts` entry that borrows lessons)
@@ -247,7 +247,7 @@ Steps 198–207 in [prelaunch/PLAN.md](prelaunch/PLAN.md) hold what is built bef
 | D.2 Persian: i18n framework, RTL layout, UI, lesson text, honesty and legal texts; language switch stored locally | After launch | L | D.1 |
 | E.1 Every lesson shows the tool version it follows and when it was last reviewed | After launch, ongoing | M | — |
 | E.2 A review list per tool release, fed by "Report a mistake" issues; similarity check on every changed lesson | Ongoing | S | E.1 |
-| ML: concepts, neural networks, serving and LLM basics made hands-on | After launch (AI sprint, §10) | M–L | — |
+| ✅ ML: concepts, neural networks, serving and LLM basics made hands-on (steps 216–217) | After launch (AI sprint, §10) | M–L | — |
 | AI Engineer path: a scripted model API, retrieval on PostgreSQL, evaluations, tracing in Tempo, cost, prompt injection | After launch (AI sprint, §10) | L | — |
 | Forward Deployed Engineer path: mostly borrowed lessons + the capstone "First week at the customer" | After launch (AI sprint, §10) | M | AI Engineer path |
 | Cloud exam tasks and an interview on domains, certificates and keys | After launch | S–M | step 203 |
@@ -302,21 +302,22 @@ requests, limits, cost, retrieval, evaluation, tracing, security. Retrieval, sco
 
 | Lesson (branch) | Missions | Built with |
 |---|---|---|
-| `ml-concepts` How machine learning works | a baseline to beat; a leak that makes the score too good; overfitting seen in two curves | notebooks, scikit-learn |
-| `neural-networks` | one neuron by hand in NumPy; a learning rate too high; a small network that stops early | NumPy, scikit-learn's `MLPClassifier`. PyTorch is not in the browser Python, and the lesson says so |
-| `model-serving` | a model in a container; a new version for 10 % of the traffic; a rollback on its metrics | the model server, Docker and Kubernetes simulators, plus a boss |
-| `llm-basics` | counting tokens; a prompt that returns valid JSON; low and high temperature | the scripted model (block 2, item 1), so it comes last |
+| ✅ `ml-concepts` (step 216) How machine learning works | a baseline to beat; a leak that makes the score too good; overfitting seen in two curves | notebooks, scikit-learn |
+| ✅ `neural-networks` (step 216) | one neuron by hand in NumPy; a learning rate too high; a small network that stops early | NumPy, scikit-learn's `MLPClassifier`. PyTorch is not in the browser Python, and the lesson says so |
+| ✅ `model-serving` (step 216) | a model in a container; a new version for 10 % of the traffic; a rollback on its metrics | the model server and Docker behind nginx weights (Kubernetes was planned; the ML path teaches none), plus a boss |
+| ✅ `llm-basics` (step 217) | counting tokens and answering from a handbook; a reply that is valid JSON; low and high temperature; from the model into the database in a notebook (step 218) | the scripted vLLM server (block 2, item 1), plus a boss |
 
 ### Block 2: AI Engineer (L)
 
 **Three things to build first**
 
-1. **A scripted model server** (M). Proposal: simulate **vLLM**, an open-source server with the widely used
+1. ✅ **A scripted model server** (M, step 217, `src/sim/llm/`): simulates **vLLM**, an open-source server with the widely used
    OpenAI-compatible API, and its Prometheus metrics. It fits this app better than imitating a paid service: it is started,
    scraped, scaled and broken like any other server here. Token counts, limits, latency and errors follow rules; replies
    come from the mission's script. A question outside the script says it is not scripted.
-2. **A bridge from the notebooks** to the simulated network (S–M), so real Python code can call that server and PostgreSQL.
-3. **`pgvector` in the PostgreSQL simulator** (M): the `vector` type, distance operators, an HNSW index in `EXPLAIN`.
+2. ✅ **A bridge from the notebooks** to the simulated network (S–M, step 218), so real Python code can call that server and PostgreSQL
+   (`requests` is the real library, `psycopg` a small copy).
+3. ✅ **`pgvector` in the PostgreSQL simulator** (M, step 218): the `vector` type, distance operators, an HNSW index in `EXPLAIN`.
    Embeddings are real numbers from a small classical method, labelled as such.
 
 **Lessons** (each 3–5 missions, a knowledge check, a boss)
@@ -353,18 +354,18 @@ the handover note. Three practice interviews.
 
 | Order | Work | Size | Depends on |
 |---|---|---|---|
-| 1 | Block 1 without `llm-basics` | M | — |
-| 2 | Scripted model server; `llm-basics` hands-on | M | — |
-| 3 | Notebook bridge, `pgvector` | M | 2 |
+| 1 | ✅ Block 1 without `llm-basics` (step 216) | M | — |
+| 2 | ✅ Scripted model server; `llm-basics` hands-on (step 217) | M | — |
+| 3 | ✅ Notebook bridge, `pgvector` (step 218) | M | 2 |
 | 4 | AI Engineer lessons 1–4 | L | 3 |
 | 5 | AI Engineer lessons 5–7, capstone, interviews; the path opens | L | 4 |
 | 6 | FDE | M | 5 |
 
 - **Map:** the eight places around Base Camp are taken, so two more islands need a new layout and two colours.
-- **First load:** 279 of 300 kB; measured after each path, reported above 2 kB.
+- **First load:** 283 of 300 kB; measured after each path, reported above 2 kB.
 - **Weight:** the notebooks' Python is about 30 MB on first use. AI lessons use it only where real Python is the point.
 - **Facts that age fast:** tool versions are pinned as in every lesson; no model names or prices of real services.
 
-**For the owner to decide before it starts:** (1) vLLM as the simulated server (recommended), or a neutral invented API;
+**For the owner to decide before it starts:** (1) ✅ vLLM is the simulated server (decided 2026-12-24);
 (2) both new paths, or AI Engineer first and FDE once people use it (recommended); (3) whether the sprint goes before
 Persian. Recommended: whichever the launch's visitors ask for, AI if there is no clear answer.

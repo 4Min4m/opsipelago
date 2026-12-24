@@ -49,7 +49,7 @@ export const curl: CommandDef = {
     const reqHeaders: Record<string, string> = {};
     const resolves: { host: string; port: number; addr: string }[] = [];
     // Expand combined boolean short flags: -sSfL → -s -S -f -L
-    const args = ctx.args.flatMap((a) => (/^-[sSiIfLvkG]{2,}$/.test(a) ? [...a.slice(1)].map((c) => '-' + c) : [a]));
+    const args = ctx.args.flatMap((a) => (/^-[sSiIfLvkGN]{2,}$/.test(a) ? [...a.slice(1)].map((c) => '-' + c) : [a]));
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
       if (a === '--help' || a === '-h') {
@@ -61,6 +61,7 @@ export const curl: CommandDef = {
       else if (a === '-i' || a === '--include') include = true;
       else if (a === '-I' || a === '--head') headOnly = true;
       else if (a === '-f' || a === '--fail') fail = true;
+      else if (a === '-N' || a === '--no-buffer') continue; // answers arrive whole here
       else if (a === '-v' || a === '--verbose') verbose = true;
       else if (a === '-w' || a === '--write-out') writeOut = args[++i] ?? '';
       else if (a === '--connect-timeout' || a === '-m' || a === '--max-time') {

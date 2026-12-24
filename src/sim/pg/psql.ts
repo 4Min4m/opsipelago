@@ -2,7 +2,9 @@
 import type { CommandContext, CommandDef } from '../shell/types';
 import { PG_VERSION } from './server';
 import { copyIn, execute, Result, Session, showSetting } from './engine';
+import { installed } from './extensions';
 import { Grid, render } from './format';
+import { indexBody } from './indexes';
 import { connect, Connected, journal, reloadCluster } from './server';
 import { attach, detach, statementEnd, statementStart } from './locks';
 import { parse, splitStatements, SqlError, type Stmt } from './sql';
@@ -181,6 +183,8 @@ function show(ctx: CommandContext, r: Result | Grid, o: RunOpts): void {
   if ('columns' in r && r.columns) {
     const g: Grid = { columns: r.columns, rows: r.rows ?? [], numeric: r.numeric, scale: (r as Result).scale, title: (r as Grid).title, footer: (r as Grid).footer };
     ctx.out(render(g, { tuplesOnly: o.tuplesOnly, unaligned: o.unaligned, sep: o.sep, expanded: o.expanded && !(r as Grid).title }));
+    // INSERT ... RETURNING prints its rows and then its tag.
+    if (/^(INSERT|UPDATE|DELETE)/.test((r as Result).tag ?? '') && !o.quiet) ctx.out((r as Result).tag + '\n');
   } else if ((r as Result).tag && !o.quiet) ctx.out((r as Result).tag + '\n');
 }
 
@@ -223,7 +227,7 @@ function meta(ctx: CommandContext, s: Session, cmd: string, o: RunOpts, conn: { 
         const rows = t.columns.map((col) => [col.name, col.type === 'int' ? 'integer' : col.type, '', col.notNull ? 'not null' : '', col.sequence ? `nextval('${col.sequence}'::regclass)` : col.defaultValue === undefined ? '' : String(col.defaultValue)] as Value[]);
         let out = render({ title: `Table "public.${t.name}"`, columns: ['Column', 'Type', 'Collation', 'Nullable', 'Default'], rows, footer: false }, {});
         const pk = t.columns.filter((x) => x.primaryKey).map((x) => x.name);
-        const idx = [...(pk.length ? [`    "${t.name}_pkey" PRIMARY KEY, btree (${pk.join(', ')})`] : []), ...[...(t.indexes ?? [])].sort((a, b) => (a.name < b.name ? -1 : 1)).map((i) => `    "${i.name}" ${i.constraint ? 'UNIQUE CONSTRAINT, ' : i.unique ? 'UNIQUE, ' : ''}btree (${i.columns.join(', ')})${i.valid ? '' : ' INVALID'}`)];
+        const idx = [...(pk.length ? [`    "${t.name}_pkey" PRIMARY KEY, btree (${pk.join(', ')})`] : []), ...[...(t.indexes ?? [])].sort((a, b) => (a.name < b.name ? -1 : 1)).map((i) => `    "${i.name}" ${i.constraint ? 'UNIQUE CONSTRAINT, ' : i.unique ? 'UNIQUE, ' : ''}${indexBody(i)}${i.valid ? '' : ' INVALID'}`)];
         if (idx.length) out = out.replace(/\n$/, '') + `Indexes:\n${idx.join('\n')}\n\n`;
         ctx.out(out);
         return s;
@@ -244,6 +248,10 @@ function meta(ctx: CommandContext, s: Session, cmd: string, o: RunOpts, conn: { 
       else show(ctx, { title: 'List of relations', columns: ['Schema', 'Name', 'Type', 'Owner', 'Table'], rows }, o);
       return s;
     }
+    case '\\dx':
+    case '\\dx+':
+      show(ctx, { title: 'List of installed extensions', columns: ['Name', 'Version', 'Schema', 'Description'], rows: installed(s) }, o);
+      return s;
     case '\\x': {
       const v = (args[0] ?? '').toLowerCase();
       o.expanded = v === 'on' || v === 'auto' ? true : v === 'off' ? false : !o.expanded;

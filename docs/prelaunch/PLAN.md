@@ -1598,15 +1598,54 @@ exists, the finished lessons show under Platform Engineer.
   `clusterVersion`, `machineConfigPool`, `operatorInstalled`, `nodeFile`. Fixed on the way: `kubectl patch node` works; a console
   page starts at its top after a click far down in the menu. Not simulated, and says so: `oc adm upgrade recommend`,
   `accept` and `rollback`, other identity providers. L.
-- [ ] **214 · The path**: its own island (the eight places around Base Camp are taken: the map needs a new layout), Start
-  here, a project, a practice exam, three interviews. L.
-- [ ] **215 · Exam simulator** in the style of EX280. L.
+- [x] **214 · The OpenShift Engineer path** (2026-12-23): the roadmap `openshift` with 32 lessons (27 borrowed; the five `ocp-*`
+  lessons moved to `src/content/openshift/`, Platform keeps the first two). Island OpenShift Isle in olive: the sea map is
+  taller (880:720, 880:900 on a tablet) and holds four islands on its right edge; Base Camp's threshold went from four paths to
+  five, so Base Camp and the Junior path stayed the same. "Start here" with three routes, the project `moving-in` (six stages), the
+  practice exam `openshift-practice` (6 tasks from four terminal lessons, 8 questions from all five), the interviews
+  `nobody-logs-in`, `pool-degraded` and `release-never-arrives`. GitOps is not on the path: OpenShift GitOps isn't simulated, and
+  the Argo CD lesson needs three CI/CD lessons before it. L.
+- [x] **215 · Exam simulator** in the style of EX280 (2026-12-24): `openshift-admin-sim`, "OpenShift administrator — exam
+  simulator" (`src/content/openshift/exams/`): 180 minutes, pass at 70 %, 17 weighted tasks on one 4.21 cluster with only
+  `kubeadmin`: identity provider, roles, self-provisioning, a template for new projects, a quota across projects, a workload a
+  quota blocks, a shared Template, a Kustomize overlay, a Helm chart, a CronJob, an SCC, storage and a probe, an edge route
+  with its own certificate, a network policy, a dead address, an operator, an update with a paused node pool. First built in
+  the simulator (`src/sim/openshift/selfservice/`): ClusterResourceQuota and AppliedClusterResourceQuota, Templates (`oc process`,
+  `oc new-app --template`), `projects.config.openshift.io` with `oc adm create-bootstrap-project-template`, all three in the web
+  console's lists. Fixed on the way: a strategic patch replaces the `subjects` of a binding; `oc auth can-i create
+  projectrequests`; quotas count routes, builds and image streams. No lesson trains quotas across projects and the project
+  template yet. This ends the OpenShift plan (209–215). L.
+- [x] **216 · Hands-on ML lessons** (2026-12-24; block 1 of the AI sprint without `llm-basics`): `ml-concepts` (a baseline to
+  beat, a leaking column, two curves) and `ml-neural-networks` (one neuron and one gradient step in NumPy, learning rates,
+  early stopping) as notebook missions; `ml-model-serving` in the terminal (`churn-model:v1` from the registry, a canary with
+  nginx weights 9 and 1, a rollback on the predictions counted per version, the one-checkout-in-ten boss: a training column
+  the shop never sends). The canary runs on nginx and Docker, not on Kubernetes as outlined: the ML path teaches no
+  Kubernetes. The knowledge checks kept their ids; the lessons now have a prerequisite. In the simulator: nginx proxies to
+  ports that no local process holds (containers), `conf.d/`, `model_request_errors_total`, `df.drop(columns=…)` in training
+  scripts. Not simulated: scoring in shadow, latency of a model. M.
+- [x] **217 · Scripted LLM server, `llm-basics` hands-on** (2026-12-24; row 2 of the AI sprint; vLLM chosen by the owner): `src/sim/llm/`
+  simulates vLLM 0.35 as a container with its OpenAI-compatible API, checked against vLLM's source: chat completions
+  (streaming, `n`, `seed`, `stop`, JSON schemas), `/tokenize`, `/v1/models`, `/metrics`, context limit, API key, start-up errors.
+  Replies come from `replies.yaml` in the model folder and every answer says it is scripted; token counts, temperature, limits and
+  metrics are computed. `ml-llm-basics`: a handbook that doesn't fit the context, a reply by schema, two wrong temperatures, the boss
+  the-tickets-that-never-arrived (context, `max_tokens` and temperature at once). Its knowledge check kept its id and got a sixth
+  question; the lesson now needs `ml-model-serving`. Sandbox preset `llm`. Also: `jq` without a filter, `curl -N`, `docker run --gpus`.
+  Not simulated: tool calls, embeddings, queueing of parallel requests, GPUs. M.
+- [x] **218 · Notebook bridge, `pgvector`** (2026-12-24; row 3 of the AI sprint): pgvector 0.6.0 (Ubuntu 24.04's version) in the PostgreSQL
+  simulator (`src/sim/pg/vector.ts`, `extensions.ts`), checked against its source: the package, `CREATE EXTENSION`, `vector(n)`, three
+  distance operators, functions, HNSW indexes with their cost in `EXPLAIN`, and `hnsw.ef_search` applied before `WHERE`. Embeddings
+  from the simulated vLLM (`src/sim/llm/embed.ts`: word directions plus lists of words with one meaning; computed, no network).
+  The bridge (`src/sim/pyhost.ts`, `src/py/network.ts`): a notebook mission may have an `initialState`; the real `requests` 2.31 and
+  `urllib` reach the simulated network, a small `psycopg` 3 (`src/py/psycopg.ts`) reaches PostgreSQL, `time` follows the simulated
+  clock, and checks look at the machine too. Fourth mission in `ml-llm-basics` (tickets from PostgreSQL to the model and back),
+  sandbox preset `search`. Also `RETURNING` and `repeat()`. The e2e job in CI fetches the Python runtime. Not simulated: ivfflat,
+  missed neighbours of a real index, `pgvector` for Python, `COPY` and async in psycopg, `ON CONFLICT`. M.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.
 
-**After launch:** the AI sprint (the four theory-only ML lessons made hands-on; an AI Engineer path with a scripted,
-labelled model API; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
+**After launch:** the rest of the AI sprint (an AI Engineer path on the scripted, labelled model server of step 217
+and the search by meaning of step 218; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
 `docs/CONTENT_ROADMAP.md` §8.
 
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in

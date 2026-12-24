@@ -44,6 +44,7 @@ exam questions and do not predict a result.
   Headlamp, Chaos Mesh, Kustomize and the other Cloud Native Computing Foundation project names are trademarks of
   The Linux Foundation.
 - LFCS, CKA, CKAD and CKS are trademarks of The Linux Foundation. MLflow is a trademark of The Linux Foundation.
+- vLLM is an open-source project hosted by the PyTorch Foundation. This app simulates its server; the replies are scripted.
 - Linux is the registered trademark of Linus Torvalds in the U.S. and other countries.
 - Docker is a trademark of Docker, Inc.
 - Git is a trademark of the Software Freedom Conservancy.

@@ -1,11 +1,13 @@
 id: ml-model-serving
 title: Serving models in production
 branch: model-serving
-prerequisites: []
+prerequisites: [ml-experiment-tracking]
 sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: MLflow documentation
     url: https://mlflow.org/docs/latest/
+  - title: nginx — HTTP load balancing
+    url: https://nginx.org/en/docs/http/load_balancing.html
   - title: "Google Cloud — MLOps: continuous delivery for ML"
     url: https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning
 theory: |
@@ -16,20 +18,301 @@ theory: |
     table) — cheap and simple. **Online** serving answers requests in milliseconds behind an API (fraud
     check at checkout). **Streaming** scores events from a queue (Kafka) as they arrive.
   - **Packaging:** save the whole pipeline (preprocessing + model) as one artifact, with its exact library
-    versions, and register it (MLflow model registry) with a version and stage. Build a container image
-    that loads it; a small web server (FastAPI, BentoML, MLflow serve, KServe) exposes `/predict` and
-    `/health`.
-  - **Contracts:** validate input schemas; reject or log requests with missing or out-of-range features.
+    versions, and register it (MLflow model registry) under a version and an alias. Build a container
+    image that loads it; a small web server (FastAPI, BentoML, MLflow serve, KServe) answers requests.
+  - **Contracts:** a model expects the columns it was trained with. A new column in the training data is
+    a change to the API: every caller must send it.
   - **Rollouts:** deploy a new model like any release — **shadow** (score in parallel, don't act),
     **canary** (a small share of traffic), A/B test on a business metric, and keep the previous version
-    ready for rollback.
+    running for a fast rollback.
   - **Performance:** measure p50/p99 latency and throughput; batch requests, use smaller models
     (distillation, quantization) or a GPU only when the numbers say so.
   - **Monitoring:** the usual service metrics *plus* prediction distribution, input **drift**, and — when
     labels arrive later — real accuracy. Models decay as the world changes; plan **retraining**.
   - **Reproducibility:** every prediction should be traceable to a model version, its training data
     version and code commit.
+
+  ### In the lab
+
+  Each version runs in its own container, and nginx on port 8080 decides who gets a request:
+
+  ```nginx
+  upstream churn {
+      server 127.0.0.1:5001 weight=9;   # version 1: 9 requests of 10
+      server 127.0.0.1:5002 weight=1;   # version 2: the canary
+  }
+  ```
+
+  ```bash
+  mlflow models build-docker -m models:/churn/2 -n churn-model:v2
+  docker run -d --name churn-v2 -p 5002:8080 churn-model:v2
+  curl -s localhost:5002/metrics          # requests, errors, predictions per class
+  ```
+
+  The lab's model server has a `/metrics` page. MLflow's own scoring server does not count predictions
+  or drift for you: teams add such metrics in their serving code.
 missions:
+  - id: serve-container
+    title: From the registry to an answer
+    type: guided
+    prompt: |
+      The registry on `mlflow.internal:5000` calls version 1 of `churn` the **champion**. So far it only
+      lives there: nobody can ask it anything.
+
+      **Build the image `churn-model:v1` from `models:/churn@champion`, run it as the container
+      `churn-v1` with its port 8080 published on 5001, and score the customer in `customer.json`.**
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      mlflow: { servers: [mlflow.internal:5000] }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+      files:
+        /home/student/churn/customer.json: |
+          {"dataframe_records": [{"tenure_months": 2, "monthly_charges": 104.5, "support_calls": 5, "contract_months": 1}]}
+        /home/student/churn/train.py: &train |
+          import json
+          import os
+
+          import joblib
+          import mlflow
+          import mlflow.sklearn
+          import pandas as pd
+          import yaml
+          from sklearn.linear_model import LogisticRegression
+          from sklearn.metrics import accuracy_score, f1_score
+          from sklearn.model_selection import train_test_split
+
+          params = yaml.safe_load(open("params.yaml"))["train"]
+
+          df = pd.read_csv("data/churn.csv")
+          X = df.drop(columns=["customer_id", "churned"])
+          y = df["churned"]
+          X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+
+          mlflow.set_experiment("churn")
+          with mlflow.start_run():
+              model = LogisticRegression(C=params["C"], max_iter=params["max_iter"])
+              model.fit(X_train, y_train)
+              pred = model.predict(X_test)
+              acc = accuracy_score(y_test, pred)
+              f1 = f1_score(y_test, pred)
+
+              mlflow.log_params(params)
+              mlflow.log_metrics({"accuracy": acc, "f1": f1})
+              mlflow.sklearn.log_model(model, "model", registered_model_name="churn")
+
+              os.makedirs("models", exist_ok=True)
+              joblib.dump(model, "models/model.pkl")
+              json.dump({"accuracy": acc, "f1": f1}, open("metrics.json", "w"))
+              print(f"accuracy={acc:.4f} f1={f1:.4f}")
+        /home/student/churn/params.yaml: &params |
+          train:
+            C: 1.0
+            max_iter: 200
+      setup:
+        - "python3 train.py > /dev/null 2>&1"
+        - &champion1 "curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/registered-models/alias -d '{\"name\":\"churn\",\"alias\":\"champion\",\"version\":\"1\"}' > /dev/null"
+    hints:
+      - text: "`mlflow models build-docker -m models:/churn@champion -n churn-model:v1` builds the image."
+        cost: 5
+      - text: "`docker run -d --name churn-v1 -p 5001:8080 churn-model:v1` — the host's port comes first."
+        cost: 5
+      - text: "`curl -s -H 'Content-Type: application/json' -d @customer.json localhost:5001/invocations`"
+        cost: 5
+    validator:
+      checks:
+        - type: containerRunning
+          name: churn-v1
+          image: churn-model:v1
+          message: The container `churn-v1` should run the image `churn-model:v1`.
+        - type: containerPort
+          name: churn-v1
+          hostPort: 5001
+          containerPort: 8080
+          message: "`churn-v1` should publish the model server's port 8080 on port 5001."
+        - type: containerFile
+          name: churn-v1
+          path: /var/lib/mlserver/stats.json
+          regex: '"requests":[1-9]'
+          message: Score the customer in `customer.json` with the running model.
+    xp: 50
+    par: 5
+    solution:
+      - mlflow models build-docker -m models:/churn@champion -n churn-model:v1
+      - docker run -d --name churn-v1 -p 5001:8080 churn-model:v1
+      - "curl -s -H 'Content-Type: application/json' -d @customer.json localhost:5001/invocations"
+    explain: |
+      `{"predictions": [1]}`: a customer of two months with a high bill, many support calls and no long
+      contract is expected to leave. The image holds the model file, its library versions and the web
+      server, so it answers the same on every machine. The tag says which version is inside; `latest`
+      would not.
+
+  - id: serve-canary
+    title: One request in ten
+    type: guided
+    prompt: |
+      `churn-v1` (port 5001) answers the shop through nginx on port **8080**; the site file is
+      `/etc/nginx/sites-available/churn`. Version 2 of the model did well offline. Offline.
+
+      **Build `churn-model:v2` from version 2, run it as `churn-v2` on port 5002, and let nginx send it
+      one request in ten: weight 9 for version 1, weight 1 for version 2. Then replay the shop's traffic
+      with `./traffic.sh 20`.**
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      mlflow: { servers: [mlflow.internal:5000] }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+        - { path: /home/student/churn/data/week1.csv, rows: 120, seed: 3, json: /home/student/churn/week1.json }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+        /home/student/churn/traffic.sh: &traffic
+          mode: '755'
+          content: |
+            #!/bin/bash
+            # Send the shop's requests to the model, as the shop does: ./traffic.sh [how many]
+            for i in $(seq "${1:-10}"); do
+              curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d @week1.json http://localhost:8080/invocations
+            done | sort | uniq -c
+        /etc/nginx/sites-available/churn: &site
+          owner: root
+          content: |
+            upstream churn {
+                server 127.0.0.1:5001;
+            }
+
+            server {
+                listen 8080;
+
+                location / {
+                    proxy_pass http://churn;
+                }
+            }
+      setup:
+        - "python3 train.py > /dev/null 2>&1"
+        - *champion1
+        - "sed -i 's/max_iter: 200/max_iter: 400/' params.yaml"
+        - "python3 train.py > /dev/null 2>&1"
+        - &build1 mlflow models build-docker -m models:/churn/1 -n churn-model:v1 > /dev/null 2>&1
+        - &run1 docker run -d --name churn-v1 -p 5001:8080 churn-model:v1 > /dev/null
+        - &nginx sudo apt-get install -y -qq nginx > /dev/null 2>&1; sudo rm /etc/nginx/sites-enabled/default; sudo ln -s /etc/nginx/sites-available/churn /etc/nginx/sites-enabled/churn; sudo systemctl reload nginx
+    hints:
+      - text: "`mlflow models build-docker -m models:/churn/2 -n churn-model:v2`, then `docker run -d --name churn-v2 -p 5002:8080 churn-model:v2`."
+        cost: 5
+      - text: "In the `upstream` block: `server 127.0.0.1:5001 weight=9;` and `server 127.0.0.1:5002 weight=1;`. Edit with `sudo nano /etc/nginx/sites-available/churn`."
+        cost: 10
+      - text: "`sudo nginx -t` checks the file, `sudo systemctl reload nginx` applies it."
+        cost: 5
+    validator:
+      checks:
+        - type: containerRunning
+          name: churn-v2
+          image: churn-model:v2
+          message: The container `churn-v2` should run the image `churn-model:v2`.
+        - type: commandResult
+          command: &share "n() { curl -s localhost:5002/metrics | awk '/^model_requests_total/ {print $2}'; }; a=$(n); for i in $(seq 20); do curl -s -o /dev/null -H 'Content-Type: application/json' -d @churn/week1.json localhost:8080/invocations; done; b=$(n); echo canary=$((b-a))"
+          stdout: "^canary=2\\s*$"
+          message: Of 20 requests to port 8080, 2 should reach version 2 (weights 9 and 1, then reload nginx).
+        - type: containerFile
+          name: churn-v2
+          path: /var/lib/mlserver/stats.json
+          regex: '"requests":[1-9]'
+          message: Replay the shop's traffic (`./traffic.sh 20`), so the canary has seen real requests.
+    xp: 60
+    par: 8
+    solution:
+      - mlflow models build-docker -m models:/churn/2 -n churn-model:v2
+      - docker run -d --name churn-v2 -p 5002:8080 churn-model:v2
+      - cat /etc/nginx/sites-available/churn
+      - sudo sed -i 's/server 127.0.0.1:5001;/server 127.0.0.1:5001 weight=9;\n    server 127.0.0.1:5002 weight=1;/' /etc/nginx/sites-available/churn
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - ./traffic.sh 20
+      - curl -s localhost:5002/metrics | grep -v '^#'
+    explain: |
+      Twenty answers with status 200, and the shop never noticed that two came from another model. A
+      canary limits the damage a bad version can do to a tenth of the requests, while its own `/metrics`
+      page fills with real traffic to judge it by. Larger set-ups do the same split in an ingress or a
+      service mesh.
+
+  - id: serve-rollback
+    title: Judge the canary
+    type: guided
+    prompt: |
+      Version 2 has taken a tenth of the traffic since this morning. Every answer has status 200, but the
+      retention team asks why its call list grew overnight.
+
+      **Compare both servers' predictions on `/metrics` (ports 5001 and 5002). Write the share of
+      customers that version 2 calls churners, as a whole percentage, to `~/churn/canary.txt`, then send
+      all traffic back to version 1.** Leave the container `churn-v2` running for the data team.
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      mlflow: { servers: [mlflow.internal:5000] }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+        - { path: /home/student/churn/data/week1.csv, rows: 120, seed: 3, json: /home/student/churn/week1.json }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+        /home/student/churn/traffic.sh: *traffic
+        /etc/nginx/sites-available/churn: *site
+      setup:
+        - "python3 train.py > /dev/null 2>&1"
+        - *champion1
+        - *build1
+        - *run1
+        - "cp data/churn.csv /tmp/all.csv; awk -F, 'NR==1 || $6==1 || NR%9==0' /tmp/all.csv > data/churn.csv; python3 train.py > /dev/null 2>&1; mv /tmp/all.csv data/churn.csv"
+        - mlflow models build-docker -m models:/churn/2 -n churn-model:v2 > /dev/null 2>&1
+        - docker run -d --name churn-v2 -p 5002:8080 churn-model:v2 > /dev/null
+        - "sudo sed -i 's/server 127.0.0.1:5001;/server 127.0.0.1:5001 weight=9;\\n    server 127.0.0.1:5002 weight=1;/' /etc/nginx/sites-available/churn"
+        - *nginx
+        - ./traffic.sh 60 > /dev/null
+    hints:
+      - text: "`curl -s localhost:5001/metrics | grep predictions`, and the same on port 5002. Class 1 means \"will leave\"."
+        cost: 5
+      - text: "The share is class 1 divided by the sum of both classes, times 100. `echo 42 > canary.txt` writes a number."
+        cost: 5
+      - text: "Remove the line `server 127.0.0.1:5002 weight=1;` (or mark it `down`), then `sudo nginx -t` and `sudo systemctl reload nginx`."
+        cost: 10
+    validator:
+      checks:
+        - type: fileContains
+          path: /home/student/churn/canary.txt
+          regex: "^38(\\.\\d+)?\\s*%?\\s*$"
+          message: canary.txt should hold version 2's share of class 1, in percent (class 1 / all its predictions).
+        - type: commandResult
+          command: *share
+          stdout: "^canary=0\\s*$"
+          message: No request to port 8080 should reach version 2 any more (reload nginx after the change).
+        - type: modelPredicts
+          url: http://localhost:8080/invocations
+          body: '{"dataframe_records": [{"tenure_months": 60, "monthly_charges": 40, "support_calls": 0, "contract_months": 24}]}'
+          expect: [0]
+          message: Version 1 should still answer on port 8080.
+      guards:
+        - type: containerRunning
+          name: churn-v2
+          message: The data team still needs the container `churn-v2`.
+    xp: 60
+    par: 8
+    solution:
+      - curl -s localhost:5001/metrics | grep predictions
+      - curl -s localhost:5002/metrics | grep predictions
+      - curl -s localhost:5002/metrics | awk '/^model_predictions_total/ {n[++i]=$2} END {printf "%.0f\n", 100*n[2]/(n[1]+n[2])}' > canary.txt
+      - cat canary.txt
+      - sudo sed -i '/5002/d' /etc/nginx/sites-available/churn
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - ./traffic.sh 20
+    explain: |
+      Both versions scored the same customers, so their shares should be close, yet version 2 flags twice
+      as many (38 % against 19 %). It was trained on an export from which most loyal customers were
+      missing. No status code shows that; the distribution of predictions does. Going back took one line and a
+      reload, because version 1 had never stopped.
+
   - id: ml-serving-check
     title: "Knowledge check: model serving"
     type: quiz
@@ -56,3 +339,93 @@ missions:
         prompt: A model's accuracy slowly declines over months although the code didn't change. The likely cause is…
         options: ["Data or concept drift — the world changed", "Memory leaks", "The registry corrupted the model", "Too many replicas"]
         answer: 0
+
+  - id: boss-one-in-ten
+    title: "Boss: one checkout in ten"
+    type: boss
+    prompt: |
+      🚨 Since the noon release, one checkout in ten fails when the shop asks the churn model for a score
+      on port **8080**. `churn-v1` (port 5001) and the new `churn-v2` (port 5002) share the traffic
+      behind nginx (`/etc/nginx/sites-available/churn`). The marketing team added a column to
+      `data/churn.csv` last night; the shop's code did not change and will not change today.
+
+      **Get the shop working again. Then train a version 3 from today's `data/churn.csv` that needs only
+      what the shop sends, build it as `churn-model:v3`, run it as `churn-v3` on port 5003, and give it
+      the tenth of the traffic that version 2 had: weights 9 and 1.** `churn-v2` gets no more requests.
+      `./traffic.sh 20` replays the shop.
+    initialState:
+      cwd: /home/student/churn
+      env: { MLFLOW_TRACKING_URI: "http://mlflow.internal:5000" }
+      mlflow: { servers: [mlflow.internal:5000] }
+      datasets:
+        - { path: /home/student/churn/data/churn.csv, rows: 200 }
+        - { path: /home/student/churn/data/week1.csv, rows: 120, seed: 3, json: /home/student/churn/week1.json }
+      files:
+        /home/student/churn/train.py: *train
+        /home/student/churn/params.yaml: *params
+        /home/student/churn/traffic.sh: *traffic
+        /etc/nginx/sites-available/churn: *site
+      setup:
+        - "python3 train.py > /dev/null 2>&1"
+        - *champion1
+        - *build1
+        - *run1
+        - "cp data/churn.csv /tmp/all.csv; awk -F, 'NR==1 {print $0 \",campaign_discount\"} NR>1 {print $0 \",\" (NR*7%4)*5}' /tmp/all.csv > data/churn.csv; rm /tmp/all.csv"
+        - "python3 train.py > /dev/null 2>&1"
+        - mlflow models build-docker -m models:/churn/2 -n churn-model:v2 > /dev/null 2>&1
+        - docker run -d --name churn-v2 -p 5002:8080 churn-model:v2 > /dev/null
+        - "sudo sed -i 's/server 127.0.0.1:5001;/server 127.0.0.1:5001 weight=9;\\n    server 127.0.0.1:5002 weight=1;/' /etc/nginx/sites-available/churn"
+        - *nginx
+        - ./traffic.sh 40 > /dev/null
+    hints: []
+    validator:
+      checks:
+        - type: commandResult
+          command: "for i in $(seq 20); do curl -s -o /dev/null -w '%{http_code}\\n' -H 'Content-Type: application/json' -d @churn/week1.json localhost:8080/invocations; done | sort | uniq -c"
+          stdout: "^\\s*20 200\\s*$"
+          message: Every request the shop sends to port 8080 should be answered with 200.
+        - type: mlModel
+          store: mlflow.internal:5000
+          name: churn
+          minVersions: 3
+          message: A retrained version 3 of `churn` should be registered.
+        - type: containerRunning
+          name: churn-v3
+          image: churn-model:v3
+          message: "`churn-v3` should run the image `churn-model:v3`."
+        - type: modelPredicts
+          url: http://localhost:5003/invocations
+          body: '{"dataframe_records": [{"tenure_months": 2, "monthly_charges": 104.5, "support_calls": 5, "contract_months": 1}]}'
+          expect: [1]
+          message: The model on port 5003 should score a request with the four columns the shop sends.
+        - type: commandResult
+          command: "n() { curl -s localhost:$1/metrics | awk '/^model_requests_total/ {r=$2} /^model_request_errors_total/ {e=$2} END {print r+e}'; }; a=$(n 5003); c=$(n 5002); for i in $(seq 20); do curl -s -o /dev/null -H 'Content-Type: application/json' -d @churn/week1.json localhost:8080/invocations; done; b=$(n 5003); d=$(n 5002); echo v3=$((b-a)) v2=$((d-c))"
+          stdout: "^v3=2 v2=0\\s*$"
+          message: Of 20 requests, 2 should reach version 3 and none version 2.
+      guards:
+        - type: containerRunning
+          name: churn-v1
+          message: Version 1 is the one that works; it must keep running.
+    xp: 160
+    par: 14
+    solution:
+      - ./traffic.sh 20
+      - curl -s localhost:5002/metrics | grep model_request
+      - "curl -s -H 'Content-Type: application/json' -d @week1.json localhost:5002/invocations"
+      - "sudo sed -i 's/ weight=1;/ weight=1 down;/' /etc/nginx/sites-available/churn"
+      - sudo systemctl reload nginx
+      - ./traffic.sh 20
+      - "sed -i 's/columns=\\[\"customer_id\", \"churned\"\\]/columns=[\"customer_id\", \"churned\", \"campaign_discount\"]/' train.py"
+      - python3 train.py
+      - mlflow models build-docker -m models:/churn/3 -n churn-model:v3
+      - docker run -d --name churn-v3 -p 5003:8080 churn-model:v3
+      - "sudo sed -i 's/5002 weight=1 down;/5003 weight=1;/' /etc/nginx/sites-available/churn"
+      - sudo nginx -t
+      - sudo systemctl reload nginx
+      - ./traffic.sh 20
+    explain: |
+      `train.py` uses every column it does not drop, so marketing's `campaign_discount` slipped into the
+      model, and version 2 refused every request without it: "Feature names seen at fit time, yet now
+      missing". Taking the canary out came first and took a minute; the retraining could wait for that.
+      A column list written down in the code, and one real request scored before a release, would have
+      caught it.

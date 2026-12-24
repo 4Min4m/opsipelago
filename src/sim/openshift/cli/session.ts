@@ -6,7 +6,8 @@ import type { KubeState } from '../../kube/types';
 import type { CommandContext } from '../../shell/types';
 import { issueToken, KUBEADMIN, signIn, userOfToken } from '../auth';
 import { configOf, session, switchProject, usesAdminConfig, writeFile } from '../kubeconfig';
-import { createProject, DISPLAY, mayRead, projectsOf } from '../projects';
+import { DISPLAY, mayRead, projectsOf } from '../projects';
+import { refusal, requestProject } from '../selfservice/projectrequest';
 import { completed } from '../admin/upgrade';
 import { apiHost, apiServer, consoleUrl, OCP_K8S, OCP_VERSION } from '../types';
 
@@ -200,11 +201,11 @@ export function newProject(k: KCtx, argv: string[]): number {
   const f = parseFlags('new-project', argv, { bool: ['skip-config-write'], value: ['display-name', 'description'] });
   if (f.args.length !== 1) throw new KubectlError('error: must have exactly one argument');
   const name = f.args[0];
-  if (k.id.user === 'system:anonymous' || !allowed(k.ks, k.id, { verb: 'create', resource: 'projectrequests', group: 'project.openshift.io' })) throw new KubectlError('Error from server (Forbidden): You may not request a new project via this API.');
+  if (k.id.user === 'system:anonymous' || !allowed(k.ks, k.id, { verb: 'create', resource: 'projectrequests', group: 'project.openshift.io' })) throw new KubectlError(`Error from server (Forbidden): ${refusal(k.ks)}`);
   if (!DNS_LABEL.test(name)) throw new KubectlError(`The ProjectRequest "${name}" is invalid: metadata.name: Invalid value: "${name}": a lowercase RFC 1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?')`);
   if (/^(openshift|kube|kubernetes)-/.test(name) && !k.id.groups.some((g) => g === 'system:masters' || g === 'system:cluster-admins')) throw new KubectlError(`Error from server (Forbidden): project.project.openshift.io "${name}" is forbidden: cannot request a project starting with "${/^\w+-/.exec(name)![0]}"`);
   if (getObj(k.ks, 'Namespace', undefined, name)) throw new KubectlError(`Error from server (AlreadyExists): project.project.openshift.io "${name}" already exists`);
-  createProject(k.ks, k.now, name, { requester: k.id.user, display: f.flags['display-name'] as string | undefined, description: f.flags.description as string | undefined, admin: k.id.user });
+  requestProject(k.ks, k.now, name, { user: k.id.user, display: f.flags['display-name'] as string | undefined, description: f.flags.description as string | undefined });
   const server = out(k.ks);
   if (f.flags['skip-config-write']) {
     k.out(`Project "${name}" created on server "${server}".\n\nTo switch to this project and start adding applications, use:\n\n    oc project ${name}\n`);

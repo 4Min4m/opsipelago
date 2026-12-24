@@ -12,6 +12,7 @@ import { attach, backends, detach } from '../pg/locks';
 import { runStatement } from '../pg/psql';
 import { connect, reloadCluster } from '../pg/server';
 import { parse, splitStatements, SqlError } from '../pg/sql';
+import { sqlState } from '../pg/sqlstate';
 import type { Value } from '../pg/types';
 import type { SimState } from '../state';
 import type { PgAdminConn, PgAdminServer, PgAdminState, PlanNode, QueryOutcome } from './types';
@@ -123,35 +124,6 @@ export function closeConn(m: SimState, conn: PgAdminConn, commit = false): void 
 
 function runOne(s: Session, sql: string) {
   return runStatement(s, sql, parse(sql));
-}
-
-/** SQLSTATE codes pgAdmin prints under an error, for the messages the simulator produces. */
-const SQLSTATES: [RegExp, string][] = [
-  [/^relation ".*" does not exist/, '42P01'],
-  [/^column .* does not exist/, '42703'],
-  [/^syntax error/, '42601'],
-  [/^duplicate key value/, '23505'],
-  [/^could not create unique index/, '23505'],
-  [/^permission denied/, '42501'],
-  [/^must be owner/, '42501'],
-  [/^canceling statement due to statement timeout/, '57014'],
-  [/^canceling statement due to lock timeout/, '55P03'],
-  [/^canceling statement due to user request/, '57014'],
-  [/^could not obtain lock/, '55P03'],
-  [/^current transaction is aborted/, '25P02'],
-  [/^cannot execute .* in a read-only transaction/, '25006'],
-  [/cannot run inside a transaction block/, '25001'],
-  [/^role ".*" already exists/, '42710'],
-  [/^role ".*" does not exist/, '42704'],
-  [/^relation ".*" already exists/, '42P07'],
-  [/^null value in column/, '23502'],
-  [/^insert or update on table .* violates foreign key/, '23503'],
-  [/^invalid input syntax/, '22P02'],
-  [/^division by zero/, '22012'],
-];
-
-export function sqlState(message: string): string {
-  return SQLSTATES.find(([re]) => re.test(message))?.[1] ?? 'XX000';
 }
 
 function errorMessage(e: SqlError): string {

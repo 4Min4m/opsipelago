@@ -24,6 +24,9 @@ import { BUILDER_IMAGES, installSamples } from './build/samples';
 import { hashPassword } from './htpasswd';
 import { issueToken, loadProviders, signIn, userOfToken } from './auth';
 import { contextName, writeFile } from './kubeconfig';
+import { QUOTA_CRDS } from './selfservice/clusterquota';
+import { TEMPLATE_CRDS } from './selfservice/templates';
+import { installProjectConfig, PROJECT_CONFIG_CRDS } from './selfservice/projectrequest';
 
 const node = (name: string, n: number, controlPlane: boolean) => ({ name, ip: `192.168.50.${n}`, cidr: `10.${n < 25 ? 128 + n - 20 : 131 + n - 30}.0.0/23`, controlPlane });
 
@@ -150,6 +153,9 @@ function roles(ks: KubeState, t0: number): void {
     R(BUILDS, ['builds/log'], READ),
     R(BUILDS, ['buildconfigs/instantiate', 'buildconfigs/instantiatebinary', 'builds/clone'], ['create']),
   ];
+  const TEMPLATES = ['template.openshift.io'];
+  builder.push(R(TEMPLATES, ['templates', 'templateinstances', 'processedtemplates', 'templateconfigs'], WRITE));
+  const selfService = [R(TEMPLATES, ['templates', 'templateinstances', 'processedtemplates', 'templateconfigs'], READ), R(['quota.openshift.io'], ['appliedclusterresourcequotas'], READ)];
   add('system:image-puller', [R(IMAGES, ['imagestreams/layers'], ['get'])]);
   add('system:image-pusher', [R(IMAGES, ['imagestreams/layers'], ['get', 'update'])]);
   add('system:image-builder', [R(IMAGES, ['imagestreams/layers'], ['get', 'update']), R(IMAGES, ['imagestreams'], ['create']), R(BUILDS, ['builds/details'], ['update']), R(BUILDS, ['builds'], ['get'])]);
@@ -163,9 +169,9 @@ function roles(ks: KubeState, t0: number): void {
   const OLM = ['operators.coreos.com', 'packages.operators.coreos.com'];
   const olmRead = R(OLM, ['clusterserviceversions', 'catalogsources', 'installplans', 'subscriptions', 'operatorgroups', 'packagemanifests'], READ);
   const olmWrite = R(['operators.coreos.com'], ['subscriptions', 'clusterserviceversions', 'installplans'], ['delete']);
-  add('admin', [olmRead, R(['operators.coreos.com'], ['subscriptions'], WRITE), olmWrite, R(ROUTES, ['routes', 'routes/custom-host'], WRITE), ...builder, R(['project.openshift.io'], ['projects'], ['delete', 'get', 'patch', 'update']), R([''], ['serviceaccounts/token'], ['create'])]);
-  add('edit', [olmRead, R(ROUTES, ['routes', 'routes/custom-host'], WRITE), ...builder, R(['project.openshift.io'], ['projects'], ['get']), R([''], ['serviceaccounts/token'], ['create'])]);
-  add('view', [olmRead, { ...PIPELINES, verbs: READ }, R(ROUTES, ['routes'], READ), R(IMAGES, ['imagestreams', 'imagestreamtags', 'imagestreamimages'], READ), R(BUILDS, ['buildconfigs', 'buildconfigs/webhooks', 'builds', 'builds/log'], READ), R(['project.openshift.io'], ['projects'], ['get'])]);
+  add('admin', [selfService[1], olmRead, R(['operators.coreos.com'], ['subscriptions'], WRITE), olmWrite, R(ROUTES, ['routes', 'routes/custom-host'], WRITE), ...builder, R(['project.openshift.io'], ['projects'], ['delete', 'get', 'patch', 'update']), R([''], ['serviceaccounts/token'], ['create'])]);
+  add('edit', [selfService[1], olmRead, R(ROUTES, ['routes', 'routes/custom-host'], WRITE), ...builder, R(['project.openshift.io'], ['projects'], ['get']), R([''], ['serviceaccounts/token'], ['create'])]);
+  add('view', [...selfService, olmRead, { ...PIPELINES, verbs: READ }, R(ROUTES, ['routes'], READ), R(IMAGES, ['imagestreams', 'imagestreamtags', 'imagestreamimages'], READ), R(BUILDS, ['buildconfigs', 'buildconfigs/webhooks', 'builds', 'builds/log'], READ), R(['project.openshift.io'], ['projects'], ['get'])]);
   add('basic-user', [R(['user.openshift.io'], ['users'], ['get']), R(['project.openshift.io'], ['projects'], ['list', 'watch']), R(['storage.k8s.io'], ['storageclasses'], ['get', 'list'])]);
   add('self-provisioner', [R(['project.openshift.io'], ['projectrequests'], ['create'])]);
   add('cluster-status', [{ nonResourceURLs: ['/healthz', '/healthz/', '/readyz', '/version', '/version/*'], verbs: ['get'] }]);
@@ -206,7 +212,7 @@ export function createOpenShift(now: number, version = OCP_VERSION, channel = `s
     const o = getObj(ks, 'ClusterRoleBinding', undefined, n);
     if (o) removeObj(ks, o);
   }
-  ks.crds = [...CRDS, ...BUILD_CRDS, ...TEKTON_CRDS, ...MCO_CRDS, ...OLM_CRDS];
+  ks.crds = [...CRDS, ...BUILD_CRDS, ...TEKTON_CRDS, ...MCO_CRDS, ...OLM_CRDS, ...QUOTA_CRDS, ...TEMPLATE_CRDS, ...PROJECT_CONFIG_CRDS];
   ks.openshift = { name: 'ocp4', base: 'example.com', kubeconfig: { contexts: {}, tokens: {} }, tokens: {}, uidBlock: 0, oauth: { providers: [], hash: '' }, mco: { version, rendered: {}, nodes: {}, orig: {} }, components: Object.fromEntries(PLATFORM.filter((p) => p.name !== 'nfs-client-provisioner').map((p) => [`${p.ns}/${p.name}`, p.image])) };
   Object.assign(ks.images, structuredClone({ ...PUBLIC_IMAGES, ...BUILDER_IMAGES, ...PIPELINE_IMAGES }));
   for (const n of listObjs(ks, 'Node')) {
@@ -288,6 +294,7 @@ export function createOpenShift(now: number, version = OCP_VERSION, channel = `s
   putObj(ks, { apiVersion: 'v1', kind: 'ConfigMap', metadata: newMeta(ks, t0, 'console-public', 'openshift-config-managed', {}), data: { consoleURL: `https://console-openshift-console.${appsDomain(ks.openshift)}` } } as KObj);
   installMachineConfigs(ks, t0, version);
   installOlm(ks, t0);
+  installProjectConfig(ks, t0);
   installSamples(ks, t0);
   installPipelines(ks, t0);
   syncTags(ks, t0);

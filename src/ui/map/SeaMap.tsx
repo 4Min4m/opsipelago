@@ -61,11 +61,11 @@ function PlacedIsland({ isle, size }: { isle: IslandModel; size: number }) {
   );
 }
 
-/** The archipelago from 768 px (design 02): the sea at 880:600, trails from Base Camp, islands placed in %. */
+/** The archipelago from 768 px (design 02): the sea at 880:720, trails from Base Camp, islands placed in %. */
 export function SeaMap({ map }: { map: Archipelago }) {
   return (
     <div className="dq-sea" role="region" aria-label="Archipelago map. Tab moves between islands, arrow keys between waypoints, Enter opens, Escape closes.">
-      <svg className="dq-sea__trails" viewBox={`0 0 ${SEA.width} ${SEA.height}`} aria-hidden="true" focusable="false">
+      <svg className="dq-sea__trails" viewBox={`0 0 ${SEA.width} ${SEA.height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
         {map.islands.map((i) => (
           <TrailLine key={i.id} isle={i} />
         ))}

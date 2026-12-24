@@ -47,7 +47,7 @@ The header has its tabs and your level, XP bar and streak 🔥.
 | **Start here** | How a lesson works, a **learning path** for your goal (first DevOps job, LFCS, CKA, CKAD, CKS, cloud) with your progress on each step, and what to read before each track. |
 | **Skill tree** (home) | Today's panel (daily mission, recall challenges, Interview Mode), then every branch grouped by track. Click a lesson to open it. |
 | **Interview** | Practice interviews for your path: a broken machine and the interviewer's opening line, then follow-up questions, a score, what a strong answer covers and a debrief. Open to everyone. Below them, a timed replay: 3 random missions you've already solved, 10 minutes, no hints; it opens once you have solved three hands-on missions. |
-| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces, Alertmanager and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, an OpenShift cluster (`oc`, projects, routes, security context constraints, builds, pipelines and cluster upgrades), HashiCorp Vault, GitHub pull requests, GitLab pipelines (merge requests, environments, `glab`), Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), a PostgreSQL server with pgAdmin (the Database Console), or a Kafka cluster with live traffic and Kafka UI (the Event Streaming Console). The web UIs open in the 🌐 Browser view. |
+| **Sandbox** | A throwaway machine with no task — experiment freely. *Start with* picks a preset: plain Linux + Docker, Prometheus + Grafana (with Loki, Tempo traces, Alertmanager and a firing alert), an AWS account (CLI, Terraform and the AWS Console), Kubernetes + Argo CD or + Headlamp, an OpenShift cluster (`oc`, projects, routes, security context constraints, builds, pipelines and cluster upgrades), HashiCorp Vault, GitHub pull requests, GitLab pipelines (merge requests, environments, `glab`), Jenkins pipelines (the Jenkins CLI, REST API and web console), an MLflow tracking server (runs and a registered model, with its web UI), an LLM server (a simulated vLLM with scripted replies you can edit), search by meaning (PostgreSQL with pgvector and an embedding model), a PostgreSQL server with pgAdmin (the Database Console), or a Kafka cluster with live traffic and Kafka UI (the Event Streaming Console). The web UIs open in the 🌐 Browser view. |
 | **Profile** | Level, totals, badges, **Settings** (theme, the name on share cards, the visitor counter), Backup & restore (download / import / move to a new address) and reset. |
 | **Every lesson** (footer) | Every lesson of every path, by stage, with what each holds; a link opens it. |
 | **About** (footer) | What the app is, how it was made, disclaimers, privacy and license. |
@@ -177,14 +177,15 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 | Cloud & IaC | a mock AWS account (`aws` CLI: IAM users, policies and roles with real policy evaluation and `sts assume-role`, S3, EC2/VPC with NAT gateways, load balancers and Auto Scaling, RDS for PostgreSQL, CloudWatch metrics/alarms/logs, SNS, Lambda (Python handlers), EventBridge schedules, Cost Explorer, Budgets, tagging) that bills every resource, Terraform (init/plan/apply, modules, remote state), Ansible (inventories, playbooks, roles), Packer golden images, Crossplane (providers, XRDs, Compositions, claims — an internal developer platform) |
 | Observability | Prometheus/PromQL (`promtool`), alert and recording rules, Alertmanager (`amtool`), Loki logs (`logcli`); 31 days of metric history for 30-day SLO windows |
 | Security | `trivy` (images, IaC, secrets, SBOMs), `gitleaks`, `syft` SBOMs, `cosign` signatures and attestations, `openssl` and TLS, `ufw`, `sshd`, key rotation, HashiCorp Vault (KV, policies, AppRole, seal/unseal) |
-| Data & streaming | PostgreSQL operations (joins and grouping, `EXPLAIN` and indexes, locks and `pg_stat_activity`, streaming replication with `pg_basebackup` and promotion), Redis (`redis-cli`, expiry, `maxmemory` and eviction policies, RDB and AOF persistence, replicas), Kafka (topics, partitions, consumer groups and lag, brokers; Kafka UI in the browser) |
+| Data & streaming | PostgreSQL operations (joins and grouping, `EXPLAIN` and indexes, locks and `pg_stat_activity`, streaming replication with `pg_basebackup` and promotion, search by meaning with `pgvector`), Redis (`redis-cli`, expiry, `maxmemory` and eviction policies, RDB and AOF persistence, replicas), Kafka (topics, partitions, consumer groups and lag, brokers; Kafka UI in the browser) |
 | Site Reliability Engineer (roadmap) | the operations lessons of the DevOps roadmap (shared, with shared progress) plus SLOs and error budgets (SLI queries, recording rules, multi-window burn-rate alerts, budget left), on call (triage, rollback, postmortem), distributed tracing, and a project of its own, *A week on call*: five days on one platform (a noisy Grafana alert to tune, a slow page found in Tempo traces, a bad release rolled back with `git revert` through Argo CD, the multi-window burn-rate page that was missing, the postmortem) |
 | Platform Engineer (roadmap) | the Kubernetes, delivery and infrastructure lessons of the DevOps roadmap (shared, with shared progress), its capstones and exams; multi-tenancy (namespaces, quotas, group RBAC, network fences), golden paths (Kustomize) and guardrails (ValidatingAdmissionPolicy, Kyverno) |
 | Cloud Engineer (roadmap) | the Linux, AWS and infrastructure-as-code lessons of the DevOps roadmap (shared progress), plus eight lessons of its own (IAM least privilege, VPC design, load balancing and Auto Scaling, RDS, domains and encryption, CloudWatch alarms and Lambda, and two played in the AWS Console) and two Terraform projects: a landing zone (state, network, IAM, budget, drift) and a three-tier shop (RDS, ALB + Auto Scaling, alarms, nightly snapshots, a game day); the Cloud operations exam simulator (12 AWS-style tasks in one account, in the CLI or the AWS Console) |
 | Linux System Administrator (roadmap) | the Linux lessons of the DevOps roadmap in a sysadmin's order (shared progress): the shell, services, performance and scripts, users and cron, disks and LVM, web servers and HTTPS, routing, firewalls and DNS, Ansible; the build-a-server project and the LFCS-style practice exam |
 | DevSecOps Engineer (roadmap) | the security lessons of the DevOps library with the Linux, Git, container and Kubernetes lessons they build on (shared progress): scanning, Vault, workload and runtime security, policy as code, CI and IAM; plus security in CI (a gitleaks check required on `main`, a leaked key cleaned out of a pull request, cosign signing in the Release workflow, Kyverno `verifyImages` at admission); the ship-the-shop project and one of its own, *Breach week*: five days after a stolen laptop (a rogue workload found with Falco, stolen keys replaced in Vault and the cluster, a token in the Git history, signed images only, an own Falco rule, the report); the CKS-style practice exam and simulator |
 | Database Reliability Engineer (roadmap) | the Linux server, PostgreSQL, Redis, Kafka, RDS, containers, observability and on-call lessons of the shared library (shared progress), plus two lessons of its own: replication and failover (a standby with `pg_basebackup` and a slot, a slot that fills the disk, promoting the standby when the primary dies, a standby that stopped streaming) and migrations without downtime (the lock queue, `CREATE INDEX CONCURRENTLY`, expand and contract, a backfill in batches under `statement_timeout`, an INVALID unique index), and pgAdmin in the browser (install it with `setup-web.sh`, the Query Tool's plan tree, a read-only role through the Grant Wizard, cancel or terminate on the Dashboard, a Query Tool that held a lock through lunch), and Kafka in the browser (a topic with settings, a stopped broker, a group falling behind, too few partitions, a record no consumer can read); its own project, The slow database (a missing index, a lock queue, a stale standby and the postmortem, on one primary and its standby); the build-a-server and three-tier projects, the LFCS and AWS practice exams, the LFCS simulator |
-| ML Engineer (roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring |
+| OpenShift Engineer (roadmap) | the Linux, Git, container and Kubernetes lessons below OpenShift (shared progress), plus five of its own: projects, apps and routes; security context constraints; the web console, played in the browser; builds, image streams and Tekton pipelines; users, operators, node configuration and cluster upgrades. A project, *The shop moves in*: from an empty cluster to a shop in production, and then an upgrade under the open shop. A practice exam in the style of EX280 and EX288, an EX280-style exam simulator, and three practice interviews |
+| ML Engineer (roadmap) | Python notebooks (Pyodide), training scripts, MLflow tracking and registry, DVC, model serving and drift monitoring, requests to an LLM server (scripted replies) |
 | Junior / Career changer (roadmap) | your first 90 days: one orientation lesson of its own (how a team ships software, tickets, asking for help, on-call etiquette and blameless postmortems, in five quizzes), then the lessons every infrastructure path shares (Base Camp on the map) in a gentle order: theory first, one Linux server and Git, containers, Kubernetes and AWS, then observability, security and incidents; the build-a-server project and the LFCS practice exam. It has no island of its own: Base Camp is its island |
 
 The full list — every command, AWS service, Terraform resource, Kubernetes kind and package — is in
@@ -253,6 +254,9 @@ locks, modules, import, drift, `-replace`, workspaces) on the DevOps, Cloud and 
 On the SRE and Platform Engineer paths, *Exams* also has a practice exam drawn from that path's own lessons. The
 SRE and DevOps paths also have an **Observability** practice exam: PromQL, LogQL and TraceQL tasks, alerting and
 recording rules, plus multiple-choice questions.
+
+OpenShift (EX280, EX288) → the OpenShift Engineer path (*Start here → Training for EX280 or EX288*), its project, then
+the OpenShift practice exam and the **OpenShift administrator simulator** (17 tasks in three hours).
 
 Do the theory knowledge checks alongside (they're short), take the daily mission, and run an Interview
 Mode session once a week. Aim for "no hints, within par" on the second pass.
@@ -365,7 +369,8 @@ clusters, including a cluster upgrade), CKAD (18 tasks, clusters `dev` and `prod
 clusters `cks1` and `cks2`), and on the Linux, DevOps and Cloud paths LFCS (19 tasks on a workstation and the
 servers `web1`, `app1`, `ns1` and `mon1`: a task that says *on `web1`* starts with `ssh web1`, or press *copy ssh*),
 and on the DevOps, Cloud and Platform paths Terraform (12 tasks, each in its own working directory under `~/exam/`,
-checked by running `terraform plan` there: finish with a clean plan).
+checked by running `terraform plan` there: finish with a clean plan), and on the OpenShift path OpenShift administration
+(17 tasks in three hours on one cluster that nobody has set up yet, with `oc` or the web console; each task names its project).
 Each Kubernetes simulator is one two-hour sitting on a single workstation with several
 **clusters** in your kubeconfig (`kubectl config get-contexts`) and new tasks that are not lesson missions. Each task shows its **weight** and the
 **context** it is about: switch to it first (`kubectl config use-context cluster2`, or press *copy
@@ -445,6 +450,22 @@ model's folder), *Compare* for two or more ticked runs, and the Model Registry w
 tags and descriptions. Its address after `#` is the page, as in the real app, and every button is a REST call the
 terminal can repeat. The ML lesson *MLflow in the browser* is played there.
 
+The lesson *LLM application basics* runs a simulated **vLLM** server in Docker (`vllm/vllm-openai-cpu`, port 8000)
+with its OpenAI-compatible API: `/v1/chat/completions` (also `stream`, `n`, `seed`, `stop`, `response_format` with a JSON
+schema), `/v1/models`, `/tokenize`, `/health` and `/metrics`. **No neural network runs and no AI service is called.** The
+model folder holds `replies.yaml`: which words a question must have, the possible replies and how likely each is.
+Temperature, `top_p` and the seed choose among them; a question outside the script gets a reply that says so, and
+every answer carries `"system_fingerprint": "opsipelago-scripted-replies"`. Tool calls, images and GPUs are not simulated.
+The sandbox preset *LLM server* lets you write your own replies.
+
+A model folder with `words.yaml` instead (lists of words that mean about the same) is an **embedding model**: the server then answers
+`/v1/embeddings`. The vectors are computed by a small classical method, not by a neural network: each word has a direction, words
+of one list share another, and a text is the sum. The sandbox preset *Search by meaning* stores such vectors in PostgreSQL with
+**pgvector** 0.6: `sudo apt-get install postgresql-16-pgvector` on the server, `CREATE EXTENSION vector` as a superuser, columns of
+type `vector(64)`, the operators `<->`, `<#>` and `<=>`, and `CREATE INDEX … USING hnsw (embedding vector_cosine_ops)`. An index
+scan returns the `hnsw.ef_search` (40) nearest rows and filters them afterwards, so a rare `WHERE` can give fewer rows than
+`LIMIT`. A real index can also miss a near row now and then; this one never does. `ivfflat` is not simulated.
+
 ### pgAdmin (Database Console)
 
 `sudo apt-get install pgadmin4-web` and `sudo PGADMIN_SETUP_EMAIL=… PGADMIN_SETUP_PASSWORD=…
@@ -492,17 +513,21 @@ there; the sandbox preset `kafka` has it ready.
 
 ### Notebook missions
 
-Some lessons (the ML Engineer roadmap: Python basics, NumPy, pandas, statistics, scikit-learn models, evaluation and
-feature engineering) use a **notebook** instead of a terminal: real Python runs in your browser. Type code in a cell and press **Shift+Enter** (run and go to the next cell) or **Ctrl+Enter** (run
+Some lessons (the ML Engineer roadmap: Python basics, NumPy, pandas, statistics, how machine learning works,
+scikit-learn models, evaluation, feature engineering and neural networks) use a **notebook** instead of a terminal: real Python runs in your browser. Type code in a cell and press **Shift+Enter** (run and go to the next cell) or **Ctrl+Enter** (run
 and stay); Tab indents. Variables live on between cells, the value of a cell's last line is shown, pandas
 tables are drawn as tables and matplotlib figures as images. The first notebook takes a few seconds to
 start Python; packages (numpy, pandas, scikit-learn, matplotlib) load the first time a cell imports them.
 The mission checks your variables after every run.
 
+A notebook mission can have servers behind it. There `requests` (the real library) and `urllib` reach the simulated servers and nothing
+else, `psycopg` (a small copy of psycopg 3: connections, cursors, `%s` parameters, transactions, `dict_row`, its error classes) reaches
+PostgreSQL, and `time.sleep` and `time.time` follow the simulated clock. `datetime.now()` still shows your computer's time.
+
 In YAML, a notebook mission has a `notebook` block (`packages`, `files` written before it starts, hidden
-`setup` code, starter `cells`) instead of `initialState`, `pyCheck` checks (`expr` is a Python
+`setup` code, starter `cells`), `pyCheck` checks (`expr` is a Python
 expression evaluated in the learner's namespace, e.g. `"round(average, 2) == 42.5"`) and its
-`solution` is a list of cells.
+`solution` is a list of cells. With an `initialState` it also has a machine, and any other check may look at it.
 
 ### On a phone
 

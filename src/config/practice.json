@@ -181,9 +181,6 @@
       "iximiuz",
       "minikube"
     ],
-    "pe-openshift": [
-      "openshift-sandbox"
-    ],
     "cl-linux": [
       "killercoda",
       "sadservers"
@@ -238,6 +235,19 @@
     "dbre-ops": [
       "grafana-play",
       "sadservers"
+    ],
+    "ocp-linux": [
+      "killercoda",
+      "docker-workshop"
+    ],
+    "ocp-k8s": [
+      "killercoda"
+    ],
+    "ocp-apps": [
+      "openshift-sandbox"
+    ],
+    "ocp-cluster": [
+      "openshift-sandbox"
     ],
     "jr-month1": [
       "killercoda",

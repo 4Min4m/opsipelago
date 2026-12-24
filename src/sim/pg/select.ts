@@ -1,7 +1,7 @@
 /** SELECT: the FROM list with joins and aliases, WHERE, GROUP BY / HAVING, DISTINCT, ORDER BY, LIMIT / OFFSET. */
 import type { Result, Session } from './engine';
 import { compare, condHasAggregate, evalExpr, exprScale, exprType, hasAggregate, isAggregate, Row, ScopeCol, test } from './expr';
-import { Expr, FromItem, SelectStmt, SqlError } from './sql';
+import { Expr, FromItem, OutItem, SelectStmt, SqlError } from './sql';
 import type { Column, Table, Value } from './types';
 
 /** A relation a query can read: a table, or a system view built on the fly. */
@@ -112,8 +112,27 @@ function bareColumns(e: Expr | undefined, out: Extract<Expr, { k: 'col' }>[] = [
   return out;
 }
 
+/** `RETURNING`: the output columns over the rows a write changed. */
+export function returning(s: Session, t: Table, rows: Value[][], items: OutItem[]): Partial<Result> {
+  const scope = t.columns.map((col) => ({ rel: t.name, table: t.name, col }));
+  const out = items.flatMap((it) => (it.expr.k === 'star' ? scope.map((c) => ({ expr: { k: 'col', name: c.col.name } as Expr, alias: undefined })) : [it]));
+  const types = out.map((it) => exprType(it.expr, scope));
+  return {
+    columns: out.map((it) => it.alias ?? exprName(it.expr)),
+    rows: rows.map((vals) => out.map((it) => evalExpr(s, it.expr, { scope, vals }))),
+    numeric: types.map((x) => x === 'int' || x === 'numeric' || x === 'double'),
+    scale: out.map((it, i) => (types[i] === 'numeric' ? exprScale(it.expr, scope) : undefined)),
+    types,
+  };
+}
+
+/** The planner's word on a query an approximate index answers: the only rows it finds (set by plan.ts). */
+export const indexRows: { of?: (s: Session, st: SelectStmt) => Value[][] | null } = {};
+
 export function select(s: Session, st: SelectStmt): Result {
-  const { scope, rows: raw } = fromRows(s, st.from);
+  const found = indexRows.of?.(s, st);
+  const from = fromRows(s, st.from);
+  const scope = from.scope, raw = found ?? from.rows;
   if (st.where && condHasAggregate(st.where)) throw new SqlError('aggregate functions are not allowed in WHERE');
   let rows: Row[] = raw.map((vals) => ({ scope, vals }));
   if (st.where) rows = rows.filter((r) => test(s, st.where!, r));
@@ -196,10 +215,10 @@ export function select(s: Session, st: SelectStmt): Result {
   if (st.limit !== undefined) out = out.slice(0, st.limit);
   const numeric = items.map((it, i) => {
     const t = exprType(it.expr, scope);
-    if (t === 'int' || t === 'numeric') return true;
+    if (t === 'int' || t === 'numeric' || t === 'double') return true;
     if (t === 'unknown') return out.length > 0 && typeof out[0][i] === 'number';
     return false;
   });
   const scale = items.map((it) => (exprType(it.expr, scope) === 'numeric' ? exprScale(it.expr, scope) : undefined));
-  return { columns, rows: out, numeric, scale, tag: `SELECT ${out.length}` };
+  return { columns, rows: out, numeric, scale, types: items.map((it) => exprType(it.expr, scope)), tag: `SELECT ${out.length}` };
 }

@@ -2,12 +2,17 @@
  * A notebook mission: Python cells instead of a terminal. Checks are Python expressions (`pyCheck`)
  * evaluated in the learner's namespace after every run — e.g. `model.score(X_test, y_test) > 0.9` or
  * `df.shape == (150, 5)`. Mirrors MissionSession (status, stats, hints, check), so XP, hearts, recall
- * challenges and the daily mission work the same way.
+ * challenges and the daily mission work the same way. A mission with an `initialState` has that machine and its
+ * network behind the notebook (`src/sim/pyhost.ts`): cells reach its servers, and its other checks look at it.
  */
+import { createShell } from '../sim/core';
+import { pyCall, pyHost } from '../sim/pyhost';
+import type { Shell } from '../sim/shell/shell';
 import { CellResult, packagesImported, PyNamespace, python } from '../py/runtime';
+import { buildInitialState } from './initialState';
 import type { SessionEvent, SessionStats } from './session';
 import type { Check, Hint, Mission } from './types';
-import type { CheckResult, ValidationResult } from './validators';
+import { runCheck, type CheckResult, type ValidationResult } from './validators';
 import { walkthroughOffered } from './walkthrough';
 
 export const describePyCheck = (c: Extract<Check, { type: 'pyCheck' }>): string => c.message ?? `\`${c.expr}\` should be true`;
@@ -22,28 +27,36 @@ export class NotebookSession {
   private constructor(
     readonly mission: Mission,
     private readonly ns: PyNamespace,
+    /** The machine the notebook runs on, when the mission has one. */
+    private readonly shell: Shell | null,
   ) {}
 
   /** Start Python with the mission's packages, files and hidden setup. */
   static async create(mission: Mission, onStatus?: (line: string) => void): Promise<NotebookSession> {
     const spec = mission.notebook ?? {};
     const py = await python(spec.packages ?? [], onStatus);
-    const ns = new PyNamespace(py);
+    const shell = mission.initialState ? createShell(buildInitialState(mission.initialState)) : null;
+    const host = shell && pyHost(shell);
+    const ns = new PyNamespace(py, host && ((name, json) => pyCall(host, name, json)));
     if (spec.files) ns.writeFiles(spec.files);
     if (spec.setup) {
       const r = ns.run(spec.setup);
       if (r.error) throw new Error(`notebook setup of '${mission.id}' failed:\n${r.error}`);
     }
-    return new NotebookSession(mission, ns);
+    return new NotebookSession(mission, ns, shell);
   }
 
   private results(): CheckResult[] {
-    return this.mission.validator.checks.map((c) => ({ check: c, passed: c.type === 'pyCheck' && this.ns.check(c.expr), message: c.type === 'pyCheck' ? describePyCheck(c) : (c.message ?? c.type) }));
+    return this.mission.validator.checks.map((c) =>
+      c.type === 'pyCheck' || !this.shell ? { check: c, passed: c.type === 'pyCheck' && this.ns.check(c.expr), message: c.type === 'pyCheck' ? describePyCheck(c) : (c.message ?? c.type) } : runCheck(c, { state: this.shell.state, outputs: [] }),
+    );
   }
 
   /** Run one cell (loading the packages it imports first), then re-check the mission. */
   async run(code: string): Promise<{ result: CellResult; events: SessionEvent[] }> {
     await python(packagesImported(code));
+    // A cell takes a second, like a command; what is scheduled on the machine catches up.
+    if (code.trim()) this.shell?.run('');
     const result = this.ns.run(code);
     if (this.status !== 'active' || !code.trim()) return { result, events: [] };
     this.runs++;

@@ -6,6 +6,7 @@
 import type { Session } from './engine';
 import { Cond, Expr, SqlError } from './sql';
 import type { Column, Database, Value } from './types';
+import { checkVectorType, isVectorType, toVector, VECTOR_OPS, vectorAggregate, vectorArith } from './vector';
 
 /** One column visible in a query: the relation's name in the query (alias or table) and its column. */
 export interface ScopeCol {
@@ -22,7 +23,8 @@ export interface Row {
   group?: Row[];
 }
 
-export type SqlType = 'int' | 'numeric' | 'text' | 'bool' | 'timestamp' | 'interval' | 'unknown';
+/** 'double' is a double precision result (a distance): it prints with all its digits. */
+export type SqlType = 'int' | 'numeric' | 'double' | 'vector' | 'array' | 'text' | 'bool' | 'timestamp' | 'interval' | 'unknown';
 
 /** Functions other modules add (system functions: locks, replication, sizes). */
 export const sqlFunctions: Record<string, (s: Session, args: Value[]) => Value> = {};
@@ -94,6 +96,8 @@ export function resolve(scope: ScopeCol[], e: { name: string; table?: string }):
 // ---------------------------------------------------------------- types
 
 export function typeOfColumn(type: string): SqlType {
+  if (type.endsWith('[]')) return 'array';
+  if (isVectorType(type)) return 'vector';
   if (/^(int|integer|bigint|smallint|serial|bigserial|smallserial|oid|xid)/.test(type)) return 'int';
   if (/^(numeric|decimal|real|double|float)/.test(type)) return 'numeric';
   if (/^bool/.test(type)) return 'bool';
@@ -102,7 +106,7 @@ export function typeOfColumn(type: string): SqlType {
   return 'text';
 }
 
-const castType = (t: string): SqlType => (/^(text|varchar|character|name|regclass|pg_lsn|inet)/.test(t) ? 'text' : typeOfColumn(t));
+const castType = (t: string): SqlType => (/^(double|float)/.test(t) && !t.endsWith('[]') ? 'double' : /^(text|varchar|character|name|regclass|pg_lsn|inet)/.test(t) ? 'text' : typeOfColumn(t));
 
 export function exprType(e: Expr, scope: ScopeCol[]): SqlType {
   switch (e.k) {
@@ -128,6 +132,9 @@ export function exprType(e: Expr, scope: ScopeCol[]): SqlType {
     case 'bin': {
       const a = exprType(e.a, scope), b = exprType(e.b, scope);
       if (e.op === '||') return 'text';
+      if (e.op in VECTOR_OPS) return 'double';
+      if (a === 'vector' || b === 'vector') return 'vector';
+      if (a === 'double' || b === 'double') return 'double';
       if (a === 'timestamp' && b === 'timestamp' && e.op === '-') return 'interval';
       if (a === 'timestamp' || b === 'timestamp') return 'timestamp';
       if (a === 'interval' || b === 'interval') return 'interval';
@@ -145,11 +152,11 @@ export function exprType(e: Expr, scope: ScopeCol[]): SqlType {
         case 'currval':
           return 'int';
         case 'sum':
-          return arg === 'int' ? 'int' : 'numeric';
+          return ['int', 'double', 'vector'].includes(arg) ? arg : 'numeric';
         case 'avg':
         case 'round':
         case 'abs':
-          return e.name === 'abs' ? arg : 'numeric';
+          return e.name === 'abs' || arg === 'double' || arg === 'vector' ? arg : 'numeric';
         case 'min':
         case 'max':
         case 'coalesce':
@@ -327,7 +334,21 @@ function toNumber(v: Value, what: string): number {
   return n;
 }
 
+const NO_OPERATOR = 'No operator matches the given name and argument types. You might need to add explicit type casts.';
+const TYPE_NAMES: Partial<Record<SqlType, string>> = { int: 'integer', bool: 'boolean', double: 'double precision', timestamp: 'timestamp with time zone' };
+
+/** a <=> b and the other operators of pgvector: both sides vectors, or text literals that become one. */
+function vectorOperator(e: Extract<Expr, { k: 'bin' }>, a: Value, b: Value, scope: ScopeCol[], types: [SqlType, SqlType]): Value {
+  const f = VECTOR_OPS[e.op];
+  const name = (t: SqlType, x: Expr) => (t === 'array' && x.k === 'cast' ? x.type : t === 'text' && x.k === 'col' ? (scope[resolve(scope, x)]?.col.type ?? t) : TYPE_NAMES[t] ?? t);
+  const fits = types.every((t) => t === 'vector' || t === 'unknown') && types.includes('vector');
+  if (!fits || (!f && !['+', '-', '*'].includes(e.op))) throw new SqlError(`operator does not exist: ${name(types[0], e.a)} ${e.op} ${name(types[1], e.b)}`, undefined, NO_OPERATOR);
+  if (a === null || b === null) return null;
+  return f ? f(a, b) : vectorArith(e.op, a, b);
+}
+
 function arith(e: Extract<Expr, { k: 'bin' }>, a: Value, b: Value, scope: ScopeCol[]): Value {
+  if (e.op.length === 3 || (e.op !== '||' && (exprType(e.a, scope) === 'vector' || exprType(e.b, scope) === 'vector'))) return vectorOperator(e, a, b, scope, [exprType(e.a, scope), exprType(e.b, scope)]);
   if (a === null || b === null) return null;
   if (e.op === '||') return String(a) + String(b);
   const ta = exprType(e.a, scope), tb = exprType(e.b, scope);
@@ -340,10 +361,15 @@ function arith(e: Extract<Expr, { k: 'bin' }>, a: Value, b: Value, scope: ScopeC
     if (sa !== null && ib !== null && (e.op === '+' || e.op === '-')) return stamp(sa + (e.op === '+' ? 1 : -1) * ib * 1000);
     if (sb !== null && ia !== null && e.op === '+') return stamp(sb + ia * 1000);
     if (ia !== null && ib !== null && (e.op === '+' || e.op === '-')) return fmtInterval(ia + (e.op === '+' ? 1 : -1) * ib);
-    throw new SqlError(`operator does not exist: ${ta === 'timestamp' ? 'timestamp with time zone' : ta} ${e.op} ${tb === 'timestamp' ? 'timestamp with time zone' : tb}`, undefined, 'No operator matches the given name and argument types. You might need to add explicit type casts.');
+    throw new SqlError(`operator does not exist: ${ta === 'timestamp' ? 'timestamp with time zone' : ta} ${e.op} ${tb === 'timestamp' ? 'timestamp with time zone' : tb}`, undefined, NO_OPERATOR);
   }
   const x = toNumber(a, e.op), y = toNumber(b, e.op);
-  const ints = exprType(e, scope) === 'int';
+  const type = exprType(e, scope);
+  if (type === 'double') {
+    if (e.op === '/' && y === 0) throw new SqlError('division by zero');
+    return e.op === '+' ? x + y : e.op === '-' ? x - y : e.op === '*' ? x * y : e.op === '/' ? x / y : x % y;
+  }
+  const ints = type === 'int';
   switch (e.op) {
     case '+':
       return round(x + y);
@@ -369,6 +395,8 @@ const round = (n: number) => Math.round(n * 1e9) / 1e9;
 function cast(v: Value, type: string): Value {
   if (v === null) return null;
   const t = castType(type);
+  if (t === 'vector') return toVector(v, type);
+  if (t === 'array') return String(v);
   if (/^interval/.test(type)) {
     const sec = typeof v === 'number' ? v : intervalSeconds(String(v));
     if (sec === null) throw new SqlError(`invalid input syntax for type interval: "${v}"`);
@@ -384,7 +412,7 @@ function cast(v: Value, type: string): Value {
     if (typeof v !== 'number' && !/^\s*-?\d+(\.\d+)?\s*$/.test(String(v))) throw new SqlError(`invalid input syntax for type integer: "${v}"`);
     return Math.round(n);
   }
-  if (t === 'numeric') {
+  if (t === 'numeric' || t === 'double') {
     const n = Number(v);
     if (Number.isNaN(n)) throw new SqlError(`invalid input syntax for type numeric: "${v}"`);
     const m = /\(\d+,\s*(\d+)\)/.exec(type);
@@ -407,6 +435,9 @@ function aggregate(s: Session, e: Extract<Expr, { k: 'fn' }>, row: Row | undefin
   if (e.distinct) vals = vals.filter((v, i) => vals.findIndex((x) => compare(x, v) === 0) === i);
   if (e.name === 'count') return vals.length;
   if (!vals.length) return null;
+  const type = exprType(e.args[0], row.scope);
+  if (type === 'vector' && (e.name === 'avg' || e.name === 'sum')) return vectorAggregate(e.name, vals);
+  if (type === 'double' && (e.name === 'avg' || e.name === 'sum')) return vals.reduce((x: number, v) => x + Number(v), 0) / (e.name === 'avg' ? vals.length : 1);
   switch (e.name) {
     case 'sum': {
       const sum = Math.round(vals.reduce((x: number, v) => x + Number(v), 0) * 1e6) / 1e6;
@@ -470,6 +501,7 @@ export function evalExpr(s: Session, e: Expr, row?: Row): Value {
       if (/^regclass/.test(e.type)) return regclass(s, evalExpr(s, e.a, row));
       // 'name'::regclass::oid is the relation's oid.
       if (/^oid$/.test(e.type) && e.a.k === 'cast' && /^regclass/.test(e.a.type)) return relationOid(s, evalExpr(s, e.a, row));
+      if (isVectorType(e.type)) checkVectorType(s, e.type);
       return cast(evalExpr(s, e.a, row), e.type);
     case 'cond':
       return test(s, e.c, row ?? { scope: [], vals: [] });
@@ -511,6 +543,8 @@ export function evalExpr(s: Session, e: Expr, row?: Row): Value {
           return a[0] === null ? null : String(a[0]).toUpperCase();
         case 'length':
           return a[0] === null ? null : String(a[0]).length;
+        case 'repeat':
+          return a[0] === null || a[1] === null ? null : String(a[0]).repeat(Math.max(0, Math.min(100_000, toNumber(a[1], 'repeat'))));
         case 'coalesce':
           return a.find((v) => v !== null) ?? null;
         case 'nullif':
@@ -525,6 +559,7 @@ export function evalExpr(s: Session, e: Expr, row?: Row): Value {
           return a[0] === null ? null : typeof a[0] === 'string' ? a[0].replace(/^-/, '') : Math.abs(toNumber(a[0], 'abs'));
         case 'round': {
           if (a[0] === null) return null;
+          if (a[1] !== undefined && exprType(e.args[0], row?.scope ?? []) === 'double') throw new SqlError('function round(double precision, integer) does not exist', undefined, 'No function matches the given name and argument types. You might need to add explicit type casts.');
           const n = toNumber(a[0], 'round');
           const d = a[1] === undefined ? 0 : Number(a[1]);
           const f = 10 ** d;

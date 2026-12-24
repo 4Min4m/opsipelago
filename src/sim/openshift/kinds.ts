@@ -301,12 +301,10 @@ function validateOAuth(o: J): string[] {
 export const NOT_SIMULATED: Record<string, string> = Object.fromEntries(
   [
     ['DeploymentConfig', 'dc', 'deploymentconfig', 'deploymentconfigs'],
-    ['Template', 'template', 'templates'],
     ['Machine', 'machine', 'machines'],
     ['MachineSet', 'machineset', 'machinesets'],
     ['KubeletConfig', 'kubeletconfig', 'kubeletconfigs'],
     ['ContainerRuntimeConfig', 'ctrcfg', 'containerruntimeconfig', 'containerruntimeconfigs'],
-    ['ClusterResourceQuota', 'clusterresourcequota', 'clusterresourcequotas'],
     ['EgressIP', 'eip', 'egressip', 'egressips'],
   ].flatMap(([kind, ...words]) => words.map((w) => [w, kind])),
 );

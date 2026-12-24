@@ -93,4 +93,29 @@ describe('sandbox presets', () => {
     expect(model.aliases).toEqual([{ alias: 'champion', version: '3' }]);
     expect(m.run('python3 train.py').code).toBe(0);
   });
+
+  it('llm: a scripted LLM server that answers, counts tokens and picks up new replies', () => {
+    const m = machine('llm');
+    expect(m.run('./ask.sh "What is a pod?" 0').out).toContain('smallest thing Kubernetes runs');
+    expect(m.run('./ask.sh "Who won?"').out).toContain('opsipelago: scripted replies');
+    m.run(`printf '  - ask: [won]\\n    say: [{ text: Nobody. }]\\n' | sudo tee -a /srv/models/lab/replies.yaml`);
+    expect(m.run('./ask.sh "Who won?"').out).toBe('Nobody.\n');
+    expect(m.run('curl -s localhost:8000/metrics').out).toContain('vllm:generation_tokens_total');
+  });
+
+  it('search: finds notes by meaning, with an index once the planner may use it', () => {
+    const m = machine('search');
+    const found = m.run('./search.sh "no room left on the drive" 2');
+    expect(found.err).toBe('');
+    expect(found.out).toContain('Free space on the root filesystem');
+    expect(found.out).toContain('The disk of a server is full');
+    expect(m.run('./search.sh "I forgot my password" 1').out).toContain('A user is locked out');
+    expect(m.run('./search.sh "cloud costs are too expensive" 1').out).toContain('The bill of the cloud account doubled');
+    expect(m.run('./search.sh "how do I revert a deploy" 1').out).toContain('Roll a bad release back');
+    const sql = (q: string) => m.run(`psql -At -h db1 -U app docs <<'EOF'\n${q}\nEOF`).out;
+    sql('CREATE INDEX ON notes USING hnsw (embedding vector_cosine_ops);');
+    const near = "EXPLAIN SELECT body FROM notes ORDER BY embedding <=> (SELECT 1) LIMIT 3;".replace('(SELECT 1)', `'[${Array(64).fill(1).join(',')}]'`);
+    expect(sql(near)).toContain('Seq Scan on notes');
+    expect(sql(`SET enable_seqscan = off;\n${near}`)).toContain('Index Scan using notes_embedding_idx on notes');
+  });
 });

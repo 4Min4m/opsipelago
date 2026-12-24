@@ -192,3 +192,27 @@ describe('nginx TLS (listen ... ssl)', () => {
     expect(t.run('curl -sI https://shop.local').out).toMatch(/Strict-Transport-Security: max-age=31536000/);
   });
 });
+
+describe('nginx in front of containers on the same machine', () => {
+  const conf = (servers: string) => `upstream app {\n${servers}}\nserver {\n  listen 8080;\n  location / {\n    proxy_pass http://app;\n  }\n}\n`;
+  const start = (servers: string) => {
+    const t = makeShell(buildInitialState({ files: { '/etc/nginx/sites-enabled/app': { content: conf(servers), owner: 'root' } }, setup: ['docker run -d --name one -p 5001:80 nginx > /dev/null', 'sudo apt-get install -y -qq nginx > /dev/null 2>&1', 'sudo systemctl restart nginx'] }));
+    return t;
+  };
+  const code = "curl -s -o /dev/null -w '%{http_code}' localhost:8080";
+
+  it('proxies to a published port, and answers 502 when nothing listens there', () => {
+    const t = start('  server 127.0.0.1:5001;\n');
+    expect(t.run(code).out).toBe('200');
+    t.setup('docker stop one > /dev/null');
+    expect(t.run(code).out).toBe('502');
+  });
+
+  it('skips a dead container and keeps the weights of the live ones', () => {
+    const t = start('  server 127.0.0.1:5001 weight=9;\n  server 127.0.0.1:5002 weight=1;\n');
+    expect(t.run(code).out).toBe('200');
+    t.setup('docker run -d --name two -p 5002:80 nginx > /dev/null; sudo systemctl reload nginx');
+    t.setup(`for i in $(seq 20); do ${code}; done > /dev/null`);
+    expect(t.run('docker logs two 2>/dev/null | grep -c "GET / "').out).toBe('2\n');
+  });
+});

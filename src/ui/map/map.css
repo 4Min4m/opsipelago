@@ -98,13 +98,17 @@
 .dq-summits a:hover { color: var(--dq-primary); }
 .dq-summits span { flex: none; font-size: var(--dq-text-caption); color: var(--dq-text-muted); }
 
-/* The sea (≥ 768): islands placed in % of 880:600, trails from Base Camp. */
+/* The sea (≥ 768): islands placed in % of 880:720, trails from Base Camp. */
 .dq-sea {
   position: relative;
   width: 100%;
-  aspect-ratio: 880 / 600;
+  aspect-ratio: 880 / 720;
   border-radius: var(--dq-radius-2xl);
   background: radial-gradient(var(--dq-map-sea-dot) 1.2px, transparent 1.2px) 0 0 / 14px 14px, var(--dq-map-sea);
+}
+/* A tablet's sea is taller (the trails stretch with it), so an open island's name, waypoints and link fit inside. */
+@media (max-width: 1023px) {
+  .dq-sea { aspect-ratio: 880 / 900; }
 }
 .dq-sea__trails { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dq-sea__trail { fill: none; stroke: var(--dq-fog-border); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0.004 0.018; }

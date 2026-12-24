@@ -20,20 +20,20 @@ Everything the app contains and simulates, listed from the source itself. For ho
 
 | What | Count |
 |---|---|
-| Roadmaps (career paths) | 9 |
+| Roadmaps (career paths) | 10 |
 | Lessons in the shared library | 117 |
-| Guided missions | 320 |
-| Free missions | 70 |
-| Boss fights | 96 |
+| Guided missions | 331 |
+| Free missions | 72 |
+| Boss fights | 98 |
 | Knowledge checks (quizzes) | 127 |
-| Capstone projects | 9 (49 stages) |
-| Practice exams | 10 |
-| Exam simulators | 6 (94 tasks) |
-| Practice interviews | 21 |
+| Capstone projects | 10 (55 stages) |
+| Practice exams | 11 |
+| Exam simulators | 7 (111 tasks) |
+| Practice interviews | 24 |
 | Terminal commands | 259 |
-| Kubernetes kinds | 88 |
+| Kubernetes kinds | 92 |
 | Terraform resource types | 62 |
-| Installable packages (apt) | 30 |
+| Installable packages (apt) | 31 |
 
 ## 2. Roadmaps and lessons
 
@@ -228,7 +228,7 @@ Linux and Kubernetes operations, observability, SLOs and error budgets, incident
 
 Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-service with Crossplane, multi-tenancy and golden paths.
 
-47 lessons (7 from its own folder, 40 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
+44 lessons (2 from its own folder, 42 borrowed from the shared library). Projects: `kube-platform`, `ship-the-shop`. Practice exams: `platform-practice`, `cka`, `terraform`. Exam simulators: `cka-sim`, `terraform-sim`.
 
 **Theory & interviews** — Knowledge checks on the ideas behind platforms. Open any time.
 
@@ -267,6 +267,8 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🔐 Kubernetes in the browser (Headlamp) | `headlamp-ui` | 4 guided, 1 boss, 1 quiz |
 | 🔐 Kustomize | `kustomize` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🔐 Workload security | `k8s-security` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🧩 OpenShift: projects, apps and routes | `ocp-routes` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🧩 OpenShift: why won't my container start here? | `ocp-scc` | 3 guided, 1 free, 1 boss, 1 quiz |
 
 **Delivery & GitOps** — From a commit to a running service
 
@@ -301,16 +303,6 @@ Kubernetes as a shared platform, GitOps delivery, infrastructure as code, self-s
 | 🏘️ Multi-tenancy — onboard a team onto a shared cluster | `pe-tenancy` | 4 guided, 1 boss, 1 quiz |
 | 🛤️ Golden paths and guardrails | `pe-golden-paths` | 4 guided, 1 boss, 1 quiz |
 | 📏 Policy as code (Kyverno) | `policy-as-code` | 3 guided, 1 free, 1 boss, 1 quiz |
-
-**OpenShift** — Red Hat's Kubernetes: projects, routes, stricter security and running the cluster
-
-| Lesson | Id | Missions |
-|---|---|---|
-| 🚪 OpenShift: projects, apps and routes | `ocp-routes` | 4 guided, 1 free, 1 boss, 1 quiz |
-| 🧱 OpenShift: why won't my container start here? | `ocp-scc` | 3 guided, 1 free, 1 boss, 1 quiz |
-| 🧩 OpenShift: the web console | `ocp-console` | 3 guided, 1 free, 1 boss, 1 quiz |
-| 🔨 OpenShift: builds, image streams and pipelines | `ocp-builds` | 4 guided, 1 free, 1 boss, 1 quiz |
-| 🧭 OpenShift: users, operators, nodes and upgrades | `ocp-admin` | 2 guided, 2 free, 1 boss, 1 quiz |
 
 ### ☁️ Cloud Engineer (`cloud`)
 
@@ -556,6 +548,69 @@ Databases that stay up: the servers they run on, PostgreSQL operations, replicat
 | 📟 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 📟 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
 
+### 🧩 OpenShift Engineer (`openshift`)
+
+The Kubernetes many large companies run: projects, routes and stricter security, the web console, builds and pipelines, then users, operators and cluster upgrades.
+
+32 lessons (5 from its own folder, 27 borrowed from the shared library). Projects: `moving-in`, `kube-platform`. Practice exams: `openshift-practice`, `cka`. Exam simulators: `openshift-admin-sim`, `cka-sim`.
+
+**Theory & interviews** — Knowledge checks on operations, networks and design. Open any time.
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
+| 🧭 Core concepts & culture | `foundations` | 3 quiz |
+| 🧭 Networking fundamentals | `networking` | 5 quiz |
+| 🧭 System design interviews | `system-design` | 4 quiz |
+
+**Linux & containers** — The shell, services, Git and images: what every pod is made of
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📁 Finding your way around | `linux-basics` | 2 guided |
+| 📁 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
+| 📁 Processes & signals | `processes` | 1 guided, 1 free |
+| 📁 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
+| 🛠️ Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🛠️ Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
+| 🌿 Git fundamentals | `git-basics` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🌿 Branching & merging | `git-branching` | 4 guided, 1 boss, 1 quiz |
+| 🌿 Remotes & teamwork | `git-remotes` | 4 guided, 1 boss, 1 quiz |
+| 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Building images | `images-dockerfile` | 1 guided, 1 free |
+
+**Kubernetes below OpenShift** — OpenShift is Kubernetes: workloads, storage, quotas and access come first
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🎛️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
+| 🎛️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| ⚖️ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
+| ⚖️ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
+| ⚖️ Quotas & limits | `k8s-quotas` | 3 guided, 1 free, 1 boss, 1 quiz |
+| ⚖️ Ingress & network policies | `k8s-ingress-netpol` | 3 guided, 1 boss, 1 quiz |
+| ⚖️ RBAC & Helm | `k8s-rbac-helm` | 3 guided, 1 boss, 1 quiz |
+| ⚖️ Kustomize | `kustomize` | 3 guided, 1 free, 1 boss, 1 quiz |
+
+**Apps on OpenShift** — Projects, routes, security constraints, the web console, builds and pipelines
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🚪 OpenShift: projects, apps and routes | `ocp-routes` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🧱 OpenShift: why won't my container start here? | `ocp-scc` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🧩 OpenShift: the web console | `ocp-console` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🔨 OpenShift: builds, image streams and pipelines | `ocp-builds` | 4 guided, 1 free, 1 boss, 1 quiz |
+
+**Running the cluster** — Users, operators, nodes and upgrades, then monitoring, security and incidents
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🧭 OpenShift: users, operators, nodes and upgrades | `ocp-admin` | 2 guided, 2 free, 1 boss, 1 quiz |
+| 📈 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 📈 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 📈 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
+
 ### 🧠 ML Engineer (`ml-engineer`)
 
 Python and data foundations, classical machine learning, deep learning concepts, MLOps and LLM applications.
@@ -575,7 +630,7 @@ Python and data foundations, classical machine learning, deep learning concepts,
 | Lesson | Id | Missions |
 |---|---|---|
 | 📐 Statistics for ML | `ml-statistics` | 2 guided, 1 free, 1 quiz |
-| 🧭 How machine learning works | `ml-concepts` | 1 quiz |
+| 🧭 How machine learning works | `ml-concepts` | 2 guided, 1 free, 1 quiz |
 
 **Classical ML** — scikit-learn from features to evaluation
 
@@ -589,7 +644,7 @@ Python and data foundations, classical machine learning, deep learning concepts,
 
 | Lesson | Id | Missions |
 |---|---|---|
-| 🕸️ Neural networks | `ml-neural-networks` | 1 quiz |
+| 🕸️ Neural networks | `ml-neural-networks` | 2 guided, 1 free, 1 quiz |
 
 **MLOps** — Tracking, versioning, serving and monitoring models
 
@@ -598,14 +653,14 @@ Python and data foundations, classical machine learning, deep learning concepts,
 | 📓 Experiment tracking and the model registry (MLflow) | `ml-experiment-tracking` | 2 guided, 1 free, 1 boss, 1 quiz |
 | 🧪 MLflow in the browser | `mlflow-ui` | 3 guided, 1 free, 1 boss, 1 quiz |
 | 🗃️ Versioning data and pipelines (DVC) | `ml-data-versioning` | 3 guided, 1 boss, 1 quiz |
-| 🚀 Serving models in production | `ml-model-serving` | 1 quiz |
+| 🚀 Serving models in production | `ml-model-serving` | 3 guided, 1 boss, 1 quiz |
 | 📉 Monitoring models and data drift | `ml-model-monitoring` | 2 guided, 1 free, 1 boss, 1 quiz |
 
 **LLM applications** — Prompts, retrieval and evaluation
 
 | Lesson | Id | Missions |
 |---|---|---|
-| 💬 LLM application basics | `ml-llm-basics` | 1 quiz |
+| 💬 LLM application basics | `ml-llm-basics` | 4 guided, 1 boss, 1 quiz |
 
 ### 🌱 Junior / Career changer (`junior`)
 
@@ -674,6 +729,7 @@ Multi-stage projects on one machine that keeps its state between stages.
 | Ship the shop | `ship-the-shop` | devops | Build the image → Publish it from CI → Terraform the infrastructure → Deploy with Argo CD → Add an alert → Survive the incident |
 | Breach week | `breach-week` | devsecops | Monday: something is reading passwords → Tuesday: replace what it took → Wednesday: how did they get in? → Thursday: only what the pipeline built → Friday morning: catch it on the first try → Friday afternoon: the report |
 | Train, ship and watch a model | `mlops` | ml-engineer | Two experiments, both tracked → Crown a champion → Serve the champion → A page when the inputs drift → Retrain, promote, redeploy |
+| The shop moves in | `moving-in` | openshift | A home for the team → From Git to a first page → Production, from the same image → One customer in ten → The vendor's program → A new cluster under an open shop |
 | A week on call | `incident-week` | sre | Monday: the alert that cried wolf → Tuesday: the slow product page → Wednesday: the release that broke the catalog → Thursday: the budget is burning and nobody is paged → Friday: write it down |
 
 ### Practice exams
@@ -692,6 +748,7 @@ Timed, no hints, tasks drawn from the lessons of the listed branches.
 | Platform engineering | `platform-practice` | hands-on platform engineering interviews | 6 | 45 | 66% |
 | Observability | `observability` | hands-on observability interviews | 5 | 45 | 66% |
 | Databases | `databases` | hands-on database reliability interviews | 5 | 45 | 66% |
+| OpenShift administration and apps | `openshift-practice` | EX280 and EX288, OpenShift | 6 | 60 | 70% |
 
 ### Exam simulators
 
@@ -705,6 +762,7 @@ Fixed task sets on kubeadm clusters, scored per task.
 | Kubernetes security specialist — exam simulator | `cks-sim` | CKS | 14 | 120 | 67% |
 | Terraform — exam simulator | `terraform-sim` | Terraform Associate | 12 | 120 | 70% |
 | Linux system administrator — exam simulator | `lfcs-sim` | LFCS | 19 | 120 | 67% |
+| OpenShift administrator — exam simulator | `openshift-admin-sim` | EX280, OpenShift | 17 | 180 | 70% |
 
 ### Practice interviews
 
@@ -733,6 +791,9 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 | A team can't deploy | `team-cant-deploy` | Platform engineer | platform, devops | 20 | 3 |
 | An unsigned image in production | `unsigned-image` | DevSecOps engineer | devops, platform, sre, devsecops | 25 | 3 |
 | The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud, junior | 20 | 3 |
+| Nobody can log in | `nobody-logs-in` | OpenShift engineer | openshift, platform | 20 | 3 |
+| The pool that says Degraded | `pool-degraded` | OpenShift engineer | openshift, platform | 20 | 3 |
+| The release that never arrives | `release-never-arrives` | OpenShift engineer | openshift, devops | 20 | 3 |
 
 ## 4. Commands
 
@@ -1138,6 +1199,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | ClusterOperator | `config.openshift.io/v1` | co | cluster (CRD) |
 | ClusterVersion | `config.openshift.io/v1` |  | cluster (CRD) |
 | OAuth | `config.openshift.io/v1` |  | cluster (CRD) |
+| ProjectConfig | `config.openshift.io/v1` |  | cluster (CRD) |
 | FileIntegrity | `fileintegrity.openshift.io/v1alpha1` |  | namespaced (CRD) |
 | FileIntegrityNodeStatus | `fileintegrity.openshift.io/v1alpha1` |  | namespaced (CRD) |
 | Gateway | `gateway.networking.k8s.io/v1` | gtw | namespaced (CRD) |
@@ -1166,6 +1228,8 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | Provider | `pkg.crossplane.io/v1` |  | cluster (CRD) |
 | PodDisruptionBudget | `policy/v1` | pdb | namespaced |
 | Project | `project.openshift.io/v1` |  | cluster (CRD) |
+| AppliedClusterResourceQuota | `quota.openshift.io/v1` |  | namespaced (CRD) |
+| ClusterResourceQuota | `quota.openshift.io/v1` | clusterquota | cluster (CRD) |
 | ClusterRole | `rbac.authorization.k8s.io/v1` |  | cluster |
 | ClusterRoleBinding | `rbac.authorization.k8s.io/v1` |  | cluster |
 | Role | `rbac.authorization.k8s.io/v1` |  | namespaced |
@@ -1180,6 +1244,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | PipelineRun | `tekton.dev/v1` | pr, prs | namespaced (CRD) |
 | Task | `tekton.dev/v1` |  | namespaced (CRD) |
 | TaskRun | `tekton.dev/v1` | tr, trs | namespaced (CRD) |
+| Template | `template.openshift.io/v1` |  | namespaced (CRD) |
 | Group | `user.openshift.io/v1` |  | cluster (CRD) |
 | Identity | `user.openshift.io/v1` |  | cluster (CRD) |
 | User | `user.openshift.io/v1` |  | cluster (CRD) |
@@ -1222,6 +1287,7 @@ Built-in kinds and the ones that come with simulated add-ons (CRD-backed kinds e
 | `nginx-common` | 1.24.0-2ubuntu7.1 | small, powerful, scalable web/proxy server - common files |
 | `pgadmin4-web` | 8.14 | pgAdmin 4 in web (server) mode, from the pgAdmin APT repository: a web UI for PostgreSQL |
 | `postgresql` | 16+257build1.1 | object-relational SQL database (supported version) |
+| `postgresql-16-pgvector` | 0.6.0-1 | Open-source vector similarity search for Postgres |
 | `postgresql-client` | 16+257build1.1 | front-end programs for PostgreSQL (supported version) |
 | `prometheus-node-exporter` | 1.7.0-1ubuntu0.2 | Prometheus exporter for machine metrics |
 | `python3-certbot` | 2.9.0-1 | main library for certbot |
@@ -1279,6 +1345,6 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `routeHttp`, `podScc`, `openshiftUser`, `openshiftBuild`, `imageTag`, `pipelineRun`, `clusterVersion`, `machineConfigPool`, `operatorInstalled`, `nodeFile`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `gitlabProject`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `openshift`, `jenkins` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `certbotCert`, `tlsServed`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
-| ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |
+| ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift`, `llmReply`, `llmServer` | `mlflow`, `datasets` |
 | platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `pgadminServer`, `pgadminPref`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages`, `redisKey`, `redisKeys`, `redisConfig` | `vault`, `postgres`, `kafka`, `pgadmin`, `redis` |
 | storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo`, `raidArray`, `luksDevice`, `nfsExport` | `storage` |

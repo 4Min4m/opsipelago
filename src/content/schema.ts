@@ -345,9 +345,8 @@ function checkMission(m: unknown, where: string, p: Problems): void {
       if (nb.files !== undefined && (!isObj(nb.files) || !Object.values(nb.files).every((v) => typeof v === 'string'))) p.add(where, 'notebook.files must map paths to text');
       if (nb.cells !== undefined && (!Array.isArray(nb.cells) || !nb.cells.every((c) => typeof c === 'string'))) p.add(where, 'notebook.cells must be a list of code strings');
     }
-    if (m.initialState !== undefined) p.add(where, "notebook missions don't take 'initialState'");
     const checks = isObj(m.validator) && Array.isArray(m.validator.checks) ? m.validator.checks : [];
-    if (checks.some((c) => !isObj(c) || c.type !== 'pyCheck')) p.add(where, 'notebook missions are checked with pyCheck only');
+    if (m.initialState === undefined && checks.some((c) => !isObj(c) || c.type !== 'pyCheck')) p.add(where, "a notebook mission without 'initialState' is checked with pyCheck only");
   } else if (isObj(m.validator) && Array.isArray(m.validator.checks) && m.validator.checks.some((c) => isObj(c) && c.type === 'pyCheck')) {
     p.add(where, 'pyCheck only works in notebook missions');
   }

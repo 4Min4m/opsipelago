@@ -1,6 +1,6 @@
 import { ISLAND_NAMES } from '../src/game/archipelago';
 import { ROADMAPS } from '../src/game/roadmaps';
-import { expect, openMission, test } from './fixtures';
+import { expect, lessonIndex, openMission, test } from './fixtures';
 
 /** Step 124: the archipelago map (decision D2) — Base Camp, islands in the fog, waypoints, the side panel. */
 
@@ -114,4 +114,28 @@ test('the Junior path (step 187) has no island: Base Camp is its island and open
   await expect(page).toHaveURL(/\/map\/junior$/);
   await expect(page.locator('.skill-tree')).toBeVisible();
   await expect(page.locator('.skill-tree')).toContainText('Your first job on an ops team');
+});
+
+test('open islands hold their name, waypoints and link, on a tablet and on a desktop (step 214)', async ({ page }) => {
+  // Every island open, so every one has a row of waypoints.
+  const index = lessonIndex();
+  const start = ['network-tools', 'bash-scripting', 'k8s-troubleshooting', 'docker-basics', 'images-dockerfile', 'text-processing', 'git-basics', 'k8s-scheduling', 'aws-fundamentals', 'incident-response'];
+  await openMission(page, 'k8s-ingress-netpol', 1, { done: start.flatMap((id) => index.get(id)!.missions) });
+  await page.goto('/map');
+  for (const width of [768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const isles = page.locator('.dq-sea__isle');
+    await expect(isles).toHaveCount(ROADMAPS.filter((r) => r.island !== false).length + 1);
+    const out = await isles.evaluateAll((els) =>
+      els.flatMap((el) => {
+        const box = el.getBoundingClientRect();
+        return [...el.children].filter((c) => {
+          const b = c.getBoundingClientRect();
+          return b.top < box.top + 4 || b.bottom > box.bottom - 4 || b.left < box.left - 1 || b.right > box.right + 1;
+        }).map((c) => `${el.getAttribute('aria-label')}: ${c.textContent}`);
+      }),
+    );
+    expect(out, `${width} px`).toEqual([]);
+    if (process.env.SHOT) await page.locator('.dq-sea').screenshot({ path: `${process.env.SHOT}/open-${width}.png` });
+  }
 });

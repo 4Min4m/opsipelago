@@ -11,6 +11,8 @@ export type Prediction = { predictions: number[] } | { error: string };
 /** What a model server has seen: kept in the container so /metrics reflects real traffic. */
 export interface ServingStats {
   requests: number;
+  /** Requests refused with HTTP 400 (absent in machines saved before the counter existed). */
+  errors?: number;
   rows: number;
   predictions: Record<string, number>;
   /** Sum of each feature over the rows scored. */
@@ -26,11 +28,14 @@ export const STATS_PATH = '/var/lib/mlserver/stats.json';
 
 /** Prometheus exposition of a model server: traffic, predictions and drift against the training data. */
 export function metricsText(model: FittedModel, s: ServingStats | null): string {
-  const st = s ?? { requests: 0, rows: 0, predictions: {}, sums: {} };
+  const st: ServingStats = s ?? { requests: 0, rows: 0, predictions: {}, sums: {} };
   const lines = [
     '# HELP model_requests_total Scoring requests answered.',
     '# TYPE model_requests_total counter',
     `model_requests_total ${st.requests}`,
+    '# HELP model_request_errors_total Scoring requests refused with an error.',
+    '# TYPE model_request_errors_total counter',
+    `model_request_errors_total ${st.errors ?? 0}`,
     '# HELP model_rows_scored_total Rows scored.',
     '# TYPE model_rows_scored_total counter',
     `model_rows_scored_total ${st.rows}`,
@@ -107,6 +112,11 @@ export function scoreHttp(modelFile: string | null, path: string, method: string
     return json(400, { error_code: 'BAD_REQUEST', message: `Invalid input. Ensure that input is a valid JSON formatted string. Error: '${(e as Error).message}'` });
   }
   const r = predict(model!, parsed);
+  if ('error' in r && stats) {
+    const s = stats.read() ?? { requests: 0, rows: 0, predictions: {}, sums: {} };
+    s.errors = (s.errors ?? 0) + 1;
+    stats.write(s);
+  }
   if (!('error' in r) && stats) {
     const rows = rowsOf(parsed, model!) as Record<string, unknown>[];
     const s = stats.read() ?? { requests: 0, rows: 0, predictions: {}, sums: {} };

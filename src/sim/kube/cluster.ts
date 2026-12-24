@@ -13,6 +13,8 @@ export interface ResourceInfo {
   namespaced: boolean;
   /** Served by a CustomResourceDefinition: only exists once that CRD is installed. */
   crd?: string;
+  /** What its manifests call it, when another group has a kind of that name (OpenShift's two `Project`s): `kind` is then only ours. */
+  shownKind?: string;
 }
 
 export const RESOURCES: ResourceInfo[] = [
@@ -56,12 +58,21 @@ export const RESOURCES: ResourceInfo[] = [
 export function resourceFor(word: string): ResourceInfo | undefined {
   const find = (w: string) => RESOURCES.find((r) => r.plural === w || r.singular === w || r.short.includes(w) || r.kind.toLowerCase() === w);
   const w = word.toLowerCase();
+  // The group decides between two resources of one name: "projects.config.openshift.io".
+  const dot = w.indexOf('.');
+  const exact = dot > 0 ? RESOURCES.find((r) => (r.plural === w.slice(0, dot) || r.singular === w.slice(0, dot)) && r.apiVersion.split('/')[0] === w.slice(dot + 1)) : undefined;
+  if (exact) return exact;
   // "deployments.apps", "ingresses.networking.k8s.io", "roles.rbac.authorization.k8s.io"
   return find(w) ?? (w.includes('.') ? find(w.slice(0, w.indexOf('.'))) : undefined);
 }
 
 export function infoOf(kind: string): ResourceInfo {
   return RESOURCES.find((r) => r.kind === kind)!;
+}
+
+/** The kind a manifest's object is kept under (see `shownKind`). */
+export function storedKind(doc: { kind?: unknown; apiVersion?: unknown }): string {
+  return RESOURCES.find((r) => r.shownKind === doc.kind && r.apiVersion === doc.apiVersion)?.kind ?? String(doc.kind);
 }
 
 /** "deployment.apps/web" style name kubectl prints. */

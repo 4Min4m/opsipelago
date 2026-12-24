@@ -1,13 +1,15 @@
 id: ml-llm-basics
 title: LLM application basics
 branch: llm-basics
-prerequisites: []
+prerequisites: [ml-model-serving]
 sources: ["General ML knowledge, written for Opsipelago — replace with your notes"]
 reading:
   - title: Anthropic — prompt engineering
     url: https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview
   - title: Anthropic — Claude documentation
     url: https://docs.anthropic.com/en/docs/intro
+  - title: vLLM documentation
+    url: https://docs.vllm.ai/en/latest/
 theory: |
   Large language models predict the next **token** (a word piece) given the previous ones. Applications
   are built around that one ability.
@@ -17,6 +19,9 @@ theory: |
   - **Prompting:** clear instructions, the role and audience, examples of the desired output
     (**few-shot**), a required format (JSON schema), and asking for step-by-step reasoning on hard tasks.
     **Temperature** controls randomness: low for extraction and classification, higher for brainstorming.
+  - **Structured output:** asking for JSON in words usually works. A **JSON schema** in the request makes
+    the server allow only tokens that fit it, so the reply has your fields and your allowed values. The
+    values can still be wrong, and a reply that reaches its token limit is still cut.
   - **Hallucination:** models produce fluent, confident text that can be wrong. Ground answers in sources.
   - **RAG (retrieval-augmented generation):** split documents into chunks, turn them into **embeddings**
     (vectors where similar meaning is close), store them in a vector index, retrieve the most similar
@@ -31,7 +36,525 @@ theory: |
   - **Safety and security:** **prompt injection** — instructions hidden in retrieved documents or user
     input — can hijack the model; treat model output as untrusted, limit tool permissions, never put
     secrets in prompts.
+
+  ### In the lab
+
+  **The replies here are scripted.** No neural network runs in your browser and no AI service is called.
+  The server is a simulated **vLLM**, an open-source program that serves open models through the widely
+  used OpenAI-compatible API. Its model folder holds a file `replies.yaml`: the answers written for this
+  lesson and how likely each one is. A question that is not in it gets a reply that says so. Token counts, the
+  context limit, temperature, JSON schemas, timings and metrics follow the rules of the real server;
+  a real model's tokenizer counts a little differently.
+
+  ```bash
+  docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat \
+    vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat \
+    --served-model-name harbor-chat --max-model-len 512
+
+  curl -s localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d '{
+    "model": "harbor-chat",
+    "messages": [{"role": "system", "content": "Answer in one sentence."},
+                 {"role": "user", "content": "Do you sell teapots?"}],
+    "max_tokens": 50, "temperature": 0
+  }' | jq
+  ```
+
+  What to read in the answer:
+
+  | Field | Meaning |
+  |---|---|
+  | `choices[0].message.content` | the text |
+  | `choices[0].finish_reason` | `stop`: the model was done; `length`: it was cut at a limit |
+  | `usage.prompt_tokens`, `completion_tokens` | what the call cost |
+  | `system_fingerprint` | in this lab: `opsipelago-scripted-replies` |
+
+  Programs mostly call a model from Python. In the notebook mission `requests` is the real library, connected
+  to the lab's servers instead of the internet; `psycopg` is a small copy of the PostgreSQL driver with
+  the same calls and errors:
+
+  ```python
+  r = requests.post("http://localhost:8000/v1/chat/completions", json=body, timeout=30)
+  r.raise_for_status()                    # an HTTP error becomes an exception
+  text = r.json()["choices"][0]["message"]["content"]
+
+  with psycopg.connect(DSN) as conn:      # leaving the block commits
+      conn.execute("UPDATE tickets SET reason = %s WHERE id = %s", (reason, id))
+  ```
+
+  `POST /tokenize` counts the tokens of a text without asking the model anything. A server on a GPU uses
+  the image `vllm/vllm-openai` and loads many gigabytes before it answers; the lab's is ready at once.
 missions:
+  - id: llm-first-call
+    title: Everything the model knows
+    type: guided
+    prompt: |
+      The support team of a kitchen shop wants answers from its own handbook. The model folder is on this
+      machine, `/srv/models/harbor-chat`; nothing serves it yet. (Its replies are scripted: see the theory.)
+
+      1. **Start the container `llm`** from `vllm/vllm-openai-cpu:v0.35.0-x86_64`: port 8000, the folder
+         mounted at `/models/harbor-chat`, served as `harbor-chat` with a context of **512** tokens. The
+         theory has the command.
+      2. Send `ask.json` to `/v1/chat/completions` a few times. The answers sound sure, and they are wrong:
+         the model has never seen the handbook.
+      3. **Write the number of tokens in `handbook.txt` to `tokens.txt`** (`/tokenize` counts them). Would the
+         whole handbook fit?
+      4. `returns.txt` is the one section that matters. **Write `grounded.json`: the same question, with that
+         text in a system message before it**, and send it.
+    initialState:
+      cwd: /home/student/support
+      files:
+        /srv/models/harbor-chat/config.json: &config |
+          {"architectures": ["ScriptedForCausalLM"], "model_type": "scripted", "max_position_embeddings": 4096}
+        /srv/models/harbor-chat/replies.yaml: &replies |
+          # Scripted replies of the lab: no neural network runs here.
+          # ask = words of the question, needs = words that must be in the prompt, p = how likely the reply is.
+          replies:
+            - ask: [KT-2041]
+              say:
+                - text: "Sure! Here are the details from the ticket:\n\n```json\n{\"order\": \"KT-2041\", \"product\": \"kettle\", \"reason\": \"damaged\"}\n```\n\nLet me know if you need anything else!"
+                  p: 5
+                  data: { order: KT-2041, product: kettle, reason: damaged }
+                - text: "The customer reports that the kettle from order KT-2041 arrived with a cracked lid."
+                  p: 3
+                  data: { order: KT-2041, product: kettle, reason: cracked lid }
+                - text: "{\"order\": \"KT-2041\", \"product\": \"kettle\", \"reason\": \"broken\"}"
+                  p: 3
+                  data: { order: KT-2041, product: kettle, reason: broken }
+            - ask: [teapot]
+              say:
+                - { text: "Yes, we sell teapots in glass, steel and cast iron.", p: 1 }
+            - ask: [kettle, return|refund|back]
+              needs: [30 days]
+              say:
+                - { text: "You can return an opened kettle within 30 days, with its receipt.", p: 8 }
+                - { text: "Yes. Opened kettles can come back within 30 days if you have the receipt.", p: 4 }
+            - ask: [kettle, return|refund|back]
+              say:
+                - { text: "Yes, you can return your kettle within 14 days of delivery, as long as it is unopened.", p: 6 }
+                - { text: "Kettles can be returned for up to 60 days, no questions asked!", p: 4 }
+            - ask: [six days, parcel]
+              say:
+                - { text: "delivery", p: 7 }
+                - { text: "billing", p: 2 }
+                - { text: "returns", p: 1 }
+            - ask: [slogan]
+              say:
+                - { text: "Two minutes to a better morning.", p: 5 }
+                - { text: "The quiet kettle for loud mornings.", p: 4 }
+                - { text: "Boils fast. Lasts long.", p: 4 }
+                - { text: "Good tea starts with hot water.", p: 3 }
+                - { text: "Small kettle, big break.", p: 3 }
+                - { text: "Your four o'clock friend.", p: 2 }
+        /home/student/support/handbook.txt: |
+          HARBOR KITCHEN - HANDBOOK FOR THE SUPPORT TEAM
+
+          1. Who we are
+          We sell kettles, teapots, mugs and tea from one warehouse near the harbour. Customers write to us by
+          email and in the chat. Most of them have one question and want one answer. Be friendly, be short, and
+          never promise a date that the carrier has not confirmed.
+
+          2. Orders
+          Every order number starts with two letters and has four digits. An order can be changed until it is
+          packed, which usually happens before noon on the next working day. After that, the customer can only
+          send it back. Never read a full address or a card number to somebody who writes from another email
+          address, however good the story is.
+
+          3. Delivery
+          We ship on working days. Parcels inside the country need two to three days, parcels to other countries
+          five to eight. When the tracking page has not moved for five working days, open a search with the
+          carrier and tell the customer that you did. If the parcel is lost, we send a new one at once and sort
+          out the money with the carrier later. Evening delivery costs extra and is possible in the big cities.
+
+          4. Returns
+          Unopened goods come back within 60 days. Opened kettles and teapots come back within 30 days, with the
+          receipt. Tea and other food cannot be returned once the tin is open. The refund goes to the card that
+          paid, five days after the parcel reaches the warehouse.
+
+          5. Repairs
+          The guarantee covers two years. Kettles with a broken switch are replaced, not repaired. Chalk in the
+          kettle is not a fault: send the customer the page about vinegar. Lids, whistles and filters are cheap,
+          so send a new one without asking for the old one.
+
+          6. Invoices
+          Companies get an invoice with their tax number when they ask for it, up to three months after the order.
+          Private customers find the receipt in their account. When a card was charged twice, check first whether
+          one of the charges is only a reservation; those disappear alone after a week.
+
+          7. Tone
+          Write as you would speak to a neighbour. Do not blame the carrier, the warehouse or the weather. When we
+          made a mistake, say so in the first sentence and say what happens next in the second one.
+
+          8. Opening hours
+          The chat is open on working days from nine to five. At night a form takes the message, and we answer it
+          before noon. In December the team works on Saturdays too. If more than twenty people wait, tell them
+          how long it will take instead of letting them guess. When you go for lunch, give your open tickets to
+          a colleague and say so in the team channel.
+        /home/student/support/returns.txt: |
+          Returns
+          Unopened goods come back within 60 days. Opened kettles and teapots come back within 30 days, with the
+          receipt. Tea and other food cannot be returned once the tin is open. The refund goes to the card that
+          paid, five days after the parcel reaches the warehouse.
+        /home/student/support/ask.json: |
+          {
+            "model": "harbor-chat",
+            "messages": [
+              {"role": "user", "content": "I opened my new kettle last week. Can I still return it, and until when?"}
+            ],
+            "max_tokens": 60
+          }
+    hints:
+      - text: "`curl -s localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @ask.json | jq` sends the request. `docker logs llm` says what is wrong if nothing answers."
+        cost: 5
+      - text: "`jq -n --arg p \"$(cat handbook.txt)\" '{prompt: $p}'` makes a JSON body from a text file. Pipe it into `curl ... localhost:8000/tokenize -d @-` and read `.count`."
+        cost: 5
+      - text: "`jq --arg doc \"$(cat returns.txt)\" '.messages = [{role: \"system\", content: $doc}] + .messages' ask.json > grounded.json`"
+        cost: 5
+    validator:
+      checks:
+        - type: llmServer
+          url: http://localhost:8000
+          model: harbor-chat
+          message: A server on port 8000 should serve the model as `harbor-chat`.
+        - type: containerInspect
+          name: llm
+          path: State.Running
+          equals: "true"
+          message: The server should run in the container `llm`.
+        - type: commandResult
+          command: "n=$(jq -n --arg p \"$(cat support/handbook.txt)\" '{prompt: $p}' | curl -s localhost:8000/tokenize -H 'Content-Type: application/json' -d @- | jq .count); t=$(tr -dc 0-9 < support/tokens.txt); [ $((t-n)) -ge 0 ] && [ $((t-n)) -le 2 ] && echo same"
+          stdout: "^same\\s*$"
+          message: tokens.txt should hold the number of tokens of handbook.txt.
+        - type: llmReply
+          url: http://localhost:8000/v1/chat/completions
+          request: /home/student/support/grounded.json
+          times: 5
+          text: "30 days"
+          finish: stop
+          message: The request in grounded.json should be answered from the text in returns.txt.
+        - type: llmServer
+          url: http://localhost:8000
+          answered: 1
+          message: Send a question to the server.
+    xp: 50
+    par: 8
+    solution:
+      - "docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat --max-model-len 512"
+      - "curl -s localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @ask.json | jq"
+      - "jq -n --arg p \"$(cat handbook.txt)\" '{prompt: $p}' | curl -s localhost:8000/tokenize -H 'Content-Type: application/json' -d @- | jq .count > tokens.txt"
+      - cat tokens.txt
+      - "jq --arg doc \"$(cat returns.txt)\" '.messages = [{role: \"system\", content: $doc}] + .messages' ask.json > grounded.json"
+      - "curl -s localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @grounded.json | jq"
+    explain: |
+      A model knows its training data and what is in the request, nothing else. Asked about a shop it has
+      never seen, it still writes a fluent answer: a **hallucination**. With the right paragraph in the
+      prompt it answers from that. Picking the paragraph by program, for every question, is **retrieval**
+      (the R in RAG).
+
+      The handbook has more tokens than the context window, so sending all of it returns HTTP 400. Even
+      where it fits, you would pay for those tokens with every question.
+
+  - id: llm-json
+    title: An answer a program can read
+    type: guided
+    prompt: |
+      `./book.sh` sends the request in `extract.json` and writes the reply as one line of `returns.csv`. Run it:
+      most of the time `jq` cannot read the reply, because the model chats around its JSON, or is cut off.
+
+      **Change `extract.json` so that every reply is a complete JSON object with exactly these fields, all
+      required:** `order` and `product` (strings) and `reason`, one of `damaged`, `late` and `wrong_item`.
+      Then **run `./book.sh`** so that the ticket is in `returns.csv`.
+
+      Asking politely in the prompt is not enough here: use `response_format` with a JSON schema. `nano
+      extract.json` opens the file.
+    initialState:
+      cwd: /home/student/support
+      files:
+        /srv/models/harbor-chat/config.json: *config
+        /srv/models/harbor-chat/replies.yaml: *replies
+        /home/student/support/extract.json: |
+          {
+            "model": "harbor-chat",
+            "messages": [
+              {"role": "system", "content": "Extract the order number, the product and the reason from the ticket. Reply in JSON."},
+              {"role": "user", "content": "Order KT-2041. The kettle came today and the lid is cracked. I would like to send it back."}
+            ],
+            "max_tokens": 20
+          }
+        /home/student/support/book.sh:
+          mode: "755"
+          content: |
+            #!/bin/bash
+            # Ask the model for the fields of a ticket and add them to returns.csv
+            set -eo pipefail
+            curl -s localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @extract.json > reply.json
+            jq -r '.choices[0].message.content' reply.json > fields.json
+            jq -r '[.order, .product, .reason] | join(",")' fields.json >> returns.csv
+            tail -n 1 returns.csv
+      setup:
+        - "docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat > /dev/null 2>&1"
+    hints:
+      - text: "Look at the whole answer: `jq . reply.json`. `finish_reason` is `length` when the reply was cut at `max_tokens`."
+        cost: 5
+      - text: "The format is `\"response_format\": {\"type\": \"json_schema\", \"json_schema\": {\"name\": \"ticket\", \"schema\": {\"type\": \"object\", \"properties\": {...}, \"required\": [...]}}}`."
+        cost: 5
+      - text: "A field with fixed values is `\"reason\": {\"type\": \"string\", \"enum\": [\"damaged\", \"late\", \"wrong_item\"]}`. Raise `max_tokens` to 100."
+        cost: 5
+    validator:
+      checks:
+        - type: llmReply
+          url: http://localhost:8000/v1/chat/completions
+          request: /home/student/support/extract.json
+          times: 20
+          finish: stop
+          json: { order: KT-2041, product: kettle, reason: damaged }
+          message: Every reply to extract.json should be complete JSON with order, product and one of the three reasons.
+        - type: commandResult
+          command: "jq -e '.response_format.json_schema.schema | (.required | sort) == [\"order\", \"product\", \"reason\"] and (.properties.reason.enum | sort) == [\"damaged\", \"late\", \"wrong_item\"]' support/extract.json"
+          exitCode: 0
+          message: The schema should require all three fields and list the three reasons.
+        - type: fileContains
+          path: /home/student/support/returns.csv
+          regex: "(^|\\n)KT-2041,kettle,damaged\\n"
+          message: Run `./book.sh` once the request is right.
+    xp: 60
+    par: 6
+    solution:
+      - ./book.sh || true
+      - jq . reply.json
+      - "jq '.max_tokens = 100 | .response_format = {type: \"json_schema\", json_schema: {name: \"ticket\", schema: {type: \"object\", properties: {order: {type: \"string\"}, product: {type: \"string\"}, reason: {type: \"string\", enum: [\"damaged\", \"late\", \"wrong_item\"]}}, required: [\"order\", \"product\", \"reason\"]}}}' extract.json > new.json"
+      - mv new.json extract.json
+      - ./book.sh
+      - cat reply.json
+    explain: |
+      With a schema the server lets the model pick only tokens that keep the JSON valid, so nothing chats
+      around it, and `reason` can only be one of your three words. Without the `enum` the same ticket
+      would sometimes be `broken` and sometimes `cracked lid`: valid JSON, useless for a report.
+
+      The schema does not protect you from the limit. A reply cut at `max_tokens` is half an object, so a
+      program checks `finish_reason` before it parses. It also checks the values: a schema guarantees
+      the form, never the truth.
+
+  - id: llm-temperature
+    title: The same question, ten answers
+    type: guided
+    prompt: |
+      Two requests run in this shop, and each has the wrong temperature:
+
+      - `classify.json` sorts a ticket into a queue. The same ticket lands in different queues.
+      - `slogans.json` should give marketing something to choose from. It returns the same line every time.
+
+      `./repeat.sh classify.json` sends a request ten times and counts the replies.
+
+      1. **Change `classify.json` so that it always gives the same, most likely answer.**
+      2. **Change `slogans.json` so that one request returns at least four suggestions, and not all the same.**
+    initialState:
+      cwd: /home/student/support
+      files:
+        /srv/models/harbor-chat/config.json: *config
+        /srv/models/harbor-chat/replies.yaml: *replies
+        /home/student/support/classify.json: |
+          {
+            "model": "harbor-chat",
+            "messages": [
+              {"role": "system", "content": "Sort the ticket into one queue: delivery, billing or returns. Reply with one word."},
+              {"role": "user", "content": "I paid six days ago and my parcel is still not here."}
+            ],
+            "max_tokens": 10
+          }
+        /home/student/support/slogans.json: |
+          {
+            "model": "harbor-chat",
+            "messages": [
+              {"role": "user", "content": "Write a slogan for our new kettle."}
+            ],
+            "max_tokens": 40,
+            "temperature": 0
+          }
+        /home/student/support/repeat.sh:
+          mode: "755"
+          content: |
+            #!/bin/bash
+            # Send a request ten times and count the different replies
+            for i in $(seq 10); do
+              curl -s localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @"$1" |
+                jq -r '.choices[].message.content // .error.message'
+            done | sort | uniq -c | sort -rn
+      setup:
+        - "docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat > /dev/null 2>&1"
+    hints:
+      - text: "`classify.json` sets no temperature, so the server uses 1. `\"temperature\": 0` always takes the most likely reply."
+        cost: 5
+      - text: "`\"n\": 5` asks for five answers in one request. The server refuses it at temperature 0."
+        cost: 5
+    validator:
+      checks:
+        - type: llmReply
+          url: http://localhost:8000/v1/chat/completions
+          request: /home/student/support/classify.json
+          times: 30
+          text: "^delivery$"
+          message: classify.json should give `delivery` every time.
+        - type: commandResult
+          command: "curl -s localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @support/slogans.json | jq -e '.choices | length >= 4'"
+          exitCode: 0
+          message: One request with slogans.json should return four suggestions or more.
+        - type: llmReply
+          url: http://localhost:8000/v1/chat/completions
+          request: /home/student/support/slogans.json
+          distinct: 2
+          message: The suggestions of slogans.json should not all be the same.
+    xp: 60
+    par: 7
+    solution:
+      - ./repeat.sh classify.json
+      - ./repeat.sh slogans.json
+      - "jq '.temperature = 0' classify.json > new.json && mv new.json classify.json"
+      - "jq '.temperature = 1 | .n = 5' slogans.json > new.json && mv new.json slogans.json"
+      - ./repeat.sh classify.json
+      - ./repeat.sh slogans.json
+    explain: |
+      For every token the model has a list of candidates with probabilities. **Temperature** reshapes that
+      list before one is drawn: at 0 the most likely always wins, near 1 the list is used as it is, and above
+      1 unlikely candidates gain ground. Sorting, extracting and checking want 0; ideas want more.
+
+      Temperature 0 makes the answer steady, not right: if the most likely answer is wrong, you get it
+      every time. And without a temperature in the request you get the server's default (or the one in the
+      model's `generation_config.json`), so always set it yourself.
+
+  - id: llm-from-python
+    title: From the model into the database
+    type: guided
+    prompt: |
+      Tickets now arrive in PostgreSQL: the table `tickets` on `db1` has the columns `id`, `body` and `reason`. Fill
+      in the reasons with a notebook. (The model's replies are scripted; the requests and the database calls
+      are yours.)
+
+      The first cells give you the connection string `DSN`, the JSON schema `SCHEMA` and a function `ask(text)` that
+      sends one ticket and returns the answer of `requests`. Run them.
+
+      1. **Read `id` and `body` of every ticket whose `reason` is `NULL`.**
+      2. **Ask the model for each one, and write its `reason` into the row.** Pass the values as parameters
+         (`%s`), never glued into the SQL.
+      3. The server refuses one ticket. **Leave its reason empty and put its id into a list `skipped`**; the
+         other tickets must still be saved.
+    initialState:
+      machines:
+        - { hostname: db1, ip: 10.0.2.21, packages: [postgresql] }
+      postgres:
+        - { host: db1, sql: "CREATE ROLE support LOGIN PASSWORD 'support-pw'; CREATE DATABASE support OWNER support;" }
+        - host: db1
+          db: support
+          sql: |
+            CREATE TABLE tickets (id serial PRIMARY KEY, body text NOT NULL, reason text);
+            ALTER TABLE tickets OWNER TO support;
+            INSERT INTO tickets (body, reason) VALUES ('The blue mug has a chip in it.', 'damaged');
+            INSERT INTO tickets (body) VALUES ('The lid of my kettle arrived cracked.');
+            INSERT INTO tickets (body) VALUES ('It''s been nine days and my parcel isn''t here.');
+            INSERT INTO tickets (body) VALUES ('Forwarded chat, 300 messages: ' || repeat('Hello? Is anybody there? I am still waiting for an answer. ', 60));
+            INSERT INTO tickets (body) VALUES ('I ordered green tea and got black tea.');
+      files:
+        /srv/models/harbor-chat/config.json: *config
+        /srv/models/harbor-chat/replies.yaml: |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: [cracked]
+              say:
+                - { text: "damaged", p: 1, data: { reason: damaged } }
+            - ask: [nine days]
+              say:
+                - { text: "late", p: 1, data: { reason: late } }
+            - ask: [green tea]
+              say:
+                - { text: "wrong_item", p: 1, data: { reason: wrong_item } }
+      setup:
+        - ssh ubuntu@db1 "echo \"listen_addresses = '*'\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null"
+        - ssh ubuntu@db1 "echo 'host support support 10.0.0.0/8 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null; sudo systemctl restart postgresql"
+        - "docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat --max-model-len 512 > /dev/null 2>&1"
+    notebook:
+      packages: [requests]
+      setup: &helpers |
+        import json
+        import psycopg
+        import requests
+
+        DSN = "host=db1 dbname=support user=support password=support-pw"
+        SCHEMA = {
+            "type": "object",
+            "properties": {"reason": {"type": "string", "enum": ["damaged", "late", "wrong_item"]}},
+            "required": ["reason"],
+        }
+
+        def ask(text):
+            return requests.post("http://localhost:8000/v1/chat/completions", timeout=30, json={
+                "model": "harbor-chat",
+                "messages": [
+                    {"role": "system", "content": "Why does the customer write? Reply in JSON."},
+                    {"role": "user", "content": text},
+                ],
+                "temperature": 0,
+                "max_tokens": 30,
+                "response_format": {"type": "json_schema", "json_schema": {"name": "ticket", "schema": SCHEMA}},
+            })
+      cells:
+        - *helpers
+        - |
+          r = ask("The lid of my kettle arrived cracked.")
+          print(r.status_code)
+          r.json()["choices"][0]["message"]["content"]
+    hints:
+      - text: "`with psycopg.connect(DSN) as conn:` opens a connection; `conn.execute(\"SELECT ...\").fetchall()` returns a list of tuples. Leaving the block commits."
+        cost: 5
+      - text: "`r.ok` is `False` for an HTTP error, and `r.json()[\"error\"][\"message\"]` says why. The content of a good answer is JSON text: `json.loads(...)[\"reason\"]`."
+        cost: 5
+      - text: "In the loop: `if not r.ok: skipped.append(id); continue`. Otherwise `conn.execute(\"UPDATE tickets SET reason = %s WHERE id = %s\", (reason, id))`."
+        cost: 5
+    validator:
+      checks:
+        - type: pgQuery
+          host: db1
+          db: support
+          sql: "SELECT count(*) FROM tickets WHERE (id = 2 AND reason = 'damaged') OR (id = 3 AND reason = 'late') OR (id = 5 AND reason = 'wrong_item')"
+          expect: "3"
+          message: Tickets 2, 3 and 5 should have the reason the model found, committed to the database.
+        - type: pgQuery
+          host: db1
+          db: support
+          sql: "SELECT count(*) FROM tickets WHERE id = 4 AND reason IS NULL"
+          expect: "1"
+          message: The refused ticket keeps an empty reason.
+        - type: pyCheck
+          expr: "list(skipped) == [4]"
+          message: "`skipped` should hold the id of the refused ticket."
+    xp: 70
+    par: 5
+    solution:
+      - |
+        with psycopg.connect(DSN) as conn:
+            todo = conn.execute("SELECT id, body FROM tickets WHERE reason IS NULL ORDER BY id").fetchall()
+        [(id, len(body)) for id, body in todo]
+      - |
+        r = ask(todo[2][1])
+        r.status_code, r.json()["error"]["message"]
+      - |
+        skipped = []
+        with psycopg.connect(DSN) as conn:
+            for id, body in todo:
+                r = ask(body)
+                if not r.ok:
+                    skipped.append(id)
+                    continue
+                reason = json.loads(r.json()["choices"][0]["message"]["content"])["reason"]
+                conn.execute("UPDATE tickets SET reason = %s WHERE id = %s", (reason, id))
+        skipped
+    explain: |
+      A call to a model is a network call to a server that may say no. `requests` does not raise an
+      exception for HTTP 400: it hands you an answer without `choices`, and the `KeyError` two lines later
+      hides the real message. So look at `r.ok` (or call `raise_for_status()`) before you read the content.
+
+      In psycopg one `with` block is one transaction. An exception inside it rolls everything back, the
+      tickets that went well included. Skipping the bad ticket on purpose keeps the rest. The parameters
+      matter too: "It's been nine days" would end the SQL string at its apostrophe.
+
   - id: ml-llm-check
     title: "Knowledge check: LLM applications"
     type: quiz
@@ -59,3 +582,181 @@ missions:
         prompt: You change the system prompt. How do you know answers didn't get worse?
         options: ["Re-run a fixed evaluation set and compare scores", "Ask the model if it improved", "Check the token count", "Ship it and wait for complaints"]
         answer: 0
+      - kind: single
+        prompt: A reply is valid at the start but the JSON breaks off in the middle, and `finish_reason` is `length`. What happened?
+        options: ["The model decided it was finished", "The reply reached max_tokens or the end of the context window", "The temperature was too high", "The JSON schema was wrong"]
+        answer: 1
+
+  - id: boss-llm-cut-off
+    title: "Boss: the tickets that never arrived"
+    type: boss
+    prompt: |
+      🚨 `./route.sh` sends every ticket in `tickets/` to the model and writes `id,queue,order` to `routed.csv`.
+      It worked for weeks. This morning somebody "made the model server lighter" and "saved some tokens", and now
+      tickets are missing (`failed.log`) and others wait in the wrong queue.
+
+      **Get all six tickets into `routed.csv`, each in the right queue, and make sure the next run does the same.**
+      The right queue is the one the model finds most likely.
+
+      The server is started by `./start-llm.sh`; the request is built from `request.json`. The tickets themselves and `route.sh`
+      stay as they are. The model folder allows a context of 4096 tokens.
+    initialState:
+      cwd: /home/student/support
+      files:
+        /srv/models/harbor-chat/config.json: *config
+        /srv/models/harbor-chat/replies.yaml: |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: [teapot arrived without its lid]
+              say:
+                - { text: returns, p: 7, data: { queue: returns, order: HB-1101, summary: "The teapot came without its lid; the customer wants a new one." } }
+                - { text: delivery, p: 3, data: { queue: delivery, order: HB-1101, summary: "The teapot came without its lid; the customer wants a new one." } }
+            - ask: [charged twice]
+              say:
+                - { text: billing, p: 7, data: { queue: billing, order: HB-1102, summary: "The card was charged twice for one order." } }
+                - { text: returns, p: 3, data: { queue: returns, order: HB-1102, summary: "The card was charged twice for one order." } }
+            - ask: [left with a neighbour]
+              say:
+                - { text: delivery, p: 7, data: { queue: delivery, order: HB-1103, summary: "The parcel was left with a neighbour nobody knows." } }
+                - { text: returns, p: 3, data: { queue: returns, order: HB-1103, summary: "The parcel was left with a neighbour nobody knows." } }
+            - ask: [invoice with our VAT number]
+              say:
+                - { text: billing, p: 7, data: { queue: billing, order: HB-1104, summary: "The company needs an invoice with its VAT number." } }
+                - { text: delivery, p: 3, data: { queue: delivery, order: HB-1104, summary: "The company needs an invoice with its VAT number." } }
+            - ask: [tracking page has not moved]
+              say:
+                - { text: delivery, p: 7, data: { queue: delivery, order: HB-1105, summary: "Tracking has shown the same place for a week." } }
+                - { text: billing, p: 3, data: { queue: billing, order: HB-1105, summary: "Tracking has shown the same place for a week." } }
+            - ask: [whistle does not whistle]
+              say:
+                - { text: returns, p: 7, data: { queue: returns, order: HB-1106, summary: "The whistle of the kettle does not work." } }
+                - { text: billing, p: 3, data: { queue: billing, order: HB-1106, summary: "The whistle of the kettle does not work." } }
+        /home/student/support/tickets/101.txt: |
+          Hello, my new teapot arrived without its lid. Order HB-1101. Please send me a new one.
+        /home/student/support/tickets/102.txt: |
+          I was charged twice for order HB-1102. Can you check that?
+        /home/student/support/tickets/103.txt: |
+          Good afternoon. I ordered a cast iron teapot for my sister's birthday, and I chose the evening slot
+          because she works during the day. On Tuesday the page said "delivered at 11:20". My sister was at
+          work, so she rang every bell in the house when she came home. Nobody had it. On Wednesday I called the
+          carrier and waited for half an hour. The driver's note says the parcel was left with a neighbour called
+          Kramer. There is no Kramer in the house, and none in the next two houses either; I asked. The birthday
+          is on Saturday, and the shop in town does not have this teapot. I do not want my money back, I want the
+          teapot, in the evening slot that I picked, and please with a phone call before the driver comes. The
+          order number is HB-1103. I have attached the note and a photo of all the names on the door.
+          Thank you for looking into this quickly. My sister collects teapots and has no iron one yet.
+        /home/student/support/tickets/104.txt: |
+          We need an invoice with our VAT number for order HB-1104.
+        /home/student/support/tickets/105.txt: |
+          The tracking page has not moved for a week. My order is HB-1105.
+        /home/student/support/tickets/106.txt: |
+          Hi there! First of all, I love your shop. I have bought two teapots, a tin of green tea and the blue
+          mugs from you, and everything was perfect. This time I bought the stove kettle in red, because my
+          grandmother had one just like it and I still remember the sound on Sunday mornings. Well, that is the
+          problem: the whistle does not whistle. The water boils, steam comes out, and the kitchen stays silent.
+          I cleaned the whistle with vinegar, as the leaflet says. I tried the small flame and the big one. I
+          even took the lid off and put it on again, in case it was not closed. Nothing. Yesterday I forgot it on
+          the stove for ten minutes because I was waiting for the sound, and that was a little dangerous. I would
+          like to send it back and get one that sings. My order was HB-1106. The box is still here, and so is the
+          receipt. Can you tell me how to pack it? Greetings to everybody in the warehouse!
+        /home/student/support/request.json: |
+          {
+            "model": "harbor-chat",
+            "messages": [
+              {"role": "system", "content": "Sort the ticket into one queue: delivery, billing or returns. Give the order number and a summary in one sentence."}
+            ],
+            "max_tokens": 32,
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "route",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "summary": {"type": "string"},
+                    "order": {"type": "string"},
+                    "queue": {"type": "string", "enum": ["delivery", "billing", "returns"]}
+                  },
+                  "required": ["summary", "order", "queue"]
+                }
+              }
+            }
+          }
+        /home/student/support/start-llm.sh:
+          mode: "755"
+          content: |
+            #!/bin/bash
+            docker rm -f llm > /dev/null 2>&1
+            docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat \
+              vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat \
+              --served-model-name harbor-chat --max-model-len 192
+        /home/student/support/route.sh: &route
+          mode: "755"
+          content: |
+            #!/bin/bash
+            # Ask the model where each ticket belongs
+            : > routed.csv
+            : > failed.log
+            for f in tickets/*.txt; do
+              id=$(basename "$f" .txt)
+              jq --arg t "$(cat "$f")" '.messages += [{role: "user", content: $t}]' request.json > /tmp/request.json
+              curl -s localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @/tmp/request.json > /tmp/reply.json
+              jq -r '.choices[0].message.content' /tmp/reply.json > /tmp/fields.json
+              if line=$(jq -er '[.queue, .order] | join(",")' /tmp/fields.json 2> /dev/null) && [ "$line" != "," ]; then
+                echo "$id,$line" >> routed.csv
+              else
+                echo "$id: no usable reply" >> failed.log
+              fi
+            done
+            echo "$(wc -l < routed.csv) routed, $(wc -l < failed.log) failed"
+      setup:
+        - "./start-llm.sh > /dev/null 2>&1"
+        - "./route.sh > /dev/null 2>&1"
+    hints: []
+    validator:
+      checks:
+        - type: llmServer
+          url: http://localhost:8000
+          model: harbor-chat
+          minContext: 320
+          message: The server's context should hold the longest ticket, the instructions and the reply.
+        - type: commandResult
+          command: "cat support/routed.csv | sort"
+          stdout: &right "^101,returns,HB-1101\\n102,billing,HB-1102\\n103,delivery,HB-1103\\n104,billing,HB-1104\\n105,delivery,HB-1105\\n106,returns,HB-1106\\s*$"
+          message: routed.csv should hold all six tickets in the right queues.
+        - type: commandResult
+          command: "cd support; for i in 1 2 3 4; do ./route.sh > /dev/null; cat routed.csv; done | sort -u"
+          stdout: *right
+          message: Every further run of ./route.sh should give the same six lines.
+        - type: commandResult
+          command: "cd support; ./start-llm.sh > /dev/null 2>&1; ./route.sh"
+          stdout: "^6 routed, 0 failed\\s*$"
+          message: After a restart with ./start-llm.sh it should still work, so the fix belongs in that script.
+      guards:
+        - type: commandResult
+          command: "cat support/route.sh support/tickets/*.txt | md5sum"
+          stdout: "^1a44c4f28c81ef6e63e01f33e75845e4"
+          message: "`route.sh` and the tickets stay as they are."
+    xp: 160
+    par: 12
+    solution:
+      - cat failed.log routed.csv
+      - ./route.sh
+      - cat /tmp/reply.json
+      - docker logs llm 2>&1 | tail -n 6
+      - sed -i 's/--max-model-len 192/--max-model-len 2048/' start-llm.sh
+      - ./start-llm.sh
+      - ./route.sh
+      - cat /tmp/reply.json
+      - "jq '.max_tokens = 200 | .temperature = 0' request.json > new.json && mv new.json request.json"
+      - ./route.sh
+      - cat routed.csv
+    explain: |
+      Three faults with one symptom. The context window of 192 tokens refused the long tickets with HTTP 400.
+      `max_tokens: 32` cut the longer replies in the middle of their JSON: HTTP 200, `finish_reason:
+      length`, nothing to parse. And no temperature was set, so a borderline ticket landed in another queue now and then.
+
+      Only the first one looks like an error. A program that calls a model checks three things: the status
+      code, the finish reason, and whether the content is what it asked for. The server's
+      `vllm:request_success_total{finished_reason="length"}` on `/metrics` counts the cut replies, so an alert can
+      find them before a customer does.

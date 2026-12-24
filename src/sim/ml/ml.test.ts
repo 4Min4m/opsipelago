@@ -126,6 +126,19 @@ describe('MLflow tracking server and registry', () => {
     expect(t.run('mlflow --version').out).toBe('mlflow, version 2.17.2\n');
   });
 
+  it('counts refused requests, and trains without the columns the script drops', () => {
+    const t = world();
+    t.setup(SERVER, `awk -F, 'NR==1 {print $0 ",discount"} NR>1 {print $0 ",5"}' data/churn.csv > x && mv x data/churn.csv`, 'python3 train.py');
+    t.setup('mlflow models build-docker -m models:/churn/1 -n m:1; docker run -d --name one -p 5001:8080 m:1');
+    const ask = (port: number) => t.run(`curl -s localhost:${port}/invocations -H 'Content-Type: application/json' -d '{"dataframe_records": [{"tenure_months": 2, "monthly_charges": 115, "support_calls": 7, "contract_months": 1}]}'`).out;
+    expect(JSON.parse(ask(5001)).message).toContain('- discount');
+    expect(t.run('curl -s localhost:5001/metrics').out).toMatch(/^model_requests_total 0\n(#.*\n)+model_request_errors_total 1$/m);
+    t.setup(`sed -i 's/"churned"\\])/"churned", "discount"])/' train.py`, 'python3 train.py', 'mlflow models build-docker -m models:/churn/2 -n m:2; docker run -d --name two -p 5002:8080 m:2');
+    expect(ask(5002)).toBe('{"predictions":[1]}');
+    t.setup(`sed -i 's/"discount"\\]/"rebate"]/' train.py`);
+    expect(t.run('python3 train.py').err).toContain(`KeyError: "['rebate'] not found in axis"`);
+  });
+
   it('builds a serving image from the registry and serves predictions', () => {
     const t = world();
     t.setup(SERVER, 'python3 train.py', `curl -s -X POST mlflow.internal:5000/api/2.0/mlflow/registered-models/alias -d '{"name":"churn","alias":"champion","version":"1"}'`);

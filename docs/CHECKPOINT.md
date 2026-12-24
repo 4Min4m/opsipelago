@@ -9,6 +9,40 @@ Change history and step-by-step history: `docs/HISTORY.md` (the README's "Status
 dated section at the top with the same four headings, and mark items of older checkpoints as done
 instead of deleting them.
 
+## Checkpoint 20 — 2026-12-24, after step 215 (branch `claude/charming-franklin-qtu2jp`, steps 209–215)
+
+OpenShift, asked for by the owner: a simulated cluster, its web console, five lessons, and a career path around them. Steps in
+`docs/prelaunch/PLAN.md`; what a learner sees in `docs/HISTORY.md`.
+
+### 1. What exists
+
+- **Content:** 117 lessons in one library across 10 paths; 390 hands-on missions, 96 boss fights, 127 knowledge checks;
+  10 capstones; 11 practice exams; 7 exam simulators; 24 practice interviews; 14 web UIs.
+- **New since Checkpoint 19:** an OpenShift 4.22 cluster with `oc`: projects, log-ins, security context constraints and routes
+  (209); lessons on them (210); the web console (211); builds, image streams and Tekton pipelines (212); operators, node
+  configuration and cluster upgrades (213); the OpenShift Engineer path with its island, project, practice exam and three
+  interviews (214); quotas across projects, Templates, a template for new projects, and the exam simulator (215).
+- **Checked together:** typecheck, unit tests, build, first-load budget, contrast, the full e2e suite, the similarity check.
+
+### 2. Known gaps
+
+- OpenShift: no OpenShift GitOps, no monitoring stack of its own, one identity provider type (HTPasswd), an operator catalogue
+  of three. Everything else says that it is not simulated.
+- No lesson trains quotas across projects and the template for new projects; only the simulator's review explains them.
+- The new Red Hat documentation links could not be opened from a cloud session: the owner opens them once by hand.
+- Unchanged from Checkpoint 19: the slow start of two projects, placeholder theory in lessons 50–53, prose never reviewed by a
+  person, four theory-only ML lessons.
+
+### 3. Must-haves before going public
+
+As in Checkpoint 19: the BCP drill, the design-QA review, the launch-day step, `v1.0.0`.
+
+### 4. Direction
+
+1. **Next:** merge this branch; from the freeze (2027-01-07) to the launch (2027-01-12) only fixes and the media recapture.
+2. **After it:** the AI Engineer path (`CONTENT_ROADMAP.md` §10), then Persian or profiles by demand, then the Forward Deployed
+   Engineer path.
+
 ## Checkpoint 19 — 2026-12-23, after step 207 (branch `claude/charming-franklin-qtu2jp`, steps 198–207)
 
 The growth plan before launch, finished two weeks before the feature freeze (2027-01-07). Steps in `docs/prelaunch/PLAN.md`

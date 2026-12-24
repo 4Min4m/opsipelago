@@ -3,7 +3,7 @@ import { validateChaos } from './chaos';
 import { extKind, requester, syncKinds } from './extensions';
 import { injectSidecar, MESH_KINDS, MESH_VERSIONS, validateMesh } from './mesh';
 import { allocateClusterIP, allocateNodePort, qosClass, templateHash } from './controllers';
-import { getObj, infoOf, iso, listObjs, newMeta, nextSeq, suffix, uid } from './cluster';
+import { getObj, infoOf, iso, listObjs, newMeta, nextSeq, storedKind, suffix, uid } from './cluster';
 import { parseCron } from './cron';
 import { validQuantity, memBytes, cpuMilli } from './quantity';
 import type { J, KObj, KubeState } from './types';
@@ -690,6 +690,7 @@ function parseManifest(doc: J, source: string): void {
  */
 /** Admission and storage bookkeeping: Secrets written while encryption at rest is on are stored encrypted. */
 export function admit(ks: KubeState, doc: J, now: number, opts: { source: string; mode: 'apply' | 'create' | 'replace'; namespace?: string; lastApplied?: boolean }): Admitted {
+  if (doc && typeof doc.kind === 'string' && storedKind(doc) !== doc.kind) doc = { ...doc, kind: storedKind(doc) };
   const r = admitObject(ks, doc, now, opts);
   if (r.obj.kind === 'Secret' && (r.action !== 'unchanged' || opts.mode === 'replace')) {
     const key = `${r.obj.metadata.namespace}/${r.obj.metadata.name}`;

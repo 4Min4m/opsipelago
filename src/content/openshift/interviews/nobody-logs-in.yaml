@@ -1,0 +1,96 @@
+id: nobody-logs-in
+title: Nobody can log in
+role: OpenShift engineer
+roadmaps: [openshift, platform]
+minutes: 20
+xp: 150
+summary: One new colleague can log in to the cluster, and everybody else is locked out. Bring them back without letting the wrong person in.
+opening: |
+  "This morning a colleague gave Nadia, who is new, an account on our OpenShift cluster. Nadia is happy. But since then
+  nobody else can log in, not even the administrator `admin`. Luckily we kept the `kubeadmin` account for a day like
+  this, and you are logged in with it. Please show us how you'd go about it, and think out loud."
+prompt: |
+  **Everybody who should have access can log in again, with the password they already know, and Nadia still can.**
+
+  The passwords are not known to you, and nobody should have to choose a new one. A copy of last month's password file is
+  in `~/backup/`, with a note.
+initialState:
+  openshift:
+    login: kubeadmin
+    users:
+      - { name: admin, password: redhatocp, clusterAdmin: true }
+      - { name: developer, password: developer }
+      - { name: sam, password: river-stone-9 }
+      - { name: kim, password: paper-moon-4 }
+  files:
+    /home/student/backup/README.md: |
+      htpasswd: copy of the password file in htpasswd-secret, taken on the 1st of last month.
+
+      Since then:
+      - kim left the company on the 15th. The account was removed.
+  setup:
+    - oc extract secret/htpasswd-secret -n openshift-config --to=/home/student/backup
+    - htpasswd -cBb /tmp/new nadia welcome-2026 2>/dev/null
+    - oc set data secret/htpasswd-secret -n openshift-config --from-file=htpasswd=/tmp/new
+    - rm /tmp/new
+    - sleep 3600
+validator:
+  checks:
+    - { type: openshiftUser, user: admin, password: redhatocp }
+    - { type: openshiftUser, user: developer, password: developer }
+    - { type: openshiftUser, user: sam, password: river-stone-9 }
+  guards:
+    - { type: openshiftUser, user: nadia, password: welcome-2026 }
+    - { type: openshiftUser, user: kim, password: paper-moon-4, exists: false, message: Kim left the company. The old file still has that account. }
+par: 10
+solution:
+  - oc get oauth cluster -o yaml
+  - oc extract secret/htpasswd-secret -n openshift-config --to=- 2>/dev/null
+  - cat ~/backup/README.md
+  - "cut -d: -f1 ~/backup/htpasswd"
+  - oc extract secret/htpasswd-secret -n openshift-config --to=/tmp
+  - grep -v '^kim:' ~/backup/htpasswd >> /tmp/htpasswd
+  - oc set data secret/htpasswd-secret -n openshift-config --from-file=htpasswd=/tmp/htpasswd
+  - sleep 90
+  - rm /tmp/htpasswd
+followUps:
+  - kind: single
+    prompt: What had the colleague most likely done?
+    options:
+      - "Made a new password file with only Nadia in it, and put it in place of the old one"
+      - "Deleted all users with `oc delete user --all`"
+      - "Changed the cluster's certificate"
+      - "Removed the role `cluster-admin`"
+    answer: 0
+    explain: "The Secret holds the complete file. `htpasswd -c` starts an empty one, and setting it as the Secret's data replaces every line that was there. The safe order is extract, add one line, put it back."
+  - kind: single
+    prompt: Sam was already logged in with `oc` when the file was replaced. What did Sam notice?
+    options:
+      - "Nothing at first: a token stays valid until it expires"
+      - "The session ended at once"
+      - "Sam lost all roles"
+      - "Sam's projects were deleted"
+    answer: 0
+    explain: "The password is only asked at login. After that, the token counts, 24 hours by default. That is why such a mistake is often reported the next morning. It also means that removing somebody's line doesn't end their open sessions."
+  - kind: single
+    prompt: Many teams delete `kubeadmin` after the installation. What must be true before you do that?
+    options:
+      - "Another identity provider works, and somebody who logs in through it has `cluster-admin`"
+      - "The cluster has at least three workers"
+      - "All operators are up to date"
+      - "Nothing, it is recreated at the next upgrade"
+    answer: 0
+    explain: "The account can't be brought back. Log in as the new administrator first and try something only an administrator may do. A way in that doesn't depend on the identity provider, such as the installer's kubeconfig in a safe place, saves days like today."
+rubric:
+  - "Looked at how people log in (the OAuth object) before changing anything."
+  - "Read the current password file, and saw that it had one line."
+  - "Kept Nadia's new line instead of simply restoring the backup."
+  - "Read the note, and left out the account of the person who left."
+  - "Gave the login pods time to restart, then checked, and didn't leave a password file lying around."
+  - "Suggested a way to prevent it: a written procedure, the file under change control, or a company login instead of a file."
+debrief: |
+  The Secret `htpasswd-secret` had been replaced by a file with one line. The backup has the missing lines, but it is a
+  month old: restoring it as it is would lock out Nadia and let Kim back in. The right file is a merge.
+
+  Interviewers look at the order of your steps here. Someone who first reads, then merges, and then waits a minute for the
+  login pods is calm under pressure. Someone who restores the backup at once makes two new problems while fixing the first.

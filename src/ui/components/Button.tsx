@@ -4,7 +4,7 @@ import { cx } from './cx';
 /** components.md §1. Context = a boss, exam or badge action, in an island colour or the warning colour. */
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'text' | 'context';
 export type ButtonSize = 'lg' | 'md' | 'sm';
-export type Tone = 'basecamp' | 'devops' | 'cloud' | 'sre' | 'platform' | 'linux' | 'devsecops' | 'dbre' | 'ml' | 'warning';
+export type Tone = 'basecamp' | 'devops' | 'cloud' | 'sre' | 'platform' | 'linux' | 'devsecops' | 'dbre' | 'openshift' | 'ml' | 'warning';
 
 interface Common {
   variant?: ButtonVariant;

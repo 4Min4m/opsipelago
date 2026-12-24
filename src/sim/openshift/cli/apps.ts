@@ -13,6 +13,7 @@ import { buildsOf, finished, fromOf, numberOf, strategyOf } from '../build/contr
 import { digestOf, latestImage, pullSpec, REGISTRY, streamController, TRIGGERS, triggersOf } from '../build/streams';
 import { createAll, isSource, sourceApp } from './builds';
 import { createObject } from './store';
+import { appFromTemplate, storedTemplate } from '../selfservice/templates';
 
 // ------------------------------------------------------------------ new-app
 
@@ -31,12 +32,13 @@ const digest = digestOf;
 export function newApp(k: KCtx, argv: string[]): number {
   const f = parseFlags('new-app', argv, {
     bool: ['L', 'list', 'S', 'search', 'allow-missing-images', 'dry-run', 'insecure-registry', 'as-deployment-config'],
-    value: ['image', 'docker-image', 'i', 'image-stream', 'name', 'e', 'env', 'l', 'labels', 'o', 'output', 'template', 'code', 'strategy', 'context-dir', 'f', 'file', 'p', 'param', 'env-file', 'import-mode'],
+    value: ['image', 'docker-image', 'i', 'image-stream', 'name', 'e', 'env', 'l', 'labels', 'o', 'output', 'template', 'code', 'strategy', 'context-dir', 'f', 'file', 'p', 'param', 'env-file', 'import-mode', 'param-file'],
     alias: { i: 'image-stream', e: 'env', l: 'labels', o: 'output', f: 'file', p: 'param', L: 'list', S: 'search' },
   });
-  for (const x of ['list', 'search', 'template', 'file', 'as-deployment-config', 'env-file']) if (f.flags[x] !== undefined) throw new KubectlError(`opsipelago: 'oc new-app --${x}' is real, but not simulated; use --image=IMAGE or --image-stream=NAME`);
+  for (const x of ['list', 'search', 'as-deployment-config', 'env-file']) if (f.flags[x] !== undefined) throw new KubectlError(`opsipelago: 'oc new-app --${x}' is real, but not simulated; use --image=IMAGE or --image-stream=NAME`);
   const env = [...(f.multi.env ?? []), ...f.args.filter((a) => /^[A-Za-z_]\w*=/.test(a))];
   const components = f.args.filter((a) => !/^[A-Za-z_]\w*=/.test(a));
+  if (f.flags.template || f.flags.file) return appFromTemplate(k, f, f.flags.template as string | undefined);
   if (f.flags.code || f.flags.strategy || components.some((c) => isSource(c))) return fromSource(k, f, components, env);
   const stream = f.flags['image-stream'] as string | undefined;
   const given = (f.flags.image ?? f.flags['docker-image'] ?? components[0]) as string | undefined;
@@ -53,6 +55,7 @@ export function newApp(k: KCtx, argv: string[]): number {
   const [streamName, streamTag = 'latest'] = isWord.split(':');
   const at = [ns, 'openshift'].find((x) => isWord && getObj(k.ks, 'ImageStream', x, streamName)) ?? ns;
   const is = isWord ? getObj(k.ks, 'ImageStream', at, streamName) : undefined;
+  if (isWord && !is && !stream && !isWord.includes(':') && storedTemplate(k, isWord, ns, true)) return appFromTemplate(k, f, isWord);
   if (stream && !is) throw new KubectlError(`error: unable to locate any images in image streams with name "${streamName}"\n\nThe 'oc new-app' command will match arguments to the following types:\n\n  1. Images tagged into image streams in the current project or the 'openshift' project\n     - if you don't specify a tag, we'll add ':latest'\n  2. Images in the container storage, on remote registries, or on the local container engine\n  3. Templates in the current project or the 'openshift' project\n  4. Git repository URLs or local paths that point to Git repositories\n\n--allow-missing-images can be used to point to an image that does not exist yet.\n\nSee 'oc new-app -h' for examples.`);
   if (is) {
     const item = latestImage(k.ks, at, `${streamName}:${streamTag}`);
