@@ -21,11 +21,11 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | What | Count |
 |---|---|
 | Roadmaps (career paths) | 10 |
-| Lessons in the shared library | 121 |
-| Guided missions | 343 |
+| Lessons in the shared library | 122 |
+| Guided missions | 347 |
 | Free missions | 72 |
-| Boss fights | 102 |
-| Knowledge checks (quizzes) | 131 |
+| Boss fights | 103 |
+| Knowledge checks (quizzes) | 132 |
 | Capstone projects | 10 (55 stages) |
 | Practice exams | 11 |
 | Exam simulators | 7 (111 tasks) |
@@ -615,7 +615,7 @@ The Kubernetes many large companies run: projects, routes and stricter security,
 
 Python and data foundations, classical machine learning, deep learning concepts, MLOps and LLM applications.
 
-19 lessons (19 from its own folder, 0 borrowed from the shared library). Projects: `mlops`. Practice exams: none. Exam simulators: none.
+20 lessons (20 from its own folder, 0 borrowed from the shared library). Projects: `mlops`. Practice exams: none. Exam simulators: none.
 
 **Python & data** — Python, NumPy and pandas in the browser
 
@@ -665,6 +665,7 @@ Python and data foundations, classical machine learning, deep learning concepts,
 | 🧰 Structured output and tools | `ai-tools` | 3 guided, 1 boss, 1 quiz |
 | 🧭 Search by meaning | `ai-search` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Evaluating an LLM application | `ai-evaluation` | 3 guided, 1 boss, 1 quiz |
+| 🔭 Tracing and cost of an LLM application | `ai-observability` | 4 guided, 1 boss, 1 quiz |
 
 ### 🌱 Junior / Career changer (`junior`)
 

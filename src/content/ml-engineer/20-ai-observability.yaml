@@ -1,0 +1,617 @@
+id: ai-observability
+title: Tracing and cost of an LLM application
+branch: ai-observability
+prerequisites: [ai-evaluation]
+sources: ["General knowledge of LLM observability, written for Opsipelago — replace with your notes"]
+reading:
+  - title: OpenTelemetry — semantic conventions for generative AI
+    url: https://github.com/open-telemetry/semantic-conventions-genai
+  - title: OpenTelemetry — traces
+    url: https://opentelemetry.io/docs/concepts/signals/traces/
+  - title: Grafana Tempo — TraceQL
+    url: https://grafana.com/docs/tempo/latest/traceql/
+  - title: Prometheus — vector matching (on, group_left)
+    url: https://prometheus.io/docs/prometheus/latest/querying/operators/
+  - title: Prometheus — alerting rules
+    url: https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/
+theory: |
+  A web service that works costs about the same for every request. An LLM application doesn't: one question needs 300 tokens, the
+  next one 40,000, because an agent went round in circles. The answer looks fine both times. You see the difference only if
+  each step leaves a record.
+
+  ### One answer, many steps
+
+  A **trace** is the record of one request. It consists of **spans**: one per step, with a start, an end, a parent and
+  attributes. For an assistant it looks like this:
+
+  ```
+  invoke_agent support            4.1 s
+  ├─ embeddings words             0.1 s
+  ├─ chat harbor-chat             1.6 s   input_tokens=900
+  ├─ execute_tool order_status    0.2 s
+  └─ chat harbor-chat             2.0 s   input_tokens=1350
+  ```
+
+  The programs send spans with the **OTLP** protocol to the **OpenTelemetry Collector** (port 4317, or 4318 for HTTP), which passes
+  them on to **Tempo**. Grafana shows them. Usually a library writes the spans for you; in the first mission you do it by hand,
+  to see that there is no magic.
+
+  ### Names that everybody uses
+
+  | Attribute | Meaning |
+  |---|---|
+  | `gen_ai.operation.name` | `chat`, `embeddings`, `execute_tool`, `invoke_agent` |
+  | `gen_ai.request.model` | the model that was asked for |
+  | `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` | what the server counted |
+  | `gen_ai.tool.name` | which tool ran |
+
+  With these names, OpenTelemetry's **conventions for generative AI**, dashboards fit every program. The conventions are still
+  in development, so an update of a library may rename something. Add what your company needs, such as the **team** that pays.
+
+  Questions and answers do **not** belong in a span by default: customers write names, addresses and worse into a chat.
+
+  ### Looking for traces
+
+  TraceQL filters spans, and what follows the `|` judges the whole trace:
+
+  ```
+  { span.gen_ai.usage.input_tokens > 5000 }
+  { span.gen_ai.operation.name = "chat" } | count() > 4
+  ```
+
+  ### From tokens to money
+
+  Traces explain one request. For sums you need **metrics**: counters of the tokens with labels for team, model and kind, since
+  output usually costs more than input, and a large model more than a small one. If the prices are a metric too, PromQL joins them:
+
+  ```
+  increase(gen_ai_client_token_usage_sum[24h])
+    * on (gen_ai_request_model, gen_ai_token_type) group_left ()
+  llm_price_euros_per_million / 1e6
+  ```
+
+  `on (...)` names the labels that must agree. `group_left` allows many series on the left (all the teams) for one price on the right.
+
+  ### Budgets and brakes
+
+  An **alert** on the projected cost per day finds a runaway program within the hour and not on the invoice. It only reports.
+  What stops the program are limits inside it: a maximum of steps, `max_tokens`, and a token limit per team at the gateway.
+
+  ### In the lab
+
+  The chat model plays **scripted replies**, the production traces and token counters are modelled, and the prices are invented. The spans you
+  send in the first mission are really received and stored, and every query is really computed.
+missions:
+  - id: ai-obs-trace
+    title: Write the trace yourself
+    type: guided
+    prompt: |
+      `answer(question, team)` finds the nearest text and asks the model. It works, but nobody can see what it does. A collector listens on
+      port 4318 and passes spans on to Tempo.
+
+      The helper is given: `with span(name, {...}) as attributes:` measures the block and sends the span. Spans opened inside it become its
+      children, and you can still add attributes in the block: `attributes["x"] = 1`.
+
+      1. **Rewrite `answer`** so that each call leaves one trace of three spans:
+         - `invoke_agent support` around everything, with the attribute `team`
+         - inside it `embeddings words` around the search
+         - inside it `chat harbor-chat` around the question to the model
+      2. **Record the tokens** on the `chat` span: `gen_ai.request.model`, `gen_ai.usage.input_tokens` and
+         `gen_ai.usage.output_tokens`. The reply has them in `usage` (`prompt_tokens`, `completion_tokens`).
+      3. **Ask all `QUESTIONS`.** One is far more expensive than the others. Find its trace with `traces(query)`, which
+         runs a TraceQL search and returns the ids, and put the id into `expensive`.
+    initialState:
+      observability:
+        collector: true
+        services: [tempo, otelcol-contrib]
+      files:
+        /srv/models/harbor-chat/config.json: |
+          {"architectures": ["ScriptedForCausalLM"], "model_type": "scripted", "max_position_embeddings": 4096}
+        /srv/models/harbor-chat/replies.yaml: |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: [warranty]
+              say: [{ text: "Three years, on every kettle." }]
+            - ask: [postage]
+              say: [{ text: "Shipping costs 4.90 euros. Above 60 euros it is free." }]
+            - ask: [store]
+              say: [{ text: "We are open from Tuesday to Saturday, ten to six." }]
+            - ask: [broken]
+              say: [{ text: "I am sorry! Please send us a photo, and we replace the mug at once." }]
+        /srv/models/words/config.json: |
+          {"architectures": ["WordListEmbeddingModel"], "model_type": "word-lists", "hidden_size": 256, "max_position_embeddings": 512}
+        /srv/models/words/words.yaml: |
+          # The embedding model of the lab: no neural network. Words of one list share a direction, every word also has its own.
+          same:
+            - [damaged, broken, cracked]
+            - [shipping, postage]
+            - [guarantee, warranty]
+            - [shop, store, open, closed]
+      setup:
+        - "docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat > /dev/null 2>&1"
+        - "docker run -d --name words -p 8001:8000 -v /srv/models/words:/models/words vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/words --served-model-name words > /dev/null 2>&1"
+    notebook:
+      packages: [requests]
+      setup: &nbtrace |
+        import secrets, time
+        from contextlib import contextmanager
+        import requests
+
+        TEXTS = ["Every kettle has a guarantee of three years.", "Shipping costs 4.90 euros. Above 60 euros it is free.",
+                 "Our shop at the harbour is open from Tuesday to Saturday, ten to six.", "If something arrives damaged, send us a photo."]
+        QUESTIONS = [("How long is the warranty on a kettle?", "shop"), ("What does the postage cost?", "shop"),
+                     ("My mug is broken. This is the whole conversation so far: " + "Hello, I wrote to you yesterday. Thank you for your message. " * 40, "support"),
+                     ("Is the store open today?", "shop")]
+        open_spans = []
+
+        @contextmanager
+        def span(name, attributes=None):
+            attributes = dict(attributes or {})
+            parent = open_spans[-1] if open_spans else {"traceId": secrets.token_hex(16), "spanId": ""}
+            s = {"traceId": parent["traceId"], "spanId": secrets.token_hex(8), "parentSpanId": parent["spanId"], "name": name,
+                 "startTimeUnixNano": str(int(time.time() * 1e9))}
+            open_spans.append(s)
+            try:
+                yield attributes
+            except Exception as error:
+                s["status"] = {"code": 2, "message": str(error)}
+                raise
+            finally:
+                open_spans.pop()
+                s["endTimeUnixNano"] = str(int(time.time() * 1e9))
+                s["attributes"] = [{"key": k, "value": {"intValue": str(v)} if isinstance(v, int) else {"stringValue": str(v)}} for k, v in attributes.items()]
+                requests.post("http://localhost:4318/v1/traces", timeout=5, json={"resourceSpans": [{
+                    "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "assistant"}}]},
+                    "scopeSpans": [{"spans": [s]}]}]}).raise_for_status()
+
+        def traces(query):
+            r = requests.get("http://localhost:3200/api/search", timeout=10, params={"q": query, "limit": 100})
+            if not r.ok:
+                raise ValueError(r.text)
+            return [t["traceID"] for t in r.json()["traces"]]
+
+        def embed(texts):
+            r = requests.post("http://localhost:8001/v1/embeddings", timeout=30, json={"model": "words", "input": texts})
+            r.raise_for_status()
+            return [d["embedding"] for d in r.json()["data"]]
+
+        VECTORS = embed(TEXTS)
+
+        def search(question):
+            v = embed([question[:300]])[0]
+            return max(zip(TEXTS, VECTORS), key=lambda t: sum(a * b for a, b in zip(v, t[1])))[0]
+
+        def chat(text, question):
+            r = requests.post("http://localhost:8000/v1/chat/completions", timeout=60, json={
+                "model": "harbor-chat", "temperature": 0, "max_tokens": 100,
+                "messages": [{"role": "system", "content": "Answer from this text: " + text}, {"role": "user", "content": question}]})
+            r.raise_for_status()
+            return r.json()
+      cells:
+        - *nbtrace
+        - |
+          def answer(question, team):
+              text = search(question)
+              reply = chat(text, question)
+              return reply["choices"][0]["message"]["content"]
+
+          print(answer("How long is the warranty on a kettle?", "shop"))
+          print("traces in Tempo:", len(traces("{ }")))
+    hints:
+      - text: "Start with `with span(\"invoke_agent support\", {\"team\": team}):` and indent the rest below it. Then `with span(\"embeddings words\"): text = search(question)` on two lines."
+        cost: 5
+      - text: "`with span(\"chat harbor-chat\", {\"gen_ai.request.model\": \"harbor-chat\"}) as attributes:`, then `reply = chat(text, question)` and `attributes[\"gen_ai.usage.input_tokens\"] = reply[\"usage\"][\"prompt_tokens\"]`."
+        cost: 10
+      - text: "`traces(\"{ span.gen_ai.usage.input_tokens > 200 }\")` returns only the expensive one."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "len(traces('{ name = \"invoke_agent support\" && span.team = \"shop\" } > { name = \"embeddings words\" }')) >= 3 and len(traces('{ name = \"invoke_agent support\" && span.team = \"support\" } > { name = \"embeddings words\" }')) >= 1"
+          message: "Tempo should hold a trace per question: `invoke_agent support` with its `team`, and below it `embeddings words`."
+        - type: pyCheck
+          expr: "len(traces('{ name = \"invoke_agent support\" } > { name = \"chat harbor-chat\" && span.gen_ai.request.model = \"harbor-chat\" && span.gen_ai.usage.input_tokens > 0 && span.gen_ai.usage.output_tokens > 0 }')) >= 4"
+          message: "Below `invoke_agent support`, the span `chat harbor-chat` should carry the model and both token counts, as numbers."
+        - type: pyCheck
+          expr: "expensive in traces('{ span.gen_ai.usage.input_tokens > 200 }')"
+          message: "`expensive` should be the id of the trace with the many input tokens."
+    xp: 70
+    par: 4
+    solution:
+      - |
+        def answer(question, team):
+            with span("invoke_agent support", {"team": team}):
+                with span("embeddings words"):
+                    text = search(question)
+                with span("chat harbor-chat", {"gen_ai.request.model": "harbor-chat"}) as attributes:
+                    reply = chat(text, question)
+                    attributes["gen_ai.usage.input_tokens"] = reply["usage"]["prompt_tokens"]
+                    attributes["gen_ai.usage.output_tokens"] = reply["usage"]["completion_tokens"]
+                return reply["choices"][0]["message"]["content"]
+      - |
+        for question, team in QUESTIONS:
+            print(question[:40], "|", answer(question, team))
+      - |
+        expensive = traces("{ span.gen_ai.usage.input_tokens > 200 }")[0]
+        expensive
+    explain: |
+      A span is a small JSON document: two ids, a name, two times and attributes. The parent's id makes the tree. In a real
+      program the OpenTelemetry library does this, sends many spans at once and in the background, and a failed export never stops an
+      answer, unlike here with `raise_for_status()`.
+
+      The expensive question dragged a whole conversation along. You found it by its token count, without reading a
+      single customer's message. That is why the text stays out of the span.
+
+  - id: ai-obs-loop
+    title: Forty thousand tokens for one question
+    type: guided
+    prompt: |
+      The assistant is in production, and its spans go to **Tempo**. Most answers need two calls of the model. Now and then
+      one question costs as much as twenty others, although the customer sees nothing unusual.
+
+      Look at the traces: in the 🌐 **Browser** open Grafana at `http://localhost:3000` (`admin` / `admin`), **Explore**, data source **Tempo**.
+      Or ask Tempo with curl on port 3200.
+
+      1. **Save a TraceQL query** to `~/runbook/loops.traceql` that finds exactly the requests with **more than four** calls of the model
+         (`span.gen_ai.operation.name = "chat"`). Slow requests with a long answer aren't meant.
+      2. Open such a trace. One **tool** fails again and again, and the model keeps trying. Write its name (`gen_ai.tool.name`) to
+         `~/incident/tool.txt`.
+    initialState:
+      observability:
+        collector: true
+        traces:
+          - &normal
+            every: 9
+            from: -7200
+            root:
+              service: assistant
+              name: invoke_agent support
+              ms: 4
+              attrs: { gen_ai.operation.name: invoke_agent, gen_ai.agent.name: support, team: support }
+              children:
+                - { service: assistant, name: embeddings words, kind: client, ms: 60, attrs: { gen_ai.operation.name: embeddings, gen_ai.request.model: words } }
+                - { service: assistant, name: SELECT chunks, kind: client, ms: 9, attrs: { db.system.name: postgresql } }
+                - { id: chat, service: assistant, name: chat harbor-chat, kind: client, ms: 1500, attrs: { gen_ai.operation.name: chat, gen_ai.request.model: harbor-chat, gen_ai.usage.input_tokens: 900, gen_ai.usage.output_tokens: 40 } }
+                - { service: assistant, name: execute_tool order_status, ms: 120, attrs: { gen_ai.operation.name: execute_tool, gen_ai.tool.name: order_status } }
+                - { id: last, service: assistant, name: chat harbor-chat, kind: client, ms: 1900, attrs: { gen_ai.operation.name: chat, gen_ai.request.model: harbor-chat, gen_ai.usage.input_tokens: 1040, gen_ai.usage.output_tokens: 90 } }
+            phases:
+              - { nth: 11, spans: { last: { ms: 14000, attrs: { gen_ai.usage.output_tokens: 700 } } } }
+          - every: 420
+            from: -7110
+            root:
+              service: assistant
+              name: invoke_agent support
+              ms: 4
+              attrs: { gen_ai.operation.name: invoke_agent, gen_ai.agent.name: support, team: support }
+              children:
+                - { service: assistant, name: embeddings words, kind: client, ms: 60, attrs: { gen_ai.operation.name: embeddings, gen_ai.request.model: words } }
+                - { service: assistant, name: SELECT chunks, kind: client, ms: 9, attrs: { db.system.name: postgresql } }
+                - { service: assistant, name: execute_tool order_status, ms: 120, attrs: { gen_ai.operation.name: execute_tool, gen_ai.tool.name: order_status } }
+                - service: assistant
+                  name: step
+                  ms: 1
+                  times: 14
+                  children:
+                    - { service: assistant, name: chat harbor-chat, kind: client, ms: 700, grow: { gen_ai.usage.input_tokens: 300 }, attrs: { gen_ai.operation.name: chat, gen_ai.request.model: harbor-chat, gen_ai.usage.input_tokens: 1000, gen_ai.usage.output_tokens: 40 } }
+                    - { service: assistant, name: execute_tool stock_level, ms: 30, error: "unknown product 'blue mug': an article number is needed", attrs: { gen_ai.operation.name: execute_tool, gen_ai.tool.name: stock_level } }
+      grafana: &grafana
+        datasources:
+          - { name: Tempo, uid: tempo, type: tempo, url: "http://localhost:3200", isDefault: true }
+          - { name: Prometheus, uid: prom, type: prometheus, url: "http://localhost:9090" }
+      files:
+        /home/student/runbook/README: "Saved queries for the on-call runbook.\n"
+        /home/student/incident/README: "Notes for the current incident go in this directory.\n"
+    hints:
+      - text: "The part in braces chooses the spans, and `| count()` counts them per trace. The theory has a query of this kind."
+        cost: 5
+      - text: "`echo '{ span.gen_ai.operation.name = \"chat\" } | count() > 4' > ~/runbook/loops.traceql`"
+        cost: 10
+      - text: "Search for the failed tools: `{ span.gen_ai.operation.name = \"execute_tool\" && status = error }`. The name of the span ends with the tool."
+        cost: 5
+    validator:
+      checks:
+        - type: traceqlMatches
+          file: /home/student/runbook/loops.traceql
+          reference: '{ span.gen_ai.operation.name = "chat" } | count() > 4'
+        - type: fileContains
+          path: /home/student/incident/tool.txt
+          regex: "^\\s*stock_level\\s*$"
+          message: "`~/incident/tool.txt` should hold the name of the failing tool, and nothing else."
+    xp: 60
+    par: 4
+    solution:
+      - echo '{ span.gen_ai.operation.name = "chat" } | count() > 4' > ~/runbook/loops.traceql
+      - curl -s -G localhost:3200/api/search --data-urlencode "q=$(cat ~/runbook/loops.traceql)" | jq -r '.traces[] | [.traceID, .durationMs, .spanSet.matched] | @tsv' | head -n 3
+      - curl -s -G localhost:3200/api/search --data-urlencode 'q={ span.gen_ai.operation.name = "execute_tool" && status = error }' | jq -r '.traces[0].spanSet.spans[].name' | sort | uniq -c
+      - echo stock_level > ~/incident/tool.txt
+    explain: |
+      Look at the input tokens in the waterfall: 1,000, then 1,300, then 1,600. The model remembers nothing, so
+      every step sends the whole conversation again. Fourteen steps cost about 41,000 input tokens, a normal answer less than 2,000.
+      A loop gets more expensive with every turn.
+
+      The error text says what is missing, but only to somebody who knows article numbers. Return an error that tells the model what to
+      do ("call find_article first"), and give the agent a limit of steps. A search for *slow* requests would have found mostly long answers.
+
+  - id: ai-obs-cost
+    title: Who pays for this?
+    type: guided
+    prompt: |
+      Three teams share the model server: `support`, `search` and `marketing`. The invoice says one sum, and everybody suspects
+      the team with the most tokens.
+
+      Prometheus has two metrics (see 🌐 `http://localhost:9090`):
+
+      - `gen_ai_client_token_usage_sum` counts tokens, with the labels `team`, `gen_ai_request_model` and `gen_ai_token_type` (`input`, `output`)
+      - `llm_price_euros_per_million` is the price of a million tokens, per model and token type. (The prices are invented.)
+
+      1. **Write a PromQL query** to `~/cost.promql`: the euros per `team` in the last **24 hours**.
+      2. **Create a dashboard** in Grafana (`http://localhost:3000`, `admin` / `admin`) named **LLM cost** with a panel of this query. Give the
+         panel the unit **Euro (€)** (`currencyEUR`).
+    initialState: &costState
+      observability:
+        series: &tokens
+          - { name: gen_ai_client_token_usage_sum, labels: { job: assistant, team: support, gen_ai_request_model: harbor-chat, gen_ai_token_type: input }, type: counter, rate: 400 }
+          - { name: gen_ai_client_token_usage_sum, labels: { job: assistant, team: support, gen_ai_request_model: harbor-chat, gen_ai_token_type: output }, type: counter, rate: 60 }
+          - { name: gen_ai_client_token_usage_sum, labels: { job: search, team: search, gen_ai_request_model: harbor-chat, gen_ai_token_type: input }, type: counter, rate: 900 }
+          - { name: gen_ai_client_token_usage_sum, labels: { job: search, team: search, gen_ai_request_model: harbor-chat, gen_ai_token_type: output }, type: counter, rate: 5 }
+          - { name: gen_ai_client_token_usage_sum, labels: { job: campaigns, team: marketing, gen_ai_request_model: harbor-large, gen_ai_token_type: input }, type: counter, rate: 40 }
+          - { name: gen_ai_client_token_usage_sum, labels: { job: campaigns, team: marketing, gen_ai_request_model: harbor-large, gen_ai_token_type: output }, type: counter, rate: 30 }
+          - { name: llm_price_euros_per_million, labels: { job: prices, gen_ai_request_model: harbor-chat, gen_ai_token_type: input }, type: gauge, value: 0.2, noise: 0 }
+          - { name: llm_price_euros_per_million, labels: { job: prices, gen_ai_request_model: harbor-chat, gen_ai_token_type: output }, type: gauge, value: 0.8, noise: 0 }
+          - { name: llm_price_euros_per_million, labels: { job: prices, gen_ai_request_model: harbor-large, gen_ai_token_type: input }, type: gauge, value: 2, noise: 0 }
+          - { name: llm_price_euros_per_million, labels: { job: prices, gen_ai_request_model: harbor-large, gen_ai_token_type: output }, type: gauge, value: 8, noise: 0 }
+          - { name: llm_budget_euros_per_day, labels: { job: prices, team: support }, type: gauge, value: 20, noise: 0 }
+          - { name: llm_budget_euros_per_day, labels: { job: prices, team: search }, type: gauge, value: 20, noise: 0 }
+          - { name: llm_budget_euros_per_day, labels: { job: prices, team: marketing }, type: gauge, value: 25, noise: 0 }
+      grafana:
+        datasources:
+          - { name: Prometheus, uid: prom, type: prometheus, url: "http://localhost:9090", isDefault: true }
+    hints:
+      - text: "Begin with the tokens, `increase(gen_ai_client_token_usage_sum[24h])`, and multiply them by the price with `* on (gen_ai_request_model, gen_ai_token_type) group_left () llm_price_euros_per_million`."
+        cost: 5
+      - text: "Prices are per million: divide by `1e6`. Put `sum by (team) (...)` around everything, so that input and output are added up."
+        cost: 5
+      - text: "`sum by (team) (increase(gen_ai_client_token_usage_sum[24h]) * on (gen_ai_request_model, gen_ai_token_type) group_left () llm_price_euros_per_million) / 1e6`"
+        cost: 10
+    validator:
+      checks:
+        - type: promqlMatches
+          file: /home/student/cost.promql
+          reference: &costQuery sum by (team) (increase(gen_ai_client_token_usage_sum[24h]) * on (gen_ai_request_model, gen_ai_token_type) group_left () llm_price_euros_per_million) / 1e6
+          tolerance: 0.02
+        - type: grafanaDashboard
+          title: LLM cost
+          panels:
+            - { unit: currencyEUR, reference: *costQuery, tolerance: 0.02 }
+    xp: 80
+    par: 4
+    solution:
+      - echo 'sum by (team) (increase(gen_ai_client_token_usage_sum[24h]) * on (gen_ai_request_model, gen_ai_token_type) group_left () llm_price_euros_per_million) / 1e6' > ~/cost.promql
+      - "for q in 'sum by (team) (increase(gen_ai_client_token_usage_sum[24h]))' \"$(cat ~/cost.promql)\"; do curl -s -G localhost:9090/api/v1/query --data-urlencode \"query=$q\" | jq -c '.data.result[] | [.metric.team, .value[1]]'; done"
+      - |
+        jq -n --arg q "$(cat ~/cost.promql)" '{dashboard: {title: "LLM cost", time: {from: "now-6h", to: "now"}, panels: [
+          {id: 1, type: "timeseries", title: "Euros per team, last 24 hours", gridPos: {x: 0, y: 0, w: 24, h: 9},
+           fieldConfig: {defaults: {unit: "currencyEUR"}}, targets: [{refId: "A", expr: $q, legendFormat: "{{team}}"}]}]}}' > cost.json
+      - "curl -s -u admin:admin -H 'Content-Type: application/json' -d @cost.json localhost:3000/api/dashboards/db"
+    explain: |
+      `search` uses more than ten times as many tokens as `marketing`, and `marketing` still costs the most: its texts come from
+      the large model, and most of the money goes into **output**. Counting tokens alone would have blamed the wrong team.
+
+      With the prices in a metric, a price change is one new value and not twenty edited queries. One warning: a model without
+      a price finds no partner in the join and silently **disappears** from the sum. Compare the total with the invoice.
+
+  - id: ai-obs-budget
+    title: Before the invoice comes
+    type: guided
+    prompt: |
+      A dashboard helps if somebody looks at it. Each team has a budget per day now, in the metric
+      `llm_budget_euros_per_day` with the label `team`.
+
+      **Write the rules file `/etc/prometheus/rules/llm-cost.yml`** (as root) with:
+
+      1. A **recording rule** `team:llm_cost_euros_per_day:rate1h`: what a team would spend in a day if it went on like in the
+         last hour. That is `rate(...[1h])` times `86400` seconds, with the prices as before.
+      2. An **alert** `LlmBudgetExceeded` for each team whose value is above its budget **for 15 minutes**, with the label
+         `severity: ticket`.
+
+      Check the file with `promtool check rules`, then reload Prometheus.
+    initialState: *costState
+    hints:
+      - text: "`expr: sum by (team) (rate(gen_ai_client_token_usage_sum[1h]) * on (gen_ai_request_model, gen_ai_token_type) group_left () llm_price_euros_per_million) / 1e6 * 86400`"
+        cost: 10
+      - text: "The recorded series has the label `team` and the budget has `team` and `job`. Say what has to agree: `team:llm_cost_euros_per_day:rate1h > on (team) llm_budget_euros_per_day`."
+        cost: 5
+      - text: "`sudo tee /etc/prometheus/rules/llm-cost.yml` writes the file, and `sudo systemctl reload prometheus` loads it. An alert with `for: 15m` is **pending** first."
+        cost: 5
+    validator:
+      checks:
+        - { type: ruleLoaded, name: "team:llm_cost_euros_per_day:rate1h" }
+        - { type: ruleLoaded, name: LlmBudgetExceeded, for: 15m, labels: { severity: ticket } }
+        - type: commandResult
+          command: "curl -s -G localhost:9090/api/v1/query --data-urlencode 'query=round(team:llm_cost_euros_per_day:rate1h)' | jq -c '[.data.result[] | [.metric.team, .value[1]]] | sort'"
+          stdout: '^\[\["marketing","2[78]"\],\["search","1[56]"\],\["support","1[01]"\]\]'
+          message: "The recorded series should have one value per team: the euros per day at the pace of the last hour."
+        - { type: alertState, name: LlmBudgetExceeded, state: active, labels: { team: marketing } }
+        - type: not
+          check: { type: alertState, name: LlmBudgetExceeded, state: active, labels: { team: search } }
+          message: A team within its budget should not have an alert.
+    xp: 80
+    par: 5
+    solution:
+      - |
+        sudo tee /etc/prometheus/rules/llm-cost.yml > /dev/null <<'EOF'
+        groups:
+          - name: llm-cost
+            rules:
+              - record: team:llm_cost_euros_per_day:rate1h
+                expr: >-
+                  sum by (team) (rate(gen_ai_client_token_usage_sum[1h])
+                  * on (gen_ai_request_model, gen_ai_token_type) group_left () llm_price_euros_per_million) / 1e6 * 86400
+              - alert: LlmBudgetExceeded
+                expr: team:llm_cost_euros_per_day:rate1h > on (team) llm_budget_euros_per_day
+                for: 15m
+                labels:
+                  severity: ticket
+                annotations:
+                  summary: "{{ $labels.team }} would spend {{ $value | printf \"%.0f\" }} euros today"
+        EOF
+      - promtool check rules /etc/prometheus/rules/llm-cost.yml
+      - sudo systemctl reload prometheus
+      - "curl -s localhost:9090/api/v1/alerts | jq -c '.data.alerts[] | [.labels.team, .state, .annotations.summary]'"
+    explain: |
+      The projection answers "what if it goes on like this?" and reacts within the hour. A sum over the day would need until the
+      evening to cross the budget. Fifteen minutes of patience keep a single expensive report from opening a ticket.
+
+      A budget overrun rarely needs somebody at 3 a.m., so `severity: ticket` is right here. Many teams add a second rule at ten
+      times the budget that does wake someone: that isn't growth but a loop.
+
+  - id: ai-obs-check
+    title: "Knowledge check: tracing and cost"
+    type: quiz
+    prompt: Spans, tokens and budgets.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: A customer got a strange answer yesterday at 14:05. What shows best what the assistant did?
+        options: ["The token counters in Prometheus", "The trace of that request", "The dashboard of the model server", "The invoice"]
+        answer: 1
+      - kind: single
+        prompt: Why does every step of an agent cost more than the one before?
+        options: ["The model gets tired", "The conversation so far is sent again with every call", "Tools are billed by the model server", "The temperature rises"]
+        answer: 1
+      - kind: single
+        prompt: Should the customer's question be an attribute of the span?
+        options: ["Yes, always, for debugging", "Not by default: it may hold personal data, and many people can read traces", "Yes, but only the first word", "No, spans can't hold text"]
+        answer: 1
+      - kind: single
+        prompt: A new model goes live, but its price isn't in the price metric yet. What does the cost query show?
+        options: ["An error", "The cost with a price of 1", "Nothing for this model: the join finds no partner, and the sum is too low", "The price of the nearest model"]
+        answer: 2
+      - kind: single
+        prompt: What does group_left do in the multiplication with the prices?
+        options: ["It sorts the teams", "It allows many series on the left for one on the right", "It ignores missing prices", "It groups by the first label"]
+        answer: 1
+      - kind: single
+        prompt: The budget alert fires at night because of a loop. What would have limited the damage by itself?
+        options: ["A second alert", "A limit of steps in the agent and of tokens per team", "A dashboard in the kitchen", "Keeping fewer traces"]
+        answer: 1
+
+  - id: boss-ai-observability
+    title: "Boss: the most expensive night"
+    type: boss
+    prompt: |
+      🚨 The team `support` has spent more since four o'clock this morning than in the two weeks before. No alert came, although there is a
+      rule for exactly this. Customers wait half a minute and get no answer about their orders.
+
+      The assistant's configuration is `/etc/assistant/config.yaml`; it is read again for every conversation. Traces are in Tempo, the
+      token counters in Prometheus, both also in Grafana (`http://localhost:3000`, `admin` / `admin`). Notes of other teams are in
+      `~/incident/changes.txt`.
+
+      - **Stop the cause**: the assistant answers questions about orders again.
+      - **Put in a brake**: whatever breaks next time, an agent stops after **8** steps.
+      - **Repair the alert** `LlmBudgetExceeded`: it has to report every team above its budget. `marketing` is above it a little all the time,
+        and even that never showed.
+    initialState:
+      network:
+        "http://orders:8090/status": { status: 200, body: "{\"service\":\"orders\",\"status\":\"ok\"}\n" }
+      observability:
+        collector: true
+        series:
+          - { name: gen_ai_client_token_usage_sum, labels: { job: assistant, team: support, gen_ai_request_model: harbor-chat, gen_ai_token_type: input }, type: counter, rate: 210, phases: [{ from: -18000, rate: 27000 }, { when: { fileContains: { path: /etc/assistant/config.yaml, text: "max_steps: 8\n" } }, rate: 1560 }, { when: { fileContains: { path: /etc/assistant/config.yaml, text: "http://orders:8090/" } }, rate: 210 }] }
+          - { name: gen_ai_client_token_usage_sum, labels: { job: assistant, team: support, gen_ai_request_model: harbor-chat, gen_ai_token_type: output }, type: counter, rate: 13, phases: [{ from: -18000, rate: 160 }, { when: { fileContains: { path: /etc/assistant/config.yaml, text: "max_steps: 8\n" } }, rate: 32 }, { when: { fileContains: { path: /etc/assistant/config.yaml, text: "http://orders:8090/" } }, rate: 13 }] }
+          - { name: gen_ai_client_token_usage_sum, labels: { job: search, team: search, gen_ai_request_model: harbor-chat, gen_ai_token_type: input }, type: counter, rate: 900 }
+          - { name: gen_ai_client_token_usage_sum, labels: { job: search, team: search, gen_ai_request_model: harbor-chat, gen_ai_token_type: output }, type: counter, rate: 5 }
+          - { name: gen_ai_client_token_usage_sum, labels: { job: campaigns, team: marketing, gen_ai_request_model: harbor-large, gen_ai_token_type: input }, type: counter, rate: 40 }
+          - { name: gen_ai_client_token_usage_sum, labels: { job: campaigns, team: marketing, gen_ai_request_model: harbor-large, gen_ai_token_type: output }, type: counter, rate: 30 }
+          - { name: llm_price_euros_per_million, labels: { job: prices, gen_ai_request_model: harbor-chat, gen_ai_token_type: input }, type: gauge, value: 0.2, noise: 0 }
+          - { name: llm_price_euros_per_million, labels: { job: prices, gen_ai_request_model: harbor-chat, gen_ai_token_type: output }, type: gauge, value: 0.8, noise: 0 }
+          - { name: llm_price_euros_per_million, labels: { job: prices, gen_ai_request_model: harbor-large, gen_ai_token_type: input }, type: gauge, value: 2, noise: 0 }
+          - { name: llm_price_euros_per_million, labels: { job: prices, gen_ai_request_model: harbor-large, gen_ai_token_type: output }, type: gauge, value: 8, noise: 0 }
+          - { name: llm_budget_euros_per_day, labels: { job: prices, team: support }, type: gauge, value: 20, noise: 0 }
+          - { name: llm_budget_euros_per_day, labels: { job: prices, team: search }, type: gauge, value: 20, noise: 0 }
+          - { name: llm_budget_euros_per_day, labels: { job: prices, team: marketing }, type: gauge, value: 25, noise: 0 }
+        rules:
+          /etc/prometheus/rules/llm-cost.yml: |
+            groups:
+              - name: llm-cost
+                rules:
+                  - record: team:llm_cost_euros_per_day:rate1h
+                    expr: >-
+                      sum by (team) (rate(llm_tokens_total[1h])
+                      * on (model, type) group_left () llm_price_euros_per_million) / 1e6 * 86400
+                  - alert: LlmBudgetExceeded
+                    expr: team:llm_cost_euros_per_day:rate1h > on (team) llm_budget_euros_per_day
+                    for: 5m
+                    labels:
+                      severity: ticket
+                    annotations:
+                      summary: "{{ $labels.team }} spends more on the model than its budget"
+        traces:
+          - every: 10
+            from: -21600
+            root:
+              service: assistant
+              name: invoke_agent support
+              ms: 4
+              attrs: { gen_ai.operation.name: invoke_agent, gen_ai.agent.name: support, team: support }
+              children:
+                - id: step
+                  service: assistant
+                  name: step
+                  ms: 1
+                  times: 1
+                  children:
+                    - { service: assistant, name: chat harbor-chat, kind: client, ms: 700, grow: { gen_ai.usage.input_tokens: 300 }, attrs: { gen_ai.operation.name: chat, gen_ai.request.model: harbor-chat, gen_ai.usage.input_tokens: 900, gen_ai.usage.output_tokens: 40 } }
+                    - { id: tool, service: assistant, name: execute_tool order_status, ms: 60, attrs: { gen_ai.operation.name: execute_tool, gen_ai.tool.name: order_status, url.full: "http://orders:8080/status" } }
+                - { id: last, service: assistant, name: chat harbor-chat, kind: client, ms: 1200, attrs: { gen_ai.operation.name: chat, gen_ai.request.model: harbor-chat, gen_ai.usage.input_tokens: 1200, gen_ai.usage.output_tokens: 90 } }
+            phases:
+              - { from: -18000, spans: { "assistant/invoke_agent support": { error: "no answer after 40 steps" }, step: { times: 40 }, tool: { ms: 2, error: "dial tcp 10.0.3.14:8080: connect: connection refused" }, last: { drop: true } } }
+              - { when: { fileContains: { path: /etc/assistant/config.yaml, text: "max_steps: 8\n" } }, from: -18000, spans: { "assistant/invoke_agent support": { error: "no answer after 8 steps" }, step: { times: 8 } } }
+              - { when: { fileContains: { path: /etc/assistant/config.yaml, text: "http://orders:8090/" } }, from: -18000, spans: { "assistant/invoke_agent support": { ok: true }, step: { times: 1 }, tool: { ms: 60, ok: true, attrs: { url.full: "http://orders:8090/status" } }, last: { drop: false } } }
+      grafana: *grafana
+      files:
+        /etc/assistant/config.yaml: |
+          # The support assistant. Read again for every conversation, no restart needed.
+          model: harbor-chat
+          max_tokens: 400
+          max_steps: 40
+          tools:
+            order_status:
+              url: http://orders:8080/status
+              timeout_seconds: 5
+        /home/student/incident/changes.txt: |
+          Mon 10:15  platform: the assistant uses the new tracing library. It names its metrics after the OpenTelemetry conventions.
+          Tue 03:55  orders:   our API moved from port 8080 to 8090. The old port is closed.
+          Tue 08:30  shop:     new pictures on the start page
+    hints: []
+    validator:
+      checks:
+        - { type: fileContains, path: /etc/assistant/config.yaml, regex: "order_status:\\n\\s+url: \"?http://orders:8090/status\"?\\s*\\n", message: "The tool `order_status` should call the orders API where it answers now." }
+        - { type: fileContains, path: /etc/assistant/config.yaml, regex: "\\nmax_steps: 8\\s*\\n", message: "`max_steps` should be 8." }
+        - { type: alertState, name: LlmBudgetExceeded, state: firing, labels: { team: marketing }, message: "`LlmBudgetExceeded` should fire for `marketing`, five minutes after the repair." }
+        - type: commandResult
+          command: "curl -s -G localhost:9090/api/v1/query --data-urlencode 'query=round(team:llm_cost_euros_per_day:rate1h)' | jq -c '[.data.result[] | select(.metric.team != \"support\") | [.metric.team, .value[1]]] | sort'"
+          stdout: '^\[\["marketing","2[78]"\],\["search","1[56]"\]\]'
+          message: "The recorded series should hold the euros per day of each team."
+    xp: 200
+    par: 10
+    solution:
+      - cat ~/incident/changes.txt /etc/assistant/config.yaml /etc/prometheus/rules/llm-cost.yml
+      - curl -s -G localhost:3200/api/search --data-urlencode 'q={ status = error && span.gen_ai.operation.name = "execute_tool" }' --data-urlencode limit=2 | jq -r '.traces[] | [.traceID, .durationMs, .spanSet.matched] | @tsv'
+      - "id=$(curl -s -G localhost:3200/api/search --data-urlencode 'q={ status = error }' --data-urlencode limit=1 | jq -r '.traces[0].traceID'); curl -s localhost:3200/api/traces/$id | jq -c '[.batches[0].scopeSpans[0].spans[] | select(.status.message) | .status.message] | unique'"
+      - curl -s http://orders:8090/status
+      - "sudo sed -i 's/orders:8080/orders:8090/; s/^max_steps:.*/max_steps: 8/' /etc/assistant/config.yaml"
+      - "curl -s localhost:9090/api/v1/label/__name__/values | jq -c '.data | map(select(test(\"token|llm\")))'"
+      - sudo sed -i 's/llm_tokens_total/gen_ai_client_token_usage_sum/; s/on (model, type)/on (gen_ai_request_model, gen_ai_token_type)/' /etc/prometheus/rules/llm-cost.yml
+      - promtool check rules /etc/prometheus/rules/llm-cost.yml && sudo systemctl reload prometheus
+      - sleep 360
+      - "curl -s localhost:9090/api/v1/alerts | jq -c '.data.alerts[] | [.labels.team, .state]'"
+    explain: |
+      Three small things made one expensive night. An API moved, and the agent had no idea what "connection refused" means, so it asked again.
+      The limit of 40 steps let every conversation grow to some 270,000 input tokens. And the alert looked at a metric that no longer existed: the new
+      library had renamed it on Monday.
+
+      A rule on a missing metric is not an error for Prometheus. It is just never true. So protect the alert itself:
+      `absent(gen_ai_client_token_usage_sum)` fires when the counters vanish, and `promtool test rules` in the pipeline shows that a rule can fire at all.
+
+      `support` stays in the alert for up to an hour, because the rule looks back that long. That is correct, too.

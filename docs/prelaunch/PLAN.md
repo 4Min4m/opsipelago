@@ -1660,6 +1660,12 @@ opens (Start here, borrowed lessons, an island; the owner sees the new map layou
   runners, `shell: bash` with `pipefail` and the lack of it without, commands and quotes inside `${x:-…}`, `git merge -q`, `origin/HEAD`
   after a push, `left()`/`right()` and `LIKE` over line breaks in PostgreSQL. Not simulated: `jq --rawfile`, `gh pr update-branch`,
   a model as a judge (theory only). L.
+- [x] **221 · Tracing and cost** (2026-12-24; row 5 of the AI sprint, lesson 5): `ai-observability` (branch of the same name: the trace of one
+  answer sent by hand from a notebook, an agent loop found with TraceQL, cost per team on a Grafana dashboard with prices as a metric, a
+  budget alert, quiz, the-most-expensive-night boss). In the simulator: an OTLP/HTTP receiver in the collector and in Tempo
+  (`src/sim/obs/otlpin.ts`), repeated steps with growing tokens in trace models, `printf` in Prometheus annotations. Names follow
+  OpenTelemetry's conventions for generative AI, which moved to a repository of their own. Not simulated: OTLP in protobuf, tail
+  sampling, the OpenTelemetry library in Python. M.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.

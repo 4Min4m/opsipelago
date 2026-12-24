@@ -450,7 +450,7 @@ model's folder), *Compare* for two or more ticked runs, and the Model Registry w
 tags and descriptions. Its address after `#` is the page, as in the real app, and every button is a REST call the
 terminal can repeat. The ML lesson *MLflow in the browser* is played there.
 
-The LLM lessons (*LLM application basics*, *Calling a model from a program*, *Structured output and tools*, *Search by meaning*, *Evaluating an LLM application*) run a simulated **vLLM** server in Docker (`vllm/vllm-openai-cpu`, port 8000)
+The LLM lessons (*LLM application basics*, *Calling a model from a program*, *Structured output and tools*, *Search by meaning*, *Evaluating an LLM application*, *Tracing and cost of an LLM application*) run a simulated **vLLM** server in Docker (`vllm/vllm-openai-cpu`, port 8000)
 with its OpenAI-compatible API: `/v1/chat/completions` (also `stream`, `n`, `seed`, `stop`, `response_format` with a JSON
 schema), `/v1/models`, `/tokenize`, `/health` and `/metrics`. **No neural network runs and no AI service is called.** The
 model folder holds `replies.yaml`: which words a question must have, the possible replies and how likely each is.

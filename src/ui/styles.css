@@ -227,6 +227,8 @@ samp {
   border-radius: 4px;
   padding: 0 4px;
   font-size: 0.9em;
+  /* A name longer than the lesson pane wraps; it never runs out of view. */
+  overflow-wrap: break-word;
 }
 
 .md pre {

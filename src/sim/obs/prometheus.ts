@@ -191,6 +191,7 @@ function template(s: string, labels: Labels, value: number): string {
     .replace(/\{\{\s*\$labels\.(\w+)\s*\}\}/g, (_m, k) => labels[k] ?? '')
     .replace(/\{\{\s*\$value\s*\|\s*humanizePercentage\s*\}\}/g, () => `${Math.round(value * 10000) / 100}%`)
     .replace(/\{\{\s*\$value\s*\|\s*humanize(Duration)?\s*\}\}/g, () => String(Math.round(value * 1000) / 1000))
+    .replace(/\{\{\s*(?:\$value\s*\|\s*printf\s+"([^"]*)"|printf\s+"([^"]*)"\s+\$value)\s*\}\}/g, (_, a?: string, b?: string) => (a ?? b ?? '').replace(/%(?:\.(\d+))?f/, (_f, d?: string) => value.toFixed(Number(d ?? 6))).replace(/%%/g, '%'))
     .replace(/\{\{\s*\$value\s*\}\}/g, () => String(Math.round(value * 1e4) / 1e4));
 }
 

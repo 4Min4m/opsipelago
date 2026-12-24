@@ -7,8 +7,8 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-121 lessons in one library across 10 roadmaps (DevOps 79, SRE 33, Platform 44, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, OpenShift 32, ML 19,
-Junior 25); 415 hands-on missions, 102 boss fights, 131 knowledge checks; 10 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
+122 lessons in one library across 10 roadmaps (DevOps 79, SRE 33, Platform 44, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, OpenShift 32, ML 20,
+Junior 25); 419 hands-on missions, 103 boss fights, 132 knowledge checks; 10 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
 style and Cloud operations, AWS-style); 14 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI, OpenShift web console). Interview Mode offers authored practice interviews (24, steps 164–165, 173 and 214) next to a replay of 3 missions you already solved.
 
@@ -329,7 +329,7 @@ requests, limits, cost, retrieval, evaluation, tracing, security. Retrieval, sco
 | 2 | ✅ Structured output and tools (`ai-tools`, step 219) | JSON schemas, validation, a tool loop with a stop, a refused tool |
 | 3 | ✅ Search by meaning (`ai-search`, step 220) | chunks, embeddings, pgvector, wrong answers caused by wrong chunks |
 | 4 | ✅ Evaluation (`ai-evaluation`, step 220) | a test set, scoring, a prompt change that lowers the score stopped in CI |
-| 5 | Tracing and cost | one answer followed through Tempo, cost per team in Grafana, an alert on it |
+| 5 | ✅ Tracing and cost (`ai-observability`, step 221) | one answer followed through Tempo, cost per team in Grafana, an alert on it |
 | 6 | Serving an open model | vLLM on Kubernetes, GPU requests, queue metrics, scaling |
 | 7 | Security | prompt injection from a document, least-privilege tools, leaked keys, personal data in logs |
 
@@ -359,7 +359,7 @@ the handover note. Three practice interviews.
 | 2 | ✅ Scripted model server; `llm-basics` hands-on (step 217) | M | — |
 | 3 | ✅ Notebook bridge, `pgvector` (step 218) | M | 2 |
 | 4 | ✅ AI Engineer lessons 1–4 (steps 219 and 220) | L | 3 |
-| 5 | AI Engineer lessons 5–7, capstone, interviews; the path opens (steps 221–225, approved before the launch) | L | 4 |
+| 5 | AI Engineer lessons 5–7, capstone, interviews; the path opens (steps 221–225, approved before the launch; ✅ lesson 5, step 221) | L | 4 |
 | 6 | FDE | M | 5 |
 
 - **Map:** the eight places around Base Camp are taken, so two more islands need a new layout and two colours.

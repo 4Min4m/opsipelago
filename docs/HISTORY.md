@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **What does one answer cost? A lesson on tracing and cost.** Record the trace of an answer yourself, find an agent that asks the
+  same thing fourteen times, show the euros per team on a dashboard, and set an alert that comes before the invoice. The boss is the most expensive
+  night of the year, with an alert that never fired. The replies are scripted and the prices invented; the spans you send are really
+  stored and searched. On the ML Engineer path for now.
+- **2026-12-24** · **The tracing lab takes your own spans.** Programs can send them to the OpenTelemetry Collector on port 4318 (OTLP as JSON) and
+  find them in Tempo and Grafana.
 - **2026-12-24** · [post] **Two more lessons on building with a language model: search and evaluation.** *Search by meaning*: put a help page into
   PostgreSQL as vectors, answer with the source, find out why texts cut in the wrong place give wrong answers, and repair an assistant
   that quotes last year's prices. *Evaluating an LLM application*: a test set where the prompt with the best score is the wrong choice,

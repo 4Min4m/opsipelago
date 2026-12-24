@@ -122,6 +122,28 @@ test('sre-tracing boss: the slowdown nobody can see', async ({ page }) => {
   await solved(page);
 });
 
+/** Step 221: the agent that goes round in circles, found in Explore with a pasted TraceQL query. */
+test('ai-observability: a loop of fourteen model calls in the waterfall', async ({ page }) => {
+  await openMission(page, 'ai-observability', 2);
+  const ui = await browser(page, /Grafana/);
+  await ui.getByPlaceholder('email or username').fill('admin');
+  await ui.getByPlaceholder('password').fill('admin');
+  await ui.getByRole('button', { name: 'Log in' }).click();
+  await ui.getByRole('button', { name: 'Skip' }).click();
+  await ui.getByRole('button', { name: 'Explore' }).first().click();
+  await ui.getByRole('textbox', { name: 'Query', exact: true }).fill('{ span.gen_ai.operation.name = "chat" } | count() > 4');
+  await ui.getByRole('button', { name: 'Run query' }).first().click();
+  const table = ui.locator('table.graf-tracetable');
+  await table.locator('tbody tr').first().locator('td').nth(1).getByRole('button').click();
+  const trace = ui.getByRole('region', { name: 'Trace view' });
+  await expect(trace.getByRole('button', { name: /execute_tool stock_level/ })).toHaveCount(14);
+  await trace.getByRole('button', { name: /execute_tool stock_level/ }).first().click();
+  await expect(trace.getByText('gen_ai.tool.name')).toBeVisible();
+  await sh(page, `echo '{ span.gen_ai.operation.name = "chat" } | count() > 4' > ~/runbook/loops.traceql`);
+  await sh(page, 'echo stock_level > ~/incident/tool.txt');
+  await solved(page);
+});
+
 test('argocd-ui boss: 3 a.m., the repo is frozen', async ({ page }) => {
   await openMission(page, 'argocd-ui', 7);
   await sh(page, 'kubectl port-forward svc/argocd-server -n argocd 8080:443');

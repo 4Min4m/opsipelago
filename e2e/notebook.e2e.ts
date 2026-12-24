@@ -111,3 +111,40 @@ test('evaluation: three prompts scored, the best safe one wins', async ({ page }
   await expect(page.locator('.nb-cell').nth(2).locator('.nb-value')).toHaveText("'c'");
   await expect(page.getByText(/\+\d+ XP/).first()).toBeVisible();
 });
+
+/** Step 221: spans written in Python cross the simulated network to the collector and are found again in Tempo. */
+test('tracing: a notebook sends its own spans and finds the expensive one', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openMission(page, 'ai-observability', 1);
+  const cell = (n: number) => page.getByLabel(`Code cell ${n}`, { exact: true });
+  const run = async (n: number) => {
+    await cell(n).press('Control+Enter');
+    await expect(page.locator('.nb-cell').nth(n - 1)).not.toHaveClass(/running/);
+  };
+  await expect(cell(1)).toBeVisible({ timeout: 60_000 });
+  await run(1);
+  await run(2);
+  await expect(page.locator('.nb-cell').nth(1)).toContainText('traces in Tempo: 0');
+  await page.getByRole('button', { name: '+ Code cell' }).click();
+  await cell(3).fill(
+    [
+      'def answer(question, team):',
+      '    with span("invoke_agent support", {"team": team}):',
+      '        with span("embeddings words"):',
+      '            text = search(question)',
+      '        with span("chat harbor-chat", {"gen_ai.request.model": "harbor-chat"}) as attributes:',
+      '            reply = chat(text, question)',
+      '            attributes["gen_ai.usage.input_tokens"] = reply["usage"]["prompt_tokens"]',
+      '            attributes["gen_ai.usage.output_tokens"] = reply["usage"]["completion_tokens"]',
+      '',
+      'for question, team in QUESTIONS:',
+      '    answer(question, team)',
+      'found = traces("{ span.gen_ai.usage.input_tokens > 200 }")',
+      'expensive = found[0]',
+      'len(found), len(traces("{ }"))',
+    ].join('\n'),
+  );
+  await run(3);
+  await expect(page.locator('.nb-cell').nth(2).locator('.nb-value')).toHaveText('(1, 4)');
+  await expect(page.getByText(/\+\d+ XP/).first()).toBeVisible();
+});

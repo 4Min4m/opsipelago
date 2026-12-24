@@ -3,6 +3,7 @@ import { registerTick } from '../registry';
 import type { SimState } from '../state';
 import { appHandlers, appStart } from '../systemd/hooks';
 import { observe } from './metrics';
+import { receiveSpans } from './otlpin';
 import { matchTrace, parseTraceQL, shownValue, TraceQLError, type Match } from './traceql';
 import { findTrace, observeExport, TEMPO_HTTP, TEMPO_OTLP_GRPC, TEMPO_OTLP_HTTP, traceSummary, tracesBetween, type Span, type Trace } from './traces';
 import type { AttrValue } from './types';
@@ -103,6 +104,7 @@ function tags(state: SimState, from: number, to: number) {
 export const INTRINSIC_TAGS = ['duration', 'event:name', 'kind', 'name', 'rootName', 'rootServiceName', 'span:duration', 'span:kind', 'span:name', 'span:status', 'span:statusMessage', 'status', 'statusMessage', 'trace:duration', 'trace:rootName', 'trace:rootService', 'traceDuration'];
 
 appHandlers.tempo = (state, req) => {
+  if (req.port === TEMPO_OTLP_HTTP) return receiveSpans(state, req, true);
   const url = new URL(req.key.replace(/^https?:\/\/[^/]+/, 'http://x'));
   const params = url.searchParams;
   const p = url.pathname.replace(/\/$/, '') || '/';

@@ -97,6 +97,8 @@ paths:
         note: Hands-on — vectors in PostgreSQL, answers with a source, texts cut in the right place.
       - lesson: ai-evaluation
         note: Hands-on — a test set, the hit rate of a search, a prompt that has to pass in CI.
+      - lesson: ai-observability
+        note: Hands-on — the trace of one answer, euros per team, an alert before the invoice comes.
 reading:
   - track: ml-python
     before: |
