@@ -6,6 +6,12 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **New career path: AI Engineer**, with an island of its own next to ML Isle. Seven lessons on building with language
+  models (requests, tools, security, search by meaning, evaluation, cost, serving on Kubernetes), the project *The support assistant*, three interviews, and
+  the Linux, database, Kubernetes and monitoring lessons below them. *Start here* has three routes: from zero, for people who can
+  program, and for people who run platforms. The model's replies are scripted: nothing to pay, no key needed.
+- **2026-12-24** · **The seven AI lessons moved from the ML Engineer path to the new one.** ML Engineer now has 15 lessons and ends its LLM part with the basics;
+  your progress stays. Base Camp has three more lessons (images and Dockerfile, Ingress and network policies, RBAC and Helm), and so has the Junior path.
 - **2026-12-24** · [post] **A project: the support assistant.** A colleague's weekend prototype becomes a service, in six stages on one machine: a key and a
   closed port, search instead of every text at once, a database account that sees one customer's orders, an evaluation that every
   change has to pass, a trace of each answer with an alert, and then a product review that gives the assistant orders. The model's

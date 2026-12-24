@@ -102,9 +102,9 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 **SC2086** (168×): Double quote to prevent globbing and word splitting.
 
+- ai-observability / boss-ai-observability: `id=$(curl -s -G localhost:3200/api/search --data-urlencode 'q={ status = error }' --data-urlencode limit=1 | jq -r '.traces[0].traceID'); cu`
 - cl-vpc / vpc-public-private: `aws ec2 create-route --route-table-id $PUB_RT --destination-cidr-block 0.0.0.0/0 --gateway-id igw-05e5fd8729f283bf4`
 - cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PUB_RT --subnet-id subnet-0b52e5b899e262bea`
-- cl-vpc / vpc-public-private: `aws ec2 associate-route-table --route-table-id $PRIV_RT --subnet-id subnet-009c71aefb242dc95`
 - … and 165 more
 
 **SC2317** (59×): Command appears to be unreachable. Check usage (or ignore if invoked indirectly).
@@ -116,9 +116,9 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 **SC2016** (15×): Expressions don't expand in single quotes, use double quotes for that.
 
-- cl-elb / asg-create: `aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-siz`
-- pipeline-design-gitlab / gl-rules: `sed -i 's/^  environment: staging/  environment: staging\n  rules:\n    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH/' .gitlab-ci.yml`
-- pipeline-design-gitlab / boss-release-day: `sed -i 's/web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA /web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA /' .gitlab-ci.yml`
+- ai-evaluation / ai-eval-ci: `echo '[ "$score" -ge 90 ]' >> evaluate.sh`
+- ai-security / boss-ai-security: `sed -i -e 's#^LOG=.*#LOG=/var/log/assistant/calls.log#' -e '/^customers=/d' -e 's/ --arg c "$customers"//' -e 's/Customers:.n" + $c + ".n//'`
+- ai-security / boss-ai-security: `sed -i -e 's#^LOG=.*#LOG=/var/log/assistant/calls.log#' -e '/^customers=/d' -e 's/ --arg c "$customers"//' -e 's/Customers:.n" + $c + ".n//'`
 - … and 12 more
 
 **SC2013** (2×): To read lines rather than words, pipe/redirect to a 'while read' loop.

@@ -7,8 +7,8 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 
 ## Where content stands
 
-124 lessons in one library across 10 roadmaps (DevOps 79, SRE 33, Platform 44, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, OpenShift 32, ML 22,
-Junior 25); 427 hands-on missions, 105 boss fights, 134 knowledge checks; 11 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
+124 lessons in one library across 11 roadmaps (DevOps 79, SRE 33, Platform 44, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, OpenShift 32, ML 15, AI 47,
+Junior 28); 427 hands-on missions, 105 boss fights, 134 knowledge checks; 11 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
 style and Cloud operations, AWS-style); 14 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
 forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI, OpenShift web console). Interview Mode offers authored practice interviews (27, steps 164–165, 173, 214 and 224) next to a replay of 3 missions you already solved.
 
@@ -308,7 +308,7 @@ requests, limits, cost, retrieval, evaluation, tracing, security. Retrieval, sco
 | ✅ `model-serving` (step 216) | a model in a container; a new version for 10 % of the traffic; a rollback on its metrics | the model server and Docker behind nginx weights (Kubernetes was planned; the ML path teaches none), plus a boss |
 | ✅ `llm-basics` (step 217) | counting tokens and answering from a handbook; a reply that is valid JSON; low and high temperature; from the model into the database in a notebook (step 218) | the scripted vLLM server (block 2, item 1), plus a boss |
 
-### Block 2: AI Engineer (L)
+### ✅ Block 2: AI Engineer (L; the path opened in step 225)
 
 **Three things to build first**
 
@@ -359,7 +359,7 @@ the handover note. Three practice interviews.
 | 2 | ✅ Scripted model server; `llm-basics` hands-on (step 217) | M | — |
 | 3 | ✅ Notebook bridge, `pgvector` (step 218) | M | 2 |
 | 4 | ✅ AI Engineer lessons 1–4 (steps 219 and 220) | L | 3 |
-| 5 | AI Engineer lessons 5–7, capstone, interviews; the path opens (steps 221–225, approved before the launch; ✅ lessons 5 to 7, capstone and interviews, steps 221 to 224) | L | 4 |
+| 5 | AI Engineer lessons 5–7, capstone, interviews; the path opens (✅ steps 221–225, before the launch) | L | 4 |
 | 6 | FDE | M | 5 |
 
 - **Map:** the eight places around Base Camp are taken, so two more islands need a new layout and two colours.

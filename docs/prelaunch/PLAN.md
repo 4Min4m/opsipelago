@@ -1684,6 +1684,11 @@ opens (Start here, borrowed lessons, an island; the owner sees the new map layou
   traces and a prompt-size alert, an injected review) and three interviews for the new role AI engineer (`answers-too-expensive`,
   `chat-goes-silent`, `new-model-stuck`, the last also on Platform). In the simulator: `psql` variables, `jq --slurpfile/--rawfile`, a
   self-hosted runner's jobs reach neighbour machines. Next: 225, the path opens (the sea-map layout is shown to the owner first). M.
+- [x] **225 · The AI Engineer path opens** (2026-12-24; row 5 of the AI sprint, its last step): the roadmap `ai-engineer` with 47 lessons (40 borrowed; the
+  seven `ai-*` lessons, the capstone `support-assistant` and the three interviews moved to `src/content/ai-engineer/`, ML Engineer keeps `ml-llm-basics`
+  and goes from 22 to 15 lessons). Island AI Isle in copper, bottom left of the sea map, whose left edge now holds four islands like
+  the right one (layout approved by the owner from a picture). Base Camp's threshold stayed at five paths, so it grew from 22 to 25 lessons, and the
+  Junior path, which is Base Camp plus Git, from 25 to 28. "Start here" with three routes; the Observability practice exam is borrowed. M.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.

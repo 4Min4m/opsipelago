@@ -6,7 +6,7 @@ Pairs come from `design/handoff/components.md`. A failing pair gets a proposed v
 towards black or white, that passes). **No token is changed by this script**; any change is the owner's call
 (checkpoint C3).
 
-**421 of 421 pairs pass.**
+**435 of 435 pairs pass.**
 
 ## Dark theme
 
@@ -77,6 +77,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `text` #f3ead9 | `island-dbre-fill` #351a34 | 13.04 | 4.5 | pass | boss HUD and island label on the dbre fill |
 | `text` #f3ead9 | `island-openshift-fill` #2b2d13 | 11.82 | 4.5 | pass | boss HUD and island label on the openshift fill |
 | `text` #f3ead9 | `island-ml-fill` #241d36 | 13.48 | 4.5 | pass | boss HUD and island label on the ml fill |
+| `text` #f3ead9 | `island-ai-fill` #33241a | 12.49 | 4.5 | pass | boss HUD and island label on the ai fill |
 | `island-basecamp` #9ccf74 | `island-basecamp-fill` #22301a | 7.70 | 3 | pass | basecamp island name / stat in stroke colour |
 | `island-devops` #ff8a4c | `island-devops-fill` #3b2618 | 6.09 | 3 | pass | devops island name / stat in stroke colour |
 | `island-cloud` #67b7c9 | `island-cloud-fill` #16303a | 6.06 | 3 | pass | cloud island name / stat in stroke colour |
@@ -87,6 +88,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-dbre` #e48ae0 | `island-dbre-fill` #351a34 | 6.68 | 3 | pass | dbre island name / stat in stroke colour |
 | `island-openshift` #cdd65c | `island-openshift-fill` #2b2d13 | 8.99 | 3 | pass | openshift island name / stat in stroke colour |
 | `island-ml` #b59cf0 | `island-ml-fill` #241d36 | 6.89 | 3 | pass | ml island name / stat in stroke colour |
+| `island-ai` #c79a7d | `island-ai-fill` #33241a | 5.93 | 3 | pass | ai island name / stat in stroke colour |
 | `text-2` #dcd0bb | `island-basecamp-fill` #22301a | 9.15 | 4.5 | pass | boss win card kicker and stat labels on the basecamp fill |
 | `text-2` #dcd0bb | `island-devops-fill` #3b2618 | 9.34 | 4.5 | pass | boss win card kicker and stat labels on the devops fill |
 | `text-2` #dcd0bb | `island-cloud-fill` #16303a | 9.08 | 4.5 | pass | boss win card kicker and stat labels on the cloud fill |
@@ -97,6 +99,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `text-2` #dcd0bb | `island-dbre-fill` #351a34 | 10.22 | 4.5 | pass | boss win card kicker and stat labels on the dbre fill |
 | `text-2` #dcd0bb | `island-openshift-fill` #2b2d13 | 9.27 | 4.5 | pass | boss win card kicker and stat labels on the openshift fill |
 | `text-2` #dcd0bb | `island-ml-fill` #241d36 | 10.57 | 4.5 | pass | boss win card kicker and stat labels on the ml fill |
+| `text-2` #dcd0bb | `island-ai-fill` #33241a | 9.79 | 4.5 | pass | boss win card kicker and stat labels on the ai fill |
 | `island-basecamp` #9ccf74 | `island-basecamp-fill` #22301a | 7.70 | 3 | pass | boss intro art and win card border on the basecamp fill |
 | `island-devops` #ff8a4c | `island-devops-fill` #3b2618 | 6.09 | 3 | pass | boss intro art and win card border on the devops fill |
 | `island-cloud` #67b7c9 | `island-cloud-fill` #16303a | 6.06 | 3 | pass | boss intro art and win card border on the cloud fill |
@@ -107,6 +110,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-dbre` #e48ae0 | `island-dbre-fill` #351a34 | 6.68 | 3 | pass | boss intro art and win card border on the dbre fill |
 | `island-openshift` #cdd65c | `island-openshift-fill` #2b2d13 | 8.99 | 3 | pass | boss intro art and win card border on the openshift fill |
 | `island-ml` #b59cf0 | `island-ml-fill` #241d36 | 6.89 | 3 | pass | boss intro art and win card border on the ml fill |
+| `island-ai` #c79a7d | `island-ai-fill` #33241a | 5.93 | 3 | pass | boss intro art and win card border on the ai fill |
 | `danger` #ff9a8a | `bg` #16130e | 9.03 | 3 | pass | hearts on the boss intro |
 | `on-primary` #16130e | `island-basecamp` #9ccf74 | 10.22 | 4.5 | pass | context button on the basecamp colour |
 | `on-primary` #16130e | `island-devops` #ff8a4c | 7.93 | 4.5 | pass | context button on the devops colour |
@@ -118,6 +122,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `on-primary` #16130e | `island-dbre` #e48ae0 | 7.95 | 4.5 | pass | context button on the dbre colour |
 | `on-primary` #16130e | `island-openshift` #cdd65c | 11.79 | 4.5 | pass | context button on the openshift colour |
 | `on-primary` #16130e | `island-ml` #b59cf0 | 7.92 | 4.5 | pass | context button on the ml colour |
+| `on-primary` #16130e | `island-ai` #c79a7d | 7.36 | 4.5 | pass | context button on the ai colour |
 | `focus` #67b7c9 | `bg` #16130e | 8.11 | 3 | pass | focus ring on the page |
 | `focus` #67b7c9 | `surface` #211c15 | 7.40 | 3 | pass | focus ring on a card |
 | `border-input` #756d61 | `bg` #16130e | 3.63 | 3 | pass | text input border |
@@ -144,6 +149,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `text-muted` #b9ab92 | `island-dbre-fill` #351a34 | 6.90 | 3 | pass | locked waypoint (dashed) on the dbre island |
 | `text-muted` #b9ab92 | `island-openshift-fill` #2b2d13 | 6.25 | 3 | pass | locked waypoint (dashed) on the openshift island |
 | `text-muted` #b9ab92 | `island-ml-fill` #241d36 | 7.13 | 3 | pass | locked waypoint (dashed) on the ml island |
+| `text-muted` #b9ab92 | `island-ai-fill` #33241a | 6.61 | 3 | pass | locked waypoint (dashed) on the ai island |
 | `text-muted` #b9ab92 | `fog` #1e1b16 | 7.60 | 3 | pass | locked waypoint (dashed) on a fogged island |
 | `island-basecamp` #9ccf74 | `map-sea` #0f1a1b | 9.79 | 3 | pass | basecamp island outline and trail on the sea |
 | `island-devops` #ff8a4c | `map-sea` #0f1a1b | 7.60 | 3 | pass | devops island outline and trail on the sea |
@@ -155,6 +161,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-dbre` #e48ae0 | `map-sea` #0f1a1b | 7.61 | 3 | pass | dbre island outline and trail on the sea |
 | `island-openshift` #cdd65c | `map-sea` #0f1a1b | 11.29 | 3 | pass | openshift island outline and trail on the sea |
 | `island-ml` #b59cf0 | `map-sea` #0f1a1b | 7.58 | 3 | pass | ml island outline and trail on the sea |
+| `island-ai` #c79a7d | `map-sea` #0f1a1b | 7.05 | 3 | pass | ai island outline and trail on the sea |
 | `island-cloud` #67b7c9 | console panel (literal) #1a1611 | 7.88 | 3 | pass | chart series line (island-cloud) on the console panel |
 | `island-devops` #ff8a4c | console panel (literal) #1a1611 | 7.71 | 3 | pass | chart series line (island-devops) on the console panel |
 | `island-ml` #b59cf0 | console panel (literal) #1a1611 | 7.70 | 3 | pass | chart series line (island-ml) on the console panel |
@@ -296,6 +303,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `text` #2a2117 | `island-dbre-fill` #f3dcf2 | 12.29 | 4.5 | pass | boss HUD and island label on the dbre fill |
 | `text` #2a2117 | `island-openshift-fill` #ebeec6 | 13.23 | 4.5 | pass | boss HUD and island label on the openshift fill |
 | `text` #2a2117 | `island-ml-fill` #e4def8 | 12.12 | 4.5 | pass | boss HUD and island label on the ml fill |
+| `text` #2a2117 | `island-ai-fill` #ecdccf | 11.82 | 4.5 | pass | boss HUD and island label on the ai fill |
 | `island-basecamp` #3f6b1f | `island-basecamp-fill` #dfe8cf | 4.97 | 3 | pass | basecamp island name / stat in stroke colour |
 | `island-devops` #b4440f | `island-devops-fill` #f7dccb | 4.25 | 3 | pass | devops island name / stat in stroke colour |
 | `island-cloud` #1d6577 | `island-cloud-fill` #d6e8ec | 5.22 | 3 | pass | cloud island name / stat in stroke colour |
@@ -306,6 +314,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-dbre` #9c2f97 | `island-dbre-fill` #f3dcf2 | 5.00 | 3 | pass | dbre island name / stat in stroke colour |
 | `island-openshift` #5c6608 | `island-openshift-fill` #ebeec6 | 5.23 | 3 | pass | openshift island name / stat in stroke colour |
 | `island-ml` #5b4bc4 | `island-ml-fill` #e4def8 | 4.96 | 3 | pass | ml island name / stat in stroke colour |
+| `island-ai` #6e4630 | `island-ai-fill` #ecdccf | 6.08 | 3 | pass | ai island name / stat in stroke colour |
 | `text-2` #4d4031 | `island-basecamp-fill` #dfe8cf | 7.92 | 4.5 | pass | boss win card kicker and stat labels on the basecamp fill |
 | `text-2` #4d4031 | `island-devops-fill` #f7dccb | 7.67 | 4.5 | pass | boss win card kicker and stat labels on the devops fill |
 | `text-2` #4d4031 | `island-cloud-fill` #d6e8ec | 7.94 | 4.5 | pass | boss win card kicker and stat labels on the cloud fill |
@@ -316,6 +325,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `text-2` #4d4031 | `island-dbre-fill` #f3dcf2 | 7.80 | 4.5 | pass | boss win card kicker and stat labels on the dbre fill |
 | `text-2` #4d4031 | `island-openshift-fill` #ebeec6 | 8.40 | 4.5 | pass | boss win card kicker and stat labels on the openshift fill |
 | `text-2` #4d4031 | `island-ml-fill` #e4def8 | 7.69 | 4.5 | pass | boss win card kicker and stat labels on the ml fill |
+| `text-2` #4d4031 | `island-ai-fill` #ecdccf | 7.50 | 4.5 | pass | boss win card kicker and stat labels on the ai fill |
 | `island-basecamp` #3f6b1f | `island-basecamp-fill` #dfe8cf | 4.97 | 3 | pass | boss intro art and win card border on the basecamp fill |
 | `island-devops` #b4440f | `island-devops-fill` #f7dccb | 4.25 | 3 | pass | boss intro art and win card border on the devops fill |
 | `island-cloud` #1d6577 | `island-cloud-fill` #d6e8ec | 5.22 | 3 | pass | boss intro art and win card border on the cloud fill |
@@ -326,6 +336,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-dbre` #9c2f97 | `island-dbre-fill` #f3dcf2 | 5.00 | 3 | pass | boss intro art and win card border on the dbre fill |
 | `island-openshift` #5c6608 | `island-openshift-fill` #ebeec6 | 5.23 | 3 | pass | boss intro art and win card border on the openshift fill |
 | `island-ml` #5b4bc4 | `island-ml-fill` #e4def8 | 4.96 | 3 | pass | boss intro art and win card border on the ml fill |
+| `island-ai` #6e4630 | `island-ai-fill` #ecdccf | 6.08 | 3 | pass | boss intro art and win card border on the ai fill |
 | `danger` #a3321f | `bg` #f3ead8 | 5.79 | 3 | pass | hearts on the boss intro |
 | `on-primary` #ffffff | `island-basecamp` #3f6b1f | 6.30 | 4.5 | pass | context button on the basecamp colour |
 | `on-primary` #ffffff | `island-devops` #b4440f | 5.56 | 4.5 | pass | context button on the devops colour |
@@ -337,6 +348,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `on-primary` #ffffff | `island-dbre` #9c2f97 | 6.43 | 4.5 | pass | context button on the dbre colour |
 | `on-primary` #ffffff | `island-openshift` #5c6608 | 6.25 | 4.5 | pass | context button on the openshift colour |
 | `on-primary` #ffffff | `island-ml` #5b4bc4 | 6.46 | 4.5 | pass | context button on the ml colour |
+| `on-primary` #ffffff | `island-ai` #6e4630 | 8.13 | 4.5 | pass | context button on the ai colour |
 | `focus` #1d6577 | `bg` #f3ead8 | 5.53 | 3 | pass | focus ring on the page |
 | `focus` #1d6577 | `surface` #fbf6ea | 6.12 | 3 | pass | focus ring on a card |
 | `border-input` #8e826a | `bg` #f3ead8 | 3.17 | 3 | pass | text input border |
@@ -363,6 +375,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `text-muted` #6b5b45 | `island-dbre-fill` #f3dcf2 | 5.09 | 3 | pass | locked waypoint (dashed) on the dbre island |
 | `text-muted` #6b5b45 | `island-openshift-fill` #ebeec6 | 5.48 | 3 | pass | locked waypoint (dashed) on the openshift island |
 | `text-muted` #6b5b45 | `island-ml-fill` #e4def8 | 5.02 | 3 | pass | locked waypoint (dashed) on the ml island |
+| `text-muted` #6b5b45 | `island-ai-fill` #ecdccf | 4.90 | 3 | pass | locked waypoint (dashed) on the ai island |
 | `text-muted` #6b5b45 | `fog` #ece2cf | 5.10 | 3 | pass | locked waypoint (dashed) on a fogged island |
 | `island-basecamp` #3f6b1f | `map-sea` #dce9ea | 5.06 | 3 | pass | basecamp island outline and trail on the sea |
 | `island-devops` #b4440f | `map-sea` #dce9ea | 4.47 | 3 | pass | devops island outline and trail on the sea |
@@ -374,6 +387,7 @@ towards black or white, that passes). **No token is changed by this script**; an
 | `island-dbre` #9c2f97 | `map-sea` #dce9ea | 5.17 | 3 | pass | dbre island outline and trail on the sea |
 | `island-openshift` #5c6608 | `map-sea` #dce9ea | 5.03 | 3 | pass | openshift island outline and trail on the sea |
 | `island-ml` #5b4bc4 | `map-sea` #dce9ea | 5.20 | 3 | pass | ml island outline and trail on the sea |
+| `island-ai` #6e4630 | `map-sea` #dce9ea | 6.54 | 3 | pass | ai island outline and trail on the sea |
 | `text-2` #4d4031 | `surface` #fbf6ea | 9.30 | 4.5 | pass | topology box detail line |
 | `text-muted` #6b5b45 | `surface` #fbf6ea | 6.07 | 4.5 | pass | topology box kind and column labels |
 | `on-primary` #ffffff | `info` #1d6577 | 6.60 | 4.5 | pass | selected console tab, web page section tab, Go and Run buttons |

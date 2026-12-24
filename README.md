@@ -45,7 +45,7 @@ Counted from the content when the README is generated (`npm run readme`), never 
 <!-- generated:numbers -->
 | | |
 |---|---|
-| Career paths | 10 |
+| Career paths | 11 |
 | Lessons (one shared library) | 124 |
 | Hands-on missions | 427 |
 | Boss fights (a broken system, no hints) | 105 |
@@ -68,8 +68,9 @@ Paths share one library of lessons, so a lesson can belong to more than one path
 - **DevSecOps Engineer**: 34 lessons
 - **Database Reliability Engineer**: 40 lessons
 - **OpenShift Engineer**: 32 lessons
-- **ML Engineer**: 22 lessons
-- **Junior / Career changer**: 25 lessons
+- **ML Engineer**: 15 lessons
+- **AI Engineer**: 47 lessons
+- **Junior / Career changer**: 28 lessons
 <!-- /generated:paths -->
 
 Every console is labelled as a simulation:

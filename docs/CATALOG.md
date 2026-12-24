@@ -20,7 +20,7 @@ Everything the app contains and simulates, listed from the source itself. For ho
 
 | What | Count |
 |---|---|
-| Roadmaps (career paths) | 10 |
+| Roadmaps (career paths) | 11 |
 | Lessons in the shared library | 124 |
 | Guided missions | 355 |
 | Free missions | 72 |
@@ -615,7 +615,7 @@ The Kubernetes many large companies run: projects, routes and stricter security,
 
 Python and data foundations, classical machine learning, deep learning concepts, MLOps and LLM applications.
 
-22 lessons (22 from its own folder, 0 borrowed from the shared library). Projects: `mlops`, `support-assistant`. Practice exams: none. Exam simulators: none.
+15 lessons (15 from its own folder, 0 borrowed from the shared library). Projects: `mlops`. Practice exams: none. Exam simulators: none.
 
 **Python & data** — Python, NumPy and pandas in the browser
 
@@ -656,24 +656,100 @@ Python and data foundations, classical machine learning, deep learning concepts,
 | 🚀 Serving models in production | `ml-model-serving` | 3 guided, 1 boss, 1 quiz |
 | 📉 Monitoring models and data drift | `ml-model-monitoring` | 2 guided, 1 free, 1 boss, 1 quiz |
 
-**LLM applications** — Prompts, retrieval and evaluation
+**LLM applications** — What a language model server does with a request; the AI Engineer path goes on from here
 
 | Lesson | Id | Missions |
 |---|---|---|
 | 💬 LLM application basics | `ml-llm-basics` | 4 guided, 1 boss, 1 quiz |
+
+### 💬 AI Engineer (`ai-engineer`)
+
+Applications on top of language models: requests, tools, search by meaning, evaluation, cost, serving and security, and the systems below them.
+
+47 lessons (7 from its own folder, 40 borrowed from the shared library). Projects: `support-assistant`. Practice exams: `observability`. Exam simulators: none.
+
+**Theory & interviews** — Knowledge checks on operations, networks and data. Open any time.
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🧭 Your first job on an ops team | `first-job` | 5 quiz |
+| 🧭 Core concepts & culture | `foundations` | 3 quiz |
+| 🧭 Networking fundamentals | `networking` | 5 quiz |
+| 🧭 Storage, databases, caches and queues | `storage-databases` | 4 quiz |
+
+**Linux, Git & containers** — The shell, Git, containers, and the web server and database an application needs
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 📁 Finding your way around | `linux-basics` | 2 guided |
+| 📁 Permissions & ownership | `files-permissions` | 1 guided, 1 free |
+| 📁 Processes & signals | `processes` | 1 guided, 1 free |
+| 📁 Slicing logs with pipes | `text-processing` | 1 guided, 1 free |
+| 📁 Services with systemd | `systemd` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 📁 Network troubleshooting | `network-tools` | 2 guided, 1 boss, 1 quiz |
+| 📁 Performance & disks | `performance` | 2 guided, 2 boss, 1 quiz |
+| 📁 Bash scripting | `bash-scripting` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🌿 Git fundamentals | `git-basics` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🌿 Branching & merging | `git-branching` | 4 guided, 1 boss, 1 quiz |
+| 🌿 Remotes & teamwork | `git-remotes` | 4 guided, 1 boss, 1 quiz |
+| 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Building images | `images-dockerfile` | 1 guided, 1 free |
+| 🐘 Users, groups and sudo | `users-sudo` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🐘 Scheduled jobs and log rotation | `cron-logs` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🐘 Reverse proxies and load balancing | `web-servers` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🐘 Firewalls with iptables | `firewalls` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🐘 Running PostgreSQL | `database-ops` | 2 guided, 1 free, 1 boss, 1 quiz |
+
+**Python & models** — Python, tracked models, and a first language model server
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🐍 Python and data, a first taste | `ml-python-basics` | 3 guided, 1 free, 1 quiz |
+| 🐍 Experiment tracking and the model registry (MLflow) | `ml-experiment-tracking` | 2 guided, 1 free, 1 boss, 1 quiz |
+| 🐍 Serving models in production | `ml-model-serving` | 3 guided, 1 boss, 1 quiz |
+| 🐍 LLM application basics | `ml-llm-basics` | 4 guided, 1 boss, 1 quiz |
+
+**LLM applications** — Requests, tools, security, search by meaning and evaluation
+
+| Lesson | Id | Missions |
+|---|---|---|
 | 📞 Calling a model from a program | `ai-model-calls` | 3 guided, 1 boss, 1 quiz |
 | 🧰 Structured output and tools | `ai-tools` | 3 guided, 1 boss, 1 quiz |
+| 🛡️ Security of an LLM application | `ai-security` | 4 guided, 1 boss, 1 quiz |
 | 🧭 Search by meaning | `ai-search` | 3 guided, 1 boss, 1 quiz |
 | ⚖️ Evaluating an LLM application | `ai-evaluation` | 3 guided, 1 boss, 1 quiz |
+
+**Kubernetes & CI** — The cluster and the pipeline your application runs through
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🎛️ Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🎛️ Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
+| 🎛️ Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ Ingress & network policies | `k8s-ingress-netpol` | 3 guided, 1 boss, 1 quiz |
+| 🎛️ RBAC & Helm | `k8s-rbac-helm` | 3 guided, 1 boss, 1 quiz |
+| 🔁 CI pipelines with GitHub Actions | `ci-github-actions` | 3 guided, 1 boss, 1 quiz |
+
+**Running it** — Metrics, traces, cost, models on graphics cards, and secrets
+
+| Lesson | Id | Missions |
+|---|---|---|
+| 🔭 Metrics, logs and alerts | `observability` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔭 Dashboards with Grafana | `grafana-dashboards` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔭 Logs in Grafana Explore | `loki-explore` | 4 guided, 1 free, 1 boss, 1 quiz |
+| 🔭 Distributed tracing with Tempo | `sre-tracing` | 4 guided, 1 boss, 1 quiz |
 | 🔭 Tracing and cost of an LLM application | `ai-observability` | 4 guided, 1 boss, 1 quiz |
 | 🎛️ Serving a model on Kubernetes | `ai-serving` | 4 guided, 1 boss, 1 quiz |
-| 🛡️ Security of an LLM application | `ai-security` | 4 guided, 1 boss, 1 quiz |
+| 🔑 DevSecOps essentials | `security` | 3 guided, 1 free, 1 boss, 1 quiz |
+| 🔑 Secrets management with HashiCorp Vault | `secrets-vault` | 3 guided, 1 boss, 1 quiz |
 
 ### 🌱 Junior / Career changer (`junior`)
 
 Your first 90 days in an ops team: how a team ships software, then the Linux, networking, container, Kubernetes, cloud and on-call basics every path shares, in a gentle order.
 
-25 lessons (1 from its own folder, 24 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: none.
+28 lessons (1 from its own folder, 27 borrowed from the shared library). Projects: `build-a-server`. Practice exams: `lfcs`. Exam simulators: none.
 
 **Week 1: Orientation** — How the team works, and the words everyone uses
 
@@ -704,6 +780,7 @@ Your first 90 days in an ops team: how a team ships software, then the Linux, ne
 | Lesson | Id | Missions |
 |---|---|---|
 | 📦 Your first containers | `docker-basics` | 2 guided, 1 free |
+| 📦 Building images | `images-dockerfile` | 1 guided, 1 free |
 | 📦 Pods & Deployments | `k8s-workloads` | 4 guided, 1 free, 1 boss, 1 quiz |
 | 📦 Services & configuration | `k8s-services-config` | 5 guided, 1 boss, 1 quiz |
 | 📦 Probes & troubleshooting | `k8s-troubleshooting` | 3 guided, 1 boss, 1 quiz |
@@ -718,6 +795,8 @@ Your first 90 days in an ops team: how a team ships software, then the Linux, ne
 | 📟 Incident response | `incident-response` | 2 guided, 2 boss, 1 quiz |
 | ⚙ Storage & stateful apps | `k8s-storage` | 3 guided, 1 boss, 1 quiz |
 | ⚙ Scheduling & autoscaling | `k8s-scheduling` | 3 guided, 1 boss, 1 quiz |
+| ⚙ Ingress & network policies | `k8s-ingress-netpol` | 3 guided, 1 boss, 1 quiz |
+| ⚙ RBAC & Helm | `k8s-rbac-helm` | 3 guided, 1 boss, 1 quiz |
 | 🏗️ System design interviews | `system-design` | 4 quiz |
 
 ## 3. Projects and exams
@@ -728,6 +807,7 @@ Multi-stage projects on one machine that keeps its state between stages.
 
 | Project | Id | Home roadmap | Stages |
 |---|---|---|---|
+| The support assistant | `support-assistant` | ai-engineer | A model server with a lock → Two texts instead of all → Only their own orders → No change without a score → Every answer leaves a trace → A review with orders |
 | Build a landing zone | `landing-zone` | cloud | Remote state first → The network → Roles, not keys → Guardrails → Someone clicked |
 | Ship a three-tier app on AWS | `three-tier` | cloud | Tiers and the database → The app tier → Someone gets paged → Nightly snapshots → Game day |
 | The slow database | `slow-database` | dbre | 09:00: the site is slow → 09:40: an index, with the shop open → 14:00: the release that hangs → 16:00: yesterday's numbers → 17:00: write it down |
@@ -736,7 +816,6 @@ Multi-stage projects on one machine that keeps its state between stages.
 | Ship the shop | `ship-the-shop` | devops | Build the image → Publish it from CI → Terraform the infrastructure → Deploy with Argo CD → Add an alert → Survive the incident |
 | Breach week | `breach-week` | devsecops | Monday: something is reading passwords → Tuesday: replace what it took → Wednesday: how did they get in? → Thursday: only what the pipeline built → Friday morning: catch it on the first try → Friday afternoon: the report |
 | Train, ship and watch a model | `mlops` | ml-engineer | Two experiments, both tracked → Crown a champion → Serve the champion → A page when the inputs drift → Retrain, promote, redeploy |
-| The support assistant | `support-assistant` | ml-engineer | A model server with a lock → Two texts instead of all → Only their own orders → No change without a score → Every answer leaves a trace → A review with orders |
 | The shop moves in | `moving-in` | openshift | A home for the team → From Git to a first page → Production, from the same image → One customer in ten → The vendor's program → A new cluster under an open shop |
 | A week on call | `incident-week` | sre | Monday: the alert that cried wolf → Tuesday: the slow product page → Wednesday: the release that broke the catalog → Thursday: the budget is burning and nobody is paged → Friday: write it down |
 
@@ -778,6 +857,9 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 
 | Interview | Id | Role | Offered on | Minutes | Follow-ups |
 |---|---|---|---|---|---|
+| Twelve texts for one question | `answers-too-expensive` | AI engineer | ai-engineer, ml-engineer | 25 | 3 |
+| The chat that goes silent | `chat-goes-silent` | AI engineer | ai-engineer, ml-engineer | 25 | 3 |
+| The new model that never starts | `new-model-stuck` | AI engineer | ai-engineer, ml-engineer, platform | 25 | 3 |
 | The alert that never fired | `alert-never-fires` | Site reliability engineer | sre, devops | 20 | 3 |
 | The bill tripled | `bill-tripled` | Cloud engineer | cloud, devops | 20 | 3 |
 | The build is red | `build-red` | Junior DevOps engineer | devops, platform | 20 | 3 |
@@ -799,9 +881,6 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 | A team can't deploy | `team-cant-deploy` | Platform engineer | platform, devops | 20 | 3 |
 | An unsigned image in production | `unsigned-image` | DevSecOps engineer | devops, platform, sre, devsecops | 25 | 3 |
 | The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud, junior | 20 | 3 |
-| Twelve texts for one question | `answers-too-expensive` | AI engineer | ml-engineer | 25 | 3 |
-| The chat that goes silent | `chat-goes-silent` | AI engineer | ml-engineer | 25 | 3 |
-| The new model that never starts | `new-model-stuck` | AI engineer | ml-engineer, platform | 25 | 3 |
 | Nobody can log in | `nobody-logs-in` | OpenShift engineer | openshift, platform | 20 | 3 |
 | The pool that says Degraded | `pool-degraded` | OpenShift engineer | openshift, platform | 20 | 3 |
 | The release that never arrives | `release-never-arrives` | OpenShift engineer | openshift, devops | 20 | 3 |

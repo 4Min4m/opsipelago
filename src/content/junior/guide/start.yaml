@@ -53,6 +53,7 @@ paths:
       - capstone: build-a-server
         note: The first month on one server. Take your time; it saves between stages.
       - lesson: docker-basics
+      - lesson: images-dockerfile
       - lesson: k8s-workloads
       - lesson: k8s-services-config
       - lesson: k8s-troubleshooting
@@ -63,6 +64,9 @@ paths:
         note: What the on-call quiz in the first lesson looks like when it is real.
       - lesson: k8s-storage
       - lesson: k8s-scheduling
+      - lesson: k8s-ingress-netpol
+      - lesson: k8s-rbac-helm
+        note: The longest Kubernetes lesson. It can wait until after the exam.
       - exam: lfcs
         note: A timed check of the server skills, without hints. Fail it freely and read the report.
       - lesson: system-design

@@ -13,6 +13,8 @@ import { assertCatalog } from './schema';
 describe('lesson catalog', () => {
   it('loads the hands-on and theory lessons', () => {
     expect(lessons.map((l) => l.branch)).toEqual([
+      // AI Engineer roadmap: its own lessons (step 225; they were in the ML Engineer folder)
+      'model-calls', 'ai-tools', 'ai-search', 'ai-evaluation', 'ai-observability', 'ai-serving', 'ai-security',
       // Cloud Engineer roadmap: its own lessons (folder `cloud` sorts first; it borrows the rest)
       'cl-iam', 'cl-vpc', 'cl-elb', 'cl-rds', 'cl-monitoring', 'cl-console', 'cl-domain', 'cl-serverless',
       // Database Reliability Engineer roadmap: its own lessons (it borrows the rest)
@@ -38,7 +40,7 @@ describe('lesson catalog', () => {
       'lx-storage',
       // ML Engineer roadmap
       'python-basics', 'experiment-tracking', 'data-versioning', 'model-monitoring',
-      'numpy', 'pandas', 'statistics', 'ml-concepts', 'sklearn-models', 'model-evaluation', 'feature-engineering', 'neural-networks', 'model-serving', 'llm-basics', 'experiment-tracking-ui', 'model-calls', 'ai-tools', 'ai-search', 'ai-evaluation', 'ai-observability', 'ai-serving', 'ai-security',
+      'numpy', 'pandas', 'statistics', 'ml-concepts', 'sklearn-models', 'model-evaluation', 'feature-engineering', 'neural-networks', 'model-serving', 'llm-basics', 'experiment-tracking-ui',
       // OpenShift Engineer roadmap: its own lessons (step 214; they were in the Platform folder)
       'ocp-routes', 'ocp-scc', 'ocp-console', 'ocp-builds', 'ocp-admin',
       // Platform Engineer roadmap: its own lessons (it borrows the rest from the DevOps folder)
@@ -54,13 +56,15 @@ describe('lesson catalog', () => {
 
   it('hands-on lessons build on earlier ones; theory lessons are open from the start', () => {
     // Per roadmap (in its course order, borrowed lessons included): the first hands-on lesson is open,
-    // every later one builds on an earlier one.
+    // every later one builds on an earlier one. The AI path (step 225) starts in two places: the shell and Python.
+    const alsoOpen: Record<string, string[]> = { 'ai-engineer': ['ml-python-basics'] };
     for (const r of ROADMAPS) {
       const roadmap = r.id;
       const handsOn = lessonsOfRoadmap(r, lessons).filter((l) => l.missions.some((m) => m.type !== 'quiz'));
       expect(handsOn[0]?.prerequisites ?? [], `${roadmap}: first lesson`).toEqual([]);
       handsOn.slice(1).forEach((l, i) => {
         const earlier = handsOn.slice(0, i + 1).map((x) => x.id);
+        if (alsoOpen[roadmap]?.includes(l.id)) return expect(l.prerequisites, l.id).toEqual([]);
         expect(l.prerequisites.length, l.id).toBe(1);
         expect(earlier, l.id).toContain(l.prerequisites[0]);
       });

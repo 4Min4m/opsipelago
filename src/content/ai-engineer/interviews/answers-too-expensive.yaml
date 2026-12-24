@@ -1,7 +1,7 @@
 id: answers-too-expensive
 title: Twelve texts for one question
 role: AI engineer
-roadmaps: [ml-engineer]
+roadmaps: [ai-engineer, ml-engineer]
 minutes: 25
 xp: 175
 summary: An assistant sends the model far more text than it needs. Sending less makes the answers wrong. Find out why, and make them cheap and right.

@@ -4,7 +4,7 @@ The brief's checklist (BRIEF §Phase 6, item 3), each line with its evidence. **
 repository and checked by tests or a report. **Owner** means only the owner can do it, because it needs the live
 site, a GitHub or host setting, a decision, or real people. Launch when every line is ticked.
 
-**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-24, after step 224 (steps up to
+**This file is the launch-readiness checklist** (job C in `CLAUDE.md`). Status on 2026-12-24, after step 225 (steps up to
 213 merged by 2026-12-23). Since step 141: the product is renamed Opsipelago
 (step 143), the address is decided (`opsipelago.pages.dev`, mirror `opsipelago.netlify.app`, step 144), the repository
 is public and reports open GitHub issues (step 145). The current facts are in [STATUS.md](STATUS.md).
@@ -26,7 +26,7 @@ owner's own devices tested in place of the friend test (10). **Not launch-ready 
 | 6 | Export, import and transfer tested | **Done** | `src/storage/roundtrip.test.ts`, `src/storage/*.test.ts`, `src/game/backupFile.test.ts` (backup files and move links); in a browser: `e2e/backup.e2e.ts`, `e2e/journeys.e2e.ts` (a backup file and a move link arrive whole in another browser context), `e2e/storage.e2e.ts`. On real devices: the friend test's Part 3 (line 10). |
 | 7 | Achievement cards tiers 2–4 working | **Done** | `e2e/achievements.e2e.ts` (tier 2 toast after the tenth hands-on mission, tier 3 stage and project cards, tier 4 path results step); cards in three sizes: `e2e/journeys.e2e.ts`; public achievement pages: `e2e/achievement-pages.e2e.ts`. |
 | 8 | Design implemented; `design-gaps.md` and `design-qa.md` reviewed by me | **Implemented; review = Owner** | Steps 118–133 in [prelaunch/PLAN.md](prelaunch/PLAN.md); [design-qa.md](prelaunch/design-qa.md) (screens at 320–1440 px, both themes; `e2e/design-qa.e2e.ts`; side-by-side screenshots: `npm run design:qa`); [design-gaps.md](prelaunch/design-gaps.md). Two behaviour changes to accept: the compact header up to 1279 px, and the footer's links in the Menu on phones ([05-quality-report.md](prelaunch/05-quality-report.md), decision 1). |
-| 9 | Contrast and Lighthouse budgets met | **Done** | [contrast-report.md](prelaunch/contrast-report.md): 421/421 WCAG pairs pass; [lighthouse-report.md](prelaunch/lighthouse-report.md): Performance 93–98 on the landing page (budget 90), Accessibility, Best Practices and SEO 100 on 11 pages (budget 95), measured on the production build locally. Against the live site: *Actions → Live checks → Run workflow*, `lighthouse` ([ops/monitoring.md](ops/monitoring.md) §4, step 158). The first live run (2026-12-20) scored the landing page 89 once, every other score 100; since step 160 the landing page's performance is the median of 3 runs. |
+| 9 | Contrast and Lighthouse budgets met | **Done** | [contrast-report.md](prelaunch/contrast-report.md): 435/435 WCAG pairs pass; [lighthouse-report.md](prelaunch/lighthouse-report.md): Performance 93–98 on the landing page (budget 90), Accessibility, Best Practices and SEO 100 on 11 pages (budget 95), measured on the production build locally. Against the live site: *Actions → Live checks → Run workflow*, `lighthouse` ([ops/monitoring.md](ops/monitoring.md) §4, step 158). The first live run (2026-12-20) scored the landing page 89 once, every other score 100; since step 160 the landing page's performance is the median of 3 runs. |
 | 10 | Friend test with 5 people done; blocking issues fixed | **Done (adapted by the owner)** | ✅ **2026-12-20:** with few testers available, the owner tested on their own devices and found nothing blocking; engines are covered by CI (below). Real visitors' reports after launch take the place of the five people. Script and record sheet: [qa/FRIEND-TEST.md](qa/FRIEND-TEST.md). Engines covered by CI since step 158: the journeys (`journeys.e2e.ts`) also run on WebKit (Safari's engine, desktop and an iPhone) and Firefox; real devices and real people are still this line. Send the blocking issues back; each is fixed in a new session. |
 
 ## Launch day, in order
@@ -90,7 +90,7 @@ The rest of the old after-merge list that still applies. The branch notes and th
 - [ ] A lesson's **Further reading** links; a mission's **Report a mistake** (tick *Include my last commands*): it
       opens a filled GitHub issue form; don't submit it unless it is the one live test (repository-settings §2).
 - [ ] **About & disclaimers** once: it speaks in your name (`src/content/pages/about.md`, `author.md`).
-- [ ] Each path's **Start here** (DevOps, SRE, Platform, Cloud, ML) and one boss per path; lessons finished in one
+- [ ] Each path's **Start here** (DevOps, SRE, Platform, Cloud, ML, AI) and one boss per path; lessons finished in one
       path are ticked in the others.
 - [ ] The first mission of each web-UI lesson (AWS Console, Argo CD, Prometheus, Grafana, Headlamp, Vault, Loki
       Explore, GitHub, Grafana alerting) and the **Sandbox** presets.
@@ -100,6 +100,7 @@ The rest of the old after-merge list that still applies. The branch notes and th
 ### Open decisions (each a one-line change if you disagree)
 
 - [ ] **The ML paths** in `src/content/ml-engineer/guide/start.yaml` are my proposal.
+- [ ] **The AI Engineer path** (`AI_ENGINEER` in `src/game/roadmaps.ts`, `src/content/ai-engineer/guide/start.yaml`): its borrowed lessons and three routes.
 - [ ] **The Cloud roadmap** (`CLOUD` in `src/game/roadmaps.ts`) and its "Start here" path
       (`src/content/cloud/guide/start.yaml`) are my proposal.
 - [ ] Half XP for capstone stages solved with the walkthrough (`assistedStageXp` in `src/game/walkthrough.ts`) and

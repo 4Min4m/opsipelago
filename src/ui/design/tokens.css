@@ -54,6 +54,7 @@
   --dq-island-devsecops: #4fd1a5; --dq-island-devsecops-fill: #133029;
   --dq-island-dbre: #e48ae0;      --dq-island-dbre-fill: #351a34;
   --dq-island-openshift: #cdd65c; --dq-island-openshift-fill: #2b2d13;
+  --dq-island-ai: #c79a7d;        --dq-island-ai-fill: #33241a;
 
   /* ---------- Typography ---------- */
   --dq-font-sans: "Archivo", system-ui, sans-serif;
@@ -198,6 +199,7 @@
   --dq-island-devsecops: #0f6b55; --dq-island-devsecops-fill: #d3ece4;
   --dq-island-dbre: #9c2f97;      --dq-island-dbre-fill: #f3dcf2;
   --dq-island-openshift: #5c6608; --dq-island-openshift-fill: #ebeec6;
+  --dq-island-ai: #6e4630;        --dq-island-ai-fill: #ecdccf;
 
   --dq-shadow-popover: 0 18px 40px -12px rgba(42, 33, 23, 0.35);
   --dq-shadow-dialog: 0 30px 60px -20px rgba(42, 33, 23, 0.35);
@@ -246,6 +248,7 @@
     --dq-island-devsecops: #0f6b55; --dq-island-devsecops-fill: #d3ece4;
     --dq-island-dbre: #9c2f97;      --dq-island-dbre-fill: #f3dcf2;
     --dq-island-openshift: #5c6608; --dq-island-openshift-fill: #ebeec6;
+  --dq-island-ai: #6e4630;        --dq-island-ai-fill: #ecdccf;
   
     --dq-shadow-popover: 0 18px 40px -12px rgba(42, 33, 23, 0.35);
     --dq-shadow-dialog: 0 30px 60px -20px rgba(42, 33, 23, 0.35);

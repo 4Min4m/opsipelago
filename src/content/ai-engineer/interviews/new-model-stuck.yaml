@@ -1,7 +1,7 @@
 id: new-model-stuck
 title: The new model that never starts
 role: AI engineer
-roadmaps: [ml-engineer, platform]
+roadmaps: [ai-engineer, ml-engineer, platform]
 minutes: 25
 xp: 175
 summary: The new version of a language model should have been live since last night. Its pod waits, and nobody knows whether it would start at all. There is one graphics card.

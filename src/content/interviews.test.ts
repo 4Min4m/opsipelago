@@ -36,7 +36,7 @@ describe('interview scenarios: catalog', () => {
 
   it('gives every role and every path at least three scenarios (step 173)', () => {
     expect(interviews.length).toBe(27);
-    for (const r of ['devops', 'linux', 'sre', 'platform', 'cloud', 'devsecops', 'dbre', 'openshift', 'junior', 'ml-engineer'] as const) expect(interviews.filter((s) => s.roadmaps.includes(r)).length, r).toBeGreaterThanOrEqual(3);
+    for (const r of ['devops', 'linux', 'sre', 'platform', 'cloud', 'devsecops', 'dbre', 'openshift', 'junior', 'ml-engineer', 'ai-engineer'] as const) expect(interviews.filter((s) => s.roadmaps.includes(r)).length, r).toBeGreaterThanOrEqual(3);
     const roles = (re: RegExp) => interviews.filter((s) => re.test(s.role)).length;
     for (const re of [/Junior DevOps/, /Site reliability|SRE/, /Platform/, /Cloud/, /Kubernetes/, /DevSecOps/, /OpenShift/, /AI engineer/]) expect(roles(re), String(re)).toBeGreaterThanOrEqual(3);
   });

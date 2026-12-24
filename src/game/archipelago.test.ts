@@ -19,10 +19,11 @@ describe('the archipelago (D2)', () => {
     // Step 167: the DevSecOps path made the first five Kubernetes lessons, AWS fundamentals, observability and security shared by four.
     // Step 179: the Database Reliability path made incident-response shared by four.
     // Step 214: with OpenShift there are nine islands, and the threshold went from four to five, so Base Camp stayed the same.
+    // Step 225: the AI path made images-dockerfile, k8s-ingress-netpol and k8s-rbac-helm shared by five.
     // Step 187: the orientation lesson first-job is on every infrastructure path; the Junior path doesn't count.
     expect(baseCampIds(of)).toEqual([
-      'first-job', 'foundations', 'networking', 'system-design', 'linux-basics', 'files-permissions', 'processes', 'text-processing', 'systemd', 'network-tools', 'performance', 'bash-scripting', 'docker-basics',
-      'k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting', 'k8s-storage', 'k8s-scheduling', 'aws-fundamentals', 'observability', 'security', 'incident-response',
+      'first-job', 'foundations', 'networking', 'system-design', 'linux-basics', 'files-permissions', 'processes', 'text-processing', 'systemd', 'network-tools', 'performance', 'bash-scripting', 'docker-basics', 'images-dockerfile',
+      'k8s-workloads', 'k8s-services-config', 'k8s-troubleshooting', 'k8s-storage', 'k8s-scheduling', 'k8s-ingress-netpol', 'k8s-rbac-helm', 'aws-fundamentals', 'observability', 'security', 'incident-response',
     ]);
     const m = map(initialProgress());
     const camp = new Set(m.baseCamp.lessons.map((w) => w.lessonId));
