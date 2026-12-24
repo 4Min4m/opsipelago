@@ -244,6 +244,21 @@ export const openssl: CommandDef = {
           if (!opts.noout && !opts.modulus) emit(opts.out as string | undefined, keyPem(k.keyId, k.bits));
           return 0;
         }
+        case 'rand': {
+          const n = pos[0] ?? '';
+          if (!/^\d+$/.test(n) || Number(n) < 1) {
+            ctx.err('Extra arguments given.\nrand: Use -help for summary.\n');
+            return 1;
+          }
+          if (!opts.hex && !opts.base64) {
+            ctx.err('opsipelago: raw bytes are not simulated; use openssl rand -hex or -base64\n');
+            return 1;
+          }
+          const bytes = crypto.getRandomValues(new Uint8Array(Math.min(Number(n), 4096)));
+          const text = opts.hex ? [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('') : btoa(String.fromCharCode(...bytes)).replace(/(.{64})(?=.)/g, '$1\n');
+          ctx.out(text + '\n');
+          return 0;
+        }
         case 'md5':
         case 'sha256': {
           let h = 0;
@@ -365,7 +380,7 @@ export const openssl: CommandDef = {
           return 0;
         }
       }
-      ctx.err(`Invalid command '${sub ?? ''}'; type "help" for a list.\n(opsipelago simulates: version, genrsa, genpkey, rsa, pkey, req, x509, verify, s_client, md5, sha256)\n`);
+      ctx.err(`Invalid command '${sub ?? ''}'; type "help" for a list.\n(opsipelago simulates: version, genrsa, genpkey, rsa, pkey, req, x509, verify, s_client, rand, md5, sha256)\n`);
       return 1;
     } catch (e) {
       if (e instanceof OsslError) {

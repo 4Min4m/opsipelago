@@ -1673,6 +1673,12 @@ opens (Start here, borrowed lessons, an island; the owner sees the new map layou
   (`src/sim/obs/discovery.ts`), external metrics in the HPA, KEDA 2.20 (`src/sim/keda/`). Corrected on the way: a rolling update keeps
   unready old pods while a surge can't start, and a DaemonSet leaves a node that lost its label. Not simulated: `nvidia-smi`, sharing a
   card (MIG, time-slicing), several cards per model, KEDA's other triggers. L.
+- [x] **223 · Security of an LLM application** (2026-12-24; row 5 of the AI sprint, lesson 7): `ai-security` (an order hidden in a review that sends
+  data away by a picture, a database role whose rights come from a group, a key in the web page moved behind nginx with a rate limit,
+  placeholders for personal data in prompts and logs, quiz, the-list-that-was-for-sale boss). In the simulator: role membership in PostgreSQL
+  (`src/sim/pg/privs.ts`; `GRANT role TO role` did nothing before), `\dp`, `\drg`, cells of several lines in `psql`, refused `DROP ROLE` with
+  dependent objects; `proxy_set_header` in nginx (was accepted and ignored); `openssl rand`, `docker run --env-file`, `set -a`, `date -Is`. Not simulated, and said
+  so: views, row-level security, column privileges, predefined roles, `ALTER ROLE ... SET`. M.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.

@@ -93,6 +93,8 @@ paths:
         note: Hands-on — conversations, cost, streaming, rate limits and retries.
       - lesson: ai-tools
         note: Hands-on — checked answers, tools, an agent loop that can't be talked into anything.
+      - lesson: ai-security
+        note: Hands-on — hidden orders in a review, a database account with few rights, a key out of the browser, names kept out of the log.
       - lesson: ai-search
         note: Hands-on — vectors in PostgreSQL, answers with a source, texts cut in the right place.
       - lesson: ai-evaluation

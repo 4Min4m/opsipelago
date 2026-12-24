@@ -378,6 +378,6 @@ export function connect(client: SimState, req: ConnectRequest): Connected {
   }
   const db = c.databases[req.db];
   if (!db) return fatal(`database "${req.db}" does not exist`);
-  if (!canConnect(role!, db)) return { ok: false, error: `${prefix}FATAL:  permission denied for database "${req.db}"\nDETAIL:  User does not have CONNECT privilege.` };
+  if (!canConnect(c, role!, db)) return { ok: false, error: `${prefix}FATAL:  permission denied for database "${req.db}"\nDETAIL:  User does not have CONNECT privilege.` };
   return { ok: true, machine: target, cluster: c, user: req.user, db, client: local ? null : clientIp };
 }

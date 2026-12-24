@@ -37,6 +37,8 @@ export interface Location {
   root?: string;
   index?: string[];
   headers: Record<string, string>;
+  /** proxy_set_header; a location with one of its own takes none from the server block. */
+  sendHeaders?: Record<string, string>;
   /** Headers added with `always`: on error answers too. */
   always?: Record<string, string>;
   defaultType?: string;
@@ -54,6 +56,7 @@ export interface Server {
   ret?: { code: number; text?: string };
   locations: Location[];
   headers: Record<string, string>;
+  sendHeaders?: Record<string, string>;
   /** `file:line` of each `listen ... default_server`, for the duplicate check. */
   defaultAt?: string;
   /** Ports listened with `ssl`, and where (`file:line`), for nginx's TLS errors. */
@@ -69,6 +72,9 @@ export interface Server {
   accessLog?: string | null;
   hostIfs?: { host: string; ret: { code: number; text?: string } }[];
 }
+
+/** Variables proxy_set_header may use here. */
+const SEND_VARS = /^(host|scheme|request_uri|uri|remote_addr|server_name|server_port|proxy_host|proxy_add_x_forwarded_for|connection_upgrade|http_[a-z0-9_]+)$/;
 
 export interface NginxConfig {
   servers: Server[];
@@ -313,7 +319,8 @@ export function loadNginxConfig(vfs: Vfs, main = MAIN_CONF): NginxConfig {
         check(c, 2, 3);
         loc.headers[c.args[0]] = c.args[1];
         if (c.args[2] === 'always') (loc.always ??= {})[c.args[0]] = c.args[1];
-      } else if (c.name === 'default_type') {
+      } else if (c.name === 'proxy_set_header') setHeader(c, loc);
+      else if (c.name === 'default_type') {
         check(c, 1);
         loc.defaultType = c.args[0];
       } else if (['listen', 'server_name', 'upstream', 'server', 'http', 'events'].includes(c.name)) throw emerg(`"${c.name}" directive is not allowed here`, c.file, c.line);
@@ -321,6 +328,11 @@ export function loadNginxConfig(vfs: Vfs, main = MAIN_CONF): NginxConfig {
     }
     void srv;
     return loc;
+  };
+  const setHeader = (c: Directive, to: { sendHeaders?: Record<string, string> }) => {
+    check(c, 2);
+    for (const [, name] of c.args[1].matchAll(/\$\{?(\w+)/g)) if (!SEND_VARS.test(name)) throw emerg(`unknown "${name}" variable`, c.file, c.line);
+    (to.sendHeaders ??= {})[c.args[0].toLowerCase()] = c.args[1];
   };
   const walkServer = (d: Directive): Server => {
     const srv: Server = { listen: [], defaultServer: false, names: [], locations: [], headers: {}, ssl: [] };
@@ -348,6 +360,7 @@ export function loadNginxConfig(vfs: Vfs, main = MAIN_CONF): NginxConfig {
       else if (c.name === 'if') (srv.hostIfs ??= []).push(parseHostIf(c));
       else if (c.name === 'location') srv.locations.push(walkLocation(c, srv));
       else if (c.name === 'add_header') srv.headers[c.args[0]] = c.args[1];
+      else if (c.name === 'proxy_set_header') setHeader(c, srv);
       else if (c.name === 'ssl_certificate') {
         check(c, 1);
         srv.sslCertificate = c.args[0];

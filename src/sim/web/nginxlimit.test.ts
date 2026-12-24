@@ -94,3 +94,30 @@ describe('curl --retry', () => {
     expect(t.run('curl --retry x localhost').code).toBe(2);
   });
 });
+
+describe('nginx proxy_set_header', () => {
+  const world2 = (server: string, location: string) => {
+    const t = makeShell(buildInitialState({ files: { '/srv/models/m/config.json': '{"architectures": ["X"], "max_position_embeddings": 512}', '/srv/models/m/replies.yaml': 'replies:\n  - ask: []\n    say: [{text: hi}]\n', '/etc/nginx/conf.d/gw.conf': `server {\n  listen 8080;\n  ${server}\n  location / { ${location} proxy_pass http://127.0.0.1:8000; }\n}\n` } } as never));
+    t.setup('docker run -d --name llm -p 8000:8000 -v /srv/models/m:/m vllm/vllm-openai-cpu:v0.35.0-x86_64 /m --api-key secret > /dev/null 2>&1; sudo apt-get update -qq > /dev/null 2>&1; sudo apt-get install -y -qq nginx > /dev/null 2>&1; true');
+    return t;
+  };
+  const code = (t: ReturnType<typeof makeShell>, more = '') => t.run(`curl -s ${CODE} ${more} localhost:8080/v1/models`).out.trim();
+
+  it('adds a header for the upstream, and an empty value removes one', () => {
+    expect(code(world2('', ''))).toBe('401');
+    expect(code(world2('', 'proxy_set_header Authorization "Bearer secret";'))).toBe('200');
+    expect(code(world2('proxy_set_header Authorization "Bearer secret";', ''))).toBe('200');
+    expect(code(world2('', 'proxy_set_header Authorization "";'), "-H 'Authorization: Bearer secret'")).toBe('401');
+    expect(code(world2('', 'proxy_set_header Authorization "Bearer $http_x_key";'), "-H 'X-Key: secret'")).toBe('200');
+  });
+
+  it("a location with a header of its own takes none from the server block", () => {
+    expect(code(world2('proxy_set_header Authorization "Bearer secret";', 'proxy_set_header X-Real-IP $remote_addr;'))).toBe('401');
+  });
+
+  it('refuses unknown variables', () => {
+    const t = world2('', '');
+    t.setup("sudo sed -i 's/location/proxy_set_header X-A $nope; location/' /etc/nginx/conf.d/gw.conf");
+    expect(t.run('sudo nginx -t').err).toContain('unknown "nope" variable in /etc/nginx/conf.d/gw.conf:4');
+  });
+});

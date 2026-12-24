@@ -34,6 +34,14 @@ function tlsLab(days: number) {
 }
 
 describe('TLS', () => {
+  it('openssl rand makes a new secret each time', () => {
+    const t = makeShell();
+    const a = t.run('openssl rand -hex 16').out;
+    expect(a).toMatch(/^[0-9a-f]{32}\n$/);
+    expect(t.run('openssl rand -hex 16').out).not.toBe(a);
+    expect(t.run('openssl rand -base64 24').out).toMatch(/^[A-Za-z0-9+/]{32}\n$/);
+  });
+
   it('verifies certificates like curl', () => {
     const t = tlsLab(60);
     const r = t.run('curl -sS https://shop.local');

@@ -34,7 +34,7 @@ declare module '../state' {
 export const LIMIT_KEY = /^\$(binary_remote_addr|remote_addr|server_name|host|request_uri|uri|http_[a-z0-9_]+)$/;
 
 /** Requests of the simulated clients come from the machine itself. */
-const CLIENT = '127.0.0.1';
+export const CLIENT = '127.0.0.1';
 
 function keyValue(variable: string, req: Request): string {
   const v = variable.slice(1);

@@ -6,6 +6,14 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **An assistant that is fooled, and does no harm.** The new lesson on the security of an LLM application: a product review
+  that orders the assistant to send customers' addresses away, a database account that may do too much, a key in the web page, and account
+  numbers in the log. In the boss the customer list is already for sale. The model's replies are scripted; the database rights, nginx
+  and your own code do the real work. On the ML Engineer path for now.
+- **2026-12-24** · **Permissions in the practice database work through groups.** `GRANT role TO role` used to say yes and do nothing; now a member has
+  its group's rights. New in `psql`: `\dp` and `\drg`.
+- **2026-12-24** · **nginx passes on the headers you set.** `proxy_set_header` was accepted and ignored. Also new: `openssl rand`,
+  `docker run --env-file`, `set -a` and `date -Is`.
 - **2026-12-24** · [post] **Run a language model on Kubernetes, without owning a graphics card.** In the new lesson a model needs a GPU, doesn't fit into
   its memory, is killed while it is still loading, and gets more copies as soon as the queue grows. The boss is a Monday morning on
   which the autoscaler sees nothing wrong. The GPUs are simulated and the replies scripted; memory, loading time and queue are

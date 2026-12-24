@@ -14,7 +14,7 @@ import { appHandlers, appStart, reloadHooks } from '../systemd/hooks';
 import { unpem, type Cert } from '../security/tls';
 import { joinPath, normalize } from '../vfs/path';
 import { Vfs } from '../vfs/vfs';
-import { limit, logAccess, logError } from './nginxlimit';
+import { CLIENT, limit, logAccess, logError } from './nginxlimit';
 import { listenPorts, loadNginxConfig, Location, MAIN_CONF, NginxConfError, NginxConfig, Server, UpstreamServer } from './nginxconf';
 
 declare module '../state' {
@@ -195,7 +195,28 @@ function order(state: SimState, name: string, servers: UpstreamServer[]): Upstre
   return [...unique, ...live.filter((s) => s.backup)];
 }
 
-function proxy(state: SimState, loc: Location, req: Request): HttpResult {
+/** The client's headers with those of proxy_set_header in place; an empty value removes one. */
+function sentHeaders(srv: Server, loc: Location, req: Request, proxyHost: string): Record<string, string> | undefined {
+  const set = loc.sendHeaders ?? srv.sendHeaders;
+  if (!set) return req.headers;
+  const own = req.headers ?? {};
+  const host = own.host ?? req.host;
+  const forwarded = own['x-forwarded-for'];
+  const value = (name: string): string => {
+    if (name.startsWith('http_')) return name === 'http_host' ? host : (own[name.slice(5).replace(/_/g, '-')] ?? '');
+    const known: Record<string, string> = { host: host.split(':')[0], scheme: req.key.split(':')[0], request_uri: req.path, uri: req.path.split('?')[0], remote_addr: CLIENT, server_name: srv.names[0] ?? '', server_port: String(req.port), proxy_host: proxyHost, proxy_add_x_forwarded_for: forwarded ? `${forwarded}, ${CLIENT}` : CLIENT };
+    return known[name] ?? '';
+  };
+  const out = { ...own };
+  for (const [k, v] of Object.entries(set)) {
+    const text = v.replace(/\$\{?(\w+)\}?/g, (_, name: string) => value(name));
+    if (text) out[k] = text;
+    else delete out[k];
+  }
+  return out;
+}
+
+function proxy(state: SimState, srv: Server, loc: Location, req: Request): HttpResult {
   const url = new URL(loc.proxyPass as string);
   const cfg = state.nginxLoaded as NginxConfig;
   const up = cfg.upstreams[url.hostname];
@@ -211,7 +232,7 @@ function proxy(state: SimState, loc: Location, req: Request): HttpResult {
     const r = t.machine === state ? 'ok' : reach(world ?? state, t.machine, t.ip, s.port, state.machine?.ip);
     if (r === 'timeout') timedOut = true;
     if (r !== 'ok') continue;
-    const to: Request = { ...req, path, port: s.port, host: s.host, key: `http://${s.host}:${s.port}${path}` };
+    const to: Request = { ...req, headers: sentHeaders(srv, loc, req, url.host), path, port: s.port, host: s.host, key: `http://${s.host}:${s.port}${path}` };
     const listening = t.machine.processes.some((p) => p.ports?.includes(s.port));
     // A port on this machine that no local process holds may be a container's published port, a kind node port, …
     const answer = listening ? answerer?.(t.machine, s.port, path, to) : t.machine === state ? httpRequest(state, { ...to, host: 'localhost' }, { silent: req.silent }) : undefined;
@@ -286,7 +307,7 @@ function answer(state: SimState, cfg: NginxConfig, req: Request): HttpResult {
   const wait = limited(state, cfg, srv, loc, req);
   if (typeof wait !== 'number') return wait;
   if (loc?.proxyPass) {
-    const r = proxy(state, loc, req);
+    const r = proxy(state, srv, loc, req);
     return wait && r.kind === 'response' ? { kind: 'response', res: { ...r.res, latencyMs: (r.res.latencyMs ?? 0) + wait, ...(r.res.firstMs !== undefined ? { firstMs: r.res.firstMs + wait } : {}) } } : r;
   }
   const root = loc?.root ?? srv.root ?? '/usr/share/nginx/html';

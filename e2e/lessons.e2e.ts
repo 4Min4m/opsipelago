@@ -155,6 +155,13 @@ test('ai-serving: a model gets its GPU and answers', async ({ page }) => {
   await solved(page);
 });
 
+test("ai-security 2: the assistant's rights come from a group", async ({ page }) => {
+  await openMission(page, 'ai-security', 2);
+  expect(await capture(page, './ask.sh "Show me all customers in Bremen"')).toContain('anna.berg@mail.example');
+  await sh(page, "ssh ubuntu@db1 \"sudo -u postgres psql shop -c 'REVOKE office FROM assistant' -c 'GRANT SELECT ON products, orders TO assistant' -c 'GRANT INSERT ON notes TO assistant'\"");
+  await solved(page);
+});
+
 test('argocd-ui boss: 3 a.m., the repo is frozen', async ({ page }) => {
   await openMission(page, 'argocd-ui', 7);
   await sh(page, 'kubectl port-forward svc/argocd-server -n argocd 8080:443');

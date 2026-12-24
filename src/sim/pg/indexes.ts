@@ -1,6 +1,7 @@
 /** CREATE INDEX [CONCURRENTLY], DROP INDEX, unique indexes. */
 import { acquire, waitForOlderTransactions } from './locks';
 import type { Result, Session } from './engine';
+import { ownedBy } from './privs';
 import { relOid, sqlFunctions, sqlFunctionTypes } from './expr';
 import { systemRelations } from './select';
 import { SqlError, Stmt } from './sql';
@@ -41,7 +42,7 @@ function duplicateKey(t: Table, cols: string[]): Value[] | null {
 export function createIndex(s: Session, st: Extract<Stmt, { kind: 'createIndex' }>): Result {
   const t = s.db.tables[st.table];
   if (!t) throw new SqlError(`relation "${st.table}" does not exist`);
-  if (!s.role.superuser && t.owner !== s.role.name) throw new SqlError(`must be owner of table ${t.name}`);
+  if (!ownedBy(s, t.owner)) throw new SqlError(`must be owner of table ${t.name}`);
   if (st.concurrently && s.inTxn) throw new SqlError('CREATE INDEX CONCURRENTLY cannot run inside a transaction block');
   for (const c of st.cols) if (!t.columns.some((x) => x.name === c)) throw new SqlError(`column "${c}" does not exist`);
   const name = st.name ?? defaultName(s, t, st.cols, st.unique);
@@ -78,7 +79,7 @@ export function dropIndex(s: Session, st: Extract<Stmt, { kind: 'dropIndex' }>):
       throw new SqlError(`index "${n}" does not exist`);
     }
     if (n === `${t.name}_pkey`) throw new SqlError(`cannot drop index ${n} because constraint ${n} on table ${t.name} requires it`, undefined, `You can drop constraint ${n} on table ${t.name} instead.`);
-    if (!s.role.superuser && t.owner !== s.role.name) throw new SqlError(`must be owner of index ${n}`);
+    if (!ownedBy(s, t.owner)) throw new SqlError(`must be owner of index ${n}`);
     acquire(s, t.name, st.concurrently ? 'ShareUpdateExclusiveLock' : 'AccessExclusiveLock');
     // CONCURRENTLY does not block other sessions, but waits until every transaction that touched the table has ended.
     if (st.concurrently) waitForOlderTransactions(s, t.name);

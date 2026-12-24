@@ -169,10 +169,11 @@ export const date: CommandDef = {
         }
         when = new Date(parsed);
       } else if (a === '-I' || a === '--iso-8601') format = '%F';
+      else if (/^(-I|--iso-8601=)s(econds)?$/.test(a)) format = '%FT%T+00:00';
       else if (a === '-R') format = '%a, %d %b %Y %T %z';
       else if (a.startsWith('+')) format = a.slice(1);
       else if (a.startsWith('-')) {
-        ctx.err(`date: invalid option -- '${a.replace(/^-+/, '')}'\nTry 'date --help' for more information.\n(opsipelago supports: +FORMAT, -u, -d @SECONDS|DATE|yesterday|tomorrow, -I, -R)\n`);
+        ctx.err(`date: invalid option -- '${a.replace(/^-+/, '')}'\nTry 'date --help' for more information.\n(opsipelago supports: +FORMAT, -u, -d @SECONDS|DATE|yesterday|tomorrow, -I, -Is, -R)\n`);
         return 1;
       } else {
         ctx.err(`date: invalid date ‘${a}’\n`);

@@ -13,6 +13,10 @@ const schedule = (line: string) => {
 };
 
 describe('cron schedules', () => {
+  it('date -Is prints the time in ISO 8601', () => {
+    expect(makeShell().run('date -Is').out).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00\n$/);
+  });
+
   it('matches lists, ranges, steps, names and nicknames', () => {
     expect(fires(schedule('*/15 * * * *'), at('2026-11-17T10:30:00'))).toBe(true);
     expect(fires(schedule('*/15 * * * *'), at('2026-11-17T10:31:00'))).toBe(false);

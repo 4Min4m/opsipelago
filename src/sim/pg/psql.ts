@@ -1,4 +1,5 @@
 /** `psql`: connect (flags, PG* variables, URIs, ~/.pgpass), run -c / -f / stdin scripts, meta-commands. */
+import { aclText } from './privs';
 import type { CommandContext, CommandDef } from '../shell/types';
 import { PG_VERSION } from './server';
 import { copyIn, execute, Result, Session, showSetting } from './engine';
@@ -237,6 +238,23 @@ function meta(ctx: CommandContext, s: Session, cmd: string, o: RunOpts, conn: { 
         .map((t) => ['public', t.name, 'table', t.owner] as Value[]);
       if (!rows.length) ctx.err('Did not find any relations.\n');
       else show(ctx, { title: 'List of relations', columns: ['Schema', 'Name', 'Type', 'Owner'], rows }, o);
+      return s;
+    }
+    case '\\dp':
+    case '\\z': {
+      const rows = Object.values(s.db.tables)
+        .filter((t) => !args[0] || t.name === args[0].replace(/^public\./, ''))
+        .sort((a, b) => (a.name < b.name ? -1 : 1))
+        .map((t) => ['public', t.name, 'table', aclText(t), '', ''] as Value[]);
+      show(ctx, { title: 'Access privileges', columns: ['Schema', 'Name', 'Type', 'Access privileges', 'Column privileges', 'Policies'], rows }, o);
+      return s;
+    }
+    case '\\drg': {
+      const rows = Object.values(c.roles)
+        .sort((a, b) => (a.name < b.name ? -1 : 1))
+        .flatMap((r) => [...(r.memberOf ?? [])].sort().map((m) => [r.name, m, 'INHERIT, SET', 'postgres'] as Value[]));
+      if (!rows.length) ctx.err('Did not find any role grants.\n');
+      else show(ctx, { title: 'List of role grants', columns: ['Role name', 'Member of', 'Options', 'Grantor'], rows }, o);
       return s;
     }
     case '\\di':

@@ -12,6 +12,15 @@ function syntaxError(input: string): string {
   return 'no error';
 }
 
+describe('set -a', () => {
+  it('exports what a sourced file assigns, until set +a', () => {
+    const t = makeShell();
+    t.setup("printf 'CITY=Bremen\\n' > app.env");
+    expect(t.run('. ./app.env; env | grep CITY').out).toBe('');
+    expect(t.run('set -a; . ./app.env; set +a; LATER=1; env | grep -E "CITY|LATER"').out).toBe('CITY=Bremen\n');
+  });
+});
+
 describe('if and case', () => {
   it('runs the first branch whose condition succeeds', () => {
     const t = makeShell();
