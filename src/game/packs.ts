@@ -28,11 +28,14 @@ export const loadAllPacks = (): Promise<void> => loadPacks(PACK_IDS);
 
 const COMMAND_PACK = new Map(PACK_IDS.flatMap((id) => PACK_COMMANDS[id].map((name) => [name, id] as const)));
 
+/** Programs that only run inside a container, and the pack that knows them (docker's `extraPrograms`). */
+const PROGRAM_PACK: Record<string, PackId> = { vllm: 'ml' };
+
 /** Packs whose commands appear in a piece of shell text (a typed line, a solution, a hint). */
 export function packsInText(text: string): PackId[] {
   const found = new Set<PackId>();
   for (const word of text.split(/[^A-Za-z0-9_-]+/)) {
-    const pack = COMMAND_PACK.get(word);
+    const pack = COMMAND_PACK.get(word) ?? (Object.hasOwn(PROGRAM_PACK, word) ? PROGRAM_PACK[word] : undefined);
     if (pack) found.add(pack);
   }
   return [...found];

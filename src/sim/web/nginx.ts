@@ -14,6 +14,7 @@ import { appHandlers, appStart, reloadHooks } from '../systemd/hooks';
 import { unpem, type Cert } from '../security/tls';
 import { joinPath, normalize } from '../vfs/path';
 import { Vfs } from '../vfs/vfs';
+import { limit, logAccess, logError } from './nginxlimit';
 import { listenPorts, loadNginxConfig, Location, MAIN_CONF, NginxConfError, NginxConfig, Server, UpstreamServer } from './nginxconf';
 
 declare module '../state' {
@@ -35,7 +36,7 @@ function page(code: number, reason: string): HttpResult {
   };
 }
 
-const REASONS: Record<number, string> = { 200: 'OK', 301: 'Moved Permanently', 302: 'Found', 403: 'Forbidden', 404: 'Not Found', 500: 'Internal Server Error', 502: 'Bad Gateway', 503: 'Service Temporarily Unavailable', 504: 'Gateway Time-out' };
+const REASONS: Record<number, string> = { 200: 'OK', 301: 'Moved Permanently', 302: 'Found', 403: 'Forbidden', 404: 'Not Found', 429: 'Too Many Requests', 500: 'Internal Server Error', 502: 'Bad Gateway', 503: 'Service Temporarily Unavailable', 504: 'Gateway Time-out' };
 
 /** Where `proxy_pass` hosts and upstream servers live: a neighbour machine, or this machine itself. */
 function target(state: SimState, host: string): { machine: SimState; ip: string } | null {
@@ -135,6 +136,7 @@ appStart.nginx = (state) => {
   if ('error' in r) return { error: [`nginx: ${r.error}`] };
   state.nginxLoaded = r.cfg;
   state.nginxRR = {};
+  state.nginxLimits = {};
   return { ports: listenPorts(r.cfg), tlsPorts: r.tls };
 };
 
@@ -212,7 +214,7 @@ function proxy(state: SimState, loc: Location, req: Request): HttpResult {
     const to: Request = { ...req, path, port: s.port, host: s.host, key: `http://${s.host}:${s.port}${path}` };
     const listening = t.machine.processes.some((p) => p.ports?.includes(s.port));
     // A port on this machine that no local process holds may be a container's published port, a kind node port, …
-    const answer = listening ? answerer?.(t.machine, s.port, path, to) : t.machine === state ? httpRequest(state, { ...to, host: 'localhost' }) : undefined;
+    const answer = listening ? answerer?.(t.machine, s.port, path, to) : t.machine === state ? httpRequest(state, { ...to, host: 'localhost' }, { silent: req.silent }) : undefined;
     if (!answer || answer.kind === 'error') continue;
     // nginx shows its own Server header and passes the rest of the upstream's response through.
     return { kind: 'response', res: { ...answer.res, headers: { ...(answer.res.headers ?? {}), Server: SERVER, ...loc.headers } } };
@@ -241,6 +243,29 @@ appHandlers.nginx = (state, req) => {
   if (world) attachWorld(world);
   const cfg = state.nginxLoaded;
   if (!cfg) return page(500, 'Internal Server Error');
+  const r = answer(state, cfg, req);
+  const log = pickServer(cfg, req.port, req.headers?.host ?? req.host)?.accessLog;
+  if (r.kind === 'response') logAccess(state, log === undefined ? (cfg.accessLog ?? null) : log, req, ...((req.giveUpMs !== undefined && (r.res.firstMs ?? r.res.latencyMs ?? 0) > req.giveUpMs ? [499, 0] : [r.res.status, new TextEncoder().encode(r.res.body).length]) as [number, number]));
+  return r;
+};
+
+/** Limits come before the content (nginx's preaccess phase), so a refused request never reaches the upstream. */
+function limited(state: SimState, cfg: NginxConfig, srv: Server, loc: Location | undefined, req: Request): HttpResult | number {
+  const rules = loc?.limits ?? srv.limits ?? cfg.limits;
+  if (!rules) return 0;
+  const r = limit(state, cfg.limitZones ?? [], rules, req);
+  if ('delayMs' in r) return r.delayMs;
+  logError(state, cfg.errorLog ?? null, req, srv.names[0] ?? '', r.refused);
+  const status = loc?.limitStatus ?? srv.limitStatus ?? cfg.limitStatus ?? 503;
+  const at = (loc?.errorPages ?? srv.errorPages)?.[status];
+  const named = at ? srv.locations.find((l) => l.match === 'named' && l.path === at) : undefined;
+  const plain = page(status, REASONS[status] ?? '');
+  if (!named) return plain.kind === 'response' ? { kind: 'response', res: { ...plain.res, headers: { ...plain.res.headers, ...(loc?.always ?? {}) } } } : plain;
+  if (named.ret?.text === undefined) return plain;
+  return { kind: 'response', res: { status, body: substitute(named.ret.text, req), headers: { Server: SERVER, 'Content-Type': named.defaultType ?? 'text/plain', ...(named.always ?? {}) } } };
+}
+
+function answer(state: SimState, cfg: NginxConfig, req: Request): HttpResult {
   const srv = pickServer(cfg, req.port, req.headers?.host ?? req.host);
   if (!srv) return { kind: 'error', code: 52, message: 'Empty reply from server' };
   const host = (req.headers?.host ?? req.host).split(':')[0];
@@ -258,10 +283,15 @@ appHandlers.nginx = (state, req) => {
     if (ret.text !== undefined) return { kind: 'response', res: { status: ret.code, body: substitute(ret.text, req), headers: { Server: SERVER, 'Content-Type': 'text/plain' } } };
     return page(ret.code, REASONS[ret.code] ?? '');
   }
-  if (loc?.proxyPass) return proxy(state, loc, req);
+  const wait = limited(state, cfg, srv, loc, req);
+  if (typeof wait !== 'number') return wait;
+  if (loc?.proxyPass) {
+    const r = proxy(state, loc, req);
+    return wait && r.kind === 'response' ? { kind: 'response', res: { ...r.res, latencyMs: (r.res.latencyMs ?? 0) + wait, ...(r.res.firstMs !== undefined ? { firstMs: r.res.firstMs + wait } : {}) } } : r;
+  }
   const root = loc?.root ?? srv.root ?? '/usr/share/nginx/html';
   return serveFiles(state, root, loc?.index ?? srv.index ?? ['index.html', 'index.htm'], req.path, { ...srv.headers, ...(loc?.headers ?? {}) });
-};
+}
 
 /** The `nginx` binary itself: -t / -T test the configuration, -s reload signals the running server, -v prints the version. */
 export const nginxCommand: CommandDef = {

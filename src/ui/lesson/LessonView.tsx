@@ -146,6 +146,9 @@ function reviewRewardView(r: ReviewReward, xpBefore: number): RewardView {
 
 type MissionTab = 'lesson' | 'work' | 'console';
 
+/** The card under a long notebook comes into view when it appears. */
+const showIt = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
+
 
 function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; missionIndex: number; mode: 'lesson' | 'review' }) {
   const mission = lesson.missions[missionIndex];
@@ -351,7 +354,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
 
   // "Read the walkthrough" after a lost fight: the new attempt opens with it.
   useEffect(() => {
-    if (!walkOnStart || !(session instanceof MissionSession) || session.status !== 'active') return;
+    if (!walkOnStart || !session || session instanceof QuizSession || session.status !== 'active') return;
     session.askStuck();
     session.showWalkthrough();
     setWalkOnStart(false);
@@ -383,7 +386,9 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   }
 
   const terminal = session instanceof MissionSession ? session : null;
-  const isBoss = mission.type === 'boss' && !!terminal;
+  // What a mission with checks has, played in a terminal or in a notebook.
+  const played = session instanceof QuizSession ? null : session;
+  const isBoss = mission.type === 'boss' && !!played;
   const islandId = islandOf(lesson.id, roadmap.id, catalogOf);
   const boss: BossInfo = { name: bossName(mission.title), island: ISLAND_NAMES[islandId], tone: ISLAND_TONES[islandId] };
   const retry = () => {
@@ -393,7 +398,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
     } else actions().refillHearts(lesson.id);
     restart();
   };
-  if (isBoss && !review && !bossStarted && terminal.status === 'active') {
+  if (isBoss && !review && !bossStarted && played.status === 'active') {
     return (
       <div className="mission-screen mission-screen--intro">
         <MissionBar lesson={lesson} missionIndex={missionIndex} review={review} />
@@ -401,7 +406,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
           boss={boss}
           prompt={mission.prompt}
           hearts={{ left: hearts, total: MAX_HEARTS }}
-          objectives={terminal.objectives.length}
+          objectives={played.objectives.length}
           xp={mission.xp}
           onStart={(timer) => {
             setTimerOn(timer);
@@ -414,7 +419,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
       </div>
     );
   }
-  const done = terminal ? terminal.objectives.filter((o) => o.passed).length : 0;
+  const done = played ? played.objectives.filter((o) => o.passed).length : 0;
   const stuck = terminal ? stuckReason({ active: terminal.status === 'active', asked: askedStuck, failedRuns: terminal.failedRuns, idleMs: idle ? STUCK_IDLE_MS : 0 }) : null;
   const dismissStuck = () => {
     setAskedStuck(false);
@@ -425,18 +430,45 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
   const onNext = next ? () => navigate({ view: 'lesson', ...next }) : () => navigate({ view: 'tree' });
   const nextLabel = next ? 'Next mission →' : review ? "Back to today's plan" : 'Lesson complete — back to the map';
   const workLabel = session instanceof QuizSession ? 'Questions' : session instanceof NotebookSession ? 'Notebook' : 'Terminal';
+  /** The boss's last word: under the terminal, or under the notebook's cells. */
+  const bossEnd = !isBoss ? null : played.status === 'failed' ? (
+    <BossLose
+      boss={boss}
+      done={done}
+      total={played.objectives.length}
+      costs={costs}
+      onRetry={retry}
+      onWalkthrough={
+        review || !mission.solution?.length
+          ? undefined
+          : () => {
+              setWalkOnStart(true);
+              retry();
+            }
+      }
+    />
+  ) : played.status === 'passed' && reward && !played.stats.walkthrough ? (
+    <BossWin
+      boss={boss}
+      result={{ seconds: timerOn ? seconds : undefined, hearts: { left: winHearts, total: MAX_HEARTS }, hints: played.stats.hintsUsed, xp: reward.total, lesson: lesson.title, missionId: mission.id, notebook: isNotebook }}
+      onNext={onNext}
+      nextLabel={nextLabel}
+      onDetails={() => setTab('lesson')}
+      extra={<WinShareButtons shares={reward.shares} />}
+    />
+  ) : null;
   const hasConsole = consoleState.available && !(session instanceof QuizSession) && !(session instanceof NotebookSession);
   const shown: MissionTab = tab === 'console' && !hasConsole ? 'work' : tab;
   return (
     <div className="mission-screen" data-tab={shown} data-console={hasConsole ? (drawer ? 'open' : 'closed') : 'none'} data-browsing={consoleState.browsing || undefined}>
       <div className="mission-screen__top">
         <MissionBar lesson={lesson} missionIndex={missionIndex} review={review} />
-        {isBoss && terminal && (
+        {isBoss && (
           <Hud
             boss={boss.name}
             tone={boss.tone}
             hearts={{ left: hearts, total: MAX_HEARTS }}
-            objective={{ label: 'Objectives', progress: terminal.objectives.length ? done / terminal.objectives.length : 0, text: `${done} of ${terminal.objectives.length}` }}
+            objective={{ label: 'Objectives', progress: played.objectives.length ? done / played.objectives.length : 0, text: `${done} of ${played.objectives.length}` }}
             timer={timerOn ? seconds : undefined}
             elapsed
           />
@@ -513,6 +545,7 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
       {session instanceof NotebookSession ? (
         <main className="mission-screen__work notebook-area" id="mission-panel-work">
           <NotebookPane key={`${mission.id}-${attempt}`} session={session} onEvents={handleEvents} />
+          {bossEnd && <div ref={showIt}>{bossEnd}</div>}
         </main>
       ) : session instanceof QuizSession ? (
         <main className="mission-screen__work quiz-area" id="mission-panel-work">
@@ -564,31 +597,8 @@ function MissionScreen({ lesson, missionIndex, mode }: { lesson: Lesson; mission
               </>
             }
             finished={
-              isBoss && session.status === 'failed' ? (
-                <BossLose
-                  boss={boss}
-                  done={done}
-                  total={terminal!.objectives.length}
-                  costs={costs}
-                  onRetry={retry}
-                  onWalkthrough={
-                    review || !mission.solution?.length
-                      ? undefined
-                      : () => {
-                          setWalkOnStart(true);
-                          retry();
-                        }
-                  }
-                />
-              ) : isBoss && session.status === 'passed' && reward && !session.stats.walkthrough ? (
-                <BossWin
-                  boss={boss}
-                  result={{ seconds: timerOn ? seconds : undefined, hearts: { left: winHearts, total: MAX_HEARTS }, hints: session.stats.hintsUsed, xp: reward.total, lesson: lesson.title, missionId: mission.id }}
-                  onNext={onNext}
-                  nextLabel={nextLabel}
-                  onDetails={() => setTab('lesson')}
-                  extra={<WinShareButtons shares={reward.shares} />}
-                />
+              bossEnd ? (
+                bossEnd
               ) : session.status === 'passed' && reward ? (
                 <MissionSuccess xp={reward.total} summary={missionSummary(session.stats, isBoss)} levelUp={reward.levelUp} onNext={onNext} nextLabel={nextLabel} onDetails={() => setTab('lesson')} extra={<WinShareButtons shares={reward.shares} />} />
               ) : undefined

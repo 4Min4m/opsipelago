@@ -4,6 +4,7 @@ import { md5 } from '../ml/md5';
 import { embed, EmbedModel } from './embed';
 import { LlmStats, metricsText, record } from './metrics';
 import { JsonSchema, modelJson, schemaProblem, shape } from './schema';
+import { offeredCalls, toolsOf } from './tools';
 import { Candidate, FINGERPRINT, findEntry, NOT_SCRIPTED, sample, Script } from './script';
 import { ChatMessage, pieces, renderChat, tokenId } from './tokenizer';
 
@@ -18,6 +19,9 @@ export interface LlmServer {
   script: Script;
   /** An embedding model (words.yaml in its folder): it answers /v1/embeddings and does not chat. */
   embed?: EmbedModel;
+  /** `--tool-call-parser`, and `--enable-auto-tool-choice`: without them the server refuses requests with tools. */
+  toolParser?: string;
+  autoTools?: boolean;
   /** From the model's generation_config.json; a request's own values win. */
   defaults: { temperature?: number; top_p?: number; max_tokens?: number };
   startedAt: number;
@@ -58,7 +62,7 @@ function parseBody(req: Request | undefined): Body | HttpResult {
 }
 const isResult = (x: Body | HttpResult): x is HttpResult => 'kind' in x && x.kind === 'response';
 
-const ROLES = ['system', 'user', 'assistant', 'developer'];
+const ROLES = ['system', 'user', 'assistant', 'developer', 'tool'];
 
 function messagesOf(b: Body): ChatMessage[] | HttpResult {
   if (b.messages === undefined) return invalid('body.messages', 'missing', 'Field required');
@@ -69,7 +73,14 @@ function messagesOf(b: Body): ChatMessage[] | HttpResult {
     if (!ROLES.includes(m.role)) return notSimulated(`the message role '${m.role}'`);
     const parts = Array.isArray(m.content) ? (m.content as { type?: string; text?: string }[]) : null;
     if (parts?.some((p) => p?.type !== 'text')) return notSimulated('a message with images or audio');
-    const content = parts ? parts.map((p) => p.text ?? '').join('\n') : m.content;
+    const calls = m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length ? (m.tool_calls as { function?: { name?: string; arguments?: string } }[]) : null;
+    const content = parts ? parts.map((p) => p.text ?? '').join('\n') : calls ? (m.content ?? '') : m.content;
+    if (calls) {
+      const bad = calls.findIndex((c) => typeof c?.function?.name !== 'string' || typeof c.function.arguments !== 'string');
+      if (bad >= 0) return invalid(`body.messages.${i}.tool_calls.${bad}.function.arguments`, 'string_type', 'Input should be a valid string');
+      out.push({ role: 'assistant', content: [content, ...calls.map((c) => `<tool_call>\n{"name": "${c.function!.name}", "arguments": ${c.function!.arguments}}\n</tool_call>`)].filter(Boolean).join('\n') });
+      continue;
+    }
     if (typeof content !== 'string') return invalid(`body.messages.${i}.content`, 'string_type', 'Input should be a valid string');
     out.push({ role: m.role, content });
   }
@@ -112,6 +123,8 @@ function formatted(cands: Candidate[], format: Body | undefined): { cands: Candi
 }
 
 interface Choice {
+  /** Present when the model asked for tools; its text is empty then. */
+  calls?: { name: string; arguments: string }[];
   text: string[];
   finish: 'stop' | 'length';
   stop: string | null;
@@ -119,6 +132,12 @@ interface Choice {
 }
 
 function generate(c: Candidate, limit: number, stops: string[]): Choice {
+  if (c.calls) {
+    const written = c.calls.map((x) => ({ name: x.name, arguments: modelJson(x.arguments) }));
+    const p = pieces(written.map((x) => `<tool_call>\n{"name": "${x.name}", "arguments": ${x.arguments}}\n</tool_call>`).join('\n'));
+    // A call cut at the limit is no call: the parser leaves the half-written text in the content.
+    return p.length + 1 <= limit ? { calls: written, text: [], finish: 'stop', stop: null, tokens: p.length + 1 } : { text: p.slice(0, limit), finish: 'length', stop: null, tokens: limit };
+  }
   let text = c.text;
   let stop: string | null = null;
   for (const s of stops) {
@@ -138,7 +157,8 @@ function chat(s: LlmServer, b: Body, ctx: ApiContext): HttpResult {
   const messages = messagesOf(b);
   if (!Array.isArray(messages)) return messages;
   if (typeof b.model === 'string' && b.model && b.model !== s.model) return fail(404, `The model \`${b.model}\` does not exist.`, 'NotFoundError', 'model');
-  if (Array.isArray(b.tools) && b.tools.length) return notSimulated('tool calling');
+  const tools = toolsOf(b, s);
+  if ('error' in tools) return badRequest(tools.error, tools.param ?? null);
   if (b.stream_options && !b.stream) return badRequest('Stream options can only be defined when `stream=True`.', 'stream_options');
   const nums: Record<string, number | undefined> = {};
   for (const k of ['temperature', 'top_p', 'max_tokens', 'max_completion_tokens', 'n', 'seed']) {
@@ -152,7 +172,7 @@ function chat(s: LlmServer, b: Body, ctx: ApiContext): HttpResult {
   const maxKey = nums.max_completion_tokens !== undefined ? 'max_completion_tokens' : 'max_tokens';
   const max = nums[maxKey];
   if (max !== undefined && max > s.maxModelLen) return badRequest(`${maxKey}=${max} cannot be greater than max_model_len=${s.maxModelLen}. Please request fewer output tokens.`, maxKey);
-  const prompt = renderChat(messages).length;
+  const prompt = renderChat(messages).length + (tools.list.length ? pieces(JSON.stringify(tools.list)).length : 0);
   const over = overLimit(s, prompt);
   if (over) return over;
   if (temperature < 0) return badRequest(`temperature must be non-negative, got ${temperature}.`, 'temperature');
@@ -163,9 +183,15 @@ function chat(s: LlmServer, b: Body, ctx: ApiContext): HttpResult {
   if (max !== undefined && max < 1) return badRequest(`max_tokens must be at least 1, got ${max}.`, 'max_tokens');
 
   const question = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
-  const entry = findEntry(s.script, question, messages.map((m) => m.content).join('\n'));
-  let cands: Candidate[] = [{ text: NOT_SCRIPTED }];
-  if (entry || b.response_format) {
+  const lastOther = messages.map((m) => m.role).lastIndexOf('assistant');
+  const results = messages[messages.length - 1]?.role === 'tool' ? messages.slice(lastOther + 1).map((m) => m.content).join('\n') : null;
+  const found = findEntry(s.script, question, messages.map((m) => m.content).join('\n'), results);
+  const usable = found && offeredCalls(found.say, tools);
+  if (found && !usable!.length) return fail(501, `opsipelago: scripted replies. Here the script of the lab model wants to call ${[...new Set(found.say.flatMap((c) => c.calls ?? []).map((c) => c.name))].join(', ') || 'no tool'}, which does not fit the tools of this request.`, 'NotImplementedError');
+  const entry = found && { ...found, say: usable! };
+  if (!entry && tools.choice !== 'auto' && tools.choice !== 'none') return fail(501, NOT_SCRIPTED, 'NotImplementedError');
+  let cands: Candidate[] = entry && !b.response_format ? entry.say : [{ text: NOT_SCRIPTED }];
+  if (b.response_format && !entry?.say.some((c) => c.calls)) {
     const f = formatted(entry?.say ?? [], b.response_format as Body | undefined);
     if (!('cands' in f)) return f;
     cands = f.cands.length ? f.cands : cands;
@@ -185,13 +211,26 @@ function chat(s: LlmServer, b: Body, ctx: ApiContext): HttpResult {
   const created = Math.floor(ctx.now / 1000);
   const usage = { prompt_tokens: prompt, total_tokens: prompt + generated, completion_tokens: generated };
   const latencyMs = Math.round(e2e * 1000);
-  if (b.stream) return stream({ id, created, model: s.model }, choices, usage, !!(b.stream_options as Body | undefined)?.include_usage, latencyMs);
+  if (b.stream && choices.some((c) => c.calls)) return notSimulated('streaming a tool call');
+  if (b.stream) return stream({ id, created, model: s.model }, choices, usage, !!(b.stream_options as Body | undefined)?.include_usage, latencyMs, Math.round(ttft * 1000));
   return json(200, {
     id,
     object: 'chat.completion',
     created,
     model: s.model,
-    choices: choices.map((c, index) => ({ index, message: { role: 'assistant', content: c.text.join(''), refusal: null, reasoning: null }, logprobs: null, finish_reason: c.finish, stop_reason: c.stop })),
+    choices: choices.map((c, index) => ({
+      index,
+      message: {
+        role: 'assistant',
+        content: c.calls ? (tools.choice === 'auto' ? null : '') : c.text.join(''),
+        refusal: null,
+        ...(c.calls ? { tool_calls: c.calls.map((x, k) => ({ id: `chatcmpl-tool-${md5(`${id}/${index}/${k}`).slice(0, 32)}`, type: 'function', function: x })) } : {}),
+        reasoning: null,
+      },
+      logprobs: null,
+      finish_reason: c.calls ? 'tool_calls' : c.finish,
+      stop_reason: c.stop,
+    })),
     service_tier: null,
     system_fingerprint: FINGERPRINT,
     usage,
@@ -199,7 +238,7 @@ function chat(s: LlmServer, b: Body, ctx: ApiContext): HttpResult {
 }
 
 /** Server-sent events: one chunk per token, then `[DONE]`. */
-function stream(head: { id: string; created: number; model: string }, choices: Choice[], usage: unknown, withUsage: boolean, latencyMs: number): HttpResult {
+function stream(head: { id: string; created: number; model: string }, choices: Choice[], usage: unknown, withUsage: boolean, latencyMs: number, firstMs: number): HttpResult {
   const events: unknown[] = [];
   const chunk = (c: unknown[], extra: object = {}) => events.push({ id: head.id, object: 'chat.completion.chunk', created: head.created, model: head.model, choices: c, ...extra });
   choices.forEach((c, index) => {
@@ -209,7 +248,7 @@ function stream(head: { id: string; created: number; model: string }, choices: C
   });
   if (withUsage) chunk([], { usage });
   const body = events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('') + 'data: [DONE]\n\n';
-  return { kind: 'response', res: { status: 200, body, headers: { server: 'uvicorn', 'content-type': 'text/event-stream; charset=utf-8' }, latencyMs } };
+  return { kind: 'response', res: { status: 200, body, headers: { server: 'uvicorn', 'content-type': 'text/event-stream; charset=utf-8' }, latencyMs, firstMs } };
 }
 
 function embeddings(s: LlmServer, b: Body, ctx: ApiContext): HttpResult {

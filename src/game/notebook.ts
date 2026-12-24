@@ -23,13 +23,18 @@ export class NotebookSession {
   failedChecks = 0;
   runs = 0;
   walkthroughShown = false;
+  private stuckAsked = false;
+  /** The checks as they stood after the last cell: the objectives list, as in a terminal mission. */
+  objectives: CheckResult[];
 
   private constructor(
     readonly mission: Mission,
     private readonly ns: PyNamespace,
     /** The machine the notebook runs on, when the mission has one. */
     private readonly shell: Shell | null,
-  ) {}
+  ) {
+    this.objectives = this.results();
+  }
 
   /** Start Python with the mission's packages, files and hidden setup. */
   static async create(mission: Mission, onStatus?: (line: string) => void): Promise<NotebookSession> {
@@ -60,7 +65,8 @@ export class NotebookSession {
     const result = this.ns.run(code);
     if (this.status !== 'active' || !code.trim()) return { result, events: [] };
     this.runs++;
-    if (this.results().every((r) => r.passed)) {
+    this.objectives = this.results();
+    if (this.objectives.every((r) => r.passed)) {
       this.status = 'passed';
       return { result, events: [{ type: 'passed' }] };
     }
@@ -70,6 +76,7 @@ export class NotebookSession {
   /** The "Check" button: a failed check counts against the learner. */
   check(): ValidationResult {
     const results = this.results();
+    if (this.status === 'active') this.objectives = results;
     const passed = results.every((r) => r.passed);
     if (this.status === 'active') {
       if (passed) this.status = 'passed';
@@ -106,7 +113,13 @@ export class NotebookSession {
       failedChecks: this.failedChecks,
       commands: this.runs,
       par: this.mission.par,
+      asked: this.stuckAsked,
     });
+  }
+
+  /** After a lost boss: "Read the walkthrough" opens it at once. */
+  askStuck(): void {
+    this.stuckAsked = true;
   }
 
   showWalkthrough(): string[] {

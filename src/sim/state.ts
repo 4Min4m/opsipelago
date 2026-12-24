@@ -229,6 +229,8 @@ export interface HttpResponse {
   headers?: Record<string, string>;
   /** Extra network latency on the way (Chaos Mesh delay), for curl's timing and -m timeouts. */
   latencyMs?: number;
+  /** Server-sent events: the first one leaves after this long, the rest arrive evenly until `latencyMs`. */
+  firstMs?: number;
 }
 
 export interface CommandLogEntry {

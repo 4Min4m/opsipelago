@@ -89,6 +89,10 @@ paths:
       - lesson: ml-model-serving
       - lesson: ml-llm-basics
         note: Hands-on — requests to an LLM server, counted tokens, JSON by schema, temperature.
+      - lesson: ai-model-calls
+        note: Hands-on — conversations, cost, streaming, rate limits and retries.
+      - lesson: ai-tools
+        note: Hands-on — checked answers, tools, an agent loop that can't be talked into anything.
 reading:
   - track: ml-python
     before: |

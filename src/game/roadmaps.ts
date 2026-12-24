@@ -181,6 +181,8 @@ const ML_ENGINEER: Roadmap = {
     b('model-serving', 'Model Serving', '🚀', 'ml-ops'),
     b('model-monitoring', 'Monitoring & Drift', '📉', 'ml-ops'),
     b('llm-basics', 'LLM Application Basics', '💬', 'ml-llm'),
+    b('model-calls', 'Calling a Model', '📞', 'ml-llm'),
+    b('ai-tools', 'Structured Output & Tools', '🧰', 'ml-llm'),
   ],
 };
 

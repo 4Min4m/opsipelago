@@ -6,6 +6,18 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **Two lessons on building with a language model.** *Calling a model from a program*: a chat that forgets, what a
+  conversation costs, an answer that arrives word by word, a gateway that says "slow down", and a night job that would not
+  stop asking. *Structured output and tools*: valid JSON with a wrong order number, a model that looks things up in the database, an
+  agent in fifteen lines, and a boss about refunds that nobody approved, prompt injection included. As before, the model's replies are
+  scripted and say so; the code around them is yours. Both are on the ML Engineer path for now.
+- **2026-12-24** · **Boss fights can be fought in a notebook**, with the intro, the hearts and the win card of the others, and every
+  notebook mission now shows its objectives while you work.
+- **2026-12-24** · **nginx limits requests and keeps its logs.** `limit_req`, `error_page` with a named location, `Retry-After`, and real lines
+  in `access.log` and `error.log`.
+- **2026-12-24** · **`curl --retry`** waits as long as the server says, doubles its pause otherwise, and leaves a wrong request alone;
+  `-D` saves the headers. A slow answer now takes its time on the machine's clock.
+
 - **2026-12-24** · [post] **Search by meaning, in the PostgreSQL you practise on.** `pgvector` is here: a `vector` column, distances
   between texts, and an HNSW index you can watch in `EXPLAIN`, including the surprise that a filter runs after the index and
   leaves you with fewer rows than you asked for. A new sandbox machine, *Search by meaning*, finds a runbook note that shares no

@@ -1,5 +1,5 @@
 import type { CommandDef } from '../../shell/types';
-import { httpRequest, parseUrl } from '../../net';
+import { type HttpResult, httpRequest, parseUrl } from '../../net';
 import { errText } from './util';
 import { resolveHost } from '../../netsim/resolve';
 
@@ -16,11 +16,18 @@ const STATUS_TEXT: Record<number, string> = {
   401: 'Unauthorized',
   403: 'Forbidden',
   404: 'Not Found',
+  408: 'Request Timeout',
+  429: 'Too Many Requests',
   500: 'Internal Server Error',
   502: 'Bad Gateway',
   503: 'Service Temporarily Unavailable',
   504: 'Gateway Time-out',
 };
+
+/** HTTP answers --retry tries again (curl's own list); everything else is final. */
+const TRANSIENT = [408, 429, 500, 502, 503, 504];
+/** The longest pause --retry doubles up to. */
+const RETRY_SLEEP_MAX = 600;
 
 /**
  * Mocked curl: responses come from simulated services (e.g. Docker containers)
@@ -40,6 +47,12 @@ export const curl: CommandDef = {
     let writeOut: string | undefined;
     let timeout: number | undefined;
     let outFile: string | undefined;
+    let headerFile: string | undefined;
+    let retries = 0;
+    let retryDelay = 0;
+    let retryMaxTime = 0;
+    let retryRefused = false;
+    let retryAll = false;
     const urls: string[] = [];
     let method: string | undefined;
     let body: string | undefined;
@@ -64,7 +77,19 @@ export const curl: CommandDef = {
       else if (a === '-N' || a === '--no-buffer') continue; // answers arrive whole here
       else if (a === '-v' || a === '--verbose') verbose = true;
       else if (a === '-w' || a === '--write-out') writeOut = args[++i] ?? '';
-      else if (a === '--connect-timeout' || a === '-m' || a === '--max-time') {
+      else if (a === '--retry-connrefused') retryRefused = true;
+      else if (a === '--retry-all-errors') retryAll = true;
+      else if (a === '-D' || a === '--dump-header') headerFile = args[++i];
+      else if (a === '--retry' || a === '--retry-delay' || a === '--retry-max-time') {
+        const v = args[++i] ?? '';
+        if (!/^\d+$/.test(v)) {
+          ctx.err(`curl: option ${a}: expected a proper numerical parameter\ncurl: try 'curl --help' for more information\n`);
+          return 2;
+        }
+        if (a === '--retry') retries = Number(v);
+        else if (a === '--retry-delay') retryDelay = Number(v);
+        else retryMaxTime = Number(v);
+      } else if (a === '--connect-timeout' || a === '-m' || a === '--max-time') {
         const n = Number(args[++i]);
         if (!Number.isFinite(n) || n < 0) {
           ctx.err(`curl: option ${a}: expected a proper numerical parameter\ncurl: try 'curl --help' for more information\n`);
@@ -162,14 +187,42 @@ export const curl: CommandDef = {
       const ip = pinned?.addr ?? remoteIp(ctx.state, url.host);
       if (verbose && ip) ctx.err(`*   Trying ${ip}:${url.port}...\n`);
       if (Object.keys(reqHeaders).length) url.headers = reqHeaders;
-      let result = httpRequest(ctx.state, url);
-      if (result.kind === 'error' && result.code === 28 && timeout !== undefined) {
-        result = { kind: 'error', code: 28, message: `Failed to connect to ${url.host} port ${url.port} after ${Math.round(timeout * 1000) + 1} ms: Timeout was reached` };
-      }
-      // A slow network (Chaos Mesh delay): the answer arrives late, or after curl gave up.
-      const latency = result.kind === 'response' ? (result.res.latencyMs ?? 0) / 1000 : 0;
-      if (latency && timeout !== undefined && latency > timeout) {
-        result = { kind: 'error', code: 28, message: `Operation timed out after ${Math.round(timeout * 1000)} milliseconds with 0 bytes received` };
+      let latency = 0;
+      const attempt = (): HttpResult => {
+        const r = httpRequest(ctx.state, timeout !== undefined ? { ...url, giveUpMs: timeout * 1000 } : url);
+        latency = 0;
+        if (r.kind === 'error' && r.code === 28 && timeout !== undefined) {
+          return { kind: 'error', code: 28, message: `Failed to connect to ${url.host} port ${url.port} after ${Math.round(timeout * 1000) + 1} ms: Timeout was reached` };
+        }
+        // A slow answer (a model at work, a Chaos Mesh delay) arrives late, or after curl gave up.
+        latency = r.kind === 'response' ? (r.res.latencyMs ?? 0) / 1000 : 0;
+        const late = latency && timeout !== undefined && latency > timeout;
+        ctx.state.clock += Math.round((late ? timeout! : latency) * 1000);
+        return late ? { kind: 'error', code: 28, message: `Operation timed out after ${Math.round(timeout! * 1000)} milliseconds with 0 bytes received` } : r;
+      };
+      const began = ctx.state.clock;
+      let result = attempt();
+      let pause = retryDelay || 1;
+      for (let left = retries; left > 0; left--) {
+        const why =
+          result.kind === 'error'
+            ? result.code === 28 || result.code === 6 ? ': timeout' : result.code === 7 && retryRefused ? ': connection refused' : retryAll ? '(retrying all errors)' : null
+            : TRANSIENT.includes(result.res.status) ? ': HTTP error' : fail && retryAll && result.res.status >= 400 ? '(retrying all errors)' : null;
+        const spent = (ctx.state.clock - began) / 1000;
+        if (!why || (retryMaxTime && spent >= retryMaxTime)) break;
+        const after = result.kind === 'response' && why === ': HTTP error' ? Number(Object.entries(result.res.headers ?? {}).find(([k]) => k.toLowerCase() === 'retry-after')?.[1] ?? 0) : 0;
+        const wait = after > 0 ? after : pause;
+        if (after > 0 && retryMaxTime && spent + after > retryMaxTime) {
+          if (!silent) ctx.err('Warning: The Retry-After: time would make this command line exceed the maximum \nWarning: allowed time for retries.\n');
+          break;
+        }
+        // Without -o and -f every answer was already written when curl decides to try again.
+        if (result.kind === 'response' && !fail && outFile === undefined && !headOnly) ctx.out(result.res.body);
+        if (!quietErrors && result.kind === 'error') ctx.err(`curl: (${result.code}) ${result.message}\n`);
+        if (!silent) ctx.err(`Warning: Problem ${why}. Will retry in ${wait} seconds. ${left} retries left.\n`);
+        ctx.state.clock += wait * 1000;
+        if (!retryDelay) pause = Math.min(pause * 2, RETRY_SLEEP_MAX);
+        result = attempt();
       }
       const writeStats = (status: number) => {
         if (writeOut !== undefined) ctx.out(formatWriteOut(writeOut, { status, ip: ip ?? '', url: raw, time: result.kind === 'error' && result.code === 28 ? (timeout ?? 133.012) : 0.012 + latency }));
@@ -188,6 +241,20 @@ export const curl: CommandDef = {
         const hs = { 'Content-Length': String(new TextEncoder().encode(res.body).length), ...(res.headers ?? {}) };
         for (const [k, val] of Object.entries(hs)) v += `< ${k}: ${val}\n`;
         ctx.err(v + '<\n');
+      }
+      if (headerFile !== undefined) {
+        const hs = { 'Content-Length': String(new TextEncoder().encode(res.body).length), ...(res.headers ?? {}) };
+        const text = `HTTP/1.1 ${res.status} ${STATUS_TEXT[res.status] ?? ''}\n${Object.entries(hs).map(([k, v]) => `${k}: ${v}\n`).join('')}\n`;
+        if (headerFile === '-') ctx.out(text);
+        else if (headerFile !== '/dev/null') {
+          try {
+            ctx.vfs.writeFile(ctx.resolve(headerFile), text);
+          } catch (e) {
+            if (!quietErrors) ctx.err(`curl: (23) Failed writing headers: ${headerFile}: ${errText(e)}\n`);
+            code = 23;
+            continue;
+          }
+        }
       }
       if (fail && res.status >= 400) {
         if (!quietErrors) ctx.err(`curl: (22) The requested URL returned error: ${res.status}\n`);

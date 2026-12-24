@@ -1640,12 +1640,20 @@ exists, the finished lessons show under Platform Engineer.
   clock, and checks look at the machine too. Fourth mission in `ml-llm-basics` (tickets from PostgreSQL to the model and back),
   sandbox preset `search`. Also `RETURNING` and `repeat()`. The e2e job in CI fetches the Python runtime. Not simulated: ivfflat,
   missed neighbours of a real index, `pgvector` for Python, `COPY` and async in psycopg, `ON CONFLICT`. M.
+- [x] **219 · Calling a model; structured output and tools** (2026-12-24; row 4 of the AI sprint, lessons 1 and 2 of 4): `ai-model-calls`
+  (branch `model-calls`: history and cost, streaming, 429 and `Retry-After`, quiz, the-night-job-that-could-not-stop boss in bash) and
+  `ai-tools` (branch `ai-tools`: checking JSON against the database with one repair, a first tool, the agent loop, quiz,
+  the-refund-nobody-approved boss), on the ML Engineer path's LLM track until the AI Engineer path opens. In the simulator: tool calls
+  in vLLM (`src/sim/llm/tools.ts`, texts from its source), streamed answers that arrive piece by piece on the notebook's clock, nginx
+  `limit_req`, `error_page @name` and log files (`src/sim/web/nginxlimit.ts`), `curl --retry` and `-D`; curl's waiting moves the
+  clock. Notebook missions have objectives and boss fights. Not simulated: a streamed tool call, `delay=` in `limit_req`, custom log
+  formats. L.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.
 
-**After launch:** the rest of the AI sprint (an AI Engineer path on the scripted, labelled model server of step 217
-and the search by meaning of step 218; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
+**After launch:** the rest of the AI sprint (an AI Engineer path on the scripted, labelled model server of step 217,
+the search by meaning of step 218 and the two lessons of step 219; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
 `docs/CONTENT_ROADMAP.md` §8.
 
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in

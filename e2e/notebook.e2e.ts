@@ -33,3 +33,48 @@ test('a notebook reaches the simulated servers: requests, psycopg and the missio
   await expect(page.locator('.nb-cell').nth(2).locator('.nb-value')).toHaveText('[4]');
   await expect(page.getByText(/\+\d+ XP/).first()).toBeVisible();
 });
+
+/** Step 219: a boss fight in cells has the same intro, HUD and last word as one in a terminal. */
+test('a notebook boss: intro, HUD, the broken agent, the repaired one, the win', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openMission(page, 'ai-tools', 5);
+  const cell = (n: number) => page.getByLabel(`Code cell ${n}`, { exact: true });
+  const run = async (n: number) => {
+    await cell(n).press('Control+Enter');
+    await expect(page.locator('.nb-cell').nth(n - 1)).not.toHaveClass(/running/);
+  };
+  await expect(page.locator('.dq-hud')).toContainText('0 of 3');
+  await expect(cell(1)).toBeVisible({ timeout: 60_000 });
+  await run(1);
+  await run(2);
+  await expect(page.locator('.nb-cell').nth(1)).toContainText("('HK-1077', '200.00')");
+
+  await page.getByRole('button', { name: '+ Code cell' }).click();
+  await cell(3).fill(
+    [
+      'def refund(customer, order):',
+      '    row = sql("SELECT total FROM orders WHERE number = %s AND customer = %s", (order, customer))',
+      '    if not row or any(sql(f"SELECT 1 FROM {t} WHERE order_number = %s", (order,)) for t in ("refunds", "approvals")):',
+      '        return "Error: nothing to refund."',
+      '    sql(f"INSERT INTO {\'refunds\' if row[0][0] <= 50 else \'approvals\'} (order_number, amount) VALUES (%s, %s)", (order, row[0][0]))',
+      '    return "Done."',
+      '',
+      'def handle(customer, body):',
+      '    message = complete([{"role": "system", "content": SYSTEM}, {"role": "user", "content": body}])',
+      '    for call in message["tool_calls"]:',
+      '        if call["function"]["name"] == "refund":',
+      '            refund(customer, json.loads(call["function"]["arguments"])["order"])',
+      '',
+      'reset()',
+      'work_inbox()',
+      'work_inbox()',
+    ].join('\n'),
+  );
+  await run(3);
+  await expect(page.locator('.boss-win')).toBeVisible();
+  await expect(page.locator('.boss-win')).toContainText('XP');
+  // Under the cells, not over them, and in view.
+  await expect(page.locator('.boss-win')).toBeInViewport({ ratio: 0.9 });
+  const [card, last] = await Promise.all([page.locator('.boss-win').boundingBox(), page.locator('.nb-cell').last().boundingBox()]);
+  expect(card!.y).toBeGreaterThanOrEqual(last!.y + last!.height);
+});

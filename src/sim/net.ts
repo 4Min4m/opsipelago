@@ -21,6 +21,10 @@ export interface Request {
   body?: string;
   /** curl --resolve: the address to use for this host and port. */
   resolved?: string;
+  /** A validator's probe: no log lines, no limits used up. */
+  silent?: boolean;
+  /** The client hangs up after this long; a proxy on the way logs that (nginx: 499). */
+  giveUpMs?: number;
 }
 
 export type HttpResult = { kind: 'response'; res: HttpResponse } | { kind: 'error'; code: number; message: string };
@@ -58,6 +62,7 @@ export function parseUrl(raw: string, method = 'GET'): Request | null {
 
 /** Resolve a request: dynamic providers first, then static endpoints, then connection errors. */
 export function httpRequest(state: SimState, req: Request, opts: RequestOptions = {}): HttpResult {
+  if (opts.silent && !req.silent) req = { ...req, silent: true };
   for (const { p } of providers) {
     const r = p(state, req, opts);
     if (r) return r;

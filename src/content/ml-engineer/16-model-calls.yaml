@@ -1,0 +1,648 @@
+id: ai-model-calls
+title: Calling a model from a program
+branch: model-calls
+prerequisites: [ml-llm-basics]
+sources: ["General knowledge of LLM APIs, written for Opsipelago — replace with your notes"]
+reading:
+  - title: Requests — quickstart (timeouts, errors, raw responses)
+    url: https://requests.readthedocs.io/en/latest/user/quickstart/
+  - title: vLLM — OpenAI-compatible server
+    url: https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html
+  - title: nginx — limiting the request rate
+    url: https://nginx.org/en/docs/http/ngx_http_limit_req_module.html
+  - title: MDN — the Retry-After header
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After
+theory: |
+  One call to a model is easy. A feature that calls it a thousand times a day has to deal with four things
+  the first call never shows.
+
+  **1. The model forgets everything.** Each request stands alone. A chat only works because your program
+  sends the earlier messages again, every time:
+
+  ```python
+  messages = [{"role": "system", "content": "..."}]
+  messages.append({"role": "user", "content": question})
+  reply = complete(messages)                 # the whole list goes over the wire
+  messages.append(reply["choices"][0]["message"])
+  ```
+
+  So the tenth question costs far more input tokens than the first, and one day the list no longer fits
+  the context window. Programs drop or summarize the oldest turns and always keep the system message.
+
+  **2. Tokens are money.** Prices are quoted per million tokens, and output usually costs several times
+  more than input. The `usage` field of every reply has both counts. Write them down per feature or per team
+  from the first day; nobody can work them out later.
+
+  **3. Answers are slow.** A model writes word by word. You can wait for the whole text, or **stream** it:
+  with `"stream": true` the server sends one small event per token.
+
+  ```text
+  data: {"choices": [{"index": 0, "delta": {"content": "Two"}, "finish_reason": null}]}
+
+  data: {"choices": [], "usage": {"prompt_tokens": 31, "completion_tokens": 412}}
+
+  data: [DONE]
+  ```
+
+  The total time stays the same, but people start reading after a moment. It also changes what a timeout
+  means: the `timeout` of `requests` limits the silence **between two pieces**, not the whole answer.
+
+  **4. Servers say no.** What to do depends on the status code:
+
+  | Answer | Meaning | Try again? |
+  |---|---|---|
+  | 400, 401, 404 | the request itself is wrong | no, it will fail every time |
+  | 429 | too many requests | yes, after the time in `Retry-After` |
+  | 500, 502, 503, 504 | the server has a problem | yes, a few times, with longer and longer pauses |
+  | no answer in time | unknown: it may have done the work | yes, if doing it twice does no harm |
+
+  Always limit the number of tries. Many clients that repeat a failed call at once are the best way to
+  keep a struggling server on its knees; a random extra pause (**jitter**) stops them from coming back in step.
+
+  ### In the lab
+
+  The model is a simulated vLLM server with **scripted replies**: the texts were written for these missions
+  and every answer says so in `system_fingerprint`. Token counts, times, limits and status codes are worked
+  out. In the notebooks `requests` is the real library, and `time` follows the machine's clock, so waiting
+  takes no time of yours.
+
+  In front of the model stands **nginx** as a gateway. It limits how often each API key may call:
+
+  ```nginx
+  limit_req_zone $http_authorization zone=keys:1m rate=12r/m;   # one request every five seconds per key
+  limit_req zone=keys burst=3 nodelay;                          # and three more at once
+  ```
+
+  In the shell, `curl --retry 5` repeats a call after a timeout or one of the statuses 408, 429, 500, 502, 503 and 504, and it
+  respects `Retry-After`. `-f` turns an HTTP error into a failed command, `-m 60` sets the time limit of
+  each try.
+missions:
+  - id: ai-calls-history
+    title: It forgot what I said
+    type: guided
+    prompt: |
+      A customer has six questions, and the second one is "And if I already opened it?". Opened what? The model
+      only knows if you tell it again. (Its replies are scripted.)
+
+      The first cell gives you `QUESTIONS`, the system message in `messages`, and two helpers: `complete(messages)` sends a
+      conversation and returns the JSON answer, `count(messages)` returns its number of tokens.
+
+      1. **Write `cost(usage)`**: what one call costs, from its `prompt_tokens` and `completion_tokens` and the
+         `PRICES` per **million** tokens.
+      2. **Ask all six questions in one conversation.** Put the texts of the replies into the list `answers` and the
+         `usage` of each call into the list `usages`.
+      3. The server's context holds 256 tokens, and the conversation outgrows it. **Before each call, drop the
+         oldest question with its answer until at most 190 tokens are left.** The system message always stays.
+      4. **Put the price of the whole conversation into `spent`.**
+    initialState:
+      files:
+        /srv/models/harbor-chat/config.json: &config |
+          {"architectures": ["ScriptedForCausalLM"], "model_type": "scripted", "max_position_embeddings": 4096}
+        /srv/models/harbor-chat/replies.yaml: |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: [bought last week]
+              needs: [60 days]
+              say: [{ text: "Yes. As long as the kettle is unopened, you can send it back within 60 days of the day you bought it." }]
+            - ask: [already opened]
+              needs: [bought last week]
+              say: [{ text: "Then you have 30 days, and we need the receipt. Please clean the kettle before you pack it." }]
+            - ask: [already opened]
+              say: [{ text: "What did you open? Please tell me which product you mean." }]
+            - ask: [tin of tea]
+              needs: [once the tin]
+              say: [{ text: "A closed tin can come back within 60 days. Once it is open we cannot take it, because it is food." }]
+            - ask: [send it back]
+              say: [{ text: "Print the label from your account, pack everything well and take the parcel to any post office." }]
+            - ask: [who pays]
+              say: [{ text: "We pay when something is broken or wrong. Otherwise the label costs 4.90, which we take from the refund." }]
+            - ask: [when will i see]
+              needs: [who pays]
+              say: [{ text: "The refund reaches your card five days after the parcel arrives at our warehouse." }]
+            - ask: [when will i see]
+              say: [{ text: "When will you see what? Please tell me what you are waiting for." }]
+      setup:
+        - "docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat --max-model-len 256 > /dev/null 2>&1"
+    notebook:
+      packages: [requests]
+      setup: &history |
+        import requests
+
+        URL = "http://localhost:8000"
+        # Invented prices, per million tokens
+        PRICES = {"input": 0.40, "output": 1.60}
+        QUESTIONS = [
+            "Can I return a kettle that I bought last week?",
+            "And if I already opened it?",
+            "What about a tin of tea?",
+            "How do I send it back?",
+            "Who pays for the parcel?",
+            "And when will I see it on my card?",
+        ]
+        SYSTEM = {"role": "system", "content": (
+            "You answer customers of Harbor Kitchen in two short sentences. Unopened goods come back within 60 days. "
+            "Opened kettles come back within 30 days, with the receipt. Tea cannot be returned once the tin is open.")}
+        messages = [SYSTEM]
+
+        def complete(messages):
+            r = requests.post(f"{URL}/v1/chat/completions", timeout=30, json={
+                "model": "harbor-chat", "messages": messages, "temperature": 0, "max_tokens": 60})
+            if not r.ok:
+                raise RuntimeError(r.json()["error"]["message"])
+            return r.json()
+
+        def count(messages):
+            return requests.post(f"{URL}/tokenize", json={"model": "harbor-chat", "messages": messages}).json()["count"]
+      cells:
+        - *history
+        - |
+          reply = complete([SYSTEM, {"role": "user", "content": QUESTIONS[1]}])
+          print(reply["choices"][0]["message"]["content"])
+          reply["usage"]
+    hints:
+      - text: "`usage[\"prompt_tokens\"] * PRICES[\"input\"] / 1_000_000`, plus the same for `completion_tokens` and `PRICES[\"output\"]`."
+        cost: 5
+      - text: "For each question: append `{\"role\": \"user\", \"content\": question}` to `messages`, call `complete(messages)`, append `reply[\"choices\"][0][\"message\"]`."
+        cost: 5
+      - text: "`messages[0]` is the system message, 1 and 2 are the oldest question and answer: `while count(messages) > 190: del messages[1:3]`. Start each run with `messages = [SYSTEM]`."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "abs(cost({'prompt_tokens': 1_000_000, 'completion_tokens': 500_000, 'total_tokens': 1_500_000}) - 1.2) < 1e-9"
+          message: "`cost(usage)` should give 1.20 for a million tokens in and half a million out."
+        - type: pyCheck
+          expr: "len(answers) == 6 and all(w in a for w, a in zip(['60 days', 'receipt', 'food', 'post office', '4.90', 'five days'], answers))"
+          message: "`answers` should hold the six replies, each to the question as part of the conversation."
+        - type: pyCheck
+          expr: "messages[0] == SYSTEM and len(messages) < 13 and [m['role'] for m in messages[1:]] == ['user', 'assistant'] * (len(messages) // 2)"
+          message: "`messages` should start with the system message, followed by whole pairs of question and answer; the oldest pairs are gone."
+        - type: pyCheck
+          expr: "len(usages) == 6 and usages[-1]['prompt_tokens'] <= 190 and abs(spent - sum(cost(u) for u in usages)) < 1e-12"
+          message: "`usages` should hold the usage of the six calls, and `spent` their price."
+    xp: 60
+    par: 4
+    solution:
+      - |
+        def cost(usage):
+            return (usage["prompt_tokens"] * PRICES["input"] + usage["completion_tokens"] * PRICES["output"]) / 1_000_000
+      - |
+        messages, answers, usages = [SYSTEM], [], []
+        for question in QUESTIONS:
+            messages.append({"role": "user", "content": question})
+            while count(messages) > 190:
+                del messages[1:3]
+            reply = complete(messages)
+            messages.append(reply["choices"][0]["message"])
+            answers.append(reply["choices"][0]["message"]["content"])
+            usages.append(reply["usage"])
+        spent = sum(cost(u) for u in usages)
+      - |
+        print([u["prompt_tokens"] for u in usages])
+        f"{spent:.6f}"
+    explain: |
+      The list of prompt tokens grows with every question although the questions are equally short: you pay
+      for the old turns again each time. Trimming stops the growth. It also means the bot no longer knows
+      how the talk began, so cut whole pairs, and never the system message: that is where the rules are.
+
+      Leave room for the reply as well. Prompt and answer share one context window, so a prompt of 250 tokens
+      in a window of 256 is accepted and cut off after six tokens.
+
+  - id: ai-calls-stream
+    title: Twelve seconds of silence
+    type: guided
+    prompt: |
+      Marketing's newsletter tool asks the model for a story. It gives up after ten seconds, and the story takes longer
+      to write. Somebody suggested a timeout of two minutes. Then people would stare at an empty page.
+
+      **Stream the answer instead, and leave `timeout=10` as it is.** Put into variables:
+
+      - `text`: the whole story
+      - `first`: how many seconds passed until the first word was there
+      - `total`: how many seconds it took altogether
+      - `usage`: the token counts of the call. A stream only sends them if the request has
+        `"stream_options": {"include_usage": true}` (`True` in Python).
+
+      The events look like the ones in the theory. Watch out for the one with an empty list `choices`.
+    initialState:
+      files:
+        /srv/models/harbor-chat/config.json: *config
+        /srv/models/harbor-chat/replies.yaml: |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: [story]
+              say:
+                - text: |-
+                    The Kettle That Would Not Sing
+
+                    On the corner of Pier Street stood a kettle that had never made a sound. It boiled, it steamed, it did its work, but it did not sing. The other pots thought it was shy. The spoons thought it was proud.
+
+                    Its owner, a retired ferry captain called Ode, did not mind. Every evening she filled it, set it on the small flame and looked at the harbour until the window went white with steam. That was her sign. Then she poured two cups, one for herself and one for whoever might knock.
+
+                    One night the fog came in so thick that the lamp on the pier was no more than a yellow stain. Out on the water a small boat had lost its way. Ode heard its engine cough and stop. She rang the old bell, but the fog swallowed the sound.
+
+                    So she put the kettle on the big flame, higher than ever before. It trembled. It rattled its lid. And then, after eleven years of silence, it sang: one long, clear note that went through the fog like a needle through wool.
+
+                    The boat turned towards it. Ten minutes later three wet fishermen sat in the kitchen with their hands around warm cups, and nobody spoke for a while.
+
+                    "Why did it never sing before?" the youngest asked at last.
+
+                    Ode looked at the kettle, which was quiet again and rather pleased with itself. "I suppose," she said, "that nobody had needed it to."
+      setup:
+        - "docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat > /dev/null 2>&1"
+    notebook:
+      packages: [requests]
+      setup: &stream |
+        import json
+        import time
+        import requests
+
+        URL = "http://localhost:8000/v1/chat/completions"
+        body = {
+            "model": "harbor-chat",
+            "messages": [{"role": "user", "content": "Write a short story about a kettle for our newsletter."}],
+            "temperature": 0,
+            "max_tokens": 800,
+        }
+      cells:
+        - *stream
+        - |
+          start = time.time()
+          try:
+              requests.post(URL, json=body, timeout=10)
+          except requests.Timeout as e:
+              print(f"gave up after {time.time() - start:.0f} s: {e}")
+    hints:
+      - text: "`with requests.post(URL, json={**body, \"stream\": True, ...}, stream=True, timeout=10) as r:` and then `for line in r.iter_lines():`. Without `stream=True` as an argument `requests` collects everything first."
+        cost: 5
+      - text: "Skip lines that don't start with `b\"data: \"`, stop at `b\"data: [DONE]\"`, and read the rest with `json.loads(line[6:])`."
+        cost: 5
+      - text: "The usage comes in its own event: `if event.get(\"usage\"): usage = event[\"usage\"]`. The text is in `for choice in event[\"choices\"]: text += choice[\"delta\"].get(\"content\", \"\")`."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "text.startswith('The Kettle That Would Not Sing') and text.endswith('needed it to.\"')"
+          message: "`text` should hold the whole story."
+        - type: pyCheck
+          expr: "0 < first < 2 and total > 10 and total < 60"
+          message: "`first` should be the time until the first word (under two seconds), `total` the time until the end."
+        - type: pyCheck
+          expr: "usage['completion_tokens'] > 250 and usage['prompt_tokens'] > 5"
+          message: "`usage` should hold the token counts the server sent at the end of the stream."
+    xp: 60
+    par: 3
+    solution:
+      - |
+        start, first, text, usage = time.time(), None, "", None
+        request = {**body, "stream": True, "stream_options": {"include_usage": True}}
+        with requests.post(URL, json=request, stream=True, timeout=10) as r:
+            r.raise_for_status()
+            for line in r.iter_lines():
+                if not line.startswith(b"data: ") or line == b"data: [DONE]":
+                    continue
+                event = json.loads(line[6:])
+                if event.get("usage"):
+                    usage = event["usage"]
+                for choice in event["choices"]:
+                    text += choice["delta"].get("content", "")
+                    if text and first is None:
+                        first = time.time() - start
+        total = time.time() - start
+      - |
+        print(text[:200], "...")
+        round(first, 1), round(total, 1), usage
+    explain: |
+      Nothing got faster: the last word arrives when it did before. But the first one is there in under a
+      second, and a timeout of ten seconds now means "ten seconds of silence", which is a good sign that
+      something is really broken.
+
+      The price of streaming is more code and a new kind of failure: the connection can break in the middle,
+      after you have shown half an answer. So look for a `finish_reason` before you store the text as
+      complete. And proxies on the way must pass the pieces on; nginx collects them unless you set
+      `proxy_buffering off`.
+
+  - id: ai-calls-retry
+    title: Slow down, please
+    type: guided
+    prompt: |
+      Ten tickets wait for a reason (`damaged`, `late` or `wrong_item`), and the model now stands behind a gateway on port 8080.
+      It answers **429** when a key calls too often. Run the first two cells: some tickets come through at once,
+      the others don't.
+
+      `post(id)` sends one ticket, returns the response and writes the ticket's number and the status into the list `tries`.
+
+      **Write a loop that gets a reason for every ticket that can have one, politely:**
+
+      1. After a 429 wait as long as the header `Retry-After` says, then try again. At most five tries per ticket.
+      2. Never repeat a request that the server calls wrong (400). Put the ticket's number into the list `refused`.
+      3. Put the reasons into the dictionary `reasons` (number → reason).
+
+      Begin the cell with `tries.clear()`, so that `tries` shows one run only.
+    initialState:
+      files:
+        /srv/models/harbor-chat/config.json: *config
+        /srv/models/harbor-chat/replies.yaml: |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: [cracked|chip|bent|broken]
+              say: [{ text: damaged, data: { reason: damaged } }]
+            - ask: [late|waiting|not here|weeks]
+              say: [{ text: late, data: { reason: late } }]
+            - ask: [instead|wrong]
+              say: [{ text: wrong_item, data: { reason: wrong_item } }]
+        /etc/nginx/conf.d/model-gateway.conf: &gateway |
+          # The gateway in front of the model: 12 requests a minute per API key, and 5 more at once
+          limit_req_zone $http_authorization zone=keys:1m rate=12r/m;
+
+          server {
+              listen 8080;
+
+              location /v1/ {
+                  limit_req zone=keys burst=5 nodelay;
+                  limit_req_status 429;
+                  error_page 429 @slow_down;
+                  proxy_pass http://localhost:8000;
+              }
+
+              location @slow_down {
+                  default_type application/json;
+                  add_header Retry-After 5 always;
+                  return 429 '{"error": {"message": "Rate limit reached for this key. Try again in 5 seconds.", "code": 429}}';
+              }
+          }
+      setup:
+        - &llm512 "docker run -d --name llm -p 8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat --max-model-len 512 > /dev/null 2>&1"
+        - &nginx "sudo apt-get install -y -qq nginx > /dev/null 2>&1"
+    notebook:
+      packages: [requests]
+      setup: &retry |
+        import json
+        import time
+        import requests
+
+        TICKETS = {
+            1: "The lid of my kettle arrived cracked.",
+            2: "I have been waiting for nine days.",
+            3: "You sent me black tea instead of green tea.",
+            4: "There is a chip in the blue mug.",
+            5: "My parcel is late again.",
+            6: "The spout of the teapot is bent.",
+            7: "Forwarded chat: " + "Hello? Is anybody there? I am still waiting for an answer. " * 40,
+            8: "This is the wrong size.",
+            9: "Three weeks and no parcel.",
+            10: "The handle is broken.",
+        }
+        SCHEMA = {
+            "type": "object",
+            "properties": {"reason": {"type": "string", "enum": ["damaged", "late", "wrong_item"]}},
+            "required": ["reason"],
+        }
+        tries = []
+
+        def post(id):
+            r = requests.post(
+                "http://localhost:8080/v1/chat/completions",
+                headers={"Authorization": "Bearer support-desk"},
+                timeout=30,
+                json={
+                    "model": "harbor-chat",
+                    "messages": [
+                        {"role": "system", "content": "Why does the customer write? Reply in JSON."},
+                        {"role": "user", "content": TICKETS[id]},
+                    ],
+                    "temperature": 0,
+                    "max_tokens": 30,
+                    "response_format": {"type": "json_schema", "json_schema": {"name": "ticket", "schema": SCHEMA}},
+                },
+            )
+            tries.append((id, r.status_code))
+            return r
+      cells:
+        - *retry
+        - |
+          for id in TICKETS:
+              r = post(id)
+          print(tries)
+          r.headers.get("Retry-After"), r.text
+    hints:
+      - text: "`time.sleep(int(r.headers[\"Retry-After\"]))` waits. The machine's clock jumps, yours does not."
+        cost: 5
+      - text: "Inside the loop over the tickets: `for attempt in range(5): r = post(id)`, then `if r.status_code == 429:` wait and `continue`; otherwise `break`."
+        cost: 5
+      - text: "After the tries: `if r.ok: reasons[id] = json.loads(r.json()[\"choices\"][0][\"message\"][\"content\"])[\"reason\"]`, and `elif r.status_code == 400: refused.append(id)`."
+        cost: 5
+    validator:
+      checks:
+        - type: pyCheck
+          expr: "reasons == {1: 'damaged', 2: 'late', 3: 'wrong_item', 4: 'damaged', 5: 'late', 6: 'damaged', 8: 'wrong_item', 9: 'late', 10: 'damaged'}"
+          message: "`reasons` should hold the reason of the nine tickets the model can read."
+        - type: pyCheck
+          expr: "list(refused) == [7] and tries.count((7, 400)) == 1"
+          message: "Ticket 7 belongs into `refused` after one single answer 400."
+        - type: pyCheck
+          expr: "len({i for i, s in tries if s == 200}) == 9 and sum(s == 429 for i, s in tries) <= 12"
+          message: "One run should wait long enough: no more than twelve answers 429 in `tries`."
+    xp: 70
+    par: 3
+    solution:
+      - |
+        tries.clear()
+        reasons, refused = {}, []
+        for id in TICKETS:
+            for attempt in range(5):
+                r = post(id)
+                if r.status_code == 429:
+                    time.sleep(int(r.headers["Retry-After"]))
+                elif r.status_code in (500, 502, 503, 504):
+                    time.sleep(2 ** attempt)
+                else:
+                    break
+            if r.ok:
+                reasons[id] = json.loads(r.json()["choices"][0]["message"]["content"])["reason"]
+            else:
+                refused.append(id)
+        reasons, refused
+      - tries
+    explain: |
+      429 is not a failure, it is an appointment. The gateway tells you when to come back, and a client that
+      listens gets everything done with a handful of extra requests. A client that hammers on gets the same
+      nine answers, later, and blocks its colleagues who use the same key.
+
+      Ticket 7 is different: it is too long for the model's context and will be too long the next time as well.
+      Repeating a 400 only burns your allowance. With several workers add a little randomness to each pause,
+      or they will all return in the same second.
+
+  - id: ai-calls-check
+    title: "Knowledge check: calling a model"
+    type: quiz
+    prompt: History, cost, streaming, timeouts and retries.
+    xp: 30
+    questions:
+      - kind: single
+        prompt: Why does the tenth question of a chat cost more than the first, although it is just as short?
+        options: ["The earlier messages are sent again with every request", "The server raises its price during a session", "The model remembers more and gets slower", "Later answers use a higher temperature"]
+        answer: 0
+      - kind: single
+        prompt: A long conversation no longer fits the context window. What should your program drop first?
+        options: ["The system message", "The latest question", "The oldest questions together with their answers", "Every second message"]
+        answer: 2
+        explain: The system message holds the rules, and a question without its answer confuses the model.
+      - kind: single
+        prompt: "`requests.post(..., stream=True, timeout=10)` reads a streamed answer that takes 40 seconds, one token every 50 ms. What happens?"
+        options: ["ReadTimeout after ten seconds", "It works: the timeout limits the pause between two pieces", "It works only with timeout=None", "The server stops after ten seconds"]
+        answer: 1
+      - kind: single
+        prompt: Your program gets HTTP 400 with "maximum context length". What now?
+        options: ["Wait and send the same request again", "Send it to another server", "Shorten the prompt or set the ticket aside; the same request can never work", "Raise the temperature"]
+        answer: 2
+      - kind: single
+        prompt: Which answer is worth repeating after a pause?
+        options: ["401", "404", "429", "400"]
+        answer: 2
+      - kind: single
+        prompt: Two hundred workers get a 503 at the same moment, and all of them try again after exactly two seconds. What is missing?
+        options: ["Jitter, a random part in the pause", "A shorter pause", "More retries", "A bigger context window"]
+        answer: 0
+
+  - id: boss-ai-night-job
+    title: "Boss: the night job that could not stop"
+    type: boss
+    prompt: |
+      🚨 Every night `./digest.sh` sends the eight shift reports in `reports/` to the model and writes one digest each into
+      `digest/`. Last night the gateway counted more than 160 requests for eight reports. Digest 03 stops in the
+      middle of a sentence, and from 05 on every digest is a copy of number 04.
+
+      **Repair `digest.sh`:**
+
+      - Each digest is complete and belongs to its own report. A complete one ends with a line `Open points:`.
+      - A report without a complete digest has **no file** in `digest/` and is listed in `failed.log`, one number per line.
+      - One run needs **no more than 20 requests**.
+
+      The gateway on port 8080 and the reports stay as they are. Its log is `/var/log/nginx/access.log`. Run the
+      script once when it is right.
+    initialState:
+      cwd: /home/student/nightly
+      files:
+        /srv/models/harbor-chat/config.json: *config
+        /srv/models/harbor-chat/replies.yaml: |
+          # Scripted replies of the lab: no neural network runs here.
+          replies:
+            - ask: ["shift 01"]
+              say: [{ text: "A quiet shift. All 212 parcels left on time.\nOpen points: none." }]
+            - ask: ["shift 02"]
+              say: [{ text: "The label printer stopped twice; a new roll helped.\nOpen points: order more rolls." }]
+            - ask: ["shift 03"]
+              say:
+                - text: "The evening began with a pallet that nobody had announced: 40 boxes of tea without papers. The team put it aside in row 9 and asked purchasing, who found the order under an old supplier number. At eight the scanner at gate 2 lost its connection. Moving it to the other network point solved it, but 31 parcels had to be scanned again by hand. Two colleagues from the late shift stayed for half an hour to help, so everything still left with the last truck. The driver was friendly about the delay and took the returns as well. Before closing, the team counted the kettles in row 4 and found six more than the system knows; the difference is written on the board. The floor in front of gate 1 was wet again after the rain, and somebody put down a mat.\nOpen points: correct the stock of row 4, repair the network point at gate 2, look at the door of gate 1."
+            - ask: ["shift 04"]
+              say: [{ text: "One truck came 40 minutes late. The parcels for the islands went out the next morning.\nOpen points: tell the island customers." }]
+            - ask: ["shift 06"]
+              say:
+                - text: "This was the busiest shift of the month: 611 parcels, almost twice the usual number, because of the sale. The team split up early. Four people picked, three packed, one drove the forklift, and the shift leader answered the questions of the two newcomers. Around nine the small boxes ran out, so mugs went into medium boxes with extra paper. This cost time and about 80 sheets. At ten the belt stopped with a loud noise. A torn strap had wound itself around the roller; it was cut out and the belt ran again after 25 minutes. Nobody was hurt. The newcomers did well, and one of them noticed that the labels for the south had the wrong postcode format. 44 labels were printed again before the truck came. The last truck left at 23:10, forty minutes late, with everything on it. The packing tables were left untidy, and the early shift should know that before it starts.\nOpen points: order small boxes, have the belt checked, tell IT about the postcode format, tidy the packing tables."
+            - ask: ["shift 07"]
+              say: [{ text: "Stocktaking in rows 1 to 3. Two teapots are missing.\nOpen points: search for the two teapots." }]
+            - ask: ["shift 08"]
+              say: [{ text: "The heating failed at midnight. The team worked in jackets until the technician came.\nOpen points: check the invoice of the technician." }]
+        /etc/nginx/conf.d/model-gateway.conf: *gateway
+        /home/student/nightly/reports/01.txt: "Shift 01. Nothing special. 212 parcels, all on time.\n"
+        /home/student/nightly/reports/02.txt: "Shift 02. Label printer stopped at 19:20 and 21:05. New roll, works again. We have two rolls left.\n"
+        /home/student/nightly/reports/03.txt: "Shift 03. Unknown pallet (tea, 40 boxes) in row 9, purchasing found the order. Scanner at gate 2 offline, moved it, scanned 31 parcels again. Two people stayed longer. Counted row 4: six kettles more than in the system. Floor at gate 1 wet after the rain.\n"
+        /home/student/nightly/reports/04.txt: "Shift 04. Truck 40 minutes late, island parcels left behind until the morning.\n"
+        /home/student/nightly/reports/06.txt: "Shift 06. Sale! 611 parcels. No small boxes after nine. Belt stopped at ten, torn strap around the roller, 25 minutes. Newcomer found wrong postcode format on 44 labels. Last truck 23:10. Packing tables untidy, sorry.\n"
+        /home/student/nightly/reports/07.txt: "Shift 07. Counted rows 1 to 3. Two teapots missing.\n"
+        /home/student/nightly/reports/08.txt: "Shift 08. Heating failed at midnight, technician came at two.\n"
+        /home/student/nightly/digest.sh:
+          mode: "755"
+          content: |
+            #!/bin/bash
+            # Every night: a digest of each shift report
+            URL=http://localhost:8080/v1/chat/completions
+            mkdir -p digest
+            : > failed.log
+            for f in reports/*.txt; do
+              id=$(basename "$f" .txt)
+              jq -n --arg report "$(cat "$f")" '{
+                model: "harbor-chat", temperature: 0, max_tokens: 180,
+                messages: [
+                  {role: "system", content: "Write a digest of the shift report. End with a line that starts with Open points."},
+                  {role: "user", content: $report}
+                ]}' > /tmp/request.json
+              # The model is often busy, so keep trying
+              for try in $(seq 40); do
+                curl -s -f -m 8 -H 'Content-Type: application/json' -H 'Authorization: Bearer night-job' \
+                  -d @/tmp/request.json -o /tmp/reply.json "$URL" && break
+              done
+              jq -r '.choices[0].message.content' /tmp/reply.json > "digest/$id.txt"
+            done
+      setup:
+        - "for i in $(seq 60); do echo \"Shift 05. 20:$i the alarm of gate 3 rang again and we switched it off.\"; done > /home/student/nightly/reports/05.txt"
+        - *llm512
+        - *nginx
+        - "cd /home/student/nightly; ./digest.sh > /dev/null 2>&1; sleep 3600"
+    hints: []
+    validator:
+      checks:
+        - type: commandResult
+          command: "cd nightly/digest; for w in '01 212' '02 printer' '03 pallet' '04 island' '06 611' '07 teapots' '08 heating'; do set -- $w; grep -q $2 $1.txt && grep -q '^Open points:.*\\.$' $1.txt && echo -n \"$1 \"; done"
+          stdout: "^01 02 03 04 06 07 08 $"
+          message: Seven complete digests should be in digest/, each about its own shift.
+        - type: commandResult
+          command: "cd nightly; ls digest/05.txt 2> /dev/null; tr -d ' ' < failed.log"
+          stdout: "^0?5\\s*$"
+          message: Report 05 should have no digest and be listed in failed.log.
+        - type: commandResult
+          command: "cd nightly; sleep 600; a=$(sudo cat /var/log/nginx/access.log | wc -l); ./digest.sh > /dev/null 2>&1; b=$(sudo cat /var/log/nginx/access.log | wc -l); [ $((b-a)) -ge 8 ] && [ $((b-a)) -le 20 ] && grep -l '^Open points:' digest/*.txt | wc -l"
+          stdout: "^7\\s*$"
+          message: A new run of ./digest.sh should write the seven digests with at most 20 requests.
+      guards:
+        - type: commandResult
+          command: "cat nightly/reports/*.txt /etc/nginx/conf.d/model-gateway.conf | md5sum"
+          stdout: "^3624f514414479cdb0ebfdea230467ed"
+          message: The reports and the gateway stay as they are.
+    xp: 170
+    par: 12
+    solution:
+      - cat digest.sh failed.log
+      - tail -n 5 digest/03.txt digest/05.txt digest/06.txt
+      - sudo awk '{print $9}' /var/log/nginx/access.log | sort | uniq -c
+      - |
+        cat > digest.sh <<'EOF'
+        #!/bin/bash
+        # Every night: a digest of each shift report
+        URL=http://localhost:8080/v1/chat/completions
+        mkdir -p digest
+        : > failed.log
+        for f in reports/*.txt; do
+          id=$(basename "$f" .txt)
+          rm -f "digest/$id.txt" /tmp/reply.json
+          jq -n --arg report "$(cat "$f")" '{
+            model: "harbor-chat", temperature: 0, max_tokens: 400,
+            messages: [
+              {role: "system", content: "Write a digest of the shift report. End with a line that starts with Open points."},
+              {role: "user", content: $report}
+            ]}' > /tmp/request.json
+          # --retry waits as long as the gateway says, and does not repeat a request that is wrong
+          if curl -s -f --retry 5 -m 60 -H 'Content-Type: application/json' -H 'Authorization: Bearer night-job' \
+              -d @/tmp/request.json -o /tmp/reply.json "$URL" &&
+            [ "$(jq -r '.choices[0].finish_reason' /tmp/reply.json)" = stop ]; then
+            jq -r '.choices[0].message.content' /tmp/reply.json > "digest/$id.txt"
+          else
+            echo "$id" >> failed.log
+          fi
+        done
+        EOF
+      - ./digest.sh
+      - cat failed.log
+      - tail -n 1 digest/*.txt
+    explain: |
+      Four faults, and each hides another. `max_tokens` cut the long digests, and nobody looked at
+      `finish_reason`. With more tokens the longest answer needs more than the eight seconds of `-m`, so the job
+      would hang up while the model is still writing. Report 05 is too long for the model, which is a 400 the first
+      time and the fortieth. Forty tries within two seconds used up the whole allowance of the key, and the
+      reports after it got nothing but 429. And because the script never checked whether any try had worked, it
+      saved the last good reply again and again.
+
+      `curl --retry` waits as `Retry-After` says and gives up on a 400. `-f` together with `if` makes the
+      result count, and `finish_reason` tells a complete digest from one that ran into `max_tokens`. The oldest rule
+      of batch jobs is in there too: remove the old output first, so that a failure leaves a gap and not a lie.

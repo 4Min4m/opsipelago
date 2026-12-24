@@ -48,12 +48,20 @@ registerPyCall('sleep', (h, a) => {
   return {};
 });
 
+/** The next piece of a streamed answer arrives. Services catch up at the end, not hundreds of times. */
+registerPyCall('drip', (h, a) => {
+  if (a.last) h.pass(Number(a.ms));
+  else h.state.clock += Number(a.ms);
+  return {};
+});
+
 registerPyCall('http', (h, a) => {
   const req = parseUrl(String(a.url), String(a.method));
   if (!req) return { error: { code: 3, message: `Invalid URL '${String(a.url)}'` } };
   req.headers = a.headers as Record<string, string>;
   if (a.body !== null && a.body !== undefined) req.body = String(a.body);
   if (a.insecure) req.insecure = true;
+  if (typeof a.timeout === 'number') req.giveUpMs = a.timeout * 1000;
   const r = httpRequest(h.state, req);
   if (r.kind === 'error') {
     // A server that never answers keeps the caller waiting for as long as it is willing to.
@@ -61,9 +69,16 @@ registerPyCall('http', (h, a) => {
     return { error: { code: r.code, message: r.message } };
   }
   const ms = r.res.latencyMs ?? 3;
-  if (typeof a.timeout === 'number' && ms > a.timeout * 1000) {
+  // A client's read timeout is about the next bytes, not about the whole answer.
+  if (typeof a.timeout === 'number' && (r.res.firstMs ?? ms) > a.timeout * 1000) {
     h.pass(a.timeout * 1000);
     return { error: { code: 28, message: 'timed out', read: true } };
+  }
+  if (r.res.firstMs !== undefined && r.res.firstMs < ms) {
+    // Server-sent events: Python reads them one by one and the clock moves with each (`drip`).
+    h.pass(r.res.firstMs);
+    const pieces = r.res.body.split(/(?<=\n\n)/);
+    return { status: r.res.status, headers: r.res.headers ?? {}, body: '', pieces, gapMs: (ms - r.res.firstMs) / Math.max(1, pieces.length - 1) };
   }
   h.pass(ms);
   return { status: r.res.status, headers: r.res.headers ?? {}, body: r.res.body };

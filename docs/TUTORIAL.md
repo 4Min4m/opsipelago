@@ -169,7 +169,7 @@ Kubernetes pods: `kubectl exec -it POD -- sh`. Containers: `docker exec -it NAME
 
 | Area | Tools in the simulator |
 |---|---|
-| Linux | files, permissions, users and sudo, processes, text processing (grep, sed, awk, sort, uniq, wc, find, xargs, jq…), bash scripting, cron and logrotate, systemd (`systemctl`, `journalctl`, unit files), networking (`ss`, `ip`, `dig`, `ping`, `curl`), routing between networks (`ip addr/route`, `sysctl`, `netplan`), nginx (reverse proxy, load balancing, HTTPS/TLS with SNI and redirects), certbot against a simulated Let's Encrypt (webroot and nginx plugins, renewals, deploy hooks), iptables/ufw, BIND DNS servers, disks (`parted`, `fdisk`, `mkfs`, `mount`, `/etc/fstab`, LVM, swap) and performance (`df`, `du`, `lsof`, `top`, `free`), `apt`, PostgreSQL (`psql`, `pg_dump`/`pg_restore`, pg_hba.conf) |
+| Linux | files, permissions, users and sudo, processes, text processing (grep, sed, awk, sort, uniq, wc, find, xargs, jq…), bash scripting, cron and logrotate, systemd (`systemctl`, `journalctl`, unit files), networking (`ss`, `ip`, `dig`, `ping`, `curl`), routing between networks (`ip addr/route`, `sysctl`, `netplan`), nginx (reverse proxy, load balancing, HTTPS/TLS with SNI and redirects, `limit_req` rate limits, access and error logs), certbot against a simulated Let's Encrypt (webroot and nginx plugins, renewals, deploy hooks), iptables/ufw, BIND DNS servers, disks (`parted`, `fdisk`, `mkfs`, `mount`, `/etc/fstab`, LVM, swap) and performance (`df`, `du`, `lsof`, `top`, `free`), `apt`, PostgreSQL (`psql`, `pg_dump`/`pg_restore`, pg_hba.conf) |
 | Containers | `docker` run/ps/logs/exec/build/volumes/networks/ports, Dockerfiles, `docker compose` |
 | Git | the full local workflow, branches, merges and conflicts, rebase, stash, remotes with push/pull/PRs |
 | Kubernetes | a 3-node cluster: Deployments, Services, ConfigMaps/Secrets, probes, storage, StatefulSets, Jobs, HPA, Ingress, NetworkPolicies, RBAC, Helm, PodDisruptionBudgets and `kubectl drain`, Chaos Mesh experiments, an Istio service mesh (`istioctl`, VirtualServices, DestinationRules, mTLS), TLS at the Ingress and cert-manager with a simulated Let's Encrypt (`cmctl`, `kubectl wait`), the Gateway API (Envoy Gateway: Gateways, HTTPRoutes, ReferenceGrants), Kustomize (`kubectl apply -k`), ResourceQuota/LimitRange; kubeadm clusters with nodes you `ssh` to (kubelet, static pods, etcd backup/restore, `kubeadm upgrade`, `crictl`); security: Pod Security Admission, audit logs, encryption at rest, AppArmor, ValidatingAdmissionPolicy, Kyverno policies (validate, mutate, Audit/Enforce, policy reports, the `kyverno` CLI), RuntimeClass/gVisor, Falco |
@@ -450,12 +450,14 @@ model's folder), *Compare* for two or more ticked runs, and the Model Registry w
 tags and descriptions. Its address after `#` is the page, as in the real app, and every button is a REST call the
 terminal can repeat. The ML lesson *MLflow in the browser* is played there.
 
-The lesson *LLM application basics* runs a simulated **vLLM** server in Docker (`vllm/vllm-openai-cpu`, port 8000)
+The LLM lessons (*LLM application basics*, *Calling a model from a program*, *Structured output and tools*) run a simulated **vLLM** server in Docker (`vllm/vllm-openai-cpu`, port 8000)
 with its OpenAI-compatible API: `/v1/chat/completions` (also `stream`, `n`, `seed`, `stop`, `response_format` with a JSON
 schema), `/v1/models`, `/tokenize`, `/health` and `/metrics`. **No neural network runs and no AI service is called.** The
 model folder holds `replies.yaml`: which words a question must have, the possible replies and how likely each is.
 Temperature, `top_p` and the seed choose among them; a question outside the script gets a reply that says so, and
-every answer carries `"system_fingerprint": "opsipelago-scripted-replies"`. Tool calls, images and GPUs are not simulated.
+every answer carries `"system_fingerprint": "opsipelago-scripted-replies"`. A server started with
+`--enable-auto-tool-choice --tool-call-parser hermes` also asks for tools; which one, and with which arguments, is part of the script.
+Streamed answers arrive word by word on the machine's clock. Streamed tool calls, images and GPUs are not simulated.
 The sandbox preset *LLM server* lets you write your own replies.
 
 A model folder with `words.yaml` instead (lists of words that mean about the same) is an **embedding model**: the server then answers

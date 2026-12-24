@@ -148,7 +148,7 @@ describe('vllm serve in a container', () => {
     expect(answer(t, ask('x', { temperature: 'hot' })).error.param).toBe('body.temperature');
     expect(answer(t, '{"model": ').error.message).toContain('JSON decode error');
     expect(answer(t, { model: 'harbor' }).error.param).toBe('body.messages');
-    expect(answer(t, ask('x', { tools: [{ type: 'function' }] })).error.message).toBe('opsipelago: tool calling is not simulated');
+    expect(answer(t, ask('x', { tools: [{ type: 'function' }] })).error.param).toBe('tools');
     expect(t.run("curl -s localhost:8000/v1/chat/completions -d '{}'").out).toContain("Only 'application/json' is allowed");
     expect(t.run('curl -s localhost:8000/v1/chat/completions').out).toContain('Method Not Allowed');
     expect(t.run('curl -s localhost:8000/v1/completions').out).toContain('is not simulated');
@@ -286,5 +286,59 @@ describe('an embedding model', () => {
     expect(error({ messages: [{ role: 'user', content: 'x' }] }, '/v1/chat/completions').message).toBe('The model does not support Chat Completions API');
     expect(JSON.parse(post(up(), { model: 'harbor', input: 'x' }, '/v1/embeddings').out).error.message).toBe('The model does not support Embeddings API');
     expect(serve('same: 3\n').run('docker logs embed 2>&1').out).toContain("words.yaml needs a list 'same' of word lists");
+  });
+});
+
+describe('tool calls', () => {
+  const REPLIES = `replies:
+  - ask: [parcel]
+    say:
+      - calls: [{ name: order_status, arguments: { order: HB-1, note: x } }, { name: order_status, arguments: { order: HB-2, note: y } }]
+  - ask: [parcel]
+    after: [shipped]
+    say:
+      - { text: "Both parcels are on their way." }
+  - ask: [parcel]
+    after: [error]
+    say:
+      - calls: [{ name: order_status, arguments: { order: HB-1 } }]
+  - ask: [delete]
+    say:
+      - calls: [{ name: drop_everything, arguments: {}, unoffered: true }]
+`;
+  const tool = (name: string) => ({ type: 'function', function: { name, description: 'd', parameters: { type: 'object', properties: { order: { type: 'string' } }, required: ['order'] } } });
+  const T = [tool('order_status')];
+  const AUTO = '--served-model-name harbor --enable-auto-tool-choice --tool-call-parser hermes';
+  const server = (args = AUTO) => up(args, { [`${M}/replies.yaml`]: REPLIES });
+
+  it('needs the two options, as vLLM does', () => {
+    const t = server('--served-model-name harbor');
+    expect(answer(t, ask('parcel', { tools: T })).error.message).toBe('"auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set');
+    expect(answer(t, ask('parcel', { tools: T, tool_choice: 'required' })).error.message).toBe('tool_choice="required" requires --tool-call-parser to be set');
+    const bad = world({ [`${M}/replies.yaml`]: REPLIES });
+    bad.run(`${RUN} /models/harbor --enable-auto-tool-choice`);
+    expect(bad.run('docker logs llm').err + bad.run('docker logs llm').out).toContain('--enable-auto-tool-choice requires --tool-call-parser');
+  });
+  it('asks for tools, then answers from their results', () => {
+    const t = server();
+    const first = answer(t, ask('Where is my parcel?', { tools: T }));
+    const [c] = first.choices;
+    expect(c).toMatchObject({ finish_reason: 'tool_calls', message: { role: 'assistant', content: null } });
+    expect(c.message.tool_calls.map((x: { function: unknown }) => x.function)).toEqual([{ name: 'order_status', arguments: '{"order": "HB-1", "note": "x"}' }, { name: 'order_status', arguments: '{"order": "HB-2", "note": "y"}' }]);
+    expect(c.message.tool_calls[0].id).toMatch(/^chatcmpl-tool-[0-9a-f]{32}$/);
+    expect(first.usage.prompt_tokens).toBeGreaterThan(answer(t, ask('Where is my parcel?')).usage?.prompt_tokens ?? 20);
+    const next = (result: string) => answer(t, { ...ask('Where is my parcel?', { tools: T }), messages: [{ role: 'user', content: 'Where is my parcel?' }, c.message, { role: 'tool', tool_call_id: 'a', content: result }] }).choices[0];
+    expect(next('{"status": "shipped"}')).toMatchObject({ finish_reason: 'stop', message: { content: 'Both parcels are on their way.' } });
+    expect(next('{"error": "try later"}').finish_reason).toBe('tool_calls');
+  });
+  it('knows tool_choice and parallel_tool_calls', () => {
+    const t = server();
+    const forced = answer(t, ask('parcel', { tools: T, tool_choice: { type: 'function', function: { name: 'order_status' } } })).choices[0];
+    expect(forced.message.tool_calls[0].function.arguments).toBe('{"order": "HB-1"}');
+    expect(answer(t, ask('parcel', { tools: T, parallel_tool_calls: false })).choices[0].message.tool_calls).toHaveLength(1);
+    expect(answer(t, ask('parcel', { tool_choice: 'required' })).error.message).toBe('When using `tool_choice`, `tools` must be set.');
+    expect(answer(t, ask('parcel', { tools: T, tool_choice: { type: 'function', function: { name: 'x' } } })).error.message).toContain('does not match any of the specified');
+    expect(answer(t, ask('parcel', { tools: [tool('other')] })).error.message).toContain('wants to call order_status');
+    expect(answer(t, ask('delete', { tools: T })).choices[0].message.tool_calls[0].function.name).toBe('drop_everything');
   });
 });

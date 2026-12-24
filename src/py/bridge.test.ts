@@ -28,7 +28,7 @@ const mission = (over: Partial<Mission> = {}): Mission => ({
     ],
     files: {
       [`${M}/chat/config.json`]: '{"max_position_embeddings": 4096}\n',
-      [`${M}/chat/replies.yaml`]: 'replies:\n  - ask: [lid]\n    say:\n      - { text: "damaged", p: 1, data: { reason: damaged } }\n',
+      [`${M}/chat/replies.yaml`]: 'replies:\n  - ask: [lid]\n    say:\n      - { text: "damaged", p: 1, data: { reason: damaged } }\n  - ask: [long story]\n    say:\n      - { text: "' + 'Once there was a kettle that never boiled. '.repeat(20) + '", p: 1 }\n',
       [`${M}/embed/config.json`]: '{"max_position_embeddings": 512, "hidden_size": 64}\n',
       [`${M}/embed/words.yaml`]: 'same:\n  - [refund, money back, reimburse]\n  - [parcel, package, delivery]\n',
     },
@@ -117,6 +117,22 @@ describe.skipIf(!available)('a notebook with a machine behind it', () => {
     expect((await run("c.execute('SELECT 1 FROM tickets ORDER BY embedding <=> %s', (embed('x')[0],))")).error).toContain('psycopg.errors.UndefinedFunction: operator does not exist: vector <=> double precision[]');
   }, LIMIT);
 
+  it('reads a streamed answer piece by piece, each at its time', async () => {
+    await run(`import requests, time, json
+URL = "http://localhost:8000/v1/chat/completions"
+body = {"model": "chat", "messages": [{"role": "user", "content": "a long story"}]}`);
+    // The whole answer takes longer than a second; the first piece does not.
+    expect((await run('requests.post(URL, json=body, timeout=1)')).error).toContain('ReadTimeout');
+    await run(`t0 = time.time()
+times, text = [], ""
+with requests.post(URL, json={**body, "stream": True}, stream=True, timeout=1) as r:
+    for line in r.iter_lines():
+        if line.startswith(b"data: ") and line != b"data: [DONE]":
+            times.append(time.time() - t0)
+            text += json.loads(line[6:])["choices"][0]["delta"]["content"]`);
+    expect(await value('len(text) > 100, times[0] < 0.5, times[-1] > 5, times == sorted(times), len(set(times)) > 50')).toBe('(True, True, True, True, True)');
+    expect(await value('requests.post(URL, json={**body, "stream": True}, timeout=1).text.endswith("data: [DONE]\\n\\n")')).toBe('True');
+  });
   it('checks the notebook and the machine together', async () => {
     expect(s.status).toBe('active');
     expect(s.check().results.map((r) => r.passed)).toEqual([false, false]);
