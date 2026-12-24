@@ -394,6 +394,23 @@ describe('self-hosted runners and step shells', () => {
     w.push('.github/workflows/p.yml', wf('      - run: "true"').replace('Linux', 'gpu'));
     expect(w.runs().find((r) => r.jobs[0].status === 'stuck')).toBeDefined();
   });
+  it('reaches the servers its machine reaches, which a hosted runner does not', () => {
+    const spec = {
+      machines: [{ hostname: 'db1', ip: '10.0.2.21', packages: ['postgresql'] }],
+      postgres: [{ host: 'db1', sql: "CREATE ROLE shop LOGIN PASSWORD 'pw'; CREATE DATABASE shop OWNER shop;" }],
+    };
+    const open = `ssh ubuntu@db1 "echo \\"listen_addresses = '*'\\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf > /dev/null; echo 'host all all 10.0.0.0/8 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf > /dev/null; sudo systemctl restart postgresql"`;
+    const step = '      - run: PGPASSWORD=pw psql -h db1 -U shop shop -Atc "SELECT 6 * 7"\n';
+    const log = (w: ReturnType<typeof world>) => w.runs()[0].jobs[0].steps.flatMap((s) => s.log).join('\n');
+    const own = world(SHOP, { '.github/workflows/p.yml': wf(step) }, { ...spec, forge: { [SHOP]: { runnerTags: ['self-hosted', 'linux'] } } });
+    own.run(open);
+    own.push('a.txt', 'x\n');
+    expect(log(own)).toMatch(/^42$/m);
+    const hosted = world(SHOP, { '.github/workflows/p.yml': wf(step).replace('[self-hosted, Linux]', 'ubuntu-latest') }, spec);
+    hosted.run(open);
+    hosted.push('a.txt', 'x\n');
+    expect(log(hosted)).toContain('could not translate host name "db1"');
+  });
   it("a hosted runner does not see this machine's localhost", () => {
     const w = world(SHOP, { '.github/workflows/p.yml': WF('  job:\n    runs-on: ubuntu-latest\n    steps:\n      - run: curl -s localhost:9999/health') }, local);
     w.push('a.txt', 'x\n');

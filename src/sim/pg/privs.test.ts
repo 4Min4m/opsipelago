@@ -51,3 +51,19 @@ describe('roles and privileges', () => {
     expect(t.run(sql('GRANT pg_read_all_data TO staff')).err).toContain('pg_read_all_data is not simulated');
   });
 });
+
+describe('psql variables', () => {
+  const run = (stdin: string, flags = '') => world().run(`ssh ubuntu@db1 "sudo -u postgres psql shop -At ${flags}" <<'EOF'\n${stdin}\nEOF`);
+
+  it("puts -v values in as text, name or plain, and leaves casts and quoted text alone", () => {
+    expect(run("SELECT status FROM orders WHERE number = :'n';", '-v n=HK-1').out).toBe('sent\n');
+    expect(run('SELECT :"c" FROM orders LIMIT :l;', '-v c=status -v l=1').out).toBe('sent\n');
+    expect(run("SELECT ':n', '7'::integer;", '-v n=HK-1').out).toBe(':n|7\n');
+    expect(run("\\set n HK-1\nSELECT status FROM orders WHERE number = :'n';").out).toBe('sent\n');
+  });
+
+  it('a quoted variable cannot leave its quotes', () => {
+    const t = world();
+    expect(t.run(`ssh ubuntu@db1 "sudo -u postgres psql shop -At -v \\"n=x' OR '1'='1\\"" <<< "SELECT status FROM orders WHERE number = :'n'"`).out).toBe('');
+  });
+});

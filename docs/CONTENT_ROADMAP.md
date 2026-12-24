@@ -8,9 +8,9 @@ does it need". Each item notes what it reuses. Pick by number; I recommend the o
 ## Where content stands
 
 124 lessons in one library across 10 roadmaps (DevOps 79, SRE 33, Platform 44, Cloud 29, Linux 22, DevSecOps 34, Database Reliability 40, OpenShift 32, ML 22,
-Junior 25); 427 hands-on missions, 105 boss fights, 134 knowledge checks; 10 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
+Junior 25); 427 hands-on missions, 105 boss fights, 134 knowledge checks; 11 capstones; 11 practice exams; 7 exam simulators (CKA/CKAD/CKS/LFCS/Terraform/EX280
 style and Cloud operations, AWS-style); 14 web UIs (Prometheus, Alertmanager, Grafana incl. Explore and Alerting, AWS Console, Argo CD, Headlamp, Vault, GitHub-like
-forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI, OpenShift web console). Interview Mode offers authored practice interviews (24, steps 164–165, 173 and 214) next to a replay of 3 missions you already solved.
+forge, GitLab, Jenkins, MLflow, pgAdmin, Kafka UI, OpenShift web console). Interview Mode offers authored practice interviews (27, steps 164–165, 173, 214 and 224) next to a replay of 3 missions you already solved.
 
 Known thin spots (from Checkpoints 7–12): ~~the ML roadmap's theory-only lessons~~ (✅ steps 176, 216, 217), placeholder theory in
 DevOps lessons 50–53 (needs the owner's notes), ~~no SRE capstone~~ (✅ steps 181 and 190), ~~no exam simulator for the Linux, Cloud or Terraform
@@ -359,7 +359,7 @@ the handover note. Three practice interviews.
 | 2 | ✅ Scripted model server; `llm-basics` hands-on (step 217) | M | — |
 | 3 | ✅ Notebook bridge, `pgvector` (step 218) | M | 2 |
 | 4 | ✅ AI Engineer lessons 1–4 (steps 219 and 220) | L | 3 |
-| 5 | AI Engineer lessons 5–7, capstone, interviews; the path opens (steps 221–225, approved before the launch; ✅ lessons 5 to 7, steps 221 to 223) | L | 4 |
+| 5 | AI Engineer lessons 5–7, capstone, interviews; the path opens (steps 221–225, approved before the launch; ✅ lessons 5 to 7, capstone and interviews, steps 221 to 224) | L | 4 |
 | 6 | FDE | M | 5 |
 
 - **Map:** the eight places around Base Camp are taken, so two more islands need a new layout and two colours.

@@ -1,5 +1,6 @@
 /** CI runner machines: a fresh simulated Linux box per job, sharing the outside world (remotes, registry). */
 import { httpRequest, LOCAL_HOSTS, registerHttpProvider } from '../net';
+import { findMachine } from '../machines';
 import { needsMoreInput } from '../shell/parser';
 import type { RunResult } from '../shell/types';
 import { createDockerState, createInitialState, SimState } from '../state';
@@ -19,8 +20,8 @@ export function setRunnerShellFactory(f: (s: SimState) => ShellLike): void {
   factory = f;
 }
 
-// On a self-hosted runner `localhost` is the machine the runner is installed on.
-registerHttpProvider((state, req, opts) => (state.runner?.selfHosted && LOCAL_HOSTS.has(req.host) ? httpRequest(state.runner.host, req, opts) : undefined), -100);
+// On a self-hosted runner `localhost` is the machine the runner is installed on, and its neighbours are reached from there.
+registerHttpProvider((state, req, opts) => (state.runner?.selfHosted && (LOCAL_HOSTS.has(req.host) || findMachine(state.runner.host, req.host)) ? httpRequest(state.runner.host, req, opts) : undefined), -100);
 
 export interface Runner {
   state: SimState;

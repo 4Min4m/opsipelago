@@ -103,6 +103,8 @@ paths:
         note: Hands-on — the trace of one answer, euros per team, an alert before the invoice comes.
       - lesson: ai-serving
         note: Hands-on — a model on a graphics card in the cluster, slow starts, copies added when the queue grows. Basic Kubernetes helps.
+      - capstone: support-assistant
+        note: The project — a weekend prototype becomes a locked, searched, evaluated and traced service, and then a review gives it orders.
 reading:
   - track: ml-python
     before: |

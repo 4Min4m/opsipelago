@@ -26,10 +26,10 @@ Everything the app contains and simulates, listed from the source itself. For ho
 | Free missions | 72 |
 | Boss fights | 105 |
 | Knowledge checks (quizzes) | 134 |
-| Capstone projects | 10 (55 stages) |
+| Capstone projects | 11 (61 stages) |
 | Practice exams | 11 |
 | Exam simulators | 7 (111 tasks) |
-| Practice interviews | 24 |
+| Practice interviews | 27 |
 | Terminal commands | 259 |
 | Kubernetes kinds | 93 |
 | Terraform resource types | 62 |
@@ -615,7 +615,7 @@ The Kubernetes many large companies run: projects, routes and stricter security,
 
 Python and data foundations, classical machine learning, deep learning concepts, MLOps and LLM applications.
 
-22 lessons (22 from its own folder, 0 borrowed from the shared library). Projects: `mlops`. Practice exams: none. Exam simulators: none.
+22 lessons (22 from its own folder, 0 borrowed from the shared library). Projects: `mlops`, `support-assistant`. Practice exams: none. Exam simulators: none.
 
 **Python & data** — Python, NumPy and pandas in the browser
 
@@ -736,6 +736,7 @@ Multi-stage projects on one machine that keeps its state between stages.
 | Ship the shop | `ship-the-shop` | devops | Build the image → Publish it from CI → Terraform the infrastructure → Deploy with Argo CD → Add an alert → Survive the incident |
 | Breach week | `breach-week` | devsecops | Monday: something is reading passwords → Tuesday: replace what it took → Wednesday: how did they get in? → Thursday: only what the pipeline built → Friday morning: catch it on the first try → Friday afternoon: the report |
 | Train, ship and watch a model | `mlops` | ml-engineer | Two experiments, both tracked → Crown a champion → Serve the champion → A page when the inputs drift → Retrain, promote, redeploy |
+| The support assistant | `support-assistant` | ml-engineer | A model server with a lock → Two texts instead of all → Only their own orders → No change without a score → Every answer leaves a trace → A review with orders |
 | The shop moves in | `moving-in` | openshift | A home for the team → From Git to a first page → Production, from the same image → One customer in ten → The vendor's program → A new cluster under an open shop |
 | A week on call | `incident-week` | sre | Monday: the alert that cried wolf → Tuesday: the slow product page → Wednesday: the release that broke the catalog → Thursday: the budget is burning and nobody is paged → Friday: write it down |
 
@@ -798,6 +799,9 @@ Interview Mode: a broken machine, the interviewer's opening line, follow-up ques
 | A team can't deploy | `team-cant-deploy` | Platform engineer | platform, devops | 20 | 3 |
 | An unsigned image in production | `unsigned-image` | DevSecOps engineer | devops, platform, sre, devsecops | 25 | 3 |
 | The website is down | `website-down` | Junior DevOps engineer | devops, linux, sre, cloud, junior | 20 | 3 |
+| Twelve texts for one question | `answers-too-expensive` | AI engineer | ml-engineer | 25 | 3 |
+| The chat that goes silent | `chat-goes-silent` | AI engineer | ml-engineer | 25 | 3 |
+| The new model that never starts | `new-model-stuck` | AI engineer | ml-engineer, platform | 25 | 3 |
 | Nobody can log in | `nobody-logs-in` | OpenShift engineer | openshift, platform | 20 | 3 |
 | The pool that says Degraded | `pool-degraded` | OpenShift engineer | openshift, platform | 20 | 3 |
 | The release that never arrives | `release-never-arrives` | OpenShift engineer | openshift, devops | 20 | 3 |

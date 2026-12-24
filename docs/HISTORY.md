@@ -6,6 +6,14 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **A project: the support assistant.** A colleague's weekend prototype becomes a service, in six stages on one machine: a key and a
+  closed port, search instead of every text at once, a database account that sees one customer's orders, an evaluation that every
+  change has to pass, a trace of each answer with an alert, and then a product review that gives the assistant orders. The model's
+  replies are scripted, everything around it does its real work. On the ML Engineer path for now.
+- **2026-12-24** · [post] **Three practice interviews for AI engineers.** An assistant that sends far too much text, a chat that goes silent in long conversations,
+  and a new model that never starts because there is only one graphics card.
+- **2026-12-24** · **Small gaps closed in the practice terminal.** `psql` knows variables (`-v name=value`, `\set`, `:'name'`), `jq` has `--slurpfile` and
+  `--rawfile`, and jobs on your own GitHub Actions runner reach the servers your machine reaches.
 - **2026-12-24** · [post] **An assistant that is fooled, and does no harm.** The new lesson on the security of an LLM application: a product review
   that orders the assistant to send customers' addresses away, a database account that may do too much, a key in the web page, and account
   numbers in the log. In the boss the customer list is already for sale. The model's replies are scripted; the database rights, nginx

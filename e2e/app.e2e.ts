@@ -55,3 +55,19 @@ test('Breach week, Monday: the workload behind the Falco alerts is contained and
   await expect(page.getByText('Tuesday: replace what it took').first()).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => capture(page, 'ls ~/incident | tr "\\n" ,')).toContain('falco.txt,new-payment-key');
 });
+
+test('The support assistant: the first stage locks the model server, and the search starts on the same machine', async ({ page }) => {
+  await page.goto('/projects/support-assistant');
+  await page.locator('.xterm').first().waitFor({ state: 'attached', timeout: 60_000 });
+  await expect(page.getByText('A model server with a lock').first()).toBeVisible();
+  await sh(page, 'echo "VLLM_API_KEY=$(openssl rand -hex 24)" > assistant.env; printf "PGHOST=db1\\nPGDATABASE=shop\\nPGUSER=shop\\nPGPASSWORD=shop-pw\\n" >> assistant.env');
+  await sh(page, 'chmod 600 assistant.env; echo assistant.env > .gitignore');
+  await sh(page, "sed -i -e 's/-p 8000:8000/-p 127.0.0.1:8000:8000 --env-file assistant.env/' -e 's/--api-key maria-demo/--enable-auto-tool-choice --tool-call-parser hermes/' run-models.sh");
+  await sh(page, './run-models.sh');
+  expect(await capture(page, "curl -s -o /dev/null -w '%{http_code}' localhost:8000/v1/models")).toBe('401');
+  await sh(page, 'git add -A && git commit -qm "Lock the model server" && git push -q');
+  await expect(page.getByRole('heading', { name: /Stage complete/ })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: /Next stage/ }).click();
+  await expect(page.getByText('Two texts instead of all').first()).toBeVisible({ timeout: 30_000 });
+  expect(await capture(page, "./ask.sh anna 'How long is the warranty on my kettle?'")).toContain('Sorry');
+});

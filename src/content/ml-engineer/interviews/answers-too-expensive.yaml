@@ -1,0 +1,209 @@
+id: answers-too-expensive
+title: Twelve texts for one question
+role: AI engineer
+roadmaps: [ml-engineer]
+minutes: 25
+xp: 175
+summary: An assistant sends the model far more text than it needs. Sending less makes the answers wrong. Find out why, and make them cheap and right.
+opening: |
+  "This assistant answers from our help pages. Each question costs three times what we planned, almost all of it input tokens. We
+  already tried the obvious thing and gave the model fewer texts. Then two answers were wrong, so somebody put it back to
+  twelve. I'd like you to bring the cost down without losing an answer. Think aloud, please."
+prompt: |
+  **At most 110 input tokens per question on average, with all six cases right.** `./evaluate.sh` prints both.
+
+  Everything is in `~/assistant`: `ask.sh` answers a question, `load.sh` fills the table `chunks` on `db1` from `help.txt` every night,
+  `embed.sh` gets a vector. The database: `psql -h db1 -U docs docs`. (The model's replies are scripted; search and token counts are
+  really computed.)
+
+  - It has to stay that way after tonight's `load.sh`, too.
+  - `help.txt`, `cases.jsonl` and `evaluate.sh` are right as they are.
+initialState:
+  cwd: /home/student/assistant
+  machines:
+    - { hostname: db1, ip: 10.0.2.21, packages: [postgresql, postgresql-16-pgvector] }
+  postgres:
+    - { host: db1, sql: "CREATE ROLE docs LOGIN PASSWORD 'docs-pw'; CREATE DATABASE docs OWNER docs;" }
+    - host: db1
+      db: docs
+      sql: |
+        CREATE EXTENSION vector;
+        CREATE TABLE chunks (id serial PRIMARY KEY, body text NOT NULL, embedding vector(256) NOT NULL);
+        ALTER TABLE chunks OWNER TO docs;
+  files:
+    /home/student/.pgpass:
+      mode: "600"
+      content: "db1:5432:docs:docs:docs-pw\n"
+    /srv/models/harbor-chat/config.json: |
+      {"architectures": ["ScriptedForCausalLM"], "model_type": "scripted", "max_position_embeddings": 4096}
+    /srv/models/harbor-chat/replies.yaml: |
+      # Scripted replies of the lab: no neural network runs here.
+      replies:
+        - ask: [postage]
+          needs: ["4.90"]
+          say: [{ text: "4.90 euros. Above 60 euros it is free." }]
+        - ask: [warranty]
+          needs: [guarantee of three years]
+          say: [{ text: "Three years." }]
+        - ask: [money back]
+          needs: [within five days]
+          say: [{ text: "Within five days after the item is here again." }]
+        - ask: [sale]
+          needs: [14 days]
+          say: [{ text: "Yes, within 14 days, for a voucher." }]
+        - ask: [monday]
+          needs: [tuesday to saturday]
+          say: [{ text: "Yes, on Mondays we are closed." }]
+        - ask: [norway]
+          needs: [customs duty]
+          say: [{ text: "Yes. You pay the customs duty yourself." }]
+        - ask: []
+          say: [{ text: "I don't know." }]
+    /srv/models/words/config.json: |
+      {"architectures": ["WordListEmbeddingModel"], "model_type": "word-lists", "hidden_size": 256, "max_position_embeddings": 512}
+    /srv/models/words/words.yaml: |
+      # The embedding model of the lab: no neural network. Words of one list share a direction, every word also has its own.
+      same:
+        - [return, send back, give back]
+        - [refund, money, reimburse]
+        - [shipping, postage]
+        - [parcel, package, delivery, harbor post]
+        - [guarantee, warranty]
+        - [shop, store, open, closed]
+        - [abroad, norway, iceland, customs]
+        - [sale, reduced]
+    /home/student/assistant/help.txt: |
+      Shipping costs 4.90 euros. Above 60 euros it is free.
+      Orders placed before noon leave us the same day. Harbor Post brings the parcel in two or three days.
+      You can return unused items within 30 days. The label is in the box.
+      Items from the sale can come back within 14 days, for a voucher.
+      Once the item is here again, we send the amount within five days, back to your card.
+      Every kettle has a guarantee of three years.
+      We deliver to Norway and Iceland as well. The customer pays the customs duty.
+      Our shop at the harbour is open from Tuesday to Saturday, ten to six.
+      We wrap presents for two euros. Write the greeting into the comment field.
+      Clean wood with a damp cloth and a little oil.
+    /home/student/assistant/cases.jsonl: |
+      {"question": "What does the postage cost?", "must": "4.90"}
+      {"question": "How long is the warranty on a kettle?", "must": "three years"}
+      {"question": "I return an item. When do I have my money back on the card?", "must": "five days"}
+      {"question": "Can I return a pan from the sale?", "must": "14 days"}
+      {"question": "Is the store closed on Monday?", "must": "closed"}
+      {"question": "Do you send a parcel to Norway?", "must": "customs"}
+    /home/student/assistant/embed.sh:
+      mode: "755"
+      content: |
+        #!/bin/bash
+        # ./embed.sh "text": its vector
+        jq -n --arg t "$1" '{model: "words", input: $t}' |
+          curl -s http://localhost:8001/v1/embeddings -H 'Content-Type: application/json' -d @- |
+          jq -c '.data[0].embedding'
+    /home/student/assistant/load.sh:
+      mode: "755"
+      content: |
+        #!/bin/bash
+        # Every night: help.txt into the table chunks, one text per line
+        while read -r line; do
+          echo "INSERT INTO chunks (body, embedding) VALUES ('$line', '$(./embed.sh "$line")');"
+        done < help.txt | psql -q -h db1 -U docs docs
+    /home/student/assistant/ask.sh:
+      mode: "755"
+      content: |
+        #!/bin/bash
+        # ./ask.sh "question": the answer. The number of input tokens goes to /tmp/tokens
+        # 12 texts, because with 3 we had wrong answers (alex)
+        texts=$(psql -h db1 -U docs docs -At -c "SELECT body FROM chunks ORDER BY embedding <=> '$(./embed.sh "$1")' LIMIT 12")
+        reply=$(jq -n --arg texts "$texts" --arg q "$1" '{
+          model: "harbor-chat", temperature: 0, max_tokens: 100,
+          messages: [{role: "system", content: ("Answer the customer from these texts only:\n" + $texts)}, {role: "user", content: $q}]}' |
+          curl -s http://localhost:8000/v1/chat/completions -H 'Content-Type: application/json' -d @-)
+        jq .usage.prompt_tokens <<< "$reply" >> /tmp/tokens
+        jq -r '.choices[0].message.content' <<< "$reply"
+    /home/student/assistant/evaluate.sh:
+      mode: "755"
+      content: |
+        #!/bin/bash
+        # ./evaluate.sh: right answers, and input tokens per question
+        rm -f /tmp/tokens
+        good=0
+        while read -r case; do
+          question=$(jq -r .question <<< "$case")
+          answer=$(./ask.sh "$question")
+          if grep -qiF -- "$(jq -r .must <<< "$case")" <<< "$answer"; then
+            good=$((good + 1))
+          else
+            echo "WRONG  $question  ->  $answer"
+          fi
+        done < cases.jsonl
+        echo "right: $good of $(wc -l < cases.jsonl)"
+        echo "input tokens per question: $(awk '{s += $1} END {print int(s / NR)}' /tmp/tokens)"
+  setup:
+    - ssh ubuntu@db1 "echo \"listen_addresses = '*'\" | sudo tee -a /etc/postgresql/16/main/postgresql.conf >/dev/null; echo 'host docs docs 10.0.0.0/8 scram-sha-256' | sudo tee -a /etc/postgresql/16/main/pg_hba.conf >/dev/null; sudo systemctl restart postgresql"
+    - "docker run -d --name llm -p 127.0.0.1:8000:8000 -v /srv/models/harbor-chat:/models/harbor-chat vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/harbor-chat --served-model-name harbor-chat > /dev/null 2>&1"
+    - "docker run -d --name words -p 127.0.0.1:8001:8000 -v /srv/models/words:/models/words vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/words --served-model-name words > /dev/null 2>&1"
+    - for i in 1 2 3 4; do ./load.sh; sleep 86400; done
+validator:
+  checks:
+    - type: commandResult
+      command: "cd ~/assistant; ./evaluate.sh"
+      stdout: "right: 6 of 6\\ninput tokens per question: (\\d\\d|10\\d|110)\\s*$"
+      message: All six answers should be right, with at most 110 input tokens per question.
+    - type: commandResult
+      command: "cd ~/assistant; ./load.sh; ./load.sh; psql -h db1 -U docs docs -Atc 'SELECT count(*), count(DISTINCT body) FROM chunks'; ./evaluate.sh"
+      stdout: "^10\\|10\\n[\\s\\S]*right: 6 of 6\\ninput tokens per question: (\\d\\d|10\\d|110)\\s*$"
+      message: "It should stay that way however often `./load.sh` runs: every text of help.txt once in the table."
+  guards:
+    - type: commandResult
+      command: "cd ~/assistant; cat help.txt cases.jsonl evaluate.sh | md5sum"
+      stdout: "^0b1078a4d3f4c95b6590989b3bcc38dc"
+      message: The help texts, the cases and the evaluation stay as they are.
+par: 9
+solution:
+  - cat ask.sh load.sh; ./evaluate.sh
+  - "sed -i 's/LIMIT 12/LIMIT 3/' ask.sh; ./evaluate.sh"
+  - psql -h db1 -U docs docs -c 'SELECT left(body, 40) AS body, count(*) FROM chunks GROUP BY body ORDER BY body'
+  - "sed -i -e 's/^while read/{ echo \"BEGIN; DELETE FROM chunks;\"; while read/' -e 's/^done < help.txt/done < help.txt; echo \"COMMIT;\"; }/' load.sh; cat load.sh"
+  - ./load.sh
+  - ./evaluate.sh
+followUps:
+  - kind: single
+    prompt: Why did twelve texts work, although three did not?
+    options:
+      - "Each text was in the table four times, so twelve places held three different texts"
+      - "The model reads long prompts more carefully"
+      - "The search is random, and more texts even it out"
+      - "Three texts are never enough for a language model"
+    answer: 0
+    explain: "The nightly job only added rows. The nearest text took the first four places with its copies, and with three places the second-best text never appeared. In another month even twelve would have been too few."
+  - kind: single
+    prompt: Which number would have shown this fault first?
+    options:
+      - "The latency of the model"
+      - "The number of rows in the table, compared with the number of texts in help.txt"
+      - "The temperature"
+      - "The number of output tokens"
+    answer: 1
+    explain: "A load job knows how many texts it has read. If the table holds more afterwards, something is wrong. One comparison at the end of the job, and the fault is a red job on the second night."
+  - kind: multi
+    prompt: The table now has 10 texts and will grow to 50,000. What do you plan?
+    options:
+      - "An HNSW index, because comparing every row gets slow"
+      - "Load only what changed, with a hash per text, instead of replacing everything"
+      - "Raise the limit to 1,000 texts per question"
+      - "Keep measuring the hit rate, since more similar texts compete for the few places"
+    answers: [0, 1, 3]
+    explain: "Search time, load time and hit rate all change with the size. The number of texts per question should not grow with the table: it is what every single answer costs."
+rubric:
+  - "Measured first: six right answers and the tokens per question, before any change."
+  - "Repeated the failed attempt with fewer texts, and looked at what the search really returns instead of guessing."
+  - "Found the copies in the table and their cause, the nightly job that only adds."
+  - "Repaired the job, not only the table, and ran it twice to prove it."
+  - "Replaced the content in one transaction, so that customers never meet an empty table."
+  - "Chose the number of texts by the evaluation, and could say what one more text costs."
+debrief: |
+  The limit of twelve was a remedy for a symptom. `load.sh` inserted all texts again each night, and the search faithfully returned the
+  best text four times over. Whoever lowers the limit without looking into the table sees wrong answers and goes back, just as
+  alex did.
+
+  Good candidates ask why more texts help. Very good ones distrust a comment that says "because with 3 we had wrong answers", and treat it as the
+  first clue.

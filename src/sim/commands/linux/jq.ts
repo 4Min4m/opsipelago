@@ -894,6 +894,26 @@ export const jq: CommandDef = {
           return 2;
         }
         i += 2;
+      } else if (a === '--slurpfile' || a === '--rawfile') {
+        const [name, file] = [args[i + 1], args[i + 2]];
+        if (name === undefined || file === undefined) {
+          ctx.err(`jq: ${a} takes two parameters (e.g. ${a} varname filename)\n`);
+          return 2;
+        }
+        let content: string;
+        try {
+          content = ctx.vfs.readFile(ctx.resolve(file));
+        } catch {
+          ctx.err(`jq: Bad JSON in ${a} ${name} ${file}: Could not open ${file}: No such file or directory\n`);
+          return 2;
+        }
+        try {
+          env[name] = a === '--rawfile' ? content : readValues(content);
+        } catch (e) {
+          ctx.err(`jq: Bad JSON in ${a} ${name} ${file}: ${(e as Error).message.replace(/^jq: (parse )?error[^:]*: /, '')}\n`);
+          return 2;
+        }
+        i += 2;
       } else if (/^-[rcsneSjCaM]+$/.test(a)) {
         raw ||= a.includes('r') || a.includes('j');
         join ||= a.includes('j');

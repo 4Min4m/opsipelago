@@ -70,7 +70,7 @@ export function scenarioMission(s: InterviewScenario): Mission {
 export const scenariosOf = <S extends Pick<InterviewScenario, 'roadmaps'>>(roadmap: RoadmapId, all: S[]): S[] => all.filter((s) => s.roadmaps.includes(roadmap));
 
 /** The order roles are listed in on the Interview page, from first job to specialist; others follow. */
-export const ROLE_ORDER = ['Junior DevOps engineer', 'Kubernetes administrator', 'Site reliability engineer', 'Platform engineer', 'Cloud engineer', 'DevSecOps engineer', 'OpenShift engineer'];
+export const ROLE_ORDER = ['Junior DevOps engineer', 'Kubernetes administrator', 'Site reliability engineer', 'Platform engineer', 'Cloud engineer', 'DevSecOps engineer', 'OpenShift engineer', 'AI engineer'];
 
 /** Scenarios grouped by role, roles in `ROLE_ORDER`, scenarios in catalog order within a role. */
 export function byRole<S extends Pick<InterviewScenario, 'role'>>(list: S[]): { role: string; scenarios: S[] }[] {

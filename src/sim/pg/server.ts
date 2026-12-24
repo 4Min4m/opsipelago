@@ -328,6 +328,8 @@ const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1']);
 export function connect(client: SimState, req: ConnectRequest): Connected {
   const port = req.port ?? 5432;
   const local = !req.host || req.host.startsWith('/');
+  // A self-hosted CI runner is a program on its machine: jobs connect from there.
+  if (client.runner?.selfHosted && !local) return connect(client.runner.host, req);
   const where = local ? `on socket "/var/run/postgresql/.s.PGSQL.${port}"` : '';
   let target: SimState | undefined;
   let clientIp = '127.0.0.1';

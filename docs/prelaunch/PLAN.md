@@ -1679,6 +1679,11 @@ opens (Start here, borrowed lessons, an island; the owner sees the new map layou
   (`src/sim/pg/privs.ts`; `GRANT role TO role` did nothing before), `\dp`, `\drg`, cells of several lines in `psql`, refused `DROP ROLE` with
   dependent objects; `proxy_set_header` in nginx (was accepted and ignored); `openssl rand`, `docker run --env-file`, `set -a`, `date -Is`. Not simulated, and said
   so: views, row-level security, column privileges, predefined roles, `ALTER ROLE ... SET`. M.
+- [x] **224 · Capstone and interviews for AI engineers** (2026-12-24; row 5 of the AI sprint): the capstone `support-assistant` (six stages: a model
+  server with a lock, search in pgvector, a database role for one customer's orders, an evaluation as a required check on a self-hosted runner,
+  traces and a prompt-size alert, an injected review) and three interviews for the new role AI engineer (`answers-too-expensive`,
+  `chat-goes-silent`, `new-model-stuck`, the last also on Platform). In the simulator: `psql` variables, `jq --slurpfile/--rawfile`, a
+  self-hosted runner's jobs reach neighbour machines. Next: 225, the path opens (the sea-map layout is shown to the owner first). M.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.
