@@ -114,7 +114,24 @@ function arithEnd(input: string, at: number): number {
   return input[inner + 1] === ')' ? inner : -1;
 }
 
-type BodyMode = 'dquote' | 'heredoc' | 'arith';
+/** Index just after the `}` that closes a `${` opened just before `i`, or -1. */
+export function skipBrace(input: string, i: number): number {
+  let depth = 1;
+  while (i < input.length) {
+    const c = input[i];
+    if (c === '\\') i += 2;
+    else if (c === '$' && input[i + 1] === '(') i = skipParen(input, i + 2) + 1;
+    else if (c === '`') i = skipBacktick(input, i + 1);
+    else {
+      i++;
+      if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+type BodyMode = 'dquote' | 'heredoc' | 'arith' | 'operand';
 type ParseSub = (src: string) => Script;
 
 /** `$(...)` or `$((...))` starting at `src[at]`; returns the index after it. */
@@ -144,17 +161,28 @@ function backtick(src: string, at: number, quote: WordPart['quote'], into: Parts
  * an unquoted here-document, or an arithmetic expression. Returns the index after it.
  */
 function body(src: string, at: number, mode: BodyMode, into: Parts, parseSub: ParseSub): number {
-  const escapable = mode === 'dquote' ? '$`"\\\n' : '$`\\\n';
+  const escapable = mode === 'dquote' || mode === 'operand' ? '$`"\\\n' : '$`\\\n';
   let k = at;
   while (k < src.length) {
     const d = src[k];
     if (mode === 'dquote' && d === '"') return k + 1;
+    if (mode === 'operand' && d === '"') {
+      k++;
+      continue;
+    }
     if (d === '\\' && k + 1 < src.length && escapable.includes(src[k + 1])) {
       if (src[k + 1] !== '\n') into.push(src[k + 1], 'literal');
       k += 2;
     } else if (d === '`') k = backtick(src, k, 'double', into, parseSub);
     else if (d === '$' && src[k + 1] === '(') k = dollarParen(src, k, 'double', into, parseSub);
-    else {
+    else if (d === '$' && src[k + 1] === '{') {
+      // A command or quotes inside `${x:-$(cmd)}` belong to the operand, which is expanded only when it is needed.
+      const end = skipBrace(src, k + 2);
+      const whole = end < 0 ? d : src.slice(k, end);
+      const piece = /\$\(|[`"]/.test(whole) ? whole : d;
+      into.push(piece, 'double');
+      k += piece.length;
+    } else {
       into.push(d, 'double');
       k++;
     }
@@ -167,6 +195,13 @@ function body(src: string, at: number, mode: BodyMode, into: Parts, parseSub: Pa
 export function lexArith(src: string, parseSub: ParseSub): WordPart[] {
   const parts = new Parts();
   body(src, 0, 'arith', parts, parseSub);
+  return parts.parts;
+}
+
+/** The parts of the operand in `${name%operand}`: as in double quotes, and its own double quotes are removed. */
+export function lexOperand(src: string, parseSub: ParseSub): WordPart[] {
+  const parts = new Parts();
+  body(src, 0, 'operand', parts, parseSub);
   return parts.parts;
 }
 
@@ -350,16 +385,10 @@ export function tokenize(input: string, parseSub: ParseSub): LexResult {
       i = dollarParen(input, i, 'none', cur(), parseSub);
     } else if (c === '$' && next === '{') {
       // `${...}` stays one piece even when its operand has spaces (`${x:-a b}`).
-      let depth = 0;
-      let end = i + 1;
-      for (; end < input.length; end++) {
-        if (input[end] === '\\') end++;
-        else if (input[end] === '{') depth++;
-        else if (input[end] === '}' && --depth === 0) break;
-      }
-      if (end >= input.length) throw eofMatching('}');
-      cur().push(input.slice(i, end + 1), 'none');
-      i = end + 1;
+      const end = skipBrace(input, i + 2);
+      if (end < 0) throw eofMatching('}');
+      cur().push(input.slice(i, end), 'none');
+      i = end;
     } else if (c === '|') {
       if (next === '|') {
         op('||');

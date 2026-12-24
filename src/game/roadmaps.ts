@@ -183,6 +183,8 @@ const ML_ENGINEER: Roadmap = {
     b('llm-basics', 'LLM Application Basics', '💬', 'ml-llm'),
     b('model-calls', 'Calling a Model', '📞', 'ml-llm'),
     b('ai-tools', 'Structured Output & Tools', '🧰', 'ml-llm'),
+    b('ai-search', 'Search by Meaning', '🧭', 'ml-llm'),
+    b('ai-evaluation', 'Evaluation', '⚖️', 'ml-llm'),
   ],
 };
 

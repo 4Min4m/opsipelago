@@ -93,6 +93,10 @@ paths:
         note: Hands-on — conversations, cost, streaming, rate limits and retries.
       - lesson: ai-tools
         note: Hands-on — checked answers, tools, an agent loop that can't be talked into anything.
+      - lesson: ai-search
+        note: Hands-on — vectors in PostgreSQL, answers with a source, texts cut in the right place.
+      - lesson: ai-evaluation
+        note: Hands-on — a test set, the hit rate of a search, a prompt that has to pass in CI.
 reading:
   - track: ml-python
     before: |

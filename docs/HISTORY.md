@@ -6,6 +6,15 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **Two more lessons on building with a language model: search and evaluation.** *Search by meaning*: put a help page into
+  PostgreSQL as vectors, answer with the source, find out why texts cut in the wrong place give wrong answers, and repair an assistant
+  that quotes last year's prices. *Evaluating an LLM application*: a test set where the prompt with the best score is the wrong choice,
+  how often a search finds the right text, and a pipeline that stops a bad prompt. The boss is an evaluation that was always green. The
+  model's replies are scripted and say so; the scores are computed for real. Both are on the ML Engineer path for now.
+- **2026-12-24** · **GitHub Actions can run on your own machine.** A repository with a self-hosted runner reaches the servers on it, and
+  `shell: bash` makes a step notice a failure in the middle of a pipe, as on GitHub.
+- **2026-12-24** · **The shell expands commands and quotes inside `${name:-$(command)}`** and `"${file%"$ext"}"`; `git merge -q` is quiet;
+  PostgreSQL knows `left()` and `right()`.
 - **2026-12-24** · [post] **Two lessons on building with a language model.** *Calling a model from a program*: a chat that forgets, what a
   conversation costs, an answer that arrives word by word, a gateway that says "slow down", and a night job that would not
   stop asking. *Structured output and tools*: valid JSON with a wrong order number, a model that looks things up in the database, an

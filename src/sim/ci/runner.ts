@@ -1,4 +1,6 @@
 /** CI runner machines: a fresh simulated Linux box per job, sharing the outside world (remotes, registry). */
+import { httpRequest, LOCAL_HOSTS, registerHttpProvider } from '../net';
+import { needsMoreInput } from '../shell/parser';
 import type { RunResult } from '../shell/types';
 import { createDockerState, createInitialState, SimState } from '../state';
 import { joinPath } from '../vfs/path';
@@ -7,6 +9,7 @@ import { Vfs } from '../vfs/vfs';
 interface ShellLike {
   run(line: string): RunResult;
   state: SimState;
+  opts: { pipefail: boolean };
 }
 
 let factory: ((s: SimState) => ShellLike) | null = null;
@@ -15,6 +18,9 @@ let factory: ((s: SimState) => ShellLike) | null = null;
 export function setRunnerShellFactory(f: (s: SimState) => ShellLike): void {
   factory = f;
 }
+
+// On a self-hosted runner `localhost` is the machine the runner is installed on.
+registerHttpProvider((state, req, opts) => (state.runner?.selfHosted && LOCAL_HOSTS.has(req.host) ? httpRequest(state.runner.host, req, opts) : undefined), -100);
 
 export interface Runner {
   state: SimState;
@@ -36,6 +42,8 @@ export interface RunnerOptions {
   hostname: string;
   /** Environment for every step (PATH etc. are added). */
   env: Record<string, string>;
+  /** The runner is a program on the host machine: jobs reach what listens on the host's localhost. */
+  selfHosted?: boolean;
   /** Can kubectl reach the cluster (a kubeconfig was provided)? */
   cluster: boolean;
 }
@@ -53,7 +61,7 @@ export function makeRunner(host: SimState, o: RunnerOptions): Runner {
   s.forge = host.forge;
   s.registry = host.registry ??= { images: {} };
   s.projects = host.projects;
-  s.runner = { kind: o.kind, job: o.job, host };
+  s.runner = { kind: o.kind, job: o.job, host, ...(o.selfHosted ? { selfHosted: true } : {}) };
   if (o.cluster) s.kube = host.kube;
   else delete s.kube;
   const home = o.user === 'root' ? '/root' : o.user === 'jenkins' ? o.home ?? '/home/jenkins' : '/home/runner';
@@ -112,7 +120,7 @@ export interface ScriptResult {
  * Run a script the way `bash -e` would: line by line (with `\` continuations), stopping at the
  * first failing command. `echo` prefixes each command with `$ ` (GitLab's job log style).
  */
-export function runScript(r: Runner, script: string, env: Record<string, string>, opts: { cwd?: string; echo?: boolean; secrets: string[] }): ScriptResult {
+export function runScript(r: Runner, script: string, env: Record<string, string>, opts: { cwd?: string; echo?: boolean; secrets: string[]; pipefail?: boolean }): ScriptResult {
   const s = r.state;
   const saved = { vars: { ...s.vars }, exported: [...s.exported], cwd: s.cwd };
   Object.assign(s.vars, env);
@@ -134,12 +142,19 @@ export function runScript(r: Runner, script: string, env: Record<string, string>
       pending += raw.replace(/\\\s*$/, ' ');
       continue;
     }
+    // An `if`, a loop, an open quote or a here-document goes on in the next lines.
+    if (needsMoreInput(pending + raw)) {
+      pending += raw + '\n';
+      continue;
+    }
     lines.push(pending + raw);
     pending = '';
   }
   if (pending) lines.push(pending);
   const log: string[] = [];
   let code = 0;
+  // Set directly: a `set` command would take a second of the job's time.
+  r.shell.opts.pipefail = !!opts.pipefail;
   for (const line of lines) {
     const t = line.trim();
     if (!t || t.startsWith('#')) continue;

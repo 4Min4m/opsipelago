@@ -541,7 +541,7 @@ export type Check = CheckBase &
      * workflow / branch / event: its conclusion, a job's result. By default it must be for the
      * branch's current head commit and finished.
      */
-    | { type: 'ciRun'; repo: string; workflow?: string; branch?: string; event?: string; status?: string; job?: string; jobStatus?: string; anyCommit?: boolean; minRuns?: number }
+    | { type: 'ciRun'; repo: string; workflow?: string; branch?: string; event?: string; status?: string; job?: string; jobStatus?: string; anyCommit?: boolean; minRuns?: number; /** Any run counts, not only the newest one. */ ever?: boolean }
     /**
      * Some pull request (GitHub) or merge request (GitLab) of a hosted repo matches every given field: `state` (default open),
      * on GitLab `checks` is the status of its newest pipeline;

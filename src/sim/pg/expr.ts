@@ -543,6 +543,11 @@ export function evalExpr(s: Session, e: Expr, row?: Row): Value {
           return a[0] === null ? null : String(a[0]).toUpperCase();
         case 'length':
           return a[0] === null ? null : String(a[0]).length;
+        // A negative number counts from the other end, as JavaScript's slice does.
+        case 'left':
+          return a[0] === null || a[1] === null ? null : String(a[0]).slice(0, toNumber(a[1], 'left'));
+        case 'right':
+          return a[0] === null || a[1] === null ? null : toNumber(a[1], 'right') === 0 ? '' : String(a[0]).slice(-toNumber(a[1], 'right'));
         case 'repeat':
           return a[0] === null || a[1] === null ? null : String(a[0]).repeat(Math.max(0, Math.min(100_000, toNumber(a[1], 'repeat'))));
         case 'coalesce':
@@ -632,7 +637,7 @@ export function test(s: Session, c: Cond, row: Row): boolean {
       const b = evalExpr(s, c.b, row);
       if (a === null || b === null) return false;
       if (c.op === 'like' || c.op === 'ilike') {
-        const re = new RegExp('^' + String(b).replace(/[.+^${}()|[\]\\?*]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.') + '$', c.op === 'ilike' ? 'i' : '');
+        const re = new RegExp('^' + String(b).replace(/[.+^${}()|[\]\\?*]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.') + '$', c.op === 'ilike' ? 'is' : 's');
         return re.test(String(a));
       }
       return cmp(c.op, a, b);

@@ -186,7 +186,7 @@ export interface ForgeRepo {
   runs: CiRun[];
   /** actions/cache and GitLab cache entries: key → files. */
   caches: Record<string, Record<string, string>>;
-  /** Tags of the GitLab runners available to this project (default: the shared SaaS runners). */
+  /** Own runners: tags of the GitLab runners (default: the shared SaaS ones), labels of GitHub's self-hosted runner on the workstation. */
   runnerTags?: string[];
   /** Pull requests (GitHub), numbered from 1. */
   pulls?: PullRequest[];

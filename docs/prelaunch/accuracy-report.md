@@ -5,13 +5,13 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## ShellCheck
 
-733 scripts (4159 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
+736 scripts (4188 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
 
 | Level | Findings |
 |---|---|
 | error | 0 |
 | warning | 67 |
-| info | 240 |
+| info | 241 |
 | style | 0 |
 
 ### warning
@@ -114,12 +114,12 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 - dbre-replication / dbre-standby: `sudo rm -rf /var/lib/postgresql/16/main`
 - … and 56 more
 
-**SC2016** (9×): Expressions don't expand in single quotes, use double quotes for that.
+**SC2016** (10×): Expressions don't expand in single quotes, use double quotes for that.
 
 - cl-elb / asg-create: `aws autoscaling create-auto-scaling-group --auto-scaling-group-name web --launch-template LaunchTemplateName=web,Version='$Latest' --min-siz`
 - pipeline-design-gitlab / gl-rules: `sed -i 's/^  environment: staging/  environment: staging\n  rules:\n    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH/' .gitlab-ci.yml`
 - pipeline-design-gitlab / boss-release-day: `sed -i 's/web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA /web=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA /' .gitlab-ci.yml`
-- … and 6 more
+- … and 7 more
 
 **SC2013** (2×): To read lines rather than words, pipe/redirect to a 'while read' loop.
 

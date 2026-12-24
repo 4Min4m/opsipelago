@@ -284,3 +284,17 @@ describe('pipelines run in subshells', () => {
     expect(t.run('echo x | exit 3; echo after $?').out).toBe('after 3\n');
   });
 });
+
+describe('commands and quotes inside ${...}', () => {
+  it('expands the operand only when it is needed', () => {
+    const t = makeShell();
+    expect(t.run('echo "${X:-$(echo hi)}" ${X:-$(echo a b)} ${X:-`echo t`} ${X:-$((1+2))}').out).toBe('hi a b t 3\n');
+    expect(t.run('X=set; echo "${X:-$(touch /tmp/ran)}"; ls /tmp/ran 2> /dev/null; unset X').out).toBe('set\n');
+    expect(t.run('p=${X:-$(echo "q }")}; echo "$p"').out).toBe('q }\n');
+    expect(t.run('cat <<E\n${X:-$(echo here)}\nE').out).toBe('here\n');
+  });
+  it('removes the double quotes of an operand', () => {
+    const t = makeShell();
+    expect(t.run('f=a.txt; s=.txt; echo ${f%"$s"} "${f%"$s"}" "${X:-"q r"}" "${f/"a"/b}"').out).toBe('a a q r b.txt\n');
+  });
+});

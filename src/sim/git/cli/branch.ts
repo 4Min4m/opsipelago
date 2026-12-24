@@ -464,6 +464,8 @@ export function doMerge(g: GitCtx, repo: Repo, name: string, opts: { noFf?: bool
   if (!theirs) throw new GitError(`merge: ${name} - not something we can merge`, 1);
   const head = headSha(repo);
   const vfs = g.ctx.vfs;
+  // merge -q: no summary and no diffstat (conflicts are still reported).
+  const say = (text: string) => void (g.quiet || g.out(text));
   if (!head) {
     // Merging into an unborn branch just points it at theirs.
     checkoutTree(vfs, repo, commitTree(repo, theirs), 'merge');
@@ -471,7 +473,7 @@ export function doMerge(g: GitCtx, repo: Repo, name: string, opts: { noFf?: bool
     return 0;
   }
   if (isAncestor(repo, theirs, head)) {
-    if (!g.quiet) g.out('Already up to date.\n');
+    say('Already up to date.\n');
     return 0;
   }
   const canFf = isAncestor(repo, head, theirs);
@@ -484,21 +486,21 @@ export function doMerge(g: GitCtx, repo: Repo, name: string, opts: { noFf?: bool
   if (canFf && !opts.noFf) {
     const target = commitTree(repo, theirs);
     checkoutTree(vfs, repo, target, 'merge');
-    g.out(`Updating ${shortSha(head)}..${shortSha(theirs)}\nFast-forward\n`);
+    say(`Updating ${shortSha(head)}..${shortSha(theirs)}\nFast-forward\n`);
     if (opts.squash) {
       g.out('Squash commit -- not updating HEAD\n' + statsOutput(repo, headT, target));
       repo.squashMsg = squashMessage(repo, head, theirs);
       return 0;
     }
     moveHead(repo, theirs, `merge ${name}: Fast-forward`);
-    g.out(statsOutput(repo, headT, target));
+    say(statsOutput(repo, headT, target));
     return 0;
   }
   const base = mergeBase(repo, head, theirs);
   const outcome = mergeTrees(repo, base ? commitTree(repo, base) : {}, headT, commitTree(repo, theirs), 'HEAD', name);
   guardLocalChanges(vfs, repo, outcome, 'merge');
   applyMergeOutcome(vfs, repo, outcome);
-  if (outcome.messages.length) g.out(outcome.messages.map((m) => m + '\n').join(''));
+  if (outcome.messages.length && (!g.quiet || Object.keys(outcome.conflicts).length)) g.out(outcome.messages.map((m) => m + '\n').join(''));
   const message = opts.message ?? mergeMessage(repo, name);
   if (Object.keys(outcome.conflicts).length) {
     if (!opts.squash) repo.op = { kind: 'merge', theirs, theirsName: name, message };
@@ -517,7 +519,7 @@ export function doMerge(g: GitCtx, repo: Repo, name: string, opts: { noFf?: bool
     return 0;
   }
   commitIndex(g.ctx, repo, message, [head, theirs], `merge ${name}`);
-  g.out(`Merge made by the 'ort' strategy.\n${statsOutput(repo, headT, repo.index)}`);
+  say(`Merge made by the 'ort' strategy.\n${statsOutput(repo, headT, repo.index)}`);
   return 0;
 }
 

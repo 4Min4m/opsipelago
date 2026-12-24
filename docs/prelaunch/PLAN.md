@@ -1649,11 +1649,22 @@ exists, the finished lessons show under Platform Engineer.
   clock. Notebook missions have objectives and boss fights. Not simulated: a streamed tool call, `delay=` in `limit_req`, custom log
   formats. L.
 
+**Steps 220–225, the rest of the AI Engineer path** (approved by the owner on 2026-12-24, which moves it from after to before the launch;
+what is not finished and tested by the freeze of 7 January waits until after 12 January): 220 search and evaluation · 221 tracing and
+cost · 222 a model on Kubernetes · 223 security · 224 the capstone *The support assistant* and three practice interviews · 225 the path
+opens (Start here, borrowed lessons, an island; the owner sees the new map layout first).
+
+- [x] **220 · Search by meaning; evaluation** (2026-12-24; row 4 of the AI sprint, lessons 3 and 4): `ai-search` (an FAQ embedded into
+  pgvector, an answer with its source, chunk size, quiz, a boss with three faults in one index) and `ai-evaluation` (a test set with
+  critical cases, the hit rate at k, a gate in CI, quiz, the-evaluation-that-was-always-green boss). In the simulator: self-hosted GitHub
+  runners, `shell: bash` with `pipefail` and the lack of it without, commands and quotes inside `${x:-…}`, `git merge -q`, `origin/HEAD`
+  after a push, `left()`/`right()` and `LIKE` over line breaks in PostgreSQL. Not simulated: `jq --rawfile`, `gh pr update-branch`,
+  a model as a judge (theory only). L.
+
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.
 
-**After launch:** the rest of the AI sprint (an AI Engineer path on the scripted, labelled model server of step 217,
-the search by meaning of step 218 and the two lessons of step 219; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
+**After launch:** the rest of the AI sprint (a Forward Deployed Engineer path that borrows from the AI Engineer path; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
 `docs/CONTENT_ROADMAP.md` §8.
 
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in

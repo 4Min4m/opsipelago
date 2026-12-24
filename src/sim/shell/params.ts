@@ -1,6 +1,7 @@
 import type { ShellArray } from '../state';
 import { keysOf, valuesOf } from './arrays';
 import { patternToRegExp } from './glob';
+import { skipBrace } from './lexer';
 
 /** What `${...}` needs from the shell. */
 export interface ParamContext {
@@ -17,13 +18,8 @@ const PARAM_RE = /^([A-Za-z_][A-Za-z0-9_]*|[?$#@*!]|\d+)/;
 
 /** Index of the `}` matching the `{` at `text[open]`, or -1. */
 export function matchingBrace(text: string, open: number): number {
-  let depth = 0;
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === '\\') i++;
-    else if (text[i] === '{') depth++;
-    else if (text[i] === '}' && --depth === 0) return i;
-  }
-  return -1;
+  const end = skipBrace(text, open + 1);
+  return end < 0 ? -1 : end - 1;
 }
 
 /** Remove the shortest or longest prefix/suffix that matches a pattern. */

@@ -71,7 +71,7 @@ export interface SimState {
   /** How each project's simulated toolchain behaves, by package name. */
   projects?: Record<string, ProjectSpec>;
   /** Set on CI runner machines. */
-  runner?: { kind: 'github' | 'gitlab' | 'jenkins'; job: string; host: SimState };
+  runner?: { kind: 'github' | 'gitlab' | 'jenkins'; job: string; host: SimState; /** A self-hosted runner: the job runs on the host itself, so `localhost` is the host's. */ selfHosted?: boolean };
   /** Registry logins on this machine (docker login): registry → user. */
   dockerAuths?: Record<string, string>;
   /** Packages installed with apt (name → version); undefined = the base image's defaults. */

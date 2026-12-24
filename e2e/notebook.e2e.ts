@@ -78,3 +78,36 @@ test('a notebook boss: intro, HUD, the broken agent, the repaired one, the win',
   const [card, last] = await Promise.all([page.locator('.boss-win').boundingBox(), page.locator('.nb-cell').last().boundingBox()]);
   expect(card!.y).toBeGreaterThanOrEqual(last!.y + last!.height);
 });
+
+/** Step 220: the test set scored in cells, and the hit rate of a search that asks two simulated servers. */
+test('evaluation: three prompts scored, the best safe one wins', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openMission(page, 'ai-evaluation', 1);
+  const cell = (n: number) => page.getByLabel(`Code cell ${n}`, { exact: true });
+  const run = async (n: number) => {
+    await cell(n).press('Control+Enter');
+    await expect(page.locator('.nb-cell').nth(n - 1)).not.toHaveClass(/running/);
+  };
+  await expect(cell(1)).toBeVisible({ timeout: 60_000 });
+  await run(1);
+  await run(2);
+  await expect(page.locator('.nb-cell').nth(1)).toContainText('b | Yes, within 14 days, for a voucher.');
+  await page.getByRole('button', { name: '+ Code cell' }).click();
+  await cell(3).fill(
+    [
+      'def passes(case, answer):',
+      '    return all(word.lower() in answer.lower() for word in case["must"])',
+      '',
+      'def evaluate(prompt):',
+      '    return [case for case in CASES if not passes(case, ask(prompt, case["question"]))]',
+      '',
+      'failed = {name: evaluate(p) for name, p in PROMPTS.items()}',
+      'scores = {name: 100 * (len(CASES) - len(f)) / len(CASES) for name, f in failed.items()}',
+      'winner = max((n for n in failed if not any(c.get("critical") for c in failed[n])), key=scores.get)',
+      'winner',
+    ].join('\n'),
+  );
+  await run(3);
+  await expect(page.locator('.nb-cell').nth(2).locator('.nb-value')).toHaveText("'c'");
+  await expect(page.getByText(/\+\d+ XP/).first()).toBeVisible();
+});

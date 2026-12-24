@@ -379,3 +379,36 @@ describe('toolchain', () => {
     expect(w.run('kubectl run t --rm -i --restart=Never --image=curlimages/curl -- curl -s http://' + 'x || true').code).toBe(0);
   });
 });
+
+describe('self-hosted runners and step shells', () => {
+  const wf = (steps: string) => WF(`  job:\n    runs-on: [self-hosted, Linux]\n    steps:\n${steps}`);
+  const local = { network: { 'http://localhost:9999/health': { status: 200, body: 'fine\n' } } };
+  it('runs the job on the machine: its localhost, its name; a missing label still waits', () => {
+    const w = world(SHOP, { '.github/workflows/p.yml': wf('      - run: curl -s localhost:9999/health') }, { ...local, forge: { [SHOP]: { runnerTags: ['self-hosted', 'linux', 'x64'] } } });
+    w.push('a.txt', 'x\n');
+    const job = w.runs()[0].jobs[0];
+    expect(job.status).toBe('success');
+    const log = job.steps.flatMap((s) => s.log);
+    expect(log).toContain('fine');
+    expect(log).toContain(`Runner name: '${w.state.hostname}'`);
+    w.push('.github/workflows/p.yml', wf('      - run: "true"').replace('Linux', 'gpu'));
+    expect(w.runs().find((r) => r.jobs[0].status === 'stuck')).toBeDefined();
+  });
+  it("a hosted runner does not see this machine's localhost", () => {
+    const w = world(SHOP, { '.github/workflows/p.yml': WF('  job:\n    runs-on: ubuntu-latest\n    steps:\n      - run: curl -s localhost:9999/health') }, local);
+    w.push('a.txt', 'x\n');
+    expect(w.runs()[0].jobs[0].status).toBe('failure');
+  });
+  it('only `shell: bash` has pipefail, and it ends with the step', () => {
+    const w = world(SHOP, { '.github/workflows/p.yml': WF('  job:\n    runs-on: ubuntu-latest\n    steps:\n      - run: false | tee a.txt\n      - run: false | tee a.txt\n        shell: bash\n        continue-on-error: true\n      - run: false | tee a.txt\n') });
+    w.push('a.txt', 'x\n');
+    expect(w.runs()[0].jobs[0].steps.slice(1, 4).map((s) => s.log.join('\n').includes('exit code 1'))).toEqual([false, true, false]);
+  });
+  it('runs constructs of several lines', () => {
+    const w = world(SHOP, { '.github/workflows/p.yml': WF('  job:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          for n in 1 2; do\n            echo "n=$n"\n          done\n          if [ -f nope ]; then\n            exit 3\n          fi\n          cat <<EOF\n          here\n          EOF\n') });
+    w.push('a.txt', 'x\n');
+    const job = w.runs()[0].jobs[0];
+    expect(job.status).toBe('success');
+    expect(job.steps[1].log).toEqual(expect.arrayContaining(['n=1', 'n=2', 'here']));
+  });
+});
