@@ -247,6 +247,20 @@ export const CATALOG: CatalogImage[] = [
     files: {},
     lacks: [],
   },
+  // vLLM (served by the ml pack, `sim/llm/`): the CPU build runs in the lab, the GPU build finds no device.
+  ...(['vllm/vllm-openai-cpu', 'vllm/vllm-openai'] as const).map((repository): CatalogImage => {
+    const cpu = repository.endsWith('-cpu');
+    const tags = cpu ? ['latest-x86_64', 'v0.35.0-x86_64'] : ['latest', 'v0.35.0'];
+    return {
+      repository,
+      namespace: 'vllm',
+      tags: tags.map((name) => ({ name, size: cpu ? 3_912_604_118 : 21_604_338_902, ageDays: 9 })),
+      config: { entrypoint: ['vllm', 'serve'], cmd: [], env: [PATH], workdir: '/workspace', exposedPorts: [] },
+      os: 'Ubuntu 22.04.5 LTS',
+      files: cpu ? { '/opt/vllm/cpu': 'cpu\n' } : {},
+      lacks: ['ps'],
+    };
+  }),
 ];
 
 // Container images don't ship editors (busybox-based ones have vi).

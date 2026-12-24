@@ -93,4 +93,13 @@ describe('sandbox presets', () => {
     expect(model.aliases).toEqual([{ alias: 'champion', version: '3' }]);
     expect(m.run('python3 train.py').code).toBe(0);
   });
+
+  it('llm: a scripted LLM server that answers, counts tokens and picks up new replies', () => {
+    const m = machine('llm');
+    expect(m.run('./ask.sh "What is a pod?" 0').out).toContain('smallest thing Kubernetes runs');
+    expect(m.run('./ask.sh "Who won?"').out).toContain('opsipelago: scripted replies');
+    m.run(`printf '  - ask: [won]\\n    say: [{ text: Nobody. }]\\n' | sudo tee -a /srv/models/lab/replies.yaml`);
+    expect(m.run('./ask.sh "Who won?"').out).toBe('Nobody.\n');
+    expect(m.run('curl -s localhost:8000/metrics').out).toContain('vllm:generation_tokens_total');
+  });
 });

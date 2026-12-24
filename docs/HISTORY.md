@@ -6,6 +6,14 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **LLM applications, hands-on.** The last machine learning lesson without missions now has a model server to
+  work with: count what a question costs, answer from the team's own handbook, get JSON a program can read, and choose the
+  right temperature. Then a boss: tickets that quietly go missing. The server is a simulated vLLM and **its replies are scripted**:
+  we wrote them, no model runs in your browser and no AI service is called. Every answer says so. If you had finished the lesson, your
+  knowledge check still counts (it has one more question); the lesson now opens after *Serving models*.
+- **2026-12-24** · **New sandbox machine: an LLM server.** Ask it, count tokens, watch its metrics, and write your own replies in a file.
+- **2026-12-24** · **Small gaps closed**: `jq` without a filter prints its input, `curl -N` works, and `docker run --gpus` says that
+  this machine has no GPU, as Docker would.
 - **2026-12-24** · [post] **Three machine learning lessons are now hands-on.** *How machine learning works*: a baseline to beat, a
   perfect score that is too good to be true, and overfitting drawn as two curves. *Neural networks*: one neuron in NumPy, a
   learning rate that blows up, a network that stops in time. *Serving models*: a model in a container, a new version for one

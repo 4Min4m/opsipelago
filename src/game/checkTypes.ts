@@ -27,7 +27,7 @@ export const INFRA_CHECK_TYPES = ['packageInstalled', 'ansibleRun', 'awsResource
 
 export const OPS_CHECK_TYPES = ['promqlMatches', 'logqlMatches', 'traceqlMatches', 'tracesIngested', 'alertState', 'amRoute', 'amAlert', 'amSilence', 'amNotified', 'ruleLoaded', 'trivyClean', 'configClean', 'secretsClean', 'awsKey', 'reachable', 'sshdSetting', 'certFile', 'certbotCert', 'tlsServed', 'imageSigned', 'crossplaneReady', 'grafanaDatasource', 'grafanaDashboard', 'grafanaPassword', 'grafanaAlertRule', 'grafanaContactPoint', 'grafanaNotification', 'grafanaSilence', 'grafanaRoute'] as const;
 
-export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts', 'modelDrift'] as const;
+export const ML_CHECK_TYPES = ['mlRun', 'mlModel', 'dvcTracked', 'dvcStage', 'modelPredicts', 'modelDrift', 'llmReply', 'llmServer'] as const;
 
 export const STORAGE_CHECK_TYPES = ['mountedFs', 'bootMount', 'bootClean', 'lvmVolume', 'swapActive', 'fsInfo', 'raidArray', 'luksDevice', 'nfsExport'] as const;
 

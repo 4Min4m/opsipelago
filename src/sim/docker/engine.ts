@@ -426,6 +426,7 @@ export class DockerEngine {
       container: c,
       now: this.now,
       env: envMap(c.env),
+      silent: this.hooks.silent,
       log: (stream, text) => {
         if (this.hooks.silent) return;
         for (const line of text.match(/[^\n]*\n|[^\n]+$/g) ?? []) c.logs.push({ stream, text: line, time: this.now });

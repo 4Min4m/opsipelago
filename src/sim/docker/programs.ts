@@ -14,6 +14,8 @@ export interface ProgramContext {
   now: number;
   env: Record<string, string>;
   log(stream: 'stdout' | 'stderr', text: string): void;
+  /** A mission check is looking: answer, but keep no trace (no logs, no counters). */
+  silent?: boolean;
   /** A shell inside the container, for programs that run commands. */
   shell(): ShellLike | null;
 }

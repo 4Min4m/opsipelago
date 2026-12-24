@@ -22,9 +22,9 @@ Everything the app contains and simulates, listed from the source itself. For ho
 |---|---|
 | Roadmaps (career paths) | 10 |
 | Lessons in the shared library | 117 |
-| Guided missions | 327 |
+| Guided missions | 330 |
 | Free missions | 72 |
-| Boss fights | 97 |
+| Boss fights | 98 |
 | Knowledge checks (quizzes) | 127 |
 | Capstone projects | 10 (55 stages) |
 | Practice exams | 11 |
@@ -660,7 +660,7 @@ Python and data foundations, classical machine learning, deep learning concepts,
 
 | Lesson | Id | Missions |
 |---|---|---|
-| 💬 LLM application basics | `ml-llm-basics` | 1 quiz |
+| 💬 LLM application basics | `ml-llm-basics` | 3 guided, 1 boss, 1 quiz |
 
 ### 🌱 Junior / Career changer (`junior`)
 
@@ -1344,6 +1344,6 @@ A mission's validator is a list of checks; its `initialState` builds the startin
 | kube | `kubeResource`, `kubePods`, `kubeRollout`, `kubeEndpoints`, `kubeAvailability`, `meshSplit`, `meshSidecars`, `kubeHttp`, `kubeIngress`, `gatewayHttp`, `kubeCanI`, `kubeSecretEncrypted`, `kubeAdmission`, `helmRelease`, `kubeVolumeFile`, `argoApp`, `argoPassword`, `kubeToken`, `kyvernoResult`, `routeHttp`, `podScc`, `openshiftUser`, `openshiftBuild`, `imageTag`, `pipelineRun`, `clusterVersion`, `machineConfigPool`, `operatorInstalled`, `nodeFile`, `ciRun`, `registryImage`, `pullRequest`, `branchProtection`, `gitlabProject`, `jenkinsBuild`, `jenkinsJob`, `jenkinsCredential`, `jenkinsNode` | `projects`, `pullRequests`, `branchProtection`, `kubeClusters`, `kubeImages`, `kubeManifests`, `kubeLoad`, `kubeRegistries`, `kubeNodeFiles`, `argocd`, `argoApps`, `chaosMesh`, `istio`, `certManager`, `gatewayApi`, `kyverno`, `openshift`, `jenkins` |
 | cloud | `packageInstalled`, `ansibleRun`, `awsResource`, `awsHttp`, `tfState`, `tfNoChanges`, `awsRunRate`, `awsBudget`, `awsTagged`, `awsImage`, `awsCan`, `awsReach`, `awsLbHttp` | `aws` |
 | ops | `promqlMatches`, `logqlMatches`, `traceqlMatches`, `tracesIngested`, `alertState`, `amRoute`, `amAlert`, `amSilence`, `amNotified`, `ruleLoaded`, `trivyClean`, `configClean`, `secretsClean`, `awsKey`, `reachable`, `sshdSetting`, `certFile`, `certbotCert`, `tlsServed`, `imageSigned`, `crossplaneReady`, `grafanaDatasource`, `grafanaDashboard`, `grafanaPassword`, `grafanaAlertRule`, `grafanaContactPoint`, `grafanaNotification`, `grafanaSilence`, `grafanaRoute` | `observability`, `crossplane`, `grafana` |
-| ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift` | `mlflow`, `datasets` |
+| ml | `mlRun`, `mlModel`, `dvcTracked`, `dvcStage`, `modelPredicts`, `modelDrift`, `llmReply`, `llmServer` | `mlflow`, `datasets` |
 | platform | `vaultStatus`, `vaultSecret`, `vaultCan`, `vaultAppRole`, `vaultUser`, `pgQuery`, `pgConnect`, `pgadminServer`, `pgadminPref`, `kafkaTopic`, `kafkaGroup`, `kafkaHealthy`, `kafkaMessages`, `redisKey`, `redisKeys`, `redisConfig` | `vault`, `postgres`, `kafka`, `pgadmin`, `redis` |
 | storage | `mountedFs`, `bootMount`, `bootClean`, `lvmVolume`, `swapActive`, `fsInfo`, `raidArray`, `luksDevice`, `nfsExport` | `storage` |

@@ -534,6 +534,30 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
     },
   },
   {
+    id: 'llm',
+    title: 'LLM server (vLLM, scripted replies)',
+    icon: '💬',
+    summary: 'A simulated vLLM server on port 8000 with a model whose replies are written in a file: no neural network runs. Token counts, limits, temperature, JSON schemas and metrics follow the rules of the real server.',
+    tips: [
+      'Ask it: \x1b[1m./ask.sh "What is a pod?"\x1b[0m. The other scripted topics are in \x1b[1m/srv/models/lab/replies.yaml\x1b[0m; add your own replies there and ask again.',
+      `Count tokens: \x1b[1mcurl -s localhost:8000/tokenize -H 'Content-Type: application/json' -d '{"prompt": "How long is this?"}' | jq\x1b[0m.`,
+      'Watch it work: \x1b[1mcurl -s localhost:8000/metrics | grep tokens\x1b[0m and \x1b[1mdocker logs llm\x1b[0m.',
+    ],
+    spec: {
+      files: {
+        '/srv/models/lab/config.json': '{"architectures": ["ScriptedForCausalLM"], "model_type": "scripted", "max_position_embeddings": 4096}\n',
+        '/srv/models/lab/replies.yaml':
+          '# Scripted replies: the model answers only what is written here.\n# ask = words of the question (a|b = either), needs = words that must be in the prompt, p = how likely the reply is,\n# data = the same reply as fields, for requests with a response_format.\nreplies:\n  - ask: [pod]\n    say:\n      - { text: "A pod is the smallest thing Kubernetes runs: one or more containers that share an address and volumes.", p: 7, data: { topic: kubernetes, term: pod } }\n      - { text: "Think of a pod as a wrapper around your container that Kubernetes can start, stop and replace.", p: 3, data: { topic: kubernetes, term: pod } }\n  - ask: [container]\n    say:\n      - { text: "A container is a process with its own view of files, network and users, started from an image.", p: 7, data: { topic: docker, term: container } }\n      - { text: "A container packs a program with everything it needs, so it runs the same everywhere.", p: 4, data: { topic: docker, term: container } }\n  - ask: [on call|on-call]\n    say:\n      - { text: "Being on call means you answer when production needs a person, and you hand over what you learned.", p: 1, data: { topic: operations, term: on call } }\n',
+        '/home/student/ask.sh': {
+          mode: '755',
+          content:
+            '#!/bin/bash\n# ./ask.sh "question" [temperature]\njq -n --arg q "$1" --argjson t "${2:-0.7}" \'{model: "lab", messages: [{role: "user", content: $q}], temperature: $t}\' |\n  curl -s localhost:8000/v1/chat/completions -H \'Content-Type: application/json\' -d @- |\n  jq -r \'.choices[0].message.content // .error.message\'\n',
+        },
+      },
+      setup: ['docker run -d --name llm -p 8000:8000 -v /srv/models/lab:/models/lab vllm/vllm-openai-cpu:v0.35.0-x86_64 /models/lab --served-model-name lab > /dev/null 2>&1'],
+    },
+  },
+  {
     id: 'pgadmin',
     title: 'pgAdmin 4 and PostgreSQL',
     icon: '🗄️',

@@ -915,6 +915,8 @@ export const jq: CommandDef = {
       } else if (filter === undefined) filter = a;
       else files.push(a);
     }
+    // Without a filter jq prints its input when that comes from a pipe.
+    if (filter === undefined && ctx.stdin) filter = '.';
     if (filter === undefined) {
       ctx.err('Usage:\tjq [OPTIONS] FILTER [FILES...]\n\tjq [OPTIONS] --args FILTER [ARGUMENTS...]\n');
       return 2;

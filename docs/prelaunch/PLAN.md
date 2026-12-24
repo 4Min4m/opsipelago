@@ -1623,12 +1623,20 @@ exists, the finished lessons show under Platform Engineer.
   Kubernetes. The knowledge checks kept their ids; the lessons now have a prerequisite. In the simulator: nginx proxies to
   ports that no local process holds (containers), `conf.d/`, `model_request_errors_total`, `df.drop(columns=…)` in training
   scripts. Not simulated: scoring in shadow, latency of a model. M.
+- [x] **217 · Scripted LLM server, `llm-basics` hands-on** (2026-12-24; row 2 of the AI sprint; vLLM chosen by the owner): `src/sim/llm/`
+  simulates vLLM 0.35 as a container with its OpenAI-compatible API, checked against vLLM's source: chat completions
+  (streaming, `n`, `seed`, `stop`, JSON schemas), `/tokenize`, `/v1/models`, `/metrics`, context limit, API key, start-up errors.
+  Replies come from `replies.yaml` in the model folder and every answer says it is scripted; token counts, temperature, limits and
+  metrics are computed. `ml-llm-basics`: a handbook that doesn't fit the context, a reply by schema, two wrong temperatures, the boss
+  the-tickets-that-never-arrived (context, `max_tokens` and temperature at once). Its knowledge check kept its id and got a sixth
+  question; the lesson now needs `ml-model-serving`. Sandbox preset `llm`. Also: `jq` without a filter, `curl -N`, `docker run --gpus`.
+  Not simulated: tool calls, embeddings, queueing of parallel requests, GPUs. M.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.
 
-**After launch:** the AI sprint (the last theory-only ML lesson, `llm-basics`, made hands-on; an AI Engineer path with a scripted,
-labelled model API; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
+**After launch:** the rest of the AI sprint (a notebook bridge and `pgvector`; an AI Engineer path on the scripted,
+labelled model server of step 217; then a Forward Deployed Engineer path that borrows from it; outline in `docs/CONTENT_ROADMAP.md` §10), and the backlog in
 `docs/CONTENT_ROADMAP.md` §8.
 
 Whenever the date is set (any point above): **the launch-day step** (the Netlify 301 to the primary in

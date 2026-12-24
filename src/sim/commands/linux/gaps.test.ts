@@ -26,6 +26,10 @@ describe('jq', () => {
   const t = makeShell();
   t.setup(`echo '${DOC}' > d.json`);
   const jq = (f: string, flags = '') => t.run(`jq ${flags} '${f}' d.json`);
+  it('prints piped input when no filter is given', () => {
+    expect(t.run(`echo '{"a":1}' | jq`).out).toBe('{\n  "a": 1\n}\n');
+    expect(t.run('jq').code).toBe(2);
+  });
   it('paths, iteration, select, construction', () => {
     expect(jq('.a.b | length').out).toBe('3\n');
     expect(jq('.items[] | select(.ok) | .n', '-r').out).toBe('x\n');

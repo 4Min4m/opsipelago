@@ -3,7 +3,8 @@ intro: |
   The ML Engineer roadmap takes you from Python and data to models in production. **Hands-on lessons**
   run real Python (NumPy, pandas, scikit-learn) in notebooks in your browser, and the MLOps tools
   (MLflow, DVC, a model server) in the simulated terminal. Each lesson explains its ideas first and has
-  a knowledge check. Only the lesson on LLM applications is theory and a knowledge check, for now.
+  a knowledge check. The lesson on LLM applications runs a simulated model server whose replies are
+  scripted: written for the lesson, not generated.
 
   Pick a **path** below for your goal.
 
@@ -14,9 +15,9 @@ howItWorks: |
   2. **Notebook missions** run real Python in cells. **Check** runs the mission's tests against your
      notebook.
   3. **Terminal missions** use the simulated MLOps tools: train with a script, track runs in MLflow,
-     version data with DVC, serve a model and watch its drift metrics.
-  4. **Knowledge checks** are short quizzes. The theory-only lesson is open from the start; a lesson with
-     missions opens once the lesson before it in the roadmap's chain is done.
+     version data with DVC, serve a model, watch its drift metrics, call an LLM server.
+  4. **Knowledge checks** are short quizzes. A lesson opens once the lesson before it in the roadmap's
+     chain is done.
   5. **Hints** cost a little XP; three **hearts** per lesson; **Show walkthrough** appears when you are
      stuck. Progress lives in this browser: **Profile → Export** now and then.
 paths:
@@ -87,6 +88,7 @@ paths:
         note: Hands-on — the model registry that serving starts from.
       - lesson: ml-model-serving
       - lesson: ml-llm-basics
+        note: Hands-on — requests to an LLM server, counted tokens, JSON by schema, temperature.
 reading:
   - track: ml-python
     before: |

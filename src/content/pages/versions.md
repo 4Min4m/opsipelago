@@ -51,5 +51,6 @@
 | cosign | v2.4.1 |
 | pgAdmin 4 (server mode) | 8.14 |
 | Kafbat UI (Kafka UI) | 1.4.2 |
+| vLLM (scripted replies) | 0.35.0 |
 | Amazon RDS for PostgreSQL engines | 17.2, 16.6, 16.4, 16.3, 15.10 |
 | boto3 (in Lambda functions) | 1.34.145 |

@@ -100,6 +100,7 @@ Type `help` in any terminal for one line about each, or add `--help` to a comman
 | `terragrunt` | `terraform` |
 | `tmux` | nothing yet |
 | `tofu` | `terraform` |
+| `vllm` | `docker run vllm/vllm-openai-cpu` |
 | `watch` | run the command again |
 | `wget` | `curl -O URL` |
 | `yum` | `apt` |

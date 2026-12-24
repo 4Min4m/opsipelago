@@ -335,6 +335,14 @@ export type Check = CheckBase &
     | { type: 'dvcStage'; dir: string; stage: string; upToDate?: boolean }
     /** POST JSON `body` to a model server's /invocations `url`: status 200 and, if given, these predictions. */
     | { type: 'modelPredicts'; url: string; body: string; expect?: number[] }
+    /**
+     * Send the chat request in the file `request` (its body as the learner wrote it) to a scripted LLM server's `url`, `times`
+     * times (default 1; the seed differs unless the request sets one). Every answer has status 200 and this `finish` reason;
+     * its text matches `text` (regex), or is JSON whose fields equal `json`; there are at least `distinct` different texts.
+     */
+    | { type: 'llmReply'; url: string; request: string; times?: number; finish?: 'stop' | 'length'; text?: string; json?: Record<string, unknown>; distinct?: number }
+    /** The LLM server at `url` ("http://host:port") serves `model`, takes at least `minContext` tokens and has answered at least `answered` requests. */
+    | { type: 'llmServer'; url: string; model?: string; minContext?: number; answered?: number }
     // ---- Vault (platform pack)
     /** The Vault server at `server` ("host:port") is (un)sealed / initialized (with these key `shares` and `threshold`). */
     | { type: 'vaultStatus'; server: string; sealed?: boolean; initialized?: boolean; shares?: number; threshold?: number }

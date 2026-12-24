@@ -1,4 +1,4 @@
-/** Validator checks for MLOps missions: tracking runs, the model registry, DVC data and pipelines, model servers. */
+/** Validator checks for MLOps missions: tracking runs, the model registry, DVC data and pipelines, model servers, LLM servers. */
 import { abs, cacheDir, findRoot, hashPath, objectsOf, Project, readDvcFiles, readLock, readStages, remoteDir, trackedOuts, atHead } from '../sim/dvc/repo';
 import { httpRequest, parseUrl } from '../sim/net';
 import type { SimState } from '../sim/state';
@@ -25,8 +25,57 @@ function projectFor(state: SimState, path: string): Project | null {
   return root ? { root, vfs, state } : null;
 }
 
+function call(state: SimState, url: string, body?: string): string | null {
+  const req = parseUrl(url, body === undefined ? 'GET' : 'POST');
+  if (!req) return null;
+  if (body !== undefined) {
+    req.body = body;
+    req.headers = { 'content-type': 'application/json' };
+  }
+  const r = httpRequest(state, req, { silent: true });
+  return r.kind === 'response' && r.res.status === 200 ? r.res.body : null;
+}
+
+function llmReply(c: Extract<MlCheck, { type: 'llmReply' }>, state: SimState): boolean {
+  const texts = new Set<string>();
+  try {
+    const body = JSON.parse(rootVfs(state).readFile(c.request)) as Record<string, unknown>;
+    for (let i = 0; i < (c.times ?? 1); i++) {
+      const res = call(state, c.url, JSON.stringify({ ...body, stream: false, stream_options: undefined, seed: body.seed ?? 1000 + i }));
+      if (res === null) return false;
+      const { choices } = JSON.parse(res) as { choices: { message: { content: string }; finish_reason: string }[] };
+      for (const { message, finish_reason } of choices) {
+        texts.add(message.content);
+        if (c.finish && finish_reason !== c.finish) return false;
+        if (c.text !== undefined && !new RegExp(c.text).test(message.content)) return false;
+        if (c.json) {
+          const got = JSON.parse(message.content) as Record<string, unknown> | null;
+          if (!got || Object.entries(c.json).some(([k, v]) => JSON.stringify(got[k]) !== JSON.stringify(v))) return false;
+        }
+      }
+    }
+  } catch {
+    return false; // no such file, or no valid JSON in the request or in an answer
+  }
+  return texts.size >= (c.distinct ?? 1);
+}
+
+function llmServer(c: Extract<MlCheck, { type: 'llmServer' }>, state: SimState): boolean {
+  const res = call(state, `${c.url}/v1/models`);
+  if (res === null) return false;
+  const m = (JSON.parse(res) as { data?: { id: string; max_model_len: number }[] }).data?.[0];
+  if (!m || (c.model !== undefined && m.id !== c.model) || !(m.max_model_len >= (c.minContext ?? 0))) return false;
+  if (!c.answered) return true;
+  const done = [...(call(state, `${c.url}/metrics`) ?? '').matchAll(/^vllm:request_success_total\{.*\} (\S+)$/gm)].reduce((a, x) => a + Number(x[1]), 0);
+  return done >= c.answered;
+}
+
 export function evaluateMl(check: MlCheck, state: SimState): boolean {
   switch (check.type) {
+    case 'llmReply':
+      return llmReply(check, state);
+    case 'llmServer':
+      return llmServer(check, state);
     case 'mlRun': {
       const s = storeOf(state, check.store);
       if (!s) return false;
@@ -149,6 +198,10 @@ export function evaluateMl(check: MlCheck, state: SimState): boolean {
 
 export function describeMl(check: MlCheck): string {
   switch (check.type) {
+    case 'llmReply':
+      return `the request in ${check.request} should get ${check.json ? `JSON with ${JSON.stringify(check.json)}` : 'the expected answer'} from ${check.url}`;
+    case 'llmServer':
+      return `the LLM server at ${check.url} should${check.model ? ` serve \`${check.model}\`` : ' answer'}${check.minContext ? ` with a context of ${check.minContext} tokens or more` : ''}${check.answered ? ` and have answered ${check.answered} requests` : ''}`;
     case 'mlRun':
       return `${check.minRuns && check.minRuns > 1 ? `${check.minRuns} runs` : 'a run'}${check.experiment ? ` in experiment \`${check.experiment}\`` : ''} should be logged to ${check.store}${check.metric ? ` with ${check.metric}${check.min !== undefined ? ` ≥ ${check.min}` : ''}${check.max !== undefined ? ` ≤ ${check.max}` : ''}` : ''}`;
     case 'mlModel':
