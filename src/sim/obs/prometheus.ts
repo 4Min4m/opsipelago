@@ -158,8 +158,9 @@ function records(state: SimState): Record<string, string> {
 }
 
 /** Run a query as the live Prometheus would (recording rules included). */
-export function promQuery(state: SimState, q: string, t = now(state)): Value {
-  observe(state);
+/** `quiet`: asked from inside a step of the cluster (KEDA), where time is still moving: nothing is observed or scraped first. */
+export function promQuery(state: SimState, q: string, t = now(state), quiet = false): Value {
+  if (!quiet) observe(state);
   ensureLoaded(state);
   const recs = records(state);
   if (!Object.keys(recs).length) return query(state, q, t);

@@ -5,7 +5,7 @@ Written by `npm run accuracy` (`scripts/accuracy-report.ts`); do not edit by han
 
 ## ShellCheck
 
-740 scripts (4210 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
+745 scripts (4251 lines): every reference solution, capstone stage, exam-simulator task and Learn example, one script each. Ignored as meaningless for snippets: SC2148, SC2164, SC2034, SC1091, SC2154.
 
 | Level | Findings |
 |---|---|
@@ -264,6 +264,8 @@ Versions no command prints there, read from the simulator code:
 | pgAdmin 4 (server mode) | 8.14 | `src/sim/pgadmin/types.ts` |
 | Kafbat UI (Kafka UI) | 1.4.2 | `src/sim/kafka/ui/service.ts` |
 | vLLM (scripted replies) | 0.35.0 | `src/sim/llm/api.ts` |
+| KEDA | 2.20.2 | `src/sim/keda/index.ts` |
+| NVIDIA device plugin (simulated GPUs) | v0.20.2 | `src/sim/kube/gpu.ts` |
 | pgvector | 0.6.0 | `src/sim/pg/extensions.ts` |
 | psycopg (in notebooks; a small part) | 3.2.3 | `src/py/psycopg.ts` |
 | Amazon RDS for PostgreSQL engines | 17.2, 16.6, 16.4, 16.3, 15.10 | `src/sim/aws/rds.ts` |

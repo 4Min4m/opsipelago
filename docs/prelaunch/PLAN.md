@@ -1666,6 +1666,13 @@ opens (Start here, borrowed lessons, an island; the owner sees the new map layou
   (`src/sim/obs/otlpin.ts`), repeated steps with growing tokens in trace models, `printf` in Prometheus annotations. Names follow
   OpenTelemetry's conventions for generative AI, which moved to a repository of their own. Not simulated: OTLP in protobuf, tail
   sampling, the OpenTelemetry library in Python. M.
+- [x] **222 · Serving a model on Kubernetes** (2026-12-24; row 5 of the AI sprint, lesson 6): `ai-serving` (a GPU limit and a toleration, a
+  context that doesn't fit into the card, a liveness probe that kills a loading model, scaling on the queue, quiz, the
+  Monday-nine-o'clock boss). In the simulator: extended resources and NVIDIA's device plugin (`src/sim/kube/gpu.ts`), vLLM in pods with
+  calculated memory, loading time and queue (`src/sim/llm/kube.ts`), Prometheus's pod discovery with relabelling
+  (`src/sim/obs/discovery.ts`), external metrics in the HPA, KEDA 2.20 (`src/sim/keda/`). Corrected on the way: a rolling update keeps
+  unready old pods while a surge can't start, and a DaemonSet leaves a node that lost its label. Not simulated: `nvidia-smi`, sharing a
+  card (MIG, time-slicing), several cards per model, KEDA's other triggers. L.
 
 **2027-01-07 to 12 (media only):** screenshots, GIFs and vertical recordings (H), after the freeze; `STATUS.md` and
 `CATALOG.md` regenerated on 7 January.

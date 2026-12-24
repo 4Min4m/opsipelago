@@ -23,7 +23,7 @@ export interface ScrapeTarget {
 
 /** The targets, or the parse error of the configuration file. */
 export function scrapeTargets(state: SimState): { targets: ScrapeTarget[]; error?: string } {
-  const parsed = configTargets(readPromConfig(state) ?? '');
+  const parsed = configTargets(state, readPromConfig(state) ?? '');
   if (typeof parsed === 'string') return { targets: [], error: `the configuration file could not be parsed: ${parsed}` };
   const now = Math.floor(state.clock / 1000);
   const targets = parsed.map((t): ScrapeTarget => {

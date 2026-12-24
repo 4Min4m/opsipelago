@@ -125,6 +125,8 @@ export interface LiveScrape {
   /** The exposition text it answered. */
   text?: string;
   error?: string;
+  /** Labels of a discovered pod at that moment. */
+  labels?: Record<string, string>;
 }
 
 export interface ObsState {

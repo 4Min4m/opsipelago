@@ -186,6 +186,7 @@ const ML_ENGINEER: Roadmap = {
     b('ai-search', 'Search by Meaning', '🧭', 'ml-llm'),
     b('ai-evaluation', 'Evaluation', '⚖️', 'ml-llm'),
     b('ai-observability', 'Tracing & Cost', '🔭', 'ml-llm'),
+    b('ai-serving', 'Models on Kubernetes', '🎛️', 'ml-llm'),
   ],
 };
 

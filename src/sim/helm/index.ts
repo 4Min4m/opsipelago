@@ -181,6 +181,11 @@ function waitReady(h: HCtx, manifest: string, ns: string, timeoutMs: number): bo
       if (o.kind === 'DaemonSet') return (w.status?.numberReady ?? 0) >= (w.status?.desiredNumberScheduled ?? 0);
       const want = w.spec.replicas ?? 1;
       const pods = listObjs(h.k.ks, 'Pod', o.namespace).filter((p) => Object.entries(w.spec.selector?.matchLabels ?? {}).every(([a, b]) => p.metadata.labels?.[a] === b) && !p.metadata.deletionTimestamp);
+      if (o.kind === 'Deployment') {
+        // Helm looks at the newest ReplicaSet: ready pods of the old version don't count.
+        const rs = listObjs(h.k.ks, 'ReplicaSet', o.namespace).find((r) => r.metadata.ownerReferences?.some((x) => x.uid === w.metadata.uid) && r.metadata.annotations?.['deployment.kubernetes.io/revision'] === w.metadata.annotations?.['deployment.kubernetes.io/revision']);
+        return !!rs && pods.filter((p) => isPodReady(p) && p.metadata.labels?.['pod-template-hash'] === rs.metadata.labels?.['pod-template-hash']).length >= want;
+      }
       return (w.status?.readyReplicas ?? 0) >= want && (w.status?.updatedReplicas ?? want) >= want && pods.filter(isPodReady).length >= want;
     });
   for (let t = 0; t <= timeoutMs; t += 2000) {

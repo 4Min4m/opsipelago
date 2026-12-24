@@ -312,13 +312,16 @@ const LOADS = ['Deployment', 'StatefulSet', 'DaemonSet'];
 const podRow = (p: KObj, now: number) => ({ name: p.metadata.name, status: podStatusText(p), tone: podTone(p), restarts: podRestarts(p, now), link: linkTo('Pod', p.metadata.namespace, p.metadata.name) });
 
 /** The workloads of a project with their pods, services and routes, as Topology groups them. */
-/** Something in the project is on its way: a pod starting or stopping, or a rollout that no failing pod holds up. */
+const newestHash = (ks: KubeState, d: KObj) =>
+  listObjs(ks, 'ReplicaSet', d.metadata.namespace).find((r) => r.metadata.ownerReferences?.some((o) => o.uid === d.metadata.uid) && r.metadata.annotations?.['deployment.kubernetes.io/revision'] === d.metadata.annotations?.['deployment.kubernetes.io/revision'])?.metadata.labels?.['pod-template-hash'];
+
+/** Something in the project is on its way: a pod starting or stopping, or a rollout that no failing pod of the new version holds up. */
 export function moving(ks: KubeState, ns: string): boolean {
   const pods = listObjs(ks, 'Pod', ns);
   return (
     working(ks, ns) ||
     pods.some((p) => isTerminating(p) || podTone(p) === 'warn') ||
-    listObjs(ks, 'Deployment', ns).some((d) => !d.spec.paused && ((d.status?.updatedReplicas ?? 0) !== (d.spec.replicas ?? 1) || (d.status?.replicas ?? 0) > (d.status?.updatedReplicas ?? 0)) && !pods.some((p) => podTone(p) === 'error' && p.metadata.name.startsWith(`${d.metadata.name}-`)))
+    listObjs(ks, 'Deployment', ns).some((d) => !d.spec.paused && ((d.status?.updatedReplicas ?? 0) !== (d.spec.replicas ?? 1) || (d.status?.replicas ?? 0) > (d.status?.updatedReplicas ?? 0)) && !pods.some((p) => podTone(p) === 'error' && p.metadata.labels?.['pod-template-hash'] === newestHash(ks, d)))
   );
 }
 

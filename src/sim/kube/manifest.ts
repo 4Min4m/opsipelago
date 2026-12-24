@@ -1,4 +1,5 @@
 /** Admission: validate manifests (strict fields, required values, types) and apply API-server defaults. */
+import { extendedProblems } from './gpu';
 import { validateChaos } from './chaos';
 import { extKind, requester, syncKinds } from './extensions';
 import { injectSidecar, MESH_KINDS, MESH_VERSIONS, validateMesh } from './mesh';
@@ -262,6 +263,7 @@ function validatePodSpec(spec: J, path: string, errs: string[], allowedRestart?:
         if (!validQuantity(q)) errs.push(`${cp}.resources.${kind}[${r}]: Invalid value: "${q}": must match the regex ^([+-]?[0-9.]+)([eEinumkKMGTP]*[-+]?[0-9]*)$`);
       }
     }
+    errs.push(...extendedProblems(res, cp));
     if (res.requests?.memory && res.limits?.memory && memBytes(res.requests.memory) > memBytes(res.limits.memory)) {
       errs.push(`${cp}.resources.requests: Invalid value: "${res.requests.memory}": must be less than or equal to memory limit of ${res.limits.memory}`);
     }

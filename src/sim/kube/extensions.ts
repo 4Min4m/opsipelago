@@ -83,6 +83,9 @@ export interface ProgramOutcome {
   logs: { at: number; text: string }[];
   exitAt?: number;
   exitCode?: number;
+  /** Ports it listens on, and when it starts to answer there (a model server loads its weights first). */
+  listen?: number[];
+  answersFrom?: number;
 }
 export type ContainerProgram = (host: SimState, ks: KubeState, pod: KObj, container: J, now: number) => ProgramOutcome | undefined;
 const programs: ContainerProgram[] = [];
@@ -256,3 +259,19 @@ const unsimulated: { crd: string; words: Record<string, string> }[] = [];
 /** `crd`: a type only that distribution serves, so the words count on its clusters alone. */
 export const registerUnsimulatedKinds = (crd: string, words: Record<string, string>) => void unsimulated.push({ crd, words });
 export const unsimulatedKind = (word: string, installed: string[]) => unsimulated.find((u) => installed.includes(u.crd))?.words[word.toLowerCase().split('.')[0]];
+
+/** The external metrics API (KEDA's metrics server): the value of an HPA's external metric, or the error the HPA reports. */
+export type ExternalMetrics = (host: SimState, ks: KubeState, hpa: KObj, metric: J, now: number) => { value: number } | { error: string } | undefined;
+const externals: ExternalMetrics[] = [];
+
+export function registerExternalMetrics(fn: ExternalMetrics): void {
+  if (!externals.includes(fn)) externals.push(fn);
+}
+
+export function externalMetric(host: SimState, ks: KubeState, hpa: KObj, metric: J, now: number): { value: number } | { error: string } {
+  for (const e of externals) {
+    const r = e(host, ks, hpa, metric, now);
+    if (r) return r;
+  }
+  return { error: 'unable to fetch metrics from external metrics API: the server could not find the requested resource (get ' + metric.name + '.external.metrics.k8s.io)' };
+}

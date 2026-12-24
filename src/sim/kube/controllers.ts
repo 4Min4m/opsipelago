@@ -3,6 +3,7 @@
  * deployment / replicaset / daemonset / job controllers, the scheduler, kubelets
  * (image pulls, config, crashes and back-off, OOM, probes), endpoints and GC.
  */
+import { extendedRequests, gpuController } from './gpu';
 import { nodePullError } from './nodefs';
 import { apiUp, componentUp, kubeletUp } from './nodes/health';
 import { podSecurity } from './podsecurity';
@@ -233,11 +234,15 @@ function deploymentController(ks: KubeState, now: number): void {
         // Scale old ReplicaSets down without dropping below the availability floor.
         const minAvailable = desired - maxUnavailable;
         let available = availableOf(newRs) + olds.reduce((n, o) => n + availableOf(o), 0);
+        // Unready old pods go first, but only as many as the new ones don't still owe (`maxScaledDown` in Kubernetes):
+        // with `maxUnavailable: 0`, a new pod that can't start holds them back.
+        let spare = Math.max(0, oldTotal + (newRs.spec.replicas ?? 0) - minAvailable - ((newRs.spec.replicas ?? 0) - availableOf(newRs)));
         for (const o of olds) {
           const reps = o.spec.replicas ?? 0;
           if (!reps) continue;
-          const unhealthy = Math.max(0, reps - availableOf(o));
-          const healthyRemovable = Math.max(0, Math.min(reps - unhealthy, available - minAvailable));
+          const unhealthy = Math.min(spare, Math.max(0, reps - availableOf(o)));
+          spare -= unhealthy;
+          const healthyRemovable = Math.max(0, Math.min(availableOf(o), available - minAvailable));
           const removable = unhealthy + healthyRemovable;
           if (removable > 0) {
             scaleRs(ks, now, d, o, reps - removable);
@@ -353,6 +358,13 @@ function daemonSetController(ks: KubeState, now: number): void {
       if ((n.spec.taints ?? []).some((t: J) => t.effect !== 'PreferNoSchedule' && !tolerates(fake, t))) return false;
       return matchesNodeSelector(n, ds.spec.template.spec);
     });
+    // A pod on a node that no longer has the wanted labels goes.
+    for (const p of pods) {
+      const n = getObj(ks, 'Node', undefined, p.spec.nodeName);
+      if (!n || matchesNodeSelector(n, ds.spec.template.spec)) continue;
+      deletePod(ks, now, p);
+      emit(ks, now, ds, 'Normal', 'SuccessfulDelete', `Deleted pod: ${p.metadata.name}`, 'daemonset-controller');
+    }
     let status = { desired: nodes.length, current: 0, ready: 0, updated: 0 };
     for (const n of nodes) {
       const mine = pods.filter((p) => p.spec.affinity?.nodeAffinity?.requiredDuringSchedulingIgnoredDuringExecution?.nodeSelectorTerms?.[0]?.matchFields?.[0]?.values?.[0] === n.metadata.name);
@@ -481,6 +493,7 @@ function scheduler(ks: KubeState, now: number): void {
       continue;
     }
     const req = podRequests(pod);
+    const extended = Object.entries(extendedRequests(pod));
     const reasons: Record<string, number> = {};
     const fail = (r: string) => (reasons[r] = (reasons[r] ?? 0) + 1);
     let notHelpful = 0;
@@ -526,6 +539,13 @@ function scheduler(ks: KubeState, now: number): void {
       if (req.mem > memFree) {
         fail('Insufficient memory');
         bad = true;
+      }
+      for (const [name, want] of extended) {
+        const taken = podsOfNode(ks, n.metadata.name).reduce((a, p) => a + (extendedRequests(p)[name] ?? 0), 0);
+        if (want > Number(n.status.allocatable[name] ?? 0) - taken) {
+          fail(`Insufficient ${name}`);
+          bad = true;
+        }
       }
       if (bad) continue;
       // Least-allocated plus spreading pods of the same owner across nodes (default topology spread).
@@ -737,6 +757,8 @@ interface StartOutcome {
   staticRoot?: string;
   /** When each line of `logs` appears, in ms after the start (default: at once). */
   at?: number[];
+  /** When its HTTP endpoints answer (default: the image's `warmupSec`). */
+  answersFrom?: number;
 }
 
 const SHELLS = new Set(['sh', '/bin/sh', 'bash', '/bin/bash', 'ash', 'python3', 'python', 'node', '/bin/ash']);
@@ -746,7 +768,7 @@ function startProcess(host: SimState, ks: KubeState, pod: KObj, c: J, image: Res
   const blocked = runStartChecks(host, ks, pod, c, now);
   if (blocked) return { running: false, exitCode: blocked.exitCode, listen: [], logs: blocked.logs };
   const program = containerProgram(host, ks, pod, c, now);
-  if (program) return { running: program.exitAt === undefined || program.exitAt > now, exitAt: program.exitAt, exitCode: program.exitCode, listen: [], logs: program.logs.map((l) => l.text), at: program.logs.map((l) => l.at) };
+  if (program) return { running: program.exitAt === undefined || program.exitAt > now, exitAt: program.exitAt, exitCode: program.exitCode, listen: program.listen ?? [], answersFrom: program.answersFrom, logs: program.logs.map((l) => l.text), at: program.logs.map((l) => l.at) };
   const app = image.spec;
   const extra = { time: nginxTime(now), ip: pod.status?.podIP ?? '', pod: pod.metadata.name, tag: imageTag(String(c.image)) };
   if (app.shellImage) {
@@ -1167,7 +1189,7 @@ function kubeletStep(host: SimState, ks: KubeState, pod: KObj, now: number): voi
     cs.state = 'running';
     cs.reason = '';
     cs.listen = out.listen;
-    cs.answersFrom = now + (app.warmupSec ?? 0) * SEC;
+    cs.answersFrom = out.answersFrom ?? now + (app.warmupSec ?? 0) * SEC;
     cs.started = !c.startupProbe;
     cs.ready = !c.readinessProbe && !c.startupProbe;
     (run as J)._exitAt = out.exitAt;
@@ -1345,7 +1367,7 @@ function tick(host: SimState, ks: KubeState, now: number): void {
   if (controllersUp) {
     garbageCollect(ks, now);
     serviceAccountController(ks, now);
-    hpaController(ks, now);
+    hpaController(host, ks, now);
     ingressStatusController(ks, now);
     cronJobController(ks, now);
     deploymentController(ks, now);
@@ -1364,6 +1386,7 @@ function tick(host: SimState, ks: KubeState, now: number): void {
     }
     else if (isTerminating(pod)) removeObj(ks, pod);
   }
+  gpuController(ks);
   replicaSetStatus(ks);
   deploymentStatus(ks, now);
   endpointsController(ks, now);

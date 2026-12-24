@@ -99,6 +99,8 @@ paths:
         note: Hands-on — a test set, the hit rate of a search, a prompt that has to pass in CI.
       - lesson: ai-observability
         note: Hands-on — the trace of one answer, euros per team, an alert before the invoice comes.
+      - lesson: ai-serving
+        note: Hands-on — a model on a graphics card in the cluster, slow starts, copies added when the queue grows. Basic Kubernetes helps.
 reading:
   - track: ml-python
     before: |

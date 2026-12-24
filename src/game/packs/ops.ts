@@ -14,6 +14,8 @@ import { SEED_KEYS } from '../packTable';
 import { describeOps, evaluateOps, OpsCheck } from '../opsChecks';
 import { registerChecks } from '../validators';
 import { describeGrafana, evaluateGrafana, type GrafanaCheck } from '../grafanaChecks';
+import { installKeda } from '../../sim/keda';
+import { seedTraffic } from '../../sim/llm/kube';
 import { seedGrafana } from '../../sim/grafana/seed';
 
 const isGrafana = (c: { type: string }) => c.type.startsWith('grafana');
@@ -26,6 +28,18 @@ registerSeeder('ops', {
   keys: SEED_KEYS.ops,
   before(state, spec) {
     if (spec.observability) installStack(state, spec.observability);
+    if (spec.llmTraffic) seedTraffic(clusterOf(state), spec.llmTraffic, state.clock);
+    if (spec.keda) {
+      const ks = clusterOf(state);
+      reconcile(state);
+      installKeda(ks, state.clock);
+      advance(state, 40_000);
+      for (const doc of parseAllDocuments(spec.keda === true ? '' : spec.keda).map((d) => d.toJS()).filter(Boolean)) {
+        const r = admit(ks, doc, state.clock, { source: 'mission', mode: 'apply', lastApplied: true });
+        if (r.action === 'created') putObj(ks, r.obj);
+      }
+      settle(state);
+    }
     if (spec.crossplane) {
       const cp = spec.crossplane === true ? {} : spec.crossplane;
       const ks = clusterOf(state);

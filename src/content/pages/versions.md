@@ -52,6 +52,8 @@
 | pgAdmin 4 (server mode) | 8.14 |
 | Kafbat UI (Kafka UI) | 1.4.2 |
 | vLLM (scripted replies) | 0.35.0 |
+| KEDA | 2.20.2 |
+| NVIDIA device plugin (simulated GPUs) | v0.20.2 |
 | pgvector | 0.6.0 |
 | psycopg (in notebooks; a small part) | 3.2.3 |
 | Amazon RDS for PostgreSQL engines | 17.2, 16.6, 16.4, 16.3, 15.10 |

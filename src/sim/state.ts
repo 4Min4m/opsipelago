@@ -242,7 +242,7 @@ export interface CommandLogEntry {
 
 export const DEFAULT_CLOCK = Date.UTC(2026, 10, 3, 9, 0, 0);
 
-type TreeSpec = { [name: string]: string | TreeSpec };
+export type TreeSpec = { [name: string]: string | TreeSpec };
 
 /** Build a directory tree from a compact spec: strings are files, objects are dirs. */
 export function buildTree(spec: TreeSpec, owner: string, group: string, mtime: number): DirNode {

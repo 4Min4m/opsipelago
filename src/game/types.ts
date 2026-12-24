@@ -866,6 +866,14 @@ export interface InitialStateSpec {
    * /etc/hosts lacks the line can't pull from it ("no such host"). Set the nodes' files with kubeNodeFiles.
    */
   kubeRegistries?: Record<string, string>;
+  /** Files on PersistentVolumes, by PV name (a tree, as `files`). */
+  kubeVolumes?: Record<string, import('../sim/state').TreeSpec>;
+  /** Graphics cards in the cluster's nodes (a node the cluster doesn't have joins it). Pods can ask for them while NVIDIA's device plugin runs on the node. */
+  kubeGpus?: import('../sim/kube/gpu').GpuNodeSpec[];
+  /** KEDA is installed (`true`), with these ScaledObjects (YAML). Pods reach the workstation's Prometheus at http://prometheus.monitoring:9090. */
+  keda?: true | string;
+  /** Traffic to vLLM Deployments ("ns/name"); it starts before `setup` runs. */
+  llmTraffic?: Record<string, import('../sim/llm/kube').LlmTraffic>;
   /** Files on the cluster's nodes, node name → path → content (what `kubectl debug node/NAME` sees under /host). */
   kubeNodeFiles?: Record<string, Record<string, string>>;
   /** MLflow tracking servers on the network ("host:port", e.g. "mlflow.internal:5000"), empty at the start. */

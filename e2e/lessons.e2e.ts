@@ -144,6 +144,17 @@ test('ai-observability: a loop of fourteen model calls in the waterfall', async 
   await solved(page);
 });
 
+/** Step 222: a pod that needs a GPU, a node that turns it away, and a model that takes minutes to load. */
+test('ai-serving: a model gets its GPU and answers', async ({ page }) => {
+  await openMission(page, 'ai-serving', 1);
+  await sh(page, "sed -i 's|^          resources:|          resources:\\n            limits:\\n              nvidia.com/gpu: 1|' serving/chat.yaml");
+  await sh(page, "sed -i 's|^      containers:|      tolerations: [{key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}]\\n      containers:|' serving/chat.yaml");
+  await sh(page, 'kubectl apply -f serving/chat.yaml');
+  await sh(page, 'sleep 180');
+  expect(await capture(page, "curl -s http://172.18.0.3:30800/v1/chat/completions -H 'Content-Type: application/json' -d @serving/question.json | jq -r '.choices[0].message.content'")).toContain('tentosix'); // `capture` joins the words
+  await solved(page);
+});
+
 test('argocd-ui boss: 3 a.m., the repo is frozen', async ({ page }) => {
   await openMission(page, 'argocd-ui', 7);
   await sh(page, 'kubectl port-forward svc/argocd-server -n argocd 8080:443');

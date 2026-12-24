@@ -2,7 +2,7 @@
 import type { HttpResult, Request } from '../net';
 import { md5 } from '../ml/md5';
 import { embed, EmbedModel } from './embed';
-import { LlmStats, metricsText, record } from './metrics';
+import { EngineLoad, LlmStats, metricsText, record } from './metrics';
 import { JsonSchema, modelJson, schemaProblem, shape } from './schema';
 import { offeredCalls, toolsOf } from './tools';
 import { Candidate, FINGERPRINT, findEntry, NOT_SCRIPTED, sample, Script } from './script';
@@ -30,6 +30,8 @@ export interface LlmServer {
 export interface ApiContext {
   now: number;
   stats: LlmStats;
+  /** Running and waiting requests of simulated traffic. */
+  load?: EngineLoad;
   /** Differs per container, so two servers don't draw the same unseeded numbers. */
   salt: number;
 }
@@ -314,7 +316,7 @@ export function llmHttp(s: LlmServer, path: string, req: Request | undefined, ct
   if (p === '/health' || p === '/ping') return { kind: 'response', res: { status: 200, body: '', headers: { server: 'uvicorn' } } };
   if (p === '/version') return json(200, { version: VLLM_VERSION });
   if (p === '/v1/models') return models(s);
-  if (p === '/metrics') return { kind: 'response', res: { status: 200, body: metricsText(s.model, ctx.stats), headers: { server: 'uvicorn', 'content-type': 'text/plain; version=0.0.4; charset=utf-8' } } };
+  if (p === '/metrics') return { kind: 'response', res: { status: 200, body: metricsText(s.model, ctx.stats, ctx.load), headers: { server: 'uvicorn', 'content-type': 'text/plain; version=0.0.4; charset=utf-8' } } };
   const b = parseBody(req);
   if (isResult(b)) return b;
   if (p === '/tokenize') return tokenize(s, b);

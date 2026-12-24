@@ -6,6 +6,14 @@ What a learner or visitor could notice, in plain words, newest first. `[post]` m
 Add an entry with every such change (CLAUDE.md, "Change history, status and documentation"); the step-by-step
 developer history follows under "Status".
 
+- **2026-12-24** · [post] **Run a language model on Kubernetes, without owning a graphics card.** In the new lesson a model needs a GPU, doesn't fit into
+  its memory, is killed while it is still loading, and gets more copies as soon as the queue grows. The boss is a Monday morning on
+  which the autoscaler sees nothing wrong. The GPUs are simulated and the replies scripted; memory, loading time and queue are
+  calculated from the model's real sizes. On the ML Engineer path for now.
+- **2026-12-24** · **The practice cluster knows GPUs, KEDA and pod discovery.** Pods can ask for `nvidia.com/gpu`, KEDA scales on a Prometheus
+  query, and Prometheus finds pods by itself (`kubernetes_sd_configs` with `relabel_configs`).
+- **2026-12-24** · **Two corrections in Kubernetes.** A rolling update that can't start its new pod no longer stops old pods that aren't
+  ready, and a DaemonSet's pod leaves a node that lost the label it was chosen by.
 - **2026-12-24** · [post] **What does one answer cost? A lesson on tracing and cost.** Record the trace of an answer yourself, find an agent that asks the
   same thing fourteen times, show the euros per team on a dashboard, and set an alert that comes before the invoice. The boss is the most expensive
   night of the year, with an alert that never fired. The replies are scripted and the prices invented; the spans you send are really

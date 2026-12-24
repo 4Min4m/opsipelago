@@ -11,8 +11,11 @@ import { wirePrometheusWeb } from '../obs/web';
 import { wireAlertmanagerWeb } from '../obs/alertmanager/web';
 import { grafanaCommands, wireGrafana } from '../grafana';
 import { certbot } from '../certbot';
+import { wireKeda } from '../keda';
+import '../llm/kube';
 
 wireCrossplane();
+wireKeda();
 registerPack('ops', [...obsCommands, ...securityCommands, crossplaneCli, ...grafanaCommands, certbot]);
 registerView('ops', promChart);
 wirePrometheusWeb();
